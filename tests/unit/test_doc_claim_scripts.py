@@ -7,7 +7,6 @@ whole-branch review found four behavior changes with no CHANGELOG entry.
 
 import os
 import subprocess
-from pathlib import Path
 
 import pytest
 
@@ -50,10 +49,6 @@ class TestCoverageClaim:
         xml = tmp_path / "coverage.xml"
         xml.write_text(_cobertura(10000, covered, 0, 0), encoding="utf-8")
         assert check_coverage_claim.main([str(xml)]) == (0 if ok else 1)
-
-    def test_contributing_carries_a_readable_figure(self):
-        text = check_coverage_claim.CONTRIBUTING.read_text(encoding="utf-8")
-        assert 50.0 < check_coverage_claim.recorded_percent(text) <= 100.0
 
 
 CHANGELOG_BASE = """# Changelog
@@ -134,9 +129,3 @@ class TestChangelogEntry:
     def test_unreleased_heading_must_exist(self):
         with pytest.raises(ValueError, match="Unreleased"):
             check_changelog_entry.unreleased_lines("# Changelog\n\n## [1.0.0]\n")
-
-    def test_repository_changelog_has_an_unreleased_section(self):
-        text = (Path(__file__).resolve().parents[2] / "CHANGELOG.md").read_text(
-            encoding="utf-8"
-        )
-        check_changelog_entry.unreleased_lines(text)

@@ -26,6 +26,8 @@ from pathlib import Path
 
 import pytest
 
+from scripts import check_changelog_entry, check_coverage_claim
+
 REPO = Path(__file__).parent.parent.parent
 
 
@@ -81,6 +83,10 @@ def test_version_stamps_agree():
 def test_claude_md_version_matches():
     m = re.search(r"\*\*Version:\*\* (\d+\.\d+\.\d+)", _read("CLAUDE.md"))
     assert m and m.group(1) == _pyproject_version()
+
+
+def test_changelog_has_an_unreleased_section():
+    check_changelog_entry.unreleased_lines(_read("CHANGELOG.md"))
 
 
 # --------------------------------------------------------------------------
@@ -272,6 +278,11 @@ def test_coverage_gate_is_the_measurement_minus_three():
     measured = _contributing_coverage_percent()
     gate = _ci_cov_fail_under()
     assert gate == math.floor(measured - 3)
+
+
+def test_coverage_claim_script_reads_contributing():
+    text = check_coverage_claim.CONTRIBUTING.read_text(encoding="utf-8")
+    assert 50.0 < check_coverage_claim.recorded_percent(text) <= 100.0
 
 
 # Validation files grew 63 -> 70 -> 82 across the last two full releases
