@@ -311,9 +311,10 @@ def differences(committed_html, fresh_html, rtol=1e-6):
     """Human-readable differences between two plots' data and layout.
 
     Each array is compared against its own scale: ``rtol`` of its largest
-    magnitude. Platforms' BLAS and libm differ by far more than an ulp after
-    a hundred filter steps (Linux and macOS disagree near 1e-8 on the UKF
-    error trace), while a fabricated or stale trace differs at order one.
+    magnitude. Platforms' BLAS and libm differ by more than an ulp after a
+    hundred filter steps (Linux and macOS disagreed beyond 1e-9 of scale on
+    the UKF error trace), while a fabricated or stale trace differs at order
+    one.
     """
     old, old_layout = plotted(committed_html)
     new, new_layout = plotted(fresh_html)
