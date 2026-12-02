@@ -17,64 +17,42 @@ Relativistic effects are significant for:
 - **GNSS timing**: Satellite clock corrections
 - **Deep space navigation**: Signal propagation delays
 - **Precision timing**: Gravitational time dilation
-- **Astrometry**: Light deflection near Sun
+- **Ranging**: Shapiro range corrections
 
 Effects Covered
 ---------------
 
-**Gravitational Time Dilation**
-   - Clocks run slower in stronger gravity
-   - GPS satellite clocks run ~45 μs/day fast
-   - Essential for GNSS accuracy
+**Satellite Clock Rates**
+   - A clock in a higher orbit sits in a weaker gravitational potential and
+     runs fast relative to a ground clock
+   - Its orbital speed makes it run slow
+   - The script computes both terms, and their net, for a GPS orbit relative
+     to a clock on the equator, and plots them against altitude
 
-**Special Relativistic Time Dilation**
-   - Moving clocks run slower
-   - GPS satellites: ~7 μs/day slow
-   - Combined effect: ~38 μs/day fast
-
-.. raw:: html
-
-   <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/geophysical_gravity_altitude.html"></iframe>
-   </div>
-
-**Gravitational Potential**: Gravity decreases with altitude, affecting time dilation for satellites at different orbital heights.
-
-**Geodetic Precession**
-   - Spin axis precession in curved spacetime
-   - De Sitter precession: ~1.9 arcsec/year
-   - Lense-Thirring: frame dragging
-
-.. raw:: html
-
-   <div class="plotly-container aspect-square">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/orbital_propagation.html"></iframe>
-   </div>
-
-**Orbital Motion**: Relativistic effects accumulate over orbital periods, requiring corrections for precision applications.
+**Perihelion Precession**
+   - General-relativistic advance of Mercury's perihelion, converted to
+     arcseconds per century with the Keplerian orbital period
 
 **Shapiro Delay**
-   - Light delay in gravitational field
-   - Solar conjunction corrections
-   - Affects planetary radar
+   - Extra light time for a signal passing close to the Sun
+   - Computed at superior conjunction for a ray grazing the solar limb, and
+     for larger closest-approach distances
 
-.. raw:: html
-
-   <div class="plotly-container aspect-square">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/ephemeris_demo.html"></iframe>
-   </div>
-
-**Planetary Positions**: Shapiro delay corrections are essential for ranging to planets, especially during solar conjunction.
+**Geodetic and Lense-Thirring Precession**
+   - Geodetic (de Sitter) precession of the spin axis of a gyroscope in
+     several Earth orbits, and of the Earth-Moon orbit in the Sun's field
+   - Lense-Thirring (frame-dragging) nodal precession of a LAGEOS-like orbit
 
 Code Highlights
 ---------------
 
 The example demonstrates:
 
-- Time dilation computation with ``gravitational_time_dilation()``
-- Shapiro delay with ``shapiro_delay()``
+- Clock rates with ``proper_time_rate()`` and ``gravitational_time_dilation()``
+- Perihelion advance with ``schwarzschild_precession_per_orbit()``
+- Shapiro delay with ``shapiro_delay()`` and ``relativistic_range_correction()``
 - Geodetic precession with ``geodetic_precession()``
-- Combined corrections for satellite clocks
+- Frame dragging with ``lense_thirring_precession()``
 
 Source Code
 -----------

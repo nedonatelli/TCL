@@ -37,6 +37,7 @@ from pytcl.io import (  # noqa: E402
     TrackDatabaseManager,
     TrackDatabaseStatus,
 )
+from pytcl.performance_evaluation import ospa  # noqa: E402
 from pytcl.trackers import (  # noqa: E402
     MHTConfig,
     MHTTracker,
@@ -50,16 +51,6 @@ try:
     HAS_H5PY = True
 except ImportError:
     HAS_H5PY = False
-
-try:
-    import plotly.graph_objects as go  # noqa: E402
-
-    HAS_PLOTLY = True
-except ImportError:
-    HAS_PLOTLY = False
-
-OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "_static" / "images" / "examples"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # =============================================================================
@@ -340,7 +331,8 @@ def workflow_multi_sensor_fusion(
     - Storing detections from multiple sensors with different sensor_ids
     - Manual Kalman predict/update loop with GNN data association
     - Per-sensor detection queries
-    - Comparing fused vs single-sensor tracking accuracy
+    - Comparing fused vs RADAR-only tracking accuracy (the same tracker run
+      twice, once on RADAR scans alone and once on RADAR + LiDAR)
     """
     print("\n" + "=" * 60)
     print("Workflow 2: Multi-Sensor Fusion (RADAR + LiDAR)")
@@ -367,149 +359,162 @@ def workflow_multi_sensor_fusion(
         seed=43,
     )
 
-    db_path = str(output_dir / "multi_sensor.db")
-    db = TrackDatabaseManager(db_path)
-    db.open(mode="w")
-
     H = params["H"]
     R_radar = np.eye(2) * 25.0
     R_lidar = np.eye(2) * 1.0
+    gate = chi2_gate_threshold(0.99, 2)
 
-    # Initialize tracks from first measurements
-    active_tracks: Dict[str, Dict[str, np.ndarray]] = {}
-    next_track_id = 0
+    radar_events: List[Tuple[float, str, List[np.ndarray]]] = [
+        (float(k), "radar", radar_meas[k]) for k in range(n_steps)
+    ]
+    # Stable sort keeps a RADAR scan ahead of the LiDAR scan sharing its time,
+    # so both runs are scored at the same point in the processing order.
+    fused_events = sorted(
+        radar_events + [(t_l, "lidar", meas_l) for t_l, meas_l in lidar_scans],
+        key=lambda e: e[0],
+    )
 
-    # Collect all sensor events in time order
-    events: List[Tuple[float, str, List[np.ndarray]]] = []
-    for k in range(n_steps):
-        events.append((float(k), "radar", radar_meas[k]))
-    for t_l, meas_l in lidar_scans:
-        events.append((t_l, "lidar", meas_l))
-    events.sort(key=lambda e: e[0])
+    # OSPA cutoff: 25 m is five RADAR noise sigmas, so a well-placed track
+    # scores well below it and a spurious or missing track costs the full c.
+    ospa_c = 25.0
+    ospa_p = 2
 
-    last_predict_time = -1.0
-    radar_only_errors: List[float] = []
-    fused_errors: List[float] = []
+    def run_tracker(
+        events: List[Tuple[float, str, List[np.ndarray]]],
+        db: TrackDatabaseManager,
+        prefix: str,
+    ) -> np.ndarray:
+        """Track through ``events``; return OSPA after each RADAR scan.
 
-    for t_event, sensor, meas_list in events:
-        # Store detections
-        for j, z in enumerate(meas_list):
-            det_id = f"{sensor}_{t_event:.1f}_{j}"
-            db.store_detection(det_id, z, sensor, t_event)
+        Returns an ``(n_scans, 3)`` array of OSPA, localization and
+        cardinality components.
 
-        if not meas_list:
-            continue
+        OSPA is taken between the true target positions and every active
+        track, so spurious tracks are penalized along with missed targets.
+        """
+        active_tracks: Dict[str, Dict[str, Any]] = {}
+        next_track_id = 0
+        ospa_history: List[Tuple[float, float, float]] = []
 
-        R_sensor = R_radar if sensor == "radar" else R_lidar
+        def initiate(z: np.ndarray, t: float) -> None:
+            nonlocal next_track_id
+            tid = f"{prefix}_trk_{next_track_id:03d}"
+            next_track_id += 1
+            x0 = np.zeros(4)
+            x0[0], x0[2] = z[0], z[1]
+            P0 = params["P0"].copy()
+            active_tracks[tid] = {"state": x0, "cov": P0, "time": t}
+            db.initiate_track(tid, x0, P0, t)
 
-        # Predict all tracks to current time
-        if active_tracks and t_event > last_predict_time:
-            dt_pred = t_event - last_predict_time if last_predict_time >= 0 else 1.0
-            F_k = params["F"](dt_pred)
-            Q_k = params["Q"](dt_pred)
-            for trk_id, trk in active_tracks.items():
-                x_pred, P_pred = kf_predict(trk["state"], trk["cov"], F_k, Q_k)
-                trk["state"] = x_pred
-                trk["cov"] = P_pred
-            last_predict_time = t_event
+        for t_event, sensor, meas_list in events:
+            for j, z in enumerate(meas_list):
+                db.store_detection(f"{sensor}_{t_event:.1f}_{j}", z, sensor, t_event)
 
-        # Data association
-        Z = np.array(meas_list)
-        if active_tracks:
-            track_ids = list(active_tracks.keys())
-            predictions = np.array([active_tracks[tid]["state"] for tid in track_ids])
-            covariances = np.array([active_tracks[tid]["cov"] for tid in track_ids])
-
-            H_batch = np.tile(H, (len(track_ids), 1, 1))
-            cost_matrix = compute_association_cost(
-                predictions,
-                covariances,
-                Z,
-                H_batch,
-            )
-            gate = chi2_gate_threshold(0.99, 2)
-            try:
-                result = gnn_association(
-                    cost_matrix,
-                    gate_threshold=gate,
-                    cost_of_non_assignment=gate,
-                )
-            except ValueError:
-                # All costs gated — no feasible associations
-                result = None
-
-            # Update associated tracks
-            associated_meas: set = set()
-            if result is not None:
-                for i, m_idx in enumerate(result.track_to_measurement):
-                    if m_idx >= 0:
-                        tid = track_ids[i]
-                        trk = active_tracks[tid]
-                        upd = kf_update(
-                            trk["state"],
-                            trk["cov"],
-                            Z[m_idx],
-                            H,
-                            R_sensor,
-                        )
-                        x_upd, P_upd = upd.x, upd.P
-                        trk["state"] = x_upd
-                        trk["cov"] = P_upd
-                        db.update_track_state(tid, x_upd, P_upd, t_event)
-                        associated_meas.add(int(m_idx))
-
-            # Initiate new tracks from unassociated measurements
-            for j in range(len(Z)):
-                if j not in associated_meas:
-                    tid = f"fused_trk_{next_track_id:03d}"
-                    next_track_id += 1
-                    x0 = np.zeros(4)
-                    x0[0], x0[2] = Z[j][0], Z[j][1]
-                    P0 = params["P0"].copy()
-                    active_tracks[tid] = {"state": x0, "cov": P0}
-                    db.initiate_track(tid, x0, P0, t_event)
-        else:
-            # Initialize from first measurements
-            for j, z in enumerate(Z):
-                tid = f"fused_trk_{next_track_id:03d}"
-                next_track_id += 1
-                x0 = np.zeros(4)
-                x0[0], x0[2] = z[0], z[1]
-                P0 = params["P0"].copy()
-                active_tracks[tid] = {"state": x0, "cov": P0}
-                db.initiate_track(tid, x0, P0, t_event)
-
-        # Compute errors at radar time steps against ground truth
-        if sensor == "radar" and int(t_event) < len(true_states):
-            k_idx = int(t_event)
-            for trk in list(active_tracks.values())[:2]:
-                pos_est = np.array([trk["state"][0], trk["state"][2]])
-                best_err = float("inf")
-                for tgt in range(true_states[k_idx].shape[0]):
-                    pos_true = np.array(
-                        [
-                            true_states[k_idx][tgt, 0],
-                            true_states[k_idx][tgt, 2],
-                        ]
+            # Every track is predicted to the scan time, from its own time.
+            for trk in active_tracks.values():
+                dt_pred = t_event - trk["time"]
+                if dt_pred > 0:
+                    trk["state"], trk["cov"] = kf_predict(
+                        trk["state"],
+                        trk["cov"],
+                        params["F"](dt_pred),
+                        params["Q"](dt_pred),
                     )
-                    err = np.linalg.norm(pos_est - pos_true)
-                    best_err = min(best_err, err)
-                fused_errors.append(best_err)
+                    trk["time"] = t_event
 
-    # Query per-sensor stats
+            if meas_list:
+                R_sensor = R_radar if sensor == "radar" else R_lidar
+                Z = np.array(meas_list)
+                if active_tracks:
+                    track_ids = list(active_tracks.keys())
+                    predictions = np.array(
+                        [active_tracks[tid]["state"] for tid in track_ids]
+                    )
+                    covariances = np.array(
+                        [active_tracks[tid]["cov"] for tid in track_ids]
+                    )
+                    cost_matrix = compute_association_cost(
+                        predictions,
+                        covariances,
+                        Z,
+                        np.tile(H, (len(track_ids), 1, 1)),
+                        measurement_noise=R_sensor,
+                    )
+                    try:
+                        result = gnn_association(
+                            cost_matrix,
+                            gate_threshold=gate,
+                            cost_of_non_assignment=gate,
+                        )
+                    except ValueError:
+                        # All costs gated -- no feasible associations
+                        result = None
+
+                    associated_meas: set = set()
+                    if result is not None:
+                        for i, m_idx in enumerate(result.track_to_measurement):
+                            if m_idx >= 0:
+                                tid = track_ids[i]
+                                trk = active_tracks[tid]
+                                upd = kf_update(
+                                    trk["state"], trk["cov"], Z[m_idx], H, R_sensor
+                                )
+                                trk["state"], trk["cov"] = upd.x, upd.P
+                                db.update_track_state(tid, upd.x, upd.P, t_event)
+                                associated_meas.add(int(m_idx))
+
+                    for j in range(len(Z)):
+                        if j not in associated_meas:
+                            initiate(Z[j], t_event)
+                else:
+                    for z in Z:
+                        initiate(z, t_event)
+
+            if sensor == "radar":
+                truth_pos = true_states[int(t_event)][:, [0, 2]]
+                track_pos = np.array(
+                    [
+                        [trk["state"][0], trk["state"][2]]
+                        for trk in active_tracks.values()
+                    ]
+                ).reshape(-1, 2)
+                res = ospa(truth_pos, track_pos, c=ospa_c, p=ospa_p)
+                ospa_history.append((res.ospa, res.localization, res.cardinality))
+
+        return np.array(ospa_history)
+
+    db = TrackDatabaseManager(str(output_dir / "multi_sensor.db"))
+    db.open(mode="w")
+    fused_ospa = run_tracker(fused_events, db, "fused")
     radar_dets = db.retrieve_detections(sensor_id="radar")
     lidar_dets = db.retrieve_detections(sensor_id="lidar")
     all_tracks_info = db.retrieve_all_tracks()
     db.close()
 
-    fused_rmse = np.sqrt(np.mean(np.array(fused_errors) ** 2)) if fused_errors else 0.0
+    radar_db = TrackDatabaseManager(str(output_dir / "radar_only.db"))
+    radar_db.open(mode="w")
+    radar_ospa = run_tracker(radar_events, radar_db, "radar")
+    radar_only_tracks = radar_db.retrieve_all_tracks()
+    radar_db.close()
 
-    print(f"\n  Results:")
+    print("\n  Results:")
     print(f"    RADAR detections: {len(radar_dets)}")
     print(f"    LiDAR detections: {len(lidar_dets)}")
-    print(f"    Total tracks initiated: {len(all_tracks_info)}")
-    print(f"    Fused position RMSE: {fused_rmse:.2f} m")
-    print(f"    (Lower is better; LiDAR noise=1m supplements RADAR noise=5m)")
+    print(
+        f"    True targets: {true_states[0].shape[0]} (this loop never deletes tracks)"
+    )
+    print(f"    Tracks initiated (RADAR only): {len(radar_only_tracks)}")
+    print(f"    Tracks initiated (fused):      {len(all_tracks_info)}")
+    print(
+        f"    Mean OSPA over all active tracks at RADAR scan times "
+        f"(c={ospa_c:.0f} m, p={ospa_p}): total / localization / cardinality"
+    )
+    for label, hist in [
+        ("RADAR only (noise 5 m)", radar_ospa),
+        ("RADAR + LiDAR (noise 5 m / 1 m)", fused_ospa),
+    ]:
+        total, loc, card = hist.mean(axis=0)
+        print(f"      {label:<32} {total:6.2f} / {loc:6.2f} / {card:6.2f} m")
 
 
 # =============================================================================
@@ -1104,66 +1109,6 @@ def workflow_clutter_handling(
     print(f"\n  Pruning results:")
     print(f"    Pruned (5s threshold): {pruned_5s} -> {remaining} remaining")
     print(f"    Pruned (1s threshold): {pruned_1s} -> {final_remaining} remaining")
-
-
-# =============================================================================
-# Plot Helpers
-# =============================================================================
-
-
-def plot_radar_tracking(
-    true_states: List[np.ndarray],
-    measurements: List[List[np.ndarray]],
-    db_path: str,
-) -> None:
-    """Plot radar tracking results from database."""
-    if not HAS_PLOTLY:
-        return
-
-    fig = go.Figure()
-
-    # Plot true trajectories
-    n_targets = true_states[0].shape[0]
-    colors = ["green", "blue", "red", "purple"]
-    for tgt in range(n_targets):
-        xs = [ts[tgt, 0] for ts in true_states]
-        ys = [ts[tgt, 2] for ts in true_states]
-        fig.add_trace(
-            go.Scatter(
-                x=xs,
-                y=ys,
-                mode="lines",
-                line=dict(color=colors[tgt % len(colors)], width=2),
-                name=f"Truth {tgt}",
-            )
-        )
-
-    # Plot measurements
-    meas_x, meas_y = [], []
-    for meas_k in measurements:
-        for z in meas_k:
-            meas_x.append(z[0])
-            meas_y.append(z[1])
-    fig.add_trace(
-        go.Scatter(
-            x=meas_x,
-            y=meas_y,
-            mode="markers",
-            marker=dict(color="gray", size=3, opacity=0.3),
-            name="Detections",
-        )
-    )
-
-    fig.update_layout(
-        title="RADAR Tracking Pipeline",
-        xaxis_title="X (m)",
-        yaxis_title="Y (m)",
-        width=900,
-        height=600,
-    )
-    path = OUTPUT_DIR / "track_management_radar.html"
-    fig.write_html(str(path), include_plotlyjs="cdn", div_id=Path(path).stem)
-    print(f"  Plot saved: {path}")
 
 
 # =============================================================================

@@ -21,6 +21,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   scipy's). The multi-target example runs at `dt = 1.0`, so its three
   targets actually cross, as its comment already claimed. What to do:
   nothing.
+- **Fifteen example scripts printed or plotted values that were invented or
+  wrong.** `performance_evaluation.py` scored OSPA on "tracker estimates"
+  that were the truth plus noise, and the smoother example's "Kalman filter"
+  and "RTS smoother" were moving averages; both now run the real pytcl
+  tracker and `rts_smoother`. Other examples passed Julian Dates where MJD is
+  taken, treated AU as meters, labeled (radial, north, east) tide components
+  as north/east/up, mixed up mGal factors by 100x, plotted the geomagnetic
+  pole in the wrong hemisphere, converted the Mercury precession to 66 rather
+  than 42.98 arcsec/century under a hand-typed "43", and printed hand-typed
+  historical figures and an unconditional "OK". Every result is now computed
+  in the script, and unflattering ones are shown as computed. No library
+  function changed. What to do: nothing; if you copied code from an example,
+  check it against the corrected version.
+- `astronomical.geodetic_precession`'s docstring said the precession applies
+  to a satellite's orbital angular momentum. It applies to a gyroscope's spin
+  carried along the orbit, or to the orbital angular momentum of a pair
+  orbiting a third body (the Earth-Moon system in the Sun's field); the
+  returned values are unchanged. What to do: nothing.
 
 ## [2.12.0] - 2026-11-27
 

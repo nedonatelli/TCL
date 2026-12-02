@@ -363,7 +363,9 @@ def visualize_filter_response() -> None:
             x=fir_resp.frequencies,
             y=20 * np.log10(np.maximum(fir_resp.magnitude, 1e-10)),
             mode="lines",
-            name="FIR (order 64)",
+            name=(
+                f"FIR ({len(fir_filt_coeffs)} taps, order {len(fir_filt_coeffs) - 1})"
+            ),
             line=dict(color="red", width=2, dash="dash"),
         )
     )

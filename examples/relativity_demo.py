@@ -4,11 +4,12 @@ This example demonstrates practical applications of general relativity
 and special relativity in modern space systems, including:
 
 1. Gravitational time dilation (GPS, atomic clocks)
-2. Perihelion precession (Mercury, binary pulsars)
+2. Perihelion precession (Mercury)
 3. Shapiro delay (interplanetary communication)
 4. Post-Newtonian orbital corrections
-5. Proper time in gravitational fields
+5. Geodetic (de Sitter) precession of gyroscopes
 6. Lense-Thirring frame-dragging effects
+7. Relativistic range corrections
 
 These effects are essential for high-precision positioning, timing,
 and fundamental physics tests.
@@ -23,7 +24,6 @@ import plotly.graph_objects as go
 from pytcl.astronomical.relativity import (
     AU,
     C_LIGHT,
-    G_GRAV,
     GM_EARTH,
     GM_SUN,
     geodetic_precession,
@@ -33,168 +33,172 @@ from pytcl.astronomical.relativity import (
     proper_time_rate,
     relativistic_range_correction,
     schwarzschild_precession_per_orbit,
-    schwarzschild_radius,
     shapiro_delay,
 )
+from pytcl.core.constants import EARTH_ROTATION_RATE, EARTH_SEMI_MAJOR_AXIS
 
 SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 
+ARCSEC_PER_RAD = np.degrees(1.0) * 3600.0
+SECONDS_PER_DAY = 86400.0
+DAYS_PER_JULIAN_CENTURY = 36525.0
+
+# Nominal solar radius (IAU 2015 Resolution B3), used as the impact
+# parameter of a ray grazing the solar limb.
+R_SUN = 6.957e8
+
+# Reference clock: on the equator of a spherical Earth, co-rotating with it.
+R_GROUND = EARTH_SEMI_MAJOR_AXIS
+V_GROUND = EARTH_ROTATION_RATE * R_GROUND
+
+
+def write_or_show(fig: go.Figure, name: str) -> None:
+    """Show the figure interactively or write it to ``OUTPUT_DIR``."""
+    if SHOW_PLOTS:
+        fig.show()
+    else:
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        fig.write_html(
+            str(OUTPUT_DIR / f"{name}.html"), include_plotlyjs="cdn", div_id=name
+        )
+
+
+def precession_arcsec_per_century(a: float, e: float) -> float:
+    """GR perihelion advance of a heliocentric orbit in arcsec per Julian century.
+
+    The per-orbit advance is scaled by the number of orbits per century,
+    using the Keplerian period of an orbit with semi-major axis ``a``.
+    """
+    per_orbit_rad = schwarzschild_precession_per_orbit(a, e, GM_SUN)
+    period_days = 2.0 * np.pi * np.sqrt(a**3 / GM_SUN) / SECONDS_PER_DAY
+    return per_orbit_rad * ARCSEC_PER_RAD * DAYS_PER_JULIAN_CENTURY / period_days
+
+
+def clock_rate_vs_ground(r: float) -> tuple[float, float, float]:
+    """Fractional rate of a circular-orbit clock relative to the ground clock.
+
+    Parameters
+    ----------
+    r : float
+        Geocentric orbit radius (m).
+
+    Returns
+    -------
+    gravitational : float
+        Contribution of the gravitational potential difference.
+    velocity : float
+        Contribution of the speed difference (orbit minus ground rotation).
+    net : float
+        Total fractional rate difference; positive means the orbiting clock
+        runs fast relative to the ground clock.
+    """
+    v = np.sqrt(GM_EARTH / r)
+    gravitational = proper_time_rate(0.0, r, GM_EARTH) - proper_time_rate(
+        0.0, R_GROUND, GM_EARTH
+    )
+    net = proper_time_rate(v, r, GM_EARTH) - proper_time_rate(
+        V_GROUND, R_GROUND, GM_EARTH
+    )
+    return gravitational, net - gravitational, net
+
 
 def plot_precession_effects() -> None:
-    """Visualize relativistic precession effects for different orbits."""
-    # Schwarzschild precession for different orbital radii around the Sun
-    # Using Mercury-like eccentricity (0.206)
-    radii_au = np.linspace(0.4, 0.7, 50)  # Mercury to Venus range
-    radii_m = radii_au * AU
-    mercury_eccentricity = 0.20563593
-
-    # Compute precession for each radius (in arcsec per century)
+    """Plot the GR perihelion advance against heliocentric semi-major axis."""
+    mercury_a_au = 0.38709927
+    mercury_e = 0.20563593
+    a_au = np.linspace(0.3, 0.8, 51)
     precessions = np.array(
-        [
-            schwarzschild_precession_per_orbit(r_m, mercury_eccentricity, GM_SUN)
-            * 36525
-            * 3600
-            for r_m in radii_m
-        ]
+        [precession_arcsec_per_century(a * AU, mercury_e) for a in a_au]
     )
+    mercury_precession = precession_arcsec_per_century(mercury_a_au * AU, mercury_e)
 
     fig = go.Figure()
-
     fig.add_trace(
         go.Scatter(
-            x=radii_au,
+            x=a_au,
             y=precessions,
-            mode="lines+markers",
-            name="Schwarzschild Precession",
+            mode="lines",
+            name=f"GR precession (e = {mercury_e:.4f})",
             line=dict(color="steelblue", width=2),
-            marker=dict(size=6),
-            hovertemplate="<b>Orbital Radius</b><br>%{x:.2f} AU<br>"
+            hovertemplate="<b>Semi-major axis</b><br>%{x:.3f} AU<br>"
             "<b>Precession</b><br>%{y:.2f} arcsec/century<extra></extra>",
         )
     )
-
-    # Mercury actual position
-    mercury_precession = (
-        schwarzschild_precession_per_orbit(0.387 * AU, mercury_eccentricity, GM_SUN)
-        * 36525
-        * 3600
-    )
     fig.add_trace(
         go.Scatter(
-            x=[0.387],
+            x=[mercury_a_au],
             y=[mercury_precession],
             mode="markers+text",
-            name="Mercury (Observed)",
+            name="Mercury (computed)",
             marker=dict(size=12, color="red", symbol="star"),
-            text=['Mercury\n43"/century'],
-            textposition="top center",
-            hovertemplate="<b>Mercury</b><br>Radius: 0.387 AU<br>Precession: %{y:.2f} arcsec/century<extra></extra>",
+            text=[f'Mercury: {mercury_precession:.2f}"/century'],
+            textposition="top right",
+            hovertemplate="<b>Mercury (computed)</b><br>a: %{x:.3f} AU<br>"
+            "Precession: %{y:.2f} arcsec/century<extra></extra>",
         )
     )
-
     fig.update_layout(
-        title="Relativistic Perihelion Precession Around the Sun",
-        xaxis_title="Orbital Radius (AU)",
+        title="General-Relativistic Perihelion Precession Around the Sun",
+        xaxis_title="Semi-major Axis (AU)",
         yaxis_title="Precession (arcsec/century)",
-        hovermode="x unified",
         height=500,
         plot_bgcolor="rgba(240,240,240,0.5)",
         showlegend=True,
     )
-
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        fig.write_html(
-            str(OUTPUT_DIR / "relativity_demo.html"),
-            include_plotlyjs="cdn",
-            div_id="relativity_demo",
-        )
+    write_or_show(fig, "relativity_demo")
 
 
 def plot_time_dilation_with_altitude() -> None:
-    """Visualize gravitational and special relativistic time dilation."""
-    altitudes_km = np.linspace(0, 35786, 100)  # From Earth surface to geostationary
-    altitudes_m = altitudes_km * 1e3 + 6.371e6  # Convert to meters from center
-
-    # Orbital velocities for circular orbits at each altitude
-    orbital_velocities = np.sqrt(GM_EARTH / altitudes_m)
-
-    # Time dilation factors
-    grav_dilation = np.array(
-        [gravitational_time_dilation(r, GM_EARTH) for r in altitudes_m]
-    )
-    sr_effect = (orbital_velocities**2) / (2.0 * C_LIGHT**2)
-    net_rate = grav_dilation - sr_effect
+    """Plot circular-orbit clock rates relative to an equatorial ground clock."""
+    altitudes_km = np.linspace(200, 36000, 200)
+    radii = R_GROUND + altitudes_km * 1e3
+    rates = np.array([clock_rate_vs_ground(r) for r in radii])
+    to_us_per_day = SECONDS_PER_DAY * 1e6
 
     fig = go.Figure()
-
-    fig.add_trace(
-        go.Scatter(
-            x=altitudes_km,
-            y=(1 - grav_dilation) * 1e9,
-            mode="lines",
-            name="Gravitational Effect",
-            line=dict(color="blue", width=2),
-            hovertemplate="<b>Altitude:</b> %{x:.0f} km<br>"
-            "<b>Time gain rate:</b> %{y:.2f} ns/s<extra></extra>",
+    for column, name, style in (
+        (0, "Gravitational (potential difference)", dict(color="blue", width=2)),
+        (1, "Velocity (special relativity)", dict(color="red", width=2)),
+        (2, "Net", dict(color="green", width=2.5, dash="dash")),
+    ):
+        fig.add_trace(
+            go.Scatter(
+                x=altitudes_km,
+                y=rates[:, column] * to_us_per_day,
+                mode="lines",
+                name=name,
+                line=style,
+                hovertemplate="<b>Altitude:</b> %{x:.0f} km<br>"
+                "<b>Rate vs ground:</b> %{y:.2f} us/day<extra></extra>",
+            )
         )
-    )
 
-    fig.add_trace(
-        go.Scatter(
-            x=altitudes_km,
-            y=sr_effect * 1e9,
-            mode="lines",
-            name="Special Relativistic Effect",
-            line=dict(color="red", width=2),
-            hovertemplate="<b>Altitude:</b> %{x:.0f} km<br>"
-            "<b>Time loss rate:</b> %{y:.2f} ns/s<extra></extra>",
-        )
-    )
-
-    fig.add_trace(
-        go.Scatter(
-            x=altitudes_km,
-            y=(1 - net_rate) * 1e9,
-            mode="lines",
-            name="Net Effect",
-            line=dict(color="green", width=2.5, dash="dash"),
-            hovertemplate="<b>Altitude:</b> %{x:.0f} km<br>"
-            "<b>Net time rate:</b> %{y:.2f} ns/s<extra></extra>",
-        )
-    )
-
-    # Mark GPS orbit
-    gps_alt = 20200
-    idx_gps = np.argmin(np.abs(altitudes_km - gps_alt))
+    gps_alt_km = (gps_orbit_radius() - R_GROUND) / 1e3
     fig.add_vline(
-        x=gps_alt,
+        x=gps_alt_km,
         line_dash="dash",
         line_color="gray",
-        annotation_text="GPS Orbit",
+        annotation_text="GPS orbit",
         annotation_position="top right",
     )
-
+    fig.add_hline(y=0.0, line_color="black", line_width=1)
     fig.update_layout(
-        title="Relativistic Time Dilation vs Altitude",
-        xaxis_title="Altitude (km)",
-        yaxis_title="Time Rate Difference (ns/s)",
+        title="Circular-Orbit Clock Rate Relative to an Equatorial Ground Clock",
+        xaxis_title="Altitude above the equator (km)",
+        yaxis_title="Rate difference (microseconds/day)",
         hovermode="x unified",
         height=550,
         plot_bgcolor="rgba(240,240,240,0.5)",
-        legend=dict(x=0.65, y=0.05),
+        legend=dict(x=0.6, y=0.05),
     )
+    write_or_show(fig, "relativity_time_dilation")
 
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        fig.write_html(
-            str(OUTPUT_DIR / "relativity_demo.html"),
-            include_plotlyjs="cdn",
-            div_id="relativity_demo",
-        )
+
+def gps_orbit_radius() -> float:
+    """Radius of a circular orbit completing two revolutions per sidereal day."""
+    period = np.pi / EARTH_ROTATION_RATE
+    return (GM_EARTH * (period / (2.0 * np.pi)) ** 2) ** (1.0 / 3.0)
 
 
 def example_gps_time_dilation():
@@ -203,78 +207,56 @@ def example_gps_time_dilation():
     print("EXAMPLE 1: GPS Time Dilation Effects")
     print("=" * 70)
 
-    # Show visualization
     plot_time_dilation_with_altitude()
 
-    # GPS orbital parameters
-    r_gps = 26.56e6  # meters (~20,200 km altitude)
-    v_gps = 3870.0  # m/s (circular orbit velocity)
+    r_gps = gps_orbit_radius()
+    v_gps = np.sqrt(GM_EARTH / r_gps)
+    period_h = 2.0 * np.pi * r_gps / v_gps / 3600.0
 
-    # Compute dilation factors
-    dilation = gravitational_time_dilation(r_gps, GM_EARTH)
-
-    # Special relativistic effect
-    sr_effect = (v_gps**2) / (2.0 * C_LIGHT**2)
-
-    # General relativistic effect
-    gr_effect = GM_EARTH / (C_LIGHT**2 * r_gps)
-
-    # Proper time rate
-    rate = proper_time_rate(v_gps, r_gps, GM_EARTH)
-
-    print(f"\nGPS Satellite Orbital Parameters:")
-    print(f"  Altitude: {(r_gps - 6.371e6) / 1e3:.1f} km")
+    print("\nGPS Satellite Orbit (circular, two revolutions per sidereal day):")
+    print(f"  Radius: {r_gps / 1e3:,.1f} km")
+    print(f"  Altitude above the equator: {(r_gps - R_GROUND) / 1e3:,.1f} km")
     print(f"  Orbital velocity: {v_gps:.1f} m/s")
-    print(f"  Orbital period: ~12 hours")
+    print(f"  Orbital period: {period_h:.3f} hours")
 
-    print(f"\nTime Dilation Effects:")
-    print(f"  Gravitational time dilation factor: {dilation:.15f}")
-    print(f"    (Time runs slower in gravity field)")
+    dilation = gravitational_time_dilation(r_gps, GM_EARTH)
+    print("\nGravitational dilation factor sqrt(1 - 2GM/(r c^2)) at GPS radius:")
+    print(f"  {dilation:.15f}  (relative to a clock at infinity)")
 
-    print(f"\nTime Rate Comparison (per day):")
-    print(f"  Special relativistic effect: -{sr_effect * 86400 * 1e9:.1f} ns/day")
-    print(f"    (Satellite moving fast, slows down time)")
-    print(f"  General relativistic effect: +{gr_effect * 86400 * 1e9:.1f} ns/day")
-    print(f"    (Weaker gravity field, speeds up time)")
-    print(f"  Net effect: {(1 - rate) * 86400 * 1e9:.1f} ns/day")
-    print(f"    (Net toward weaker field = time speeds up in orbit)")
-
-    print(f"\nPractical Impact:")
-    total_daily_shift = (1 - rate) * 86400
+    gravitational, velocity, net = clock_rate_vs_ground(r_gps)
+    us_per_day = SECONDS_PER_DAY * 1e6
+    print("\nSatellite clock rate relative to an equatorial ground clock:")
     print(
-        f"  Without correction, GPS clock would drift: {total_daily_shift:.1f} seconds/day"
+        f"  Gravitational (weaker potential): {gravitational * us_per_day:+.2f} us/day"
     )
+    print(f"  Velocity (faster motion):         {velocity * us_per_day:+.2f} us/day")
+    print(f"  Net:                              {net * us_per_day:+.2f} us/day")
+
+    print("\nPractical Impact:")
+    print(f"  Fractional frequency offset to remove: {-net:.4e}")
     print(
-        f"  This would cause positioning error: {total_daily_shift * C_LIGHT / 2:.0f} meters/day"
-    )
-    print(
-        f"  GPS atomic clocks must be pre-offset by {-total_daily_shift * 1e6:.1f} microseconds/day"
+        "  Uncorrected, the clock error grows the pseudorange by "
+        f"{net * SECONDS_PER_DAY * C_LIGHT / 1e3:.1f} km/day"
     )
 
-    # Time dilation vs altitude
-    print(f"\n" + "-" * 70)
-    print("Time dilation effect at different altitudes:")
+    print("\n" + "-" * 70)
+    print("Circular-orbit clock rate relative to the ground clock:")
     print("-" * 70)
-
-    altitudes = [0, 300, 500, 1000, 5000, 20200, 35786]  # km
-
-    for alt_km in altitudes:
-        r = 6.371e6 + alt_km * 1000
-        # Approximate circular orbit velocity
-        v = np.sqrt(GM_EARTH / r)
-        time_rate = proper_time_rate(v, r, GM_EARTH)
-        daily_shift = (1 - time_rate) * 86400
-
-        if alt_km == 0:
-            alt_name = "Earth surface"
-        elif alt_km == 35786:
-            alt_name = "Geostationary"
-        elif alt_km == 20200:
-            alt_name = "GPS orbit"
+    orbits = [
+        ("LEO", 300.0),
+        ("LEO", 1000.0),
+        ("MEO", 5000.0),
+        ("GPS", (r_gps - R_GROUND) / 1e3),
+        ("Geostationary", None),
+    ]
+    for name, alt_km in orbits:
+        if alt_km is None:
+            r = (GM_EARTH / EARTH_ROTATION_RATE**2) ** (1.0 / 3.0)
+            alt_km = (r - R_GROUND) / 1e3
         else:
-            alt_name = ""
-
-        print(f"  {alt_km:>6} km {alt_name:<20} {daily_shift:>8.2f} seconds/day")
+            r = R_GROUND + alt_km * 1e3
+        _, _, net_rate = clock_rate_vs_ground(r)
+        print(f"  {alt_km:>9,.0f} km {name:<15} {net_rate * us_per_day:>+9.2f} us/day")
 
 
 def example_mercury_precession():
@@ -283,40 +265,26 @@ def example_mercury_precession():
     print("EXAMPLE 2: Mercury's Perihelion Precession")
     print("=" * 70)
 
-    # Show visualization
     plot_precession_effects()
 
-    # Mercury orbital elements
-    a_mercury = 0.38709927 * AU  # Semi-major axis
-    e_mercury = 0.20563593  # Eccentricity
-    orbital_period = 87.969  # days
+    a_mercury = 0.38709927 * AU
+    e_mercury = 0.20563593
+    period_days = 2.0 * np.pi * np.sqrt(a_mercury**3 / GM_SUN) / SECONDS_PER_DAY
 
-    # Compute GR precession per orbit
     precession_rad = schwarzschild_precession_per_orbit(a_mercury, e_mercury, GM_SUN)
-    precession_arcsec = precession_rad * 206265  # Convert radians to arcseconds
+    precession_per_century = precession_arcsec_per_century(a_mercury, e_mercury)
 
-    # Compute precession per century
-    orbits_per_century = 36525 / orbital_period
-    precession_per_century = precession_arcsec * orbits_per_century
-
-    print(f"\nMercury Orbital Parameters:")
+    print("\nMercury Orbital Parameters:")
     print(f"  Semi-major axis: {a_mercury / AU:.8f} AU = {a_mercury / 1e9:.3f} Gm")
     print(f"  Eccentricity: {e_mercury:.8f}")
-    print(f"  Orbital period: {orbital_period:.3f} days")
-    print(f"  Perturbing body: Sun (GM = {GM_SUN:.3e} m³/s²)")
+    print(f"  Keplerian orbital period: {period_days:.3f} days")
+    print(f"  Central body: Sun (GM = {GM_SUN:.3e} m^3/s^2)")
 
-    print(f"\nGeneral Relativistic Perihelion Precession:")
-    print(f"  Per orbit: {precession_arcsec:.4f} arcseconds")
-    print(f"  Per century: {precession_per_century:.2f} arcseconds")
-
-    print(f"\nHistorical Context:")
-    print(f"  Einstein's prediction (1916): ~43 arcsec/century")
-    print(f"  Observed (Le Verrier, 1859): 5600 ± 30 arcsec/century")
-    print(f"    (includes Newtonian planetary perturbations)")
-    print(f"  Newtonian precession: ~5557 arcsec/century")
-    print(f"  GR contribution: ~43 arcsec/century")
-    print(f"  Calculated: {precession_per_century:.1f} arcsec/century OK")
-    print(f"\nThis was Einstein's first experimental confirmation of GR!")
+    print("\nGeneral Relativistic Perihelion Precession (computed):")
+    print(f"  Per orbit: {precession_rad * ARCSEC_PER_RAD:.4f} arcseconds")
+    print(f"  Per Julian century: {precession_per_century:.2f} arcseconds")
+    print("\nThis is only the GR part; the observed advance also includes")
+    print("Newtonian perturbations from the other planets.")
 
 
 def example_shapiro_delay():
@@ -325,58 +293,42 @@ def example_shapiro_delay():
     print("EXAMPLE 3: Shapiro Delay in Interplanetary Communication")
     print("=" * 70)
 
-    print(f"\nScenario: Earth-Sun-Spacecraft geometry at superior conjunction")
-    print(f"(Spacecraft is on opposite side of Sun from Earth)")
+    r_earth = AU
+    r_craft = 1.8 * AU
+    sun_pos = np.zeros(3)
 
-    # Geometry at superior conjunction
-    earth_pos = np.array([1.496e11, 0.0, 0.0])  # 1 AU
-    spacecraft_pos = np.array([-(1.496e11 + 0.8e11), 0.0, 0.0])  # ~1.8 AU away
-    sun_pos = np.array([0.0, 0.0, 0.0])
+    def grazing_geometry(b: float) -> tuple[np.ndarray, np.ndarray]:
+        """Earth and spacecraft on opposite sides of the Sun, ray at distance b."""
+        earth = np.array([np.sqrt(r_earth**2 - b**2), b, 0.0])
+        craft = np.array([-np.sqrt(r_craft**2 - b**2), b, 0.0])
+        return earth, craft
 
-    # Compute Shapiro delay
-    delay = shapiro_delay(earth_pos, spacecraft_pos, sun_pos, GM_SUN)
+    print("\nScenario: superior conjunction, the signal grazing the solar limb")
+    print(f"(impact parameter = one solar radius, {R_SUN / 1e3:,.0f} km)")
 
-    # Distance from Earth to spacecraft
-    distance = np.linalg.norm(earth_pos - spacecraft_pos)
-
-    # Nominal light travel time without Shapiro delay
+    earth_pos, craft_pos = grazing_geometry(R_SUN)
+    delay = shapiro_delay(earth_pos, craft_pos, sun_pos, GM_SUN)
+    distance = np.linalg.norm(earth_pos - craft_pos)
     light_travel = distance / C_LIGHT
 
-    print(f"\nParameters:")
-    print(f"  Earth distance from Sun: {np.linalg.norm(earth_pos) / AU:.3f} AU")
-    print(
-        f"  Spacecraft distance from Sun: {np.linalg.norm(spacecraft_pos) / AU:.3f} AU"
-    )
-    print(
-        f"  Earth-spacecraft distance: {distance / AU:.3f} AU = {distance / 1.496e11:.3f} AU"
-    )
+    print("\nParameters:")
+    print(f"  Earth distance from Sun: {r_earth / AU:.3f} AU")
+    print(f"  Spacecraft distance from Sun: {r_craft / AU:.3f} AU")
+    print(f"  Earth-spacecraft distance: {distance / AU:.3f} AU")
 
-    print(f"\nRanging Measurement:")
-    print(f"  Signal travel time (geometric): {light_travel:.3f} seconds")
-    print(f"  Shapiro delay (GR correction): {delay * 1e6:.1f} microseconds")
-    print(f"  Total propagation time: {light_travel + delay:.3f} seconds")
-    print(f"  Error if uncorrected: {delay * C_LIGHT / 2:.0f} meters")
+    print("\nOne-way signal:")
+    print(f"  Geometric light time: {light_travel:.3f} s")
+    print(f"  Shapiro delay: {delay * 1e6:.1f} microseconds")
+    print(f"  Round-trip Shapiro delay: {2.0 * delay * 1e6:.1f} microseconds")
+    print(f"  Equivalent one-way range excess: {delay * C_LIGHT / 1e3:.1f} km")
 
-    print(f"\nPractical Impact:")
-    print(f"  Mariner 10 Venus flybys: Shapiro delay ~50 microseconds")
-    print(f"  Cassini Saturn probe: Shapiro delay ~100+ microseconds")
-    print(f"  New Horizons: Shapiro delay ~200+ microseconds at aphelion")
-    print(
-        f"\nWithout Shapiro delay correction, spacecraft navigation would be off by kilometers!"
-    )
-
-    # Shapiro delay vs Sun distance
-    print(f"\n" + "-" * 70)
-    print("Shapiro delay at different distances from Sun:")
+    print("\n" + "-" * 70)
+    print("One-way Shapiro delay versus the ray's closest approach to the Sun:")
     print("-" * 70)
-
-    # Earth at various distances
-    for au_dist in [0.5, 1.0, 2.0, 5.0]:
-        earth_var = np.array([au_dist * AU, 0.0, 0.0])
-        craft = np.array([-(au_dist * AU + 0.8 * AU), 0.0, 0.0])
-
-        delay_var = shapiro_delay(earth_var, craft, sun_pos, GM_SUN)
-        print(f"  Earth at {au_dist:.1f} AU: {delay_var * 1e6:.1f} microseconds")
+    for b_solar_radii in [1.0, 2.0, 5.0, 10.0, 50.0]:
+        earth_pos, craft_pos = grazing_geometry(b_solar_radii * R_SUN)
+        delay_b = shapiro_delay(earth_pos, craft_pos, sun_pos, GM_SUN)
+        print(f"  {b_solar_radii:>5.0f} solar radii: {delay_b * 1e6:7.1f} microseconds")
 
 
 def example_post_newtonian_acceleration():
@@ -385,105 +337,82 @@ def example_post_newtonian_acceleration():
     print("EXAMPLE 4: Post-Newtonian Orbital Corrections")
     print("=" * 70)
 
-    # Low Earth Orbit satellite
-    r = 6.678e6  # ~300 km altitude
-
-    # Circular orbit velocity
+    r = R_GROUND + 300e3
     v = np.sqrt(GM_EARTH / r)
-
-    # Set up position and velocity vectors
     r_vec = np.array([r, 0.0, 0.0])
     v_vec = np.array([0.0, v, 0.0])
 
-    # Compute accelerations
     a_newt = -GM_EARTH / r**2 * np.array([1.0, 0.0, 0.0])
     a_total = post_newtonian_acceleration(r_vec, v_vec, GM_EARTH)
     a_pn = a_total - a_newt
-
-    # Compute relative correction
     correction_magnitude = np.linalg.norm(a_pn)
     relative_correction = correction_magnitude / np.linalg.norm(a_newt)
-
-    print(f"\nLEO Satellite Parameters:")
-    print(f"  Altitude: {(r - 6.371e6) / 1e3:.0f} km")
-    print(f"  Orbital velocity: {v:.1f} m/s")
-    print(f"  Orbital period: {2 * np.pi * r / v / 60:.1f} minutes")
-
-    print(f"\nAcceleration Comparison:")
-    print(f"  Newtonian acceleration: {np.linalg.norm(a_newt):.6f} m/s²")
-    print(f"  Post-Newtonian correction: {correction_magnitude:.3e} m/s²")
-    print(
-        f"  Relative correction: {relative_correction * 1e6:.1f} ppm (parts per million)"
-    )
-
-    print(f"\nOrbit Impact Over One Day:")
     orbital_period = 2 * np.pi * r / v
-    daily_orbits = 86400 / orbital_period
 
-    # Accumulated error: dv = a*t
-    velocity_error = correction_magnitude * 86400
+    print("\nLEO Satellite Parameters:")
+    print(f"  Altitude: {(r - R_GROUND) / 1e3:.0f} km")
+    print(f"  Orbital velocity: {v:.1f} m/s")
+    print(f"  Orbital period: {orbital_period / 60:.1f} minutes")
 
-    # Approximate range error (v*t / 2)
-    range_error = velocity_error * 86400 / 2
+    print("\nAcceleration Comparison:")
+    print(f"  Newtonian acceleration: {np.linalg.norm(a_newt):.6f} m/s^2")
+    print(f"  Post-Newtonian correction: {correction_magnitude:.3e} m/s^2")
+    print(f"  Relative correction: {relative_correction * 1e9:.2f} parts per billion")
 
-    print(f"  Orbits per day: {daily_orbits:.1f}")
-    print(f"  Velocity error accumulation: {velocity_error:.3e} m/s")
-    print(f"  Position error: ~{range_error:.3f} meters")
-
-    print(f"\nPractical Impact:")
-    print(f"  For LEO satellites (e.g., ISS, TDRSS):")
-    print(f"    - PN effects are measurable but small (ppm level)")
-    print(f"    - Other perturbations (gravity harmonics, drag) dominate")
-    print(f"    - PN corrections important for ultra-precise orbit determination")
-    print(f"  For high-precision applications (LAGEOS, GPS):")
-    print(f"    - PN corrections must be included in force models")
+    t = SECONDS_PER_DAY
+    print("\nScale over one day (constant unmodeled acceleration, a t^2 / 2):")
+    print(f"  Orbits per day: {t / orbital_period:.1f}")
+    print(f"  Velocity accumulation: {correction_magnitude * t:.3e} m/s")
+    print(f"  Position displacement: {correction_magnitude * t**2 / 2:.1f} m")
+    print("  (An upper-bound scale only: for a circular orbit the correction is")
+    print("  radial and mostly acts like a slightly different GM.)")
 
 
 def example_geodetic_precession():
-    """Geodetic (de Sitter) precession of orbital plane."""
+    """Geodetic (de Sitter) precession of a gyroscope's spin axis."""
     print("\n" + "=" * 70)
     print("EXAMPLE 5: Geodetic Precession")
     print("=" * 70)
 
-    # Different orbits
     orbits = [
-        ("ISS", 6.678e6, 0.0, np.radians(51.6)),
+        ("LEO 300 km", R_GROUND + 300e3, 0.0, np.radians(51.6)),
         ("LAGEOS", 12.27e6, 0.0045, np.radians(109.9)),
-        ("Polar", 6.678e6, 0.0, np.radians(90.0)),
+        ("Polar 300 km", R_GROUND + 300e3, 0.0, np.radians(90.0)),
     ]
 
-    print(f"\nGeodetic Precession (causes orbital plane to rotate):")
-    print(f"  Formula: deltaomega_geodetic = 3pi GM / (c² a (1-e²)) per orbit")
-    print(f"  (Positive = prograde; magnitude independent of inclination)")
+    print("\nGeodetic precession of the spin axis of a gyroscope in each orbit:")
+    print("  Formula: delta_omega = 3 pi GM / (c^2 a (1 - e^2)) per orbit")
+    print("  (Positive = prograde; magnitude independent of inclination)")
     print("-" * 70)
-    print(f"{'Orbit':<12} {'Altitude':<12} {'Inclination':<16} {'Precession':<20}")
+    print(f"{'Orbit':<14} {'Altitude':<12} {'Inclination':<14} {'Precession':<20}")
     print("-" * 70)
 
     for name, a, e, inc in orbits:
         prec = geodetic_precession(a, e, inc, GM_EARTH)
-        alt_km = (a - 6.371e6) / 1e3
-        inc_deg = np.degrees(inc)
-
-        # Convert to degrees per year
         orbital_period = 2 * np.pi * np.sqrt(a**3 / GM_EARTH)
-        orbits_per_year = 365.25 * 86400 / orbital_period
-        prec_per_year = prec * orbits_per_year * 206265  # arcsec/year
-
+        orbits_per_year = 365.25 * SECONDS_PER_DAY / orbital_period
+        prec_per_year = prec * orbits_per_year * ARCSEC_PER_RAD
         print(
-            f"{name:<12} {alt_km:>7.0f} km   {inc_deg:>6.1f}°         {prec_per_year:>8.2f} arcsec/year"
+            f"{name:<14} {(a - R_GROUND) / 1e3:>7.0f} km   {np.degrees(inc):>6.1f} deg"
+            f"     {prec_per_year:>8.2f} arcsec/year"
         )
 
-    # De Sitter precession of the Earth-Moon gyroscope orbiting the Sun
-    prec_sun = geodetic_precession(AU, 0.0167, 0.0, GM_SUN)
-    per_century = prec_sun * 100 * 206265  # ~100 orbits per century
-    print(f"\nDe Sitter precession of the Earth-Moon system around the Sun:")
-    print(f"  {per_century:.2f} arcsec/century (confirmed by lunar laser ranging)")
+    a_earth = AU
+    prec_sun = geodetic_precession(a_earth, 0.0167, 0.0, GM_SUN)
+    earth_period_days = 2.0 * np.pi * np.sqrt(a_earth**3 / GM_SUN) / SECONDS_PER_DAY
+    per_century = (
+        prec_sun * ARCSEC_PER_RAD * DAYS_PER_JULIAN_CENTURY / earth_period_days
+    )
+    print("\nDe Sitter precession of the Earth-Moon system around the Sun:")
+    print(f"  {per_century:.2f} arcsec/century")
 
-    print(f"\nPhysical Interpretation:")
-    print(f"  - Geodetic precession arises from parallel transport of velocity")
-    print(f"  - Also called de Sitter precession (discovered 1916)")
-    print(f"  - Related to Lense-Thirring effect (frame dragging)")
-    print(f"  - Magnitude depends only on orbit size and eccentricity, not inclination")
+    print("\nPhysical Interpretation:")
+    print("  - Geodetic precession arises from parallel transport in curved spacetime")
+    print("  - Also called de Sitter precession")
+    print("  - It turns a gyroscope's spin, or the orbit of a pair (Earth-Moon)")
+    print("    around a third body (Sun); a satellite's own orbit in Earth's")
+    print("    field does not precess this way")
+    print("  - Magnitude depends only on orbit size and eccentricity, not inclination")
 
 
 def example_lense_thirring_precession():
@@ -492,48 +421,34 @@ def example_lense_thirring_precession():
     print("EXAMPLE 6: Lense-Thirring Effect (Frame-Dragging)")
     print("=" * 70)
 
-    # LAGEOS satellite parameters
-    a = 12.27e6  # Semi-major axis
+    a = 12.27e6
     e = 0.0045
     i = np.radians(109.9)
-    L_earth = 5.86e33  # Earth's spin angular momentum (kg·m²/s)
+    J_earth = 5.86e33  # Earth's spin angular momentum (kg m^2/s)
 
-    # Compute Lense-Thirring nodal precession rate (rad/s)
-    rate = lense_thirring_precession(a, e, i, L_earth, GM_EARTH)
-
-    # Convert to observable amounts
+    rate = lense_thirring_precession(a, e, i, J_earth, GM_EARTH)
     orbital_period = 2 * np.pi * np.sqrt(a**3 / GM_EARTH)
-    precession_per_orbit = rate * orbital_period  # radians per orbit
-    mas_per_year = rate * 86400 * 365.25 * 206265 * 1e3
+    precession_per_orbit = rate * orbital_period
+    mas_per_year = rate * SECONDS_PER_DAY * 365.25 * ARCSEC_PER_RAD * 1e3
 
-    print(f"\nLAGEOS Satellite (Test of General Relativity):")
-    print(
-        f"  Semi-major axis: {a / 1e6:.2f} Mm = {(a - 6.371e6) / 1e3:.0f} km altitude"
-    )
+    print("\nLAGEOS-like orbit:")
+    print(f"  Semi-major axis: {a / 1e6:.2f} Mm")
     print(f"  Eccentricity: {e:.4f}")
-    print(f"  Inclination: {np.degrees(i):.2f}°")
+    print(f"  Inclination: {np.degrees(i):.2f} deg")
     print(
-        f"  Orbital period: {orbital_period / 60:.0f} minutes = {orbital_period / 3600:.2f} hours"
+        f"  Orbital period: {orbital_period / 60:.0f} minutes = "
+        f"{orbital_period / 3600:.2f} hours"
     )
 
-    print(f"\nLense-Thirring Effect:")
-    print(f"  Nodal precession rate: {rate:.3e} rad/s (prograde)")
-    print(
-        f"  Precession per orbit: {precession_per_orbit * 206265 * 1e6:.1f} microarcseconds"
-    )
-    print(f"  Precession per year: {mas_per_year:.1f} milliarcseconds")
-    print(f"  Detection method: Laser ranging (~mm precision on altitude)")
+    print("\nLense-Thirring Nodal Precession:")
+    print(f"  Rate: {rate:.3e} rad/s (prograde)")
+    print(f"  Per orbit: {precession_per_orbit * ARCSEC_PER_RAD * 1e6:.1f} microarcsec")
+    print(f"  Per year: {mas_per_year:.1f} milliarcseconds")
 
-    print(f"\nHistorical Context:")
-    print(f"  - Predicted by Lense & Thirring (1918)")
-    print(f"  - Represents frame-dragging effect of rotating body")
-    print(f"  - LAGEOS confirmed at ~20% accuracy (1998)")
-    print(f"  - Gravity Probe B tested at higher precision (~0.5%)")
-
-    print(f"\nPhysical Interpretation:")
-    print(f"  - Earth's rotation 'drags' spacetime around it")
-    print(f"  - Causes orbits to precess even though not purely axisymmetric")
-    print(f"  - Similar to electromagnetic induction but for gravity")
+    print("\nPhysical Interpretation:")
+    print("  - Earth's rotation 'drags' spacetime around it")
+    print("  - The orbital node advances in the sense of Earth's rotation")
+    print("  - Analogous to magnetic induction, but for gravity")
 
 
 def example_relativistic_range_correction():
@@ -542,39 +457,32 @@ def example_relativistic_range_correction():
     print("EXAMPLE 7: Relativistic Range Corrections")
     print("=" * 70)
 
-    print(f"\nRanging measurement technique:")
-    print(f"  - Send light signal to reflector (satellite or corner cube)")
-    print(f"  - Measure round-trip travel time: t = 2d/c")
-    print(f"  - Compute distance: d = ct/2")
-    print(f"\nSpacetime curvature (Shapiro delay) makes the measured range")
-    print(f"slightly longer than the geometric distance between the endpoints:")
-    print(f"  deltarho = (2GM/c²) ln((r1 + r2 + rho) / (r1 + r2 - rho))")
+    print("\nRanging measurement technique:")
+    print("  - Send light signal to reflector (satellite or corner cube)")
+    print("  - Measure round-trip travel time: t = 2d/c")
+    print("  - Compute distance: d = ct/2")
+    print("\nSpacetime curvature (Shapiro delay) makes the measured range")
+    print("slightly longer than the geometric distance between the endpoints:")
+    print("  delta_rho = (2GM/c^2) ln((r1 + r2 + rho) / (r1 + r2 - rho))")
 
-    # Lunar laser ranging: ground station to a lunar retroreflector,
-    # through Earth's gravitational field
     r_station = 6.371e6  # Ground station geocentric radius (m)
     r_moon = 3.844e8  # Lunar retroreflector geocentric radius (m)
     rho_moon = r_moon - r_station
     r_corr_moon = relativistic_range_correction(r_station, r_moon, rho_moon, GM_EARTH)
 
-    print(f"\nLunar Laser Ranging (LLR):")
-    print(f"  Target: Apollo 11, 14, 15 retroreflectors on Moon")
+    print("\nLunar Laser Ranging (Moon at zenith):")
     print(f"  Range: {rho_moon / 1e3:,.0f} km")
     print(f"  Relativistic correction: {r_corr_moon * 1e3:.1f} mm (one-way)")
-    print(f"  Precision of LLR: ~2-3 cm")
-    print(f"  The correction exceeds the measurement precision,")
-    print(f"  so it must be modeled in the ranging analysis.")
 
-    # GPS pseudoranging: satellite at zenith above the station
-    r_gps = 26.561e6  # GPS orbit radius (m)
+    r_gps = gps_orbit_radius()
     rho_gps = r_gps - r_station
     r_corr_gps = relativistic_range_correction(r_station, r_gps, rho_gps, GM_EARTH)
 
-    print(f"\nGPS Pseudoranging (satellite at zenith):")
+    print("\nGPS Pseudoranging (satellite at zenith):")
     print(f"  Range: {rho_gps / 1e3:,.0f} km")
     print(f"  Relativistic correction: {r_corr_gps * 1e3:.2f} mm")
 
-    print(f"\n" + "-" * 70)
+    print("\n" + "-" * 70)
     print("Shapiro range correction, ground station to overhead target:")
     print("-" * 70)
     print(f"{'Target':<22} {'Range (km)':<14} {'Correction (mm)':<18}")
@@ -592,19 +500,14 @@ def example_relativistic_range_correction():
         corr = relativistic_range_correction(r_station, r_target, rho, GM_EARTH)
         print(f"{name:<22} {rho / 1e3:>10,.0f}    {corr * 1e3:>14.2f}")
 
-    # Ranging through the Sun's field: Earth to the solar photosphere
-    r_sun_surface = 6.96e8  # Solar radius (m)
-    rho_sun = AU - r_sun_surface
-    corr_sun = relativistic_range_correction(AU, r_sun_surface, rho_sun, GM_SUN)
+    rho_sun = AU - R_SUN
+    corr_sun = relativistic_range_correction(AU, R_SUN, rho_sun, GM_SUN)
     print("-" * 70)
-    print(f"\nRanging from Earth down to the solar surface (through the Sun's")
-    print(f"own field) picks up ~= {corr_sun / 1e3:.1f} km of Shapiro correction —")
-    print(f"this is why the delay dominates interplanetary ranging near")
-    print(f"superior conjunction.")
+    print("\nRanging from Earth down to the solar surface (through the Sun's")
+    print(f"own field) picks up {corr_sun / 1e3:.1f} km of Shapiro correction.")
 
 
 if __name__ == "__main__":
-    """Run all relativity examples."""
     print("\n")
     print("+" + "=" * 68 + "+")
     print("|" + " " * 68 + "|")
@@ -612,7 +515,6 @@ if __name__ == "__main__":
     print("|" + " " * 68 + "|")
     print("+" + "=" * 68 + "+")
 
-    # Run examples
     example_gps_time_dilation()
     example_mercury_precession()
     example_shapiro_delay()
@@ -621,9 +523,6 @@ if __name__ == "__main__":
     example_lense_thirring_precession()
     example_relativistic_range_correction()
 
-    OUTPUT_DIR = Path("docs/_static/images/examples")
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
     print("\n" + "=" * 70)
-    print("All relativity examples completed successfully!")
+    print("All relativity examples completed.")
     print("=" * 70 + "\n")

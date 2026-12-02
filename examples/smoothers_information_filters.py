@@ -47,6 +47,11 @@ SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 
 
+def _rms(errors) -> float:
+    """Root mean square of a sequence of error magnitudes."""
+    return float(np.sqrt(np.mean(np.square(errors))))
+
+
 def generate_cv_trajectory(
     n_steps: int = 50,
     dt: float = 1.0,
@@ -162,17 +167,17 @@ def demo_rts_smoother():
         smooth_rmse_vel.append(smooth_vel_err)
 
     print("\nPosition RMSE comparison:")
-    print(f"  Filter:   {np.mean(filter_rmse_pos):.3f}")
-    print(f"  Smoother: {np.mean(smooth_rmse_pos):.3f}")
+    print(f"  Filter:   {_rms(filter_rmse_pos):.3f}")
+    print(f"  Smoother: {_rms(smooth_rmse_pos):.3f}")
     print(
-        f"  Improvement: {(1 - np.mean(smooth_rmse_pos) / np.mean(filter_rmse_pos)) * 100:.1f}%"
+        f"  Improvement: {(1 - _rms(smooth_rmse_pos) / _rms(filter_rmse_pos)) * 100:.1f}%"
     )
 
     print("\nVelocity RMSE comparison:")
-    print(f"  Filter:   {np.mean(filter_rmse_vel):.3f}")
-    print(f"  Smoother: {np.mean(smooth_rmse_vel):.3f}")
+    print(f"  Filter:   {_rms(filter_rmse_vel):.3f}")
+    print(f"  Smoother: {_rms(smooth_rmse_vel):.3f}")
     print(
-        f"  Improvement: {(1 - np.mean(smooth_rmse_vel) / np.mean(filter_rmse_vel)) * 100:.1f}%"
+        f"  Improvement: {(1 - _rms(smooth_rmse_vel) / _rms(filter_rmse_vel)) * 100:.1f}%"
     )
 
     # Covariance comparison (trace as measure of uncertainty)
@@ -201,8 +206,10 @@ def demo_fixed_lag_smoother():
     x0 = np.array([0, 0, 0, 0])
     P0 = np.diag([10, 5, 10, 5])
 
-    # Compare different lag values
-    lags = [3, 5, 10]
+    # Lag 0 is the forward filter alone. Scored over the same epochs for every
+    # lag so the comparison is fair.
+    lags = [0, 3, 5, 10]
+    max_lag = max(lags)
     print("\nComparing different lag values:")
 
     for lag in lags:
@@ -210,13 +217,15 @@ def demo_fixed_lag_smoother():
 
         assert isinstance(result, FixedLagResult)
 
-        # Compute RMSE
+        # For k >= lag, x_smooth[k] is the estimate of the state at time k - lag.
         rmse = []
-        for k in range(n_steps):
-            err = np.linalg.norm(result.x_smooth[k][[0, 2]] - true_states[k][[0, 2]])
+        for k in range(max_lag, n_steps):
+            err = np.linalg.norm(
+                result.x_smooth[k][[0, 2]] - true_states[k - lag][[0, 2]]
+            )
             rmse.append(err)
 
-        print(f"  Lag={lag:2d}: RMSE={np.mean(rmse):.3f}, Effective lag={result.lag}")
+        print(f"  Lag={lag:2d}: RMSE={_rms(rmse):.3f}, Effective lag={result.lag}")
 
     print("\nNote: Fixed-lag smoother provides a trade-off between")
     print("accuracy (larger lag = more future information) and")
@@ -262,8 +271,8 @@ def demo_two_filter_smoother():
         )
 
     print("\nComparison with RTS smoother:")
-    print(f"  Two-filter RMSE: {np.mean(two_filter_rmse):.3f}")
-    print(f"  RTS RMSE:        {np.mean(rts_rmse):.3f}")
+    print(f"  Two-filter RMSE: {_rms(two_filter_rmse):.3f}")
+    print(f"  RTS RMSE:        {_rms(rts_rmse):.3f}")
     print("\nNote: Two-filter smoother can be parallelized (forward/backward)")
     print("and handles diffuse initial conditions well.")
 
@@ -303,7 +312,7 @@ def demo_information_filter():
         err = np.linalg.norm(result.x_filt[k][[0, 2]] - true_states[k][[0, 2]])
         rmse.append(err)
 
-    print(f"Position RMSE: {np.mean(rmse):.3f}")
+    print(f"Position RMSE: {_rms(rmse):.3f}")
 
     # Demonstrate conversion back to state form
     final_y = result.y_filt[-1]
@@ -349,7 +358,7 @@ def demo_srif():
         err = np.linalg.norm(result.x_filt[k][[0, 2]] - true_states[k][[0, 2]])
         rmse.append(err)
 
-    print(f"Position RMSE: {np.mean(rmse):.3f}")
+    print(f"Position RMSE: {_rms(rmse):.3f}")
     print("\nNote: SRIF maintains numerical stability by working with")
     print("square-root of the information matrix (via QR decomposition).")
 
@@ -467,8 +476,8 @@ def demo_missing_measurements():
         else:
             normal_rmse.append(err)
 
-    print(f"\nRMSE during gaps: {np.mean(gap_rmse):.3f}")
-    print(f"RMSE with measurements: {np.mean(normal_rmse):.3f}")
+    print(f"\nRMSE during gaps: {_rms(gap_rmse):.3f}")
+    print(f"RMSE with measurements: {_rms(normal_rmse):.3f}")
     print("\nNote: Smoother interpolates through gaps using the")
     print("dynamic model and surrounding measurements.")
 
@@ -501,79 +510,123 @@ def main():
 
 
 def visualize_smoother_comparison():
-    """Visualize smoother performance comparison."""
+    """Plot the forward Kalman filter pass against the RTS smoother."""
     print("\nGenerating smoother comparison visualization...")
 
-    # Generate synthetic trajectory
-    np.random.seed(42)
     n_steps = 50
-    dt = 1.0
+    true_states, measurements, F, Q, H, R = generate_cv_trajectory(n_steps=n_steps)
+    x0 = np.array([0, 0, 0, 0])
+    P0 = np.diag([10, 5, 10, 5])
+    result = rts_smoother(x0, P0, measurements, F, Q, H, R)
 
-    # True trajectory
-    t = np.arange(n_steps) * dt
-    x_true = 10 * np.sin(0.1 * t) + 0.1 * t
+    t = np.arange(n_steps)
+    z = np.array(measurements)
+    x_kf = np.array(result.x_filt)
+    x_rts = np.array(result.x_smooth)
+    err_kf = np.linalg.norm(x_kf[:, [0, 2]] - true_states[:, [0, 2]], axis=1)
+    err_rts = np.linalg.norm(x_rts[:, [0, 2]] - true_states[:, [0, 2]], axis=1)
+    err_meas = np.linalg.norm(z - true_states[:, [0, 2]], axis=1)
+    print(
+        f"  Position RMSE: measurements {_rms(err_meas):.3f}, "
+        f"KF {_rms(err_kf):.3f}, RTS {_rms(err_rts):.3f}"
+    )
 
-    # Noisy measurements
-    z = x_true + 2.0 * np.random.randn(n_steps)
-
-    # Simple KF estimates (smoothing would require full implementation)
-    x_kf = np.zeros(n_steps)
-    x_kf[0] = z[0]
-    for k in range(1, n_steps):
-        x_kf[k] = 0.9 * x_kf[k - 1] + 0.1 * z[k]
-
-    # Simulate smoother as bidirectional pass
-    x_smooth = np.copy(x_kf)
-    for k in range(n_steps - 2, 0, -1):
-        x_smooth[k] = 0.5 * x_smooth[k] + 0.5 * x_smooth[k + 1]
-
-    fig = go.Figure()
+    fig = make_subplots(
+        rows=2,
+        cols=1,
+        subplot_titles=("x Position", "Position Error Magnitude"),
+        vertical_spacing=0.12,
+    )
 
     fig.add_trace(
         go.Scatter(
             x=t,
-            y=x_true,
+            y=true_states[:, 0],
             mode="lines",
             name="True State",
             line=dict(color="black", width=2),
-        )
+        ),
+        row=1,
+        col=1,
     )
-
     fig.add_trace(
         go.Scatter(
             x=t,
-            y=z,
+            y=z[:, 0],
             mode="markers",
             name="Measurements",
             marker=dict(color="red", size=5, opacity=0.6),
-        )
+        ),
+        row=1,
+        col=1,
     )
-
     fig.add_trace(
         go.Scatter(
             x=t,
-            y=x_kf,
+            y=x_kf[:, 0],
             mode="lines",
             name="Kalman Filter",
             line=dict(color="blue", width=2, dash="dash"),
-        )
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=t,
+            y=x_rts[:, 0],
+            mode="lines",
+            name="RTS Smoother",
+            line=dict(color="green", width=2),
+        ),
+        row=1,
+        col=1,
     )
 
     fig.add_trace(
         go.Scatter(
             x=t,
-            y=x_smooth,
+            y=err_meas,
+            mode="markers",
+            name="Measurement error",
+            marker=dict(color="red", size=5, opacity=0.6),
+            showlegend=False,
+        ),
+        row=2,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=t,
+            y=err_kf,
             mode="lines",
-            name="RTS Smoother",
+            name="Kalman Filter error",
+            line=dict(color="blue", width=2, dash="dash"),
+            showlegend=False,
+        ),
+        row=2,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=t,
+            y=err_rts,
+            mode="lines",
+            name="RTS Smoother error",
             line=dict(color="green", width=2),
-        )
+            showlegend=False,
+        ),
+        row=2,
+        col=1,
     )
 
+    fig.update_xaxes(title_text="Time step", row=2, col=1)
+    fig.update_yaxes(title_text="x (m)", row=1, col=1)
+    fig.update_yaxes(title_text="Error (m)", row=2, col=1)
+
     fig.update_layout(
-        title="Smoother vs Filter: 1D Tracking Example",
-        xaxis_title="Time (s)",
-        yaxis_title="State Value",
-        height=500,
+        title="RTS Smoother vs Forward Kalman Filter (2D constant velocity)",
+        height=700,
         width=900,
         hovermode="x unified",
     )

@@ -1,16 +1,18 @@
 """
-Atmospheric Modeling and Orbital Decay Analysis
+Atmospheric Modeling with NRLMSISE-00
 
 Demonstrates the NRLMSISE-00 empirical atmosphere (the reference C
-implementation, compiled into pytcl) and drag calculations for
-analyzing satellite orbital decay and atmospheric interactions.
+implementation, compiled into pytcl) across the altitude range, under
+different solar and geomagnetic activity levels.
 
 Key scenarios:
-1. NRLMSISE-00 density and composition, quiet vs geomagnetic storm
-2. ISS altitude profile across different solar activity levels
-3. Satellite drag coefficient database
-4. Orbit decay simulation (LEO satellite)
-5. Temperature profile comparison across altitude range
+1. NRLMSISE-00 density and temperature, quiet vs geomagnetic storm
+2. Total mass density vs altitude, quiet vs active solar conditions, with the
+   US Standard Atmosphere 1976 below 85 km for comparison
+3. Species number densities vs altitude
+4. Temperature profiles under several solar activity levels
+5. Density and temperature at ISS altitude as a function of F10.7
+6. Molecular-to-atomic composition transition
 """
 
 import os
@@ -296,7 +298,7 @@ def plot_solar_activity_effect():
     # Fixed altitude ISS orbit
     iss_altitude = 408.0  # km
 
-    # Vary F107 from quiet to stormy
+    # Vary F107 from low to high solar activity
     f107_range = np.linspace(50, 300, 50)
 
     densities = []
@@ -421,42 +423,42 @@ if __name__ == "__main__":
     fig0.write_html(
         output_path0, include_plotlyjs="cdn", div_id=Path(output_path0).stem
     )
-    print(f"OK Saved: {output_path0}")
+    print(f"Saved: {output_path0}")
 
     fig1 = plot_density_vs_altitude()
     output_path1 = os.path.join(output_dir, "thermosphere_density.html")
     fig1.write_html(
         output_path1, include_plotlyjs="cdn", div_id=Path(output_path1).stem
     )
-    print(f"OK Saved: {output_path1}")
+    print(f"Saved: {output_path1}")
 
     fig2 = plot_composition_profile()
     output_path2 = os.path.join(output_dir, "thermosphere_composition.html")
     fig2.write_html(
         output_path2, include_plotlyjs="cdn", div_id=Path(output_path2).stem
     )
-    print(f"OK Saved: {output_path2}")
+    print(f"Saved: {output_path2}")
 
     fig3 = plot_temperature_profile()
     output_path3 = os.path.join(output_dir, "thermosphere_temperature.html")
     fig3.write_html(
         output_path3, include_plotlyjs="cdn", div_id=Path(output_path3).stem
     )
-    print(f"OK Saved: {output_path3}")
+    print(f"Saved: {output_path3}")
 
     fig4 = plot_solar_activity_effect()
     output_path4 = os.path.join(output_dir, "thermosphere_solar_activity.html")
     fig4.write_html(
         output_path4, include_plotlyjs="cdn", div_id=Path(output_path4).stem
     )
-    print(f"OK Saved: {output_path4}")
+    print(f"Saved: {output_path4}")
 
     fig5 = plot_composition_transitions()
     output_path5 = os.path.join(output_dir, "thermosphere_composition_transition.html")
     fig5.write_html(
         output_path5, include_plotlyjs="cdn", div_id=Path(output_path5).stem
     )
-    print(f"OK Saved: {output_path5}")
+    print(f"Saved: {output_path5}")
 
     print("\nAll visualizations complete!")
     print("View the HTML files in a browser to interact with the plots.")

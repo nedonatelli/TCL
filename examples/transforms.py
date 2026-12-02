@@ -109,11 +109,13 @@ def power_spectrum_demo() -> None:
     t = np.linspace(0, 2, int(2 * fs), endpoint=False)
 
     # Signal with two frequency components plus noise
-    signal = np.sin(2 * np.pi * 50 * t) + 0.5 * np.sin(2 * np.pi * 120 * t)
-    signal += 0.5 * np.random.randn(len(t))
+    clean = np.sin(2 * np.pi * 50 * t) + 0.5 * np.sin(2 * np.pi * 120 * t)
+    noise = 0.5 * np.random.randn(len(t))
+    signal = clean + noise
 
+    snr_db = 10 * np.log10(np.mean(clean**2) / np.mean(noise**2))
     print("\nSignal: 50 Hz + 120 Hz sinusoids in noise")
-    print(f"  SNR (approx): {10 * np.log10(1.25 / 0.25):.1f} dB")
+    print(f"  SNR (measured from the signal and noise samples): {snr_db:.1f} dB")
 
     # Welch's method power spectrum
     ps = power_spectrum(signal, fs, window="hann", nperseg=256)

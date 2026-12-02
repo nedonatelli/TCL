@@ -4,9 +4,9 @@ INS/GNSS Navigation Example.
 This example demonstrates:
 1. INS mechanization (strapdown navigation)
 2. IMU data processing with coning/sculling corrections
-3. Loosely-coupled INS/GNSS integration
-4. Tightly-coupled INS/GNSS integration
-5. DOP computation and GNSS outage detection
+3. Coarse alignment (leveling)
+4. Loosely-coupled INS/GNSS integration against a simulated truth trajectory
+5. DOP computation and GNSS fault detection
 
 Run with: python examples/ins_gnss_navigation.py
 """
@@ -21,6 +21,7 @@ import os
 import numpy as np  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
 from plotly.subplots import make_subplots  # noqa: E402
+from scipy.stats import chi2  # noqa: E402
 
 from pytcl.navigation import (  # noqa: E402
     WGS84,
@@ -39,6 +40,7 @@ from pytcl.navigation import (  # noqa: E402
     loose_coupled_update,
     mechanize_ins_ned,
     normal_gravity,
+    position_std_to_error_state_units,
     radii_of_curvature,
     satellite_elevation_azimuth,
     sculling_correction,
@@ -242,7 +244,7 @@ def ins_mechanization_demo() -> None:
     g_ned = gravity_ned(lat, alt)
     omega_ie = earth_rate_ned(lat)
     omega_en = transport_rate_ned(
-        state.velocity[0], state.velocity[1], state.latitude, state.altitude
+        state.latitude, state.altitude, state.velocity[0], state.velocity[1]
     )
 
     # Body-frame measurements (assuming level flight, north heading)
@@ -268,19 +270,13 @@ def ins_mechanization_demo() -> None:
         f"  Velocity (NED): [{state.velocity[0]:.2f}, {state.velocity[1]:.2f}, {state.velocity[2]:.2f}] m/s"
     )
 
-    # Expected position change
     R_n, R_e = radii_of_curvature(lat)
-    _expected_dlat = vN * n_steps * dt / (R_n + alt)  # noqa: F841
-    _expected_dlon = vE * n_steps * dt / ((R_e + alt) * np.cos(lat))  # noqa: F841
+    north = (state.latitude - lat) * (R_n + alt)
+    east = (state.longitude - lon) * (R_e + alt) * np.cos(lat)
 
     print("\nPosition change:")
-    print(
-        f"  North: {np.degrees(state.latitude - lat) * 111000:.1f} m (expected: {vN * n_steps * dt:.1f} m)"
-    )
-    print(
-        f"  East: {np.degrees(state.longitude - lon) * 111000 * np.cos(lat):.1f} m "
-        f"(expected: {vE * n_steps * dt:.1f} m)"
-    )
+    print(f"  North: {north:.3f} m (expected: {vN * n_steps * dt:.3f} m)")
+    print(f"  East: {east:.3f} m (expected: {vE * n_steps * dt:.3f} m)")
 
 
 def gnss_geometry_demo() -> None:
@@ -359,29 +355,48 @@ def gnss_geometry_demo() -> None:
         print(f"\nInsufficient satellites ({len(visible_sats)}) for DOP computation")
 
 
-def loose_coupling_demo() -> None:
-    """Demonstrate loosely-coupled INS/GNSS integration."""
+def _position_std_m(state, lat: float, alt: float) -> np.ndarray:
+    """North, east and down position std in meters from the error covariance.
+
+    The position error states are ``[dlat, dlon, dheight]`` in
+    ``[rad, rad, m]``, so the horizontal entries are scaled by the radii of
+    curvature.
+    """
+    rad_per_m = position_std_to_error_state_units(1.0, lat, alt)
+    return np.sqrt(np.diag(state.error_cov)[:3]) / rad_per_m
+
+
+def loose_coupling_demo() -> dict:
+    """Run loosely-coupled INS/GNSS integration against a simulated truth.
+
+    The vehicle flies level at constant NED velocity. Truth position is
+    integrated kinematically, the IMU readings are the specific force and
+    angular rate that motion produces plus white noise, and each GNSS fix is
+    truth plus noise.
+
+    Returns
+    -------
+    history : dict
+        Per-epoch truth, GNSS fixes and filter estimates in local north/east
+        meters, horizontal and vertical position error (m), and filter
+        north/east/down position std (m).
+    """
     print("\n" + "=" * 60)
     print("6. LOOSELY-COUPLED INS/GNSS INTEGRATION")
     print("=" * 60)
 
-    np.random.seed(42)
+    rng = np.random.default_rng(42)
 
-    # Initialize INS state
-    lat = np.radians(37.7749)
-    lon = np.radians(-122.4194)
-    alt = 100.0
-    vN, vE, vD = 10.0, 5.0, 0.0
+    lat0 = np.radians(37.7749)
+    lon0 = np.radians(-122.4194)
+    alt0 = 100.0
+    v_ned = np.array([10.0, 5.0, 0.0])
 
-    ins_state = initialize_ins_state(lat, lon, alt, vN=vN, vE=vE, vD=vD)
-
-    # Initialize INS/GNSS integrated state
-    pos_std = 5.0  # meters
-    vel_std = 0.1  # m/s
-    att_std = np.radians(0.5)  # rad
-
+    ins_state = initialize_ins_state(
+        lat0, lon0, alt0, vN=v_ned[0], vE=v_ned[1], vD=v_ned[2]
+    )
     state = initialize_ins_gnss(
-        ins_state, position_std=pos_std, velocity_std=vel_std, attitude_std=att_std
+        ins_state, position_std=5.0, velocity_std=0.1, attitude_std=np.radians(0.5)
     )
 
     print("\nInitial state:")
@@ -389,70 +404,114 @@ def loose_coupling_demo() -> None:
         f"  Position: {np.degrees(state.ins_state.latitude):.6f}N, "
         f"{np.degrees(state.ins_state.longitude):.6f}E"
     )
-    print(f"  Position std: {np.sqrt(state.error_cov[0, 0]):.2f} m")
+    std0 = _position_std_m(state, lat0, alt0)
+    print(f"  Position std (N, E, D): {std0[0]:.2f}, {std0[1]:.2f}, {std0[2]:.2f} m")
     print(f"  Velocity std: {np.sqrt(state.error_cov[3, 3]):.3f} m/s")
 
-    # Simulate navigation with GNSS updates
-    dt_ins = 0.01  # INS rate
-    dt_gnss = 1.0  # GNSS rate
-    n_gnss_epochs = 5
+    dt_ins = 0.01
+    dt_gnss = 1.0
+    n_gnss_epochs = 60
+    gnss_pos_std = np.array([3.0, 3.0, 6.0])  # N, E, D in meters
+    gnss_vel_std = np.array([0.05, 0.05, 0.1])
 
     print(f"\nSimulating {n_gnss_epochs} GNSS epochs ({n_gnss_epochs} seconds)")
+    print(f"  GNSS position noise (N, E, D): {gnss_pos_std} m")
     print("-" * 60)
 
-    # IMU measurements (constant velocity)
-    g_ned = gravity_ned(lat, alt)
-    accel_body = -g_ned
-    gyro_body = earth_rate_ned(lat)
+    R_n0, R_e0 = radii_of_curvature(lat0)
+
+    def to_local(lat: float, lon: float) -> np.ndarray:
+        return np.array(
+            [(lat - lat0) * (R_n0 + alt0), (lon - lon0) * (R_e0 + alt0) * np.cos(lat0)]
+        )
+
+    truth_lla = np.array([lat0, lon0, alt0])
+    history = {
+        "time": [],
+        "truth": [],
+        "gnss": [],
+        "estimate": [],
+        "horiz_error": [],
+        "vert_error": [],
+        "std": [],
+    }
 
     for epoch in range(n_gnss_epochs):
-        # INS propagation between GNSS updates
         for _ in range(int(dt_gnss / dt_ins)):
+            lat, _, alt = truth_lla
+            omega_ie = earth_rate_ned(lat)
+            omega_en = transport_rate_ned(lat, alt, v_ned[0], v_ned[1])
+            # Level, north-aligned body: the accelerometers sense the force
+            # holding the vehicle at constant NED velocity, and the gyros
+            # sense the rotation of the local-level frame.
+            f_true = -gravity_ned(lat, alt) + np.cross(2 * omega_ie + omega_en, v_ned)
             imu = IMUData(
-                gyro=gyro_body + 1e-5 * np.random.randn(3),
-                accel=accel_body + 0.01 * np.random.randn(3),
+                gyro=omega_ie + omega_en + 1e-5 * rng.standard_normal(3),
+                accel=f_true + 0.01 * rng.standard_normal(3),
                 dt=dt_ins,
             )
             state = loose_coupled_predict(state, imu)
 
-        # GNSS measurement (with noise)
-        gnss_pos = np.array(
-            [
-                state.ins_state.latitude + np.random.randn() * 2e-6,
-                state.ins_state.longitude + np.random.randn() * 2e-6,
-                state.ins_state.altitude + np.random.randn() * 5.0,
-            ]
-        )
-        gnss_vel = np.array(
-            [
-                state.ins_state.velocity[0] + np.random.randn() * 0.05,
-                state.ins_state.velocity[1] + np.random.randn() * 0.05,
-                state.ins_state.velocity[2] + np.random.randn() * 0.1,
-            ]
-        )
+            R_n, R_e = radii_of_curvature(lat)
+            truth_lla = truth_lla + dt_ins * np.array(
+                [
+                    v_ned[0] / (R_n + alt),
+                    v_ned[1] / ((R_e + alt) * np.cos(lat)),
+                    -v_ned[2],
+                ]
+            )
+
+        lat, _, alt = truth_lla
+        rad_per_m = position_std_to_error_state_units(1.0, lat, alt)
+        pos_std_states = gnss_pos_std * rad_per_m
+        gnss_pos = truth_lla + pos_std_states * rng.standard_normal(3)
+        gnss_vel = v_ned + gnss_vel_std * rng.standard_normal(3)
 
         gnss_meas = GNSSMeasurement(
             position=gnss_pos,
             velocity=gnss_vel,
-            position_cov=np.diag([3.0**2, 3.0**2, 6.0**2]),
-            velocity_cov=np.diag([0.05**2, 0.05**2, 0.1**2]),
-            time=epoch * dt_gnss,
+            position_cov=np.diag(pos_std_states**2),
+            velocity_cov=np.diag(gnss_vel_std**2),
+            time=(epoch + 1) * dt_gnss,
         )
+        state = loose_coupled_update(state, gnss_meas).state
 
-        # GNSS update
-        result = loose_coupled_update(state, gnss_meas)
-        state = result.state
-
-        print(
-            f"  Epoch {epoch + 1}: Position std = {np.sqrt(state.error_cov[0, 0]):.2f} m, "
-            f"Velocity std = {np.sqrt(state.error_cov[3, 3]):.4f} m/s"
+        err_m = (state.ins_state.position - truth_lla) / rad_per_m
+        std_m = _position_std_m(state, lat, alt)
+        history["time"].append((epoch + 1) * dt_gnss)
+        history["truth"].append(to_local(truth_lla[0], truth_lla[1]))
+        history["gnss"].append(to_local(gnss_pos[0], gnss_pos[1]))
+        history["estimate"].append(
+            to_local(state.ins_state.latitude, state.ins_state.longitude)
         )
+        history["horiz_error"].append(np.hypot(err_m[0], err_m[1]))
+        history["vert_error"].append(abs(err_m[2]))
+        history["std"].append(std_m)
+
+        if epoch < 5 or epoch == n_gnss_epochs - 1:
+            print(
+                f"  Epoch {epoch + 1:2d}: position error = {np.linalg.norm(err_m):.2f} m,"
+                f" std (N, E, D) = {std_m[0]:.2f}, {std_m[1]:.2f}, {std_m[2]:.2f} m, "
+                f"velocity std = {np.sqrt(state.error_cov[3, 3]):.4f} m/s"
+            )
+
+    gnss_err = np.linalg.norm(
+        np.array(history["gnss"]) - np.array(history["truth"]), axis=1
+    )
+    est_err = np.linalg.norm(
+        np.array(history["estimate"]) - np.array(history["truth"]), axis=1
+    )
+    print("\nHorizontal position RMSE over all epochs:")
+    print(f"  GNSS fixes:  {np.sqrt(np.mean(gnss_err**2)):.2f} m")
+    print(f"  INS/GNSS:    {np.sqrt(np.mean(est_err**2)):.2f} m")
 
     print("\nFinal uncertainties:")
-    print(f"  Position (N): {np.sqrt(state.error_cov[0, 0]):.2f} m")
-    print(f"  Position (E): {np.sqrt(state.error_cov[1, 1]):.2f} m")
-    print(f"  Position (D): {np.sqrt(state.error_cov[2, 2]):.2f} m")
+    print(f"  Position (N): {std_m[0]:.2f} m")
+    print(f"  Position (E): {std_m[1]:.2f} m")
+    print(f"  Position (D): {std_m[2]:.2f} m")
     print(f"  Velocity (N): {np.sqrt(state.error_cov[3, 3]):.4f} m/s")
+
+    return {k: np.array(v) for k, v in history.items()}
 
 
 def gnss_outage_demo() -> None:
@@ -471,7 +530,7 @@ def gnss_outage_demo() -> None:
     print("  Innovation covariance: diag([9, 9, 36]) m^2")
 
     # Chi-squared threshold for 3 DOF (position), 95% confidence
-    threshold_95 = 7.815  # chi2.ppf(0.95, 3)
+    threshold_95 = chi2.ppf(0.95, 3)
 
     # Test with normal innovations
     print("\nNormal innovations (should pass):")
@@ -515,70 +574,123 @@ def main() -> None:
     coarse_alignment_demo()
     ins_mechanization_demo()
     gnss_geometry_demo()
-    loose_coupling_demo()
+    history = loose_coupling_demo()
     gnss_outage_demo()
 
-    # Visualization
-    visualize_navigation_trajectory()
+    visualize_navigation_trajectory(history)
 
     print("\n" + "=" * 60)
     print("Done!")
     print("=" * 60)
 
 
-def visualize_navigation_trajectory() -> None:
-    """Visualize INS navigation trajectory."""
+def visualize_navigation_trajectory(history: dict) -> None:
+    """Plot the loosely-coupled INS/GNSS results against truth."""
     print("\nGenerating navigation trajectory visualization...")
 
-    # Simulate a trajectory
-    np.random.seed(42)
-    n_steps = 200
+    truth = history["truth"]
+    gnss = history["gnss"]
+    est = history["estimate"]
+    t = history["time"]
+    horiz_drms = np.hypot(history["std"][:, 0], history["std"][:, 1])
 
-    # Create a circular trajectory
-    t = np.linspace(0, 2 * np.pi, n_steps)
-    x = 1000 * np.cos(t)
-    y = 1000 * np.sin(t)
-    z = 50 * np.sin(2 * t)
-
-    # Add noise
-    x_noisy = x + 5 * np.random.randn(n_steps)
-    y_noisy = y + 5 * np.random.randn(n_steps)
-    z_noisy = z + 2 * np.random.randn(n_steps)
-
-    # Create 3D trajectory plot
-    fig = go.Figure()
-
-    fig.add_trace(
-        go.Scatter3d(
-            x=x,
-            y=y,
-            z=z,
-            mode="lines",
-            line=dict(color="blue", width=3),
-            name="True Trajectory",
-        )
-    )
-
-    fig.add_trace(
-        go.Scatter3d(
-            x=x_noisy,
-            y=y_noisy,
-            z=z_noisy,
-            mode="markers",
-            marker=dict(size=4, color="red", opacity=0.5),
-            name="Measured Position",
-        )
-    )
-
-    fig.update_layout(
-        title="INS Navigation Trajectory: True vs Measured",
-        scene=dict(
-            xaxis_title="X (m)",
-            yaxis_title="Y (m)",
-            zaxis_title="Z (m)",
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=(
+            "Horizontal Track (local north/east)",
+            "INS/GNSS Position Error vs Filter Std",
         ),
-        height=600,
-        width=800,
+    )
+
+    fig.add_trace(
+        go.Scatter(
+            x=truth[:, 1],
+            y=truth[:, 0],
+            mode="lines",
+            line=dict(color="black", width=2),
+            name="Truth",
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=gnss[:, 1],
+            y=gnss[:, 0],
+            mode="markers",
+            marker=dict(size=5, color="red", opacity=0.5),
+            name="GNSS fixes",
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=est[:, 1],
+            y=est[:, 0],
+            mode="lines+markers",
+            line=dict(color="blue", width=1.5),
+            marker=dict(size=4),
+            name="INS/GNSS estimate",
+        ),
+        row=1,
+        col=1,
+    )
+
+    fig.add_trace(
+        go.Scatter(
+            x=t,
+            y=history["horiz_error"],
+            mode="lines",
+            line=dict(color="blue", width=2),
+            name="Horizontal error",
+        ),
+        row=1,
+        col=2,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=t,
+            y=history["vert_error"],
+            mode="lines",
+            line=dict(color="green", width=2),
+            name="Vertical error",
+        ),
+        row=1,
+        col=2,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=t,
+            y=horiz_drms,
+            mode="lines",
+            line=dict(color="blue", dash="dash"),
+            name="Horizontal DRMS (filter)",
+        ),
+        row=1,
+        col=2,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=t,
+            y=history["std"][:, 2],
+            mode="lines",
+            line=dict(color="green", dash="dash"),
+            name="Vertical 1-sigma (filter)",
+        ),
+        row=1,
+        col=2,
+    )
+
+    fig.update_xaxes(title_text="East (m)", row=1, col=1)
+    fig.update_yaxes(title_text="North (m)", row=1, col=1)
+    fig.update_xaxes(title_text="Time (s)", row=1, col=2)
+    fig.update_yaxes(title_text="Meters", row=1, col=2)
+    fig.update_layout(
+        title="Loosely-Coupled INS/GNSS: Truth, GNSS Fixes and Filter Estimate",
+        height=550,
+        width=1100,
     )
 
     if SHOW_PLOTS:

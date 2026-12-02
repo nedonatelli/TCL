@@ -28,19 +28,47 @@ import numpy as np
 import plotly.graph_objects as go
 import plotly.subplots as sp
 
+from pytcl.astronomical import (
+    OrbitalElements,
+    kepler_propagate_state,
+    orbital_elements_to_state,
+)
 from pytcl.astronomical.reference_frames import (
     gcrf_to_itrf,
     gcrf_to_pef,
-    itrf_to_gcrf,
     pef_to_gcrf,
 )
-from pytcl.astronomical.time_systems import JD_J2000, cal_to_jd
+from pytcl.astronomical.time_systems import cal_to_jd, jd_to_cal, utc_to_tt
 from pytcl.coordinate_systems.conversions.geodetic import (
-    ecef2geodetic,
+    WGS84,
+    ecef2sez,
     geodetic2ecef,
     geodetic2sez,
-    sez2geodetic,
 )
+
+SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
+OUTPUT_DIR = Path(__file__).resolve().parent / "output"
+
+
+def azimuth_elevation(sez: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Azimuth (from north, clockwise) and elevation, in degrees, from SEZ vectors.
+
+    Parameters
+    ----------
+    sez : ndarray
+        SEZ vector(s) [south, east, zenith], shape (3,) or (3, N).
+
+    Returns
+    -------
+    azimuth : ndarray
+        Azimuth in [0, 360) degrees.
+    elevation : ndarray
+        Elevation above the local horizontal plane in degrees.
+    """
+    south, east, zenith = sez
+    azimuth = np.degrees(np.arctan2(east, -south)) % 360.0
+    elevation = np.degrees(np.arctan2(zenith, np.hypot(south, east)))
+    return azimuth, elevation
 
 
 def example_pef_intermediate_frame():
@@ -62,12 +90,12 @@ def example_pef_intermediate_frame():
     # Date: 2024-01-01 12:00:00 UTC
     year, month, day, hour, minute, second = 2024, 1, 1, 12, 0, 0
     jd_utc = cal_to_jd(year, month, day, hour, minute, second)
-    jd_ut1 = jd_utc  # Simplified (should account for UT1 - UTC offset)
-    jd_tt = jd_ut1 + 32.184 / 86400  # TT = UT1 + 32.184 seconds
+    jd_ut1 = jd_utc  # UT1 taken equal to UTC; |UT1 - UTC| < 0.9 s
+    jd_tt = utc_to_tt(year, month, day, hour, minute, second)
 
-    # Polar motion parameters (for example)
-    xp = 0.0001  # ~0.01 arcseconds
-    yp = -0.0001
+    # Polar motion of 1e-6 rad (~0.2 arcsec), the typical size of the pole offset
+    xp = 1.0e-6
+    yp = -1.0e-6
 
     # Transform GCRF -> PEF (no polar motion)
     r_pef = gcrf_to_pef(r_gcrf, jd_ut1, jd_tt)
@@ -137,18 +165,11 @@ def example_sez_radar_observations():
     # Compute range, azimuth, elevation
     range_km = np.linalg.norm(sez_position) / 1000
 
-    # Azimuth: 0° = South, 90° = East, 180° = North, 270° = West
-    azimuth = np.degrees(np.arctan2(sez_position[1], sez_position[0]))
-    if azimuth < 0:
-        azimuth += 360
-
-    # Elevation: angle above horizon
-    horizontal_distance = np.sqrt(sez_position[0] ** 2 + sez_position[1] ** 2)
-    elevation = np.degrees(np.arctan2(sez_position[2], horizontal_distance))
+    azimuth, elevation = azimuth_elevation(sez_position)
 
     print(f"\nRadar observation parameters:")
     print(f"  Range:     {range_km:8.2f} km")
-    print(f"  Azimuth:   {azimuth:8.2f}°")
+    print(f"  Azimuth:   {azimuth:8.2f}° (from north, clockwise)")
     print(f"  Elevation: {elevation:8.2f}°")
 
     # Check if satellite is above horizon (elevation > 0)
@@ -160,96 +181,90 @@ def example_sez_radar_observations():
 
 def example_leo_satellite_tracking():
     """
-    Demonstrate tracking a LEO satellite through multiple observation passes.
+    Track a propagated LEO satellite through its best pass over a station.
 
-    Shows how azimuth/elevation evolve as the satellite passes overhead.
+    A circular 408 km, 51.6 deg orbit is propagated for one day with
+    two-body Kepler propagation, rotated from GCRF to ITRF, and converted to
+    SEZ relative to the station. The pass with the highest peak elevation is
+    then resampled from rise to set.
     """
     print("\n" + "=" * 80)
     print("Example 3: LEO Satellite Pass Over Tracking Station")
     print("=" * 80)
 
-    # Tracking station (Denver)
-    lat_station = np.radians(39.74)  # Denver, CO
+    lat_station = np.radians(39.74)
     lon_station = np.radians(-104.99)
     alt_station = 1609.0  # meters
+    station_ecef = geodetic2ecef(lat_station, lon_station, alt_station)
 
-    # LEO satellite orbital parameters (example)
-    # ISS-like orbit: 51.6° inclination, ~400 km altitude
-    inclination = 51.6  # degrees
-    altitude = 408_000  # meters
+    epoch = (2024, 1, 1, 12, 0, 0)
+    jd_utc0 = cal_to_jd(*epoch)
+    jd_tt0 = utc_to_tt(*epoch)
 
-    # Simulate satellite positions along its ground track
-    # (This is simplified; real implementation would propagate orbit)
-    orbital_period_minutes = 90  # approximately
+    elements = OrbitalElements(
+        a=WGS84.a / 1e3 + 408.0,
+        e=0.0,
+        i=np.radians(51.6),
+        raan=0.0,
+        omega=0.0,
+        nu=0.0,
+    )
+    state0 = orbital_elements_to_state(elements)
 
-    # Create a pass: satellite starting from horizon, reaching max elevation, to horizon
-    # Use a parametric representation along the pass
+    def look_angles(t_s: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Azimuth (deg), elevation (deg) and range (km) at seconds past epoch."""
+        sez = np.empty((3, len(t_s)))
+        for k, t in enumerate(t_s):
+            r_gcrf = kepler_propagate_state(state0, t).r
+            # UT1 is taken equal to UTC; |UT1 - UTC| < 0.9 s.
+            r_itrf = gcrf_to_itrf(r_gcrf, jd_utc0 + t / 86400, jd_tt0 + t / 86400)
+            sez[:, k] = ecef2sez(r_itrf * 1e3, lat_station, lon_station, station_ecef)
+        azimuth, elevation = azimuth_elevation(sez)
+        return azimuth, elevation, np.linalg.norm(sez, axis=0) / 1e3
 
-    num_points = 50
-    t_pass = np.linspace(0, orbital_period_minutes, num_points)
+    t_coarse = np.arange(0.0, 86400.0, 10.0)
+    _, el_coarse, _ = look_angles(t_coarse)
+    visible = el_coarse > 0.0
+    rises = np.flatnonzero(~visible[:-1] & visible[1:])
+    sets = np.flatnonzero(visible[:-1] & ~visible[1:])
+    passes = [(r, s) for r in rises for s in sets[sets > r][:1]]
+    rise, set_ = max(passes, key=lambda p: el_coarse[p[0] : p[1] + 1].max())
+    print(f"\nVisible passes in 24 h after epoch: {len(passes)}")
 
-    # Simplified ground track: satellite moves from SW to NE
-    lat_pass = np.degrees(lat_station) + (np.linspace(-5, 5, num_points))
-    lon_pass = np.degrees(lon_station) + (np.linspace(-5, 5, num_points))
+    t_fine = np.arange(t_coarse[rise], t_coarse[set_ + 1] + 1.0, 2.0)
+    azimuth_pass, elevation_pass, range_pass = look_angles(t_fine)
+    above = elevation_pass >= 0.0
+    t_fine = t_fine[above]
+    azimuth_pass = azimuth_pass[above]
+    elevation_pass = elevation_pass[above]
+    range_pass = range_pass[above]
+    t_pass = (t_fine - t_fine[0]) / 60.0
 
-    azimuth_pass = []
-    elevation_pass = []
-    range_pass = []
-
-    for lat_sat, lon_sat in zip(lat_pass, lon_pass, strict=True):
-        lat_sat_rad = np.radians(lat_sat)
-        lon_sat_rad = np.radians(lon_sat)
-
-        sez = geodetic2sez(
-            lat_sat_rad, lon_sat_rad, altitude, lat_station, lon_station, alt_station
-        )
-
-        # Range
-        rng = np.linalg.norm(sez) / 1000
-        range_pass.append(rng)
-
-        # Azimuth
-        az = np.degrees(np.arctan2(sez[1], sez[0]))
-        if az < 0:
-            az += 360
-        azimuth_pass.append(az)
-
-        # Elevation
-        horiz = np.sqrt(sez[0] ** 2 + sez[1] ** 2)
-        el = np.degrees(np.arctan2(sez[2], horiz))
-        elevation_pass.append(el)
-
-    # Print pass summary
-    max_el_idx = np.argmax(elevation_pass)
-    max_elevation = elevation_pass[max_el_idx]
-    azimuth_at_max = azimuth_pass[max_el_idx]
-    min_range = range_pass[max_el_idx]
+    max_el_idx = int(np.argmax(elevation_pass))
+    aos = jd_to_cal(jd_utc0 + t_fine[0] / 86400)
+    los = jd_to_cal(jd_utc0 + t_fine[-1] / 86400)
 
     print(
-        f"\nSatellite pass over {np.degrees(lat_station):.2f}°, {np.degrees(lon_station):.2f}°:"
+        f"Best pass over {np.degrees(lat_station):.2f} deg, "
+        f"{np.degrees(lon_station):.2f} deg:"
     )
-    print(f"  Maximum elevation: {max_elevation:.2f}°")
-    print(f"  Azimuth at max el: {azimuth_at_max:.2f}°")
-    print(f"  Minimum range:     {min_range:.2f} km")
+    for label, (y, mo, d, h, mi, sec) in (("Rise", aos), ("Set", los)):
+        print(
+            f"  {label + ' (UTC):':<19}{y}-{mo:02d}-{d:02d} {h:02d}:{mi:02d}:{sec:04.1f}"
+        )
+    print(f"  Duration:          {t_pass[-1]:.1f} min")
+    print(f"  Maximum elevation: {elevation_pass[max_el_idx]:.2f} deg")
+    print(f"  Azimuth at max el: {azimuth_pass[max_el_idx]:.2f} deg (from north)")
+    print(f"  Minimum range:     {range_pass.min():.1f} km")
 
-    # Determine horizon crossings
-    horizon_points = [
-        (el, az, rng)
-        for el, az, rng in zip(elevation_pass, azimuth_pass, range_pass, strict=True)
-        if abs(el) < 1
-    ]
-    if horizon_points:
-        print(f"  Horizon crossing points: {len(horizon_points)}")
-
-    # Plot the pass using Plotly
     fig = sp.make_subplots(
         rows=2,
         cols=2,
         subplot_titles=(
             "Elevation Angle",
-            "Azimuth Angle",
+            "Azimuth Angle (from north)",
             "Slant Range",
-            "Ground Station View",
+            "Sky Plot (radius = 90 deg - elevation)",
         ),
         specs=[
             [{"type": "scatter"}, {"type": "scatter"}],
@@ -257,132 +272,79 @@ def example_leo_satellite_tracking():
         ],
     )
 
-    # Elevation vs time
-    fig.add_trace(
-        go.Scatter(
-            x=t_pass,
-            y=elevation_pass,
-            mode="lines",
-            name="Elevation",
-            line=dict(color="blue", width=2),
-        ),
-        row=1,
-        col=1,
-    )
-    fig.add_hline(y=0, line_dash="dash", line_color="gray", row=1, col=1)
+    for row, col, y, name, color in (
+        (1, 1, elevation_pass, "Elevation", "blue"),
+        (1, 2, azimuth_pass, "Azimuth", "red"),
+        (2, 1, range_pass, "Range", "green"),
+    ):
+        fig.add_trace(
+            go.Scatter(
+                x=t_pass, y=y, mode="lines", name=name, line=dict(color=color, width=2)
+            ),
+            row=row,
+            col=col,
+        )
 
-    # Azimuth vs time
-    fig.add_trace(
-        go.Scatter(
-            x=t_pass,
-            y=azimuth_pass,
-            mode="lines",
-            name="Azimuth",
-            line=dict(color="red", width=2),
-        ),
-        row=1,
-        col=2,
-    )
-
-    # Range vs time
-    fig.add_trace(
-        go.Scatter(
-            x=t_pass,
-            y=range_pass,
-            mode="lines",
-            name="Range",
-            line=dict(color="green", width=2),
-        ),
-        row=2,
-        col=1,
-    )
-
-    # Azimuth/Elevation polar plot
     fig.add_trace(
         go.Scatterpolar(
-            r=90 - np.array(elevation_pass),
+            r=90.0 - elevation_pass,
             theta=azimuth_pass,
             mode="lines",
             name="Satellite Pass",
             line=dict(color="blue", width=2),
-            fill="toself",
-            fillcolor="rgba(0, 100, 200, 0.1)",
         ),
         row=2,
         col=2,
     )
+    for idx, name, marker in (
+        (0, "Rise", dict(size=10, color="green")),
+        (max_el_idx, "Max Elevation", dict(size=15, color="red", symbol="star")),
+        (-1, "Set", dict(size=10, color="red", symbol="x")),
+    ):
+        fig.add_trace(
+            go.Scatterpolar(
+                r=[90.0 - elevation_pass[idx]],
+                theta=[azimuth_pass[idx]],
+                mode="markers",
+                name=name,
+                marker=marker,
+                showlegend=False,
+            ),
+            row=2,
+            col=2,
+        )
 
-    # Mark start, peak, and end on polar plot
-    fig.add_trace(
-        go.Scatterpolar(
-            r=[90 - elevation_pass[0]],
-            theta=[azimuth_pass[0]],
-            mode="markers",
-            name="Start",
-            marker=dict(size=10, color="green"),
-            showlegend=False,
-        ),
-        row=2,
-        col=2,
-    )
+    for row, col, title in (
+        (1, 1, "Elevation (deg)"),
+        (1, 2, "Azimuth (deg)"),
+        (2, 1, "Range (km)"),
+    ):
+        fig.update_xaxes(title_text="Time since rise (min)", row=row, col=col)
+        fig.update_yaxes(title_text=title, row=row, col=col)
 
-    fig.add_trace(
-        go.Scatterpolar(
-            r=[90 - elevation_pass[max_el_idx]],
-            theta=[azimuth_pass[max_el_idx]],
-            mode="markers",
-            name="Max Elevation",
-            marker=dict(size=15, color="red", symbol="star"),
-            showlegend=False,
-        ),
-        row=2,
-        col=2,
-    )
-
-    fig.add_trace(
-        go.Scatterpolar(
-            r=[90 - elevation_pass[-1]],
-            theta=[azimuth_pass[-1]],
-            mode="markers",
-            name="End",
-            marker=dict(size=10, color="red", symbol="x"),
-            showlegend=False,
-        ),
-        row=2,
-        col=2,
-    )
-
-    # Update axes labels
-    fig.update_xaxes(title_text="Time in Pass (min)", row=1, col=1)
-    fig.update_yaxes(title_text="Elevation (deg)", row=1, col=1)
-
-    fig.update_xaxes(title_text="Time in Pass (min)", row=1, col=2)
-    fig.update_yaxes(title_text="Azimuth (deg)", row=1, col=2)
-
-    fig.update_xaxes(title_text="Time in Pass (min)", row=2, col=1)
-    fig.update_yaxes(title_text="Range (km)", row=2, col=1)
-
-    # Update polar plot
     fig.update_polars(
         radialaxis=dict(range=[0, 90], ticksuffix="°"),
-        angularaxis=dict(tickprefix="", ticksuffix="°"),
+        angularaxis=dict(rotation=90, direction="clockwise", ticksuffix="°"),
         row=2,
         col=2,
     )
-
     fig.update_layout(
-        title_text="LEO Satellite Pass Tracking",
+        title_text=(
+            "LEO Satellite Pass (408 km, 51.6 deg, two-body propagation) over Denver"
+        ),
         height=800,
-        width=1200,
         hovermode="closest",
     )
 
-    # Save output to examples/output directory instead of root
-    output_dir = os.path.join(os.path.dirname(__file__), "output")
-    os.makedirs(output_dir, exist_ok=True)
-    output_path = os.path.join(output_dir, "leo_satellite_pass.html")
-    fig.write_html(output_path, include_plotlyjs="cdn", div_id=Path(output_path).stem)
-    print(f"\nPlot saved to '{output_path}'")
+    if SHOW_PLOTS:
+        fig.show()
+    else:
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        output_path = OUTPUT_DIR / "leo_satellite_pass.html"
+        fig.write_html(
+            str(output_path), include_plotlyjs="cdn", div_id="leo_satellite_pass"
+        )
+        print(f"\nPlot saved to '{output_path}'")
 
     return fig
 
@@ -416,13 +378,29 @@ def example_earth_observation():
 
     print(f"\nObserver satellite:")
     print(
-        f"  Position: {np.degrees(observer_lat):.2f}°N, {np.degrees(observer_lon):.2f}°W"
+        f"  Position: lat {np.degrees(observer_lat):.2f}°, "
+        f"lon {np.degrees(observer_lon):.2f}°"
     )
     print(f"  Altitude: {observer_alt / 1000:.0f} km")
 
     print(
-        f"\nTarget location: {np.degrees(target_lat):.2f}°N, {np.degrees(target_lon):.2f}°W"
+        f"\nTarget location: lat {np.degrees(target_lat):.2f}°, "
+        f"lon {np.degrees(target_lon):.2f}°, altitude {target_alt:.0f} m"
     )
+
+    sez_target_to_sat = geodetic2sez(
+        observer_lat,
+        observer_lon,
+        observer_alt,
+        target_lat,
+        target_lon,
+        target_alt,
+    )
+    az_from_target, el_from_target = azimuth_elevation(sez_target_to_sat)
+    print("Satellite as seen from the target:")
+    print(f"  Azimuth:   {az_from_target:.2f}° (from north, clockwise)")
+    print(f"  Elevation: {el_from_target:.2f}°")
+    print(f"  Range:     {np.linalg.norm(sez_target_to_sat) / 1000:.2f} km")
 
     print(f"\nObservation feasibility from different ground stations:")
     print(f"{'Station':<12} {'Lat':<8} {'Lon':<8} {'El to Sat':<12} {'Visible?':<10}")
@@ -439,8 +417,7 @@ def example_earth_observation():
             station_alt,
         )
 
-        horiz = np.sqrt(sez_to_sat[0] ** 2 + sez_to_sat[1] ** 2)
-        elevation_to_sat = np.degrees(np.arctan2(sez_to_sat[2], horiz))
+        _, elevation_to_sat = azimuth_elevation(sez_to_sat)
 
         is_visible = elevation_to_sat > 0
 
@@ -465,7 +442,7 @@ def main():
     example_earth_observation()
 
     print("\n" + "=" * 80)
-    print("All examples completed successfully!")
+    print("All examples completed.")
     print("=" * 80 + "\n")
 
 

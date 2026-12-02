@@ -38,7 +38,8 @@ Key Concepts
   own covariance
 - **Innovation consistency**: NIS checks measurement residuals
 - **Tuning diagnosis**: Optimistic and conservative filters show up as
-  NEES above or below the chi-squared bounds
+  NEES above or below the state dimension; a single run is tested with the
+  time-averaged NIS, whose innovations are white for a consistent filter
 
 Code Highlights
 ---------------
@@ -47,10 +48,14 @@ The example demonstrates:
 
 - Computing OSPA with ``ospa()``, including its localization and
   cardinality components
-- OSPA history over a scenario, computed scan by scan
-- NEES consistency for correctly, optimistically, and conservatively
-  tuned filters
-- Monte Carlo evaluation of RMSE, NEES, and NIS
+- OSPA history of a ``MultiTargetTracker`` (GNN) run on a scenario with
+  target birth/death, missed detections and clutter, computed scan by scan
+  from the confirmed tracks
+- Single-run consistency for correctly, optimistically, and conservatively
+  tuned filters: time-averaged NIS against 95% chi-squared bounds, with NEES
+  shown as an indicator
+- Monte Carlo evaluation of RMSE, plus per-step averaged NEES and NIS
+  against 95% chi-squared bounds
 
 Source Code
 -----------
