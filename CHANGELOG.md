@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`MultiTargetTracker` assigns confirmed tracks first.** It ran one
+  global nearest-neighbor assignment over squared Mahalanobis distances,
+  where a new track's wide initial covariance makes its cost to any nearby
+  measurement tiny, so a tentative track spawned by clutter could take a
+  target's detection from the confirmed track holding it and lose the
+  target. Confirmed tracks are now assigned first, and tentative tracks
+  compete only for the measurements left over. On three crossing targets
+  over 100 scans (detection probability 0.9, 40 seeds per clutter rate)
+  mean OSPA fell from 13.5 to 3.9 at 0.5 clutter returns per scan, 30.6 to
+  23.3 at 2, and 41.9 to 40.7 at 5, with every seed improving. What to do:
+  nothing, unless you depended on exact track outputs; results in
+  clutter change.
+
 ### Fixed
 
 - **Two tutorial plots showed invented results.** The nonlinear-filtering

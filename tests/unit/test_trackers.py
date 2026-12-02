@@ -399,6 +399,59 @@ class TestMofNConfirmation:
         assert tracks[0].hits == 6
 
 
+class TestConfirmedTracksAssociateFirst:
+    """A tentative track must not take a confirmed track's measurement.
+
+    The association cost is the squared Mahalanobis distance, which a new
+    track's wide initial covariance makes tiny for every nearby
+    measurement. With one global assignment, a tentative track spawned by
+    clutter won the target's detection from the confirmed track holding
+    it: in examples/performance_evaluation.py the GNN tracker lost a target
+    this way and mean OSPA was 17.3 where confirmed-first gives 10.6.
+    """
+
+    F = np.array([[1.0, 1.0, 0, 0], [0, 1.0, 0, 0], [0, 0, 1.0, 1.0], [0, 0, 0, 1.0]])
+    H = np.array([[1.0, 0, 0, 0], [0, 0, 1.0, 0]])
+    Q = np.eye(4) * 0.01
+    R = np.eye(2)
+
+    def _confirmed_target_and_clutter_track(self):
+        tracker = MultiTargetTracker(
+            4, 2, self.F, self.H, self.Q, self.R, confirm_hits=3, max_misses=99
+        )
+        for _ in range(4):
+            tracker.process([np.array([0.0, 0.0])], 1.0)
+        tracker.process([np.array([0.0, 0.0]), np.array([3.0, 0.0])], 1.0)
+        (target,) = [t for t in tracker.tracks if t.status == TrackStatus.CONFIRMED]
+        (clutter,) = [t for t in tracker.tracks if t.status == TrackStatus.TENTATIVE]
+        return tracker, target.id, clutter.id
+
+    def test_the_confirmed_track_keeps_a_contested_detection(self):
+        tracker, target_id, clutter_id = self._confirmed_target_and_clutter_track()
+        z = np.array([1.8, 0.0])
+        d2 = {}
+        for track in tracker.tracks:
+            P = self.F @ track.covariance @ self.F.T + self.Q
+            v = z - self.H @ (self.F @ track.state)
+            d2[track.id] = float(v @ np.linalg.solve(self.H @ P @ self.H.T + self.R, v))
+        # The scenario only tests something if the tentative track is the
+        # cheaper match and the detection is inside the target's gate.
+        assert d2[clutter_id] < d2[target_id] < tracker.gate_threshold
+
+        tracker.process([z], 1.0)
+        after = {t.id: t for t in tracker.tracks}
+        assert after[target_id].misses == 0
+        assert after[clutter_id].misses == 1
+
+    def test_tentative_tracks_still_take_detections_no_confirmed_track_wants(self):
+        tracker, target_id, clutter_id = self._confirmed_target_and_clutter_track()
+        tracker.process([np.array([0.0, 0.0]), np.array([3.0, 0.0])], 1.0)
+        after = {t.id: t for t in tracker.tracks}
+        assert after[target_id].misses == 0
+        assert after[clutter_id].misses == 0
+        assert after[clutter_id].hits == 2
+
+
 class TestTrackState:
     """Tests for TrackState named tuple."""
 

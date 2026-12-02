@@ -67,6 +67,9 @@ class MultiTargetTracker:
     - Track confirmation (M-of-N logic)
     - Track deletion (miss count)
 
+    Confirmed tracks are associated first; tentative tracks compete only for
+    the measurements no confirmed track takes.
+
     Parameters
     ----------
     state_dim : int
@@ -417,19 +420,29 @@ class MultiTargetTracker:
                         ),
                     )
 
-        # Run GNN
-        result = gnn_association(
-            cost_matrix,
-            gate_threshold=self.gate_threshold,
-            cost_of_non_assignment=self.gate_threshold,
-        )
-
-        # Build association dict
-        associations = {}
-        for i in range(n_tracks):
-            meas_idx = result.track_to_measurement[i]
-            if meas_idx >= 0:
-                associations[i] = meas_idx
+        # Confirmed tracks claim measurements first; tentative tracks compete
+        # only for what is left. In one global assignment a new track's wide
+        # initial covariance makes its Mahalanobis cost to any nearby
+        # measurement tiny, so clutter-spawned tracks won detections away
+        # from the confirmed tracks holding the targets.
+        associations: dict[int, int] = {}
+        total_cost = 0.0
+        claimed: set[int] = set()
+        for stage in (TrackStatus.CONFIRMED, TrackStatus.TENTATIVE):
+            rows = [i for i, t in enumerate(self._tracks) if t.status == stage]
+            cols = [j for j in range(n_meas) if j not in claimed]
+            if not rows or not cols:
+                continue
+            result = gnn_association(
+                cost_matrix[np.ix_(rows, cols)],
+                gate_threshold=self.gate_threshold,
+                cost_of_non_assignment=self.gate_threshold,
+            )
+            total_cost += float(result.total_cost)
+            for r, c in enumerate(result.track_to_measurement):
+                if c >= 0:
+                    associations[rows[r]] = cols[c]
+                    claimed.add(cols[c])
 
         if diagnostics_enabled():
             pairs = [
@@ -440,7 +453,7 @@ class MultiTargetTracker:
                 "gnn: assigned {} pair(s) {}, total_cost={:.4f}",
                 len(pairs),
                 pairs,
-                float(result.total_cost),
+                total_cost,
             )
 
         return associations
