@@ -17,11 +17,10 @@ and git history.
 ## Table of Contents
 
 1. [Backlog](#backlog)
-2. [Performance Targets](#performance-targets)
-3. [Known Issues & Planned Fixes](#known-issues--planned-fixes)
-4. [Long-Term Vision](#long-term-vision)
-5. [Community Contribution Priorities](#community-contribution-priorities)
-6. [Contributing](#contributing)
+2. [Known Issues & Planned Fixes](#known-issues--planned-fixes)
+3. [Long-Term Vision](#long-term-vision)
+4. [Community Contribution Priorities](#community-contribution-priorities)
+5. [Contributing](#contributing)
 
 ---
 
@@ -146,8 +145,6 @@ No dates are attached because none have been decided:
   the rest are 1-D quadrature helpers plus single-region rules with no
   directory of their own, notably `thirdOrderTorusCubPoints.m` and
   `thirdOrderNDimShellCubPoints.m`.
-- **Refraction suite remainder** —
-  `Design_of_Lenses/` (3 optics files) stays excluded as out of scope
 - **Localization-style static estimators, remainder** — nine of the 11
   shipped in v2.8.0 as `static_estimation.localization`. Still open:
   only the two `Uses_External_Solver` files (`DopplerOnlyInit6D`,
@@ -160,13 +157,6 @@ No dates are attached because none have been decided:
   system construction plus that bridge, with the solver executables as
   optional external tools (tests skipping when absent, like the
   terrain data files) — a full campaign tier of work
-- **Direction-cosine UV measurement coordinates, remainder** — the core
-  conversions shipped in v2.8.0 (`coordinate_systems.conversions.uv`) and
-  the cubature/Taylor covariance conversions in v2.9.0
-  (`covariance_conversions`); v2.10.0 completed the family with the
-  measurement Jacobians/component gradients
-  (`jacobians.measurement_jacobians`) and the Hessians and cross
-  gradients/Hessians (`coordinate_systems.hessians`)
 - Multivariate **polynomials** remainder
 - **HDF5 `states_only` covariance-transform mode** — a ~6.3x compression
   ceiling is reachable by reconstructing per-scan covariance from a
@@ -192,10 +182,12 @@ No dates are attached because none have been decided:
 - Modules affected: `pytcl.clustering`, `pytcl.containers` (GPU k-d trees via cuML),
   `pytcl.dynamic_estimation` (multi-GPU particle filters)
 
-#### Intel oneAPI Backend
+#### Additional GPU Backends
 
 - oneAPI support for Intel Arc and Data Center GPU Max
-- Automatic backend selection (CuPy, MLX, oneAPI, NumPy)
+- AMD ROCm support
+- Vulkan compute for cross-platform GPU access
+- Automatic backend selection (CuPy, MLX, oneAPI, ROCm, NumPy)
 - Unified performance profiling across all backends
 
 #### Quantization & Model Compression
@@ -225,7 +217,6 @@ No dates are attached because none have been decided:
 
 #### Format Support Expansion
 
-- Parquet format for cloud-native tracking data
 - Apache Arrow integration for inter-process communication
 
 #### ROS 2 Integration, Optional Plugin
@@ -264,23 +255,12 @@ Each case study: 200-400 lines of code, realistic datasets, benchmarked.
 
 #### Extended API Documentation
 
-- Video tutorials for major modules
+- Video tutorials for major modules (10-20 min each)
+- Blog posts on advanced techniques (JPDA, MHT, particle filters)
+- Glossary of tracking terminology
 - Interactive filter playground (web-based parameter tuning)
 - Algorithm comparison visualizations
 - Community-contributed examples (with vetting process)
-
----
-
-## Performance Targets
-
-No performance target is open. The two previously tracked targets (JPDA at
-100 targets / 50 measurements, Hungarian assignment at 500x500) are met, as
-is the `assign2d` augmented path the v2.5.0 campaign parked; all three are
-now guarded by CI-calibrated SLOs in `.benchmarks/slos.json`, whose
-`_derivation` fields carry each threshold and how it was computed. The
-measurements that closed them, and the reasoning behind each, are in
-[CHANGELOG.md](CHANGELOG.md) -- forward-only: a closed target gets a
-pointer to what enforces it, not a stale number kept here.
 
 ---
 
@@ -293,7 +273,6 @@ what is still open.
 
 | Issue | Status |
 |-------|--------|
-| Sphinx prose code blocks are not all executed | Every `pytcl` import in `docs/` is checked (244/244 resolve) and the architecture and data-structures pages run under tests, but the remaining prose blocks are still not run |
 | CuPy tests skip on machines without an NVIDIA GPU | By design; exercised manually on real NVIDIA hardware for 2.0.0 and 2.1.0 (see the CHANGELOG). The manual `GPU` workflow (`.github/workflows/gpu.yml`) has no default runner: `workflow_dispatch` requires a `runner` input, the label of a registered self-hosted runner on an NVIDIA machine, and the job runs on `runs-on: ${{ inputs.runner }}`. No GitHub-hosted GPU runner is provisioned for this repository and no self-hosted runner is registered, so the workflow cannot run yet; the one run against the old `gpu-t4-4-core` default queued and was canceled. Every hardware run to date remains ad hoc |
 | Debye functions are 20-30x slower on large arrays at large x | Open; not claimed by a release |
 | `lambert_w_real` is 1 ulp inside -1/e (2.9e-9 / 1.5e-8 relative) | Inherited from scipy; open |
@@ -309,21 +288,6 @@ what is still open.
 | `mercator` with multi-element arrays | Open; carried from the audit, not claimed by a release |
 | `ecef2geodetic` is unreliable near the Earth's center | `'direct'` returns NaN or wildly wrong values within 4.28e4 m, and `'iterative'` errs by more than 1 mm within 3.14e5 m (up to 4.25e4 m), measured on WGS84. v2.12.0 returns the values unchanged and emits a `RuntimeWarning` within 4.27e5 m (`'direct'`) or 1.28e6 m (`'iterative'`); a robust interior solver is planned for v2.13 |
 
-### Medium Priority
-
-| Issue | Effect | Mitigation |
-|-------|--------|-----------|
-| EGM2008 data file (1.3GB) | Geoid height tests skipped without download | Optional download, fallback to EGM96 |
-| pywavelets optional dep | Wavelet tests conditional | Falls back to signal processing module |
-| Global Legendre cache | Thread safety for concurrent use | Use `clear_legendre_cache()` if needed |
-
-### Limitations vs MATLAB TCL Original
-
-| Feature | Gap | Plan |
-|---------|-----|------|
-| Distributed tracking | Not implemented | Planned (RAPIDS; unscheduled) |
-| Real-time C++ bindings | Not implemented | pybind11 if demand materializes |
-
 ### Performance Limitations
 
 - **Very large arrays (>10GB)**: Out-of-core support not implemented (could use HDF5 chunking)
@@ -334,40 +298,9 @@ what is still open.
 
 ## Long-Term Vision
 
-### v2.x Series Direction
-
-#### Core Tracking Evolution
-
-1. **Real-time Particle Swarm Optimization tracking**
-   - Swarm intelligence for clutter-heavy tracking
-   - Cooperative multi-target estimation
-2. **Quantum-inspired algorithms**
-   - Quantum annealing backend for assignment (via D-Wave)
-   - Quantum simulation of filter dynamics
-3. **Adaptive learning tracking**
-   - Neural network-augmented Kalman filters
-   - Transfer learning for new sensor types
-
-#### Infrastructure Maturation
-
-Unscheduled, in rough order:
-
-- RAPIDS, distributed tracking, advanced diagnostics
-- Extended ecosystem (ROS 2, autonomous systems)
-- Emerging tech (quantum, federated learning)
-
-#### Community & Ecosystem
-
-- 500+ GitHub stars, 50+ external contributions
-- Integration with major frameworks (CARLA, AirSim for autonomous systems)
-- Industrial adoption (defense contractors, automotive OEMs)
-
 ### v3.0.0 Vision
 
 - Full async/await support for real-time systems
-- Native WebAssembly compilation for browser-based tracking
-- Federated learning for multi-agent scenarios
-- Quantum computing backend exploration
 - `geodetic2ecef` returns `(3,) + broadcast_shape` for array input, so
   size-1 array input gives `(3, 1)`; scalars stay `(3,)`. Breaking for a
   STABLE module; also requires the four `float(ecef[2])` callers in
@@ -380,32 +313,11 @@ Unscheduled, in rough order:
 
 ### High-Impact Opportunities (Seeking Contributors)
 
-#### 1. Documentation & Tutorials ⭐⭐⭐ (Low barrier to entry)
+The Backlog's ROS 2 integration, additional GPU backends, and
+documentation and case-study items are open to contributors; open an issue
+before starting one.
 
-- Video tutorials for each major module (10-20 min each)
-- Blog posts on advanced techniques (JPDA, MHT, particle filters)
-- Real-world case studies with public datasets
-- Glossary of tracking terminology
-
-**Effort:** 20-40 hours per item | **Skills:** technical writing | **Impact:** high
-
-#### 2. ROS 2 Integration Layer ⭐⭐⭐ (Medium barrier)
-
-- ROS 2 node wrappers for core modules
-- Sensor message adapters (RADAR, LiDAR, camera)
-- Autonomous vehicle examples
-
-**Effort:** 60-100 hours | **Skills:** ROS 2 experience | **Impact:** very high
-
-#### 3. Additional GPU Backends ⭐⭐ (Medium-high barrier)
-
-- Intel oneAPI backend (similar to CuPy/MLX structure)
-- AMD ROCm support
-- Vulkan compute for cross-platform GPU access
-
-**Effort:** 80-150 hours per backend | **Skills:** GPU programming | **Impact:** high
-
-#### 4. Performance Optimization ⭐⭐⭐ (High barrier)
+#### Performance Optimization ⭐⭐⭐ (High barrier)
 
 - Profile existing algorithms for bottlenecks
 - Implement missing Numba JIT targets
@@ -413,14 +325,6 @@ Unscheduled, in rough order:
 - Caching opportunities analysis
 
 **Effort:** 40-80 hours per element | **Skills:** profiling, numerical computing | **Impact:** medium-high
-
-#### 5. Additional Assignment Algorithms ⭐⭐ (Medium-high barrier)
-
-- Genetic algorithm-based assignment
-- Ant colony optimization for dynamic assignment
-- Deep learning-based cost matrix prediction
-
-**Effort:** 50-100 hours per algorithm | **Skills:** algorithm implementation | **Impact:** medium
 
 ### Getting Started for Potential Contributors
 
