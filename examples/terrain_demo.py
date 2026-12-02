@@ -10,17 +10,14 @@ Functions demonstrated:
 - compute_horizon(): Calculate visible horizon from observer position
 """
 
-import os
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
+from _plotting import save_figure
 from plotly.subplots import make_subplots
 
 from pytcl.terrain import compute_horizon, create_flat_dem, create_synthetic_terrain
 
 # Controls for visualization
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
 SKIP_VISUALIZATIONS = True  # Skip visualizations for fast execution
 
 
@@ -76,14 +73,7 @@ def demo_flat_dem() -> None:
             height=500,
         )
 
-        if SHOW_PLOTS:
-            fig.show()
-        else:
-            fig.write_html(
-                str(OUTPUT_DIR / "terrain_demo.html"),
-                include_plotlyjs="cdn",
-                div_id="terrain_demo",
-            )
+        save_figure(fig, "terrain_demo")
 
 
 def demo_synthetic_terrain() -> None:
@@ -144,14 +134,7 @@ def demo_synthetic_terrain() -> None:
             height=600,
         )
 
-        if SHOW_PLOTS:
-            fig.show()
-        else:
-            fig.write_html(
-                str(OUTPUT_DIR / "terrain_demo.html"),
-                include_plotlyjs="cdn",
-                div_id="terrain_demo",
-            )
+        save_figure(fig, "terrain_demo_synthetic")
 
 
 def demo_terrain_analysis() -> None:
@@ -248,14 +231,7 @@ def demo_terrain_analysis() -> None:
         fig.update_yaxes(title_text="Count", row=1, col=1)
         fig.update_layout(height=400, showlegend=True)
 
-        if SHOW_PLOTS:
-            fig.show()
-        else:
-            fig.write_html(
-                str(OUTPUT_DIR / "terrain_demo.html"),
-                include_plotlyjs="cdn",
-                div_id="terrain_demo",
-            )
+        save_figure(fig, "terrain_demo_distribution")
 
         # Visualization: Slope map with downsampling
         max_size = 500
@@ -278,8 +254,7 @@ def demo_terrain_analysis() -> None:
             height=500,
         )
 
-        if SHOW_PLOTS:
-            fig_slope.show()
+        save_figure(fig_slope, "terrain_demo_slope")
 
 
 def demo_horizon_computation() -> None:
@@ -367,9 +342,6 @@ def main() -> None:
     print("Demonstration Complete")
     print("=" * 60)
 
-
-OUTPUT_DIR = Path("docs/_static/images/examples")
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 if __name__ == "__main__":
     main()

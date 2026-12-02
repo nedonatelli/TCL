@@ -33,18 +33,9 @@ These algorithms are essential for spacecraft trajectory design,
 orbit determination, and space situational awareness.
 """
 
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
-
-# Output directory for generated plots
-OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "_static" / "images" / "examples"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-# Global flag to control plotting
-SHOW_PLOTS = True
-
+from _plotting import save_figure
 
 from pytcl.astronomical import (  # Orbital elements; Kepler's equation
     GM_EARTH,
@@ -231,95 +222,90 @@ def demo_orbit_propagation():
         )
 
     # Plot orbit
-    if SHOW_PLOTS:
-        # Propagate full orbit for plotting
-        n_points = 100
-        positions = []
-        for idx in range(n_points + 1):
-            dt = idx * T / n_points
-            state = kepler_propagate_state(state0, dt, GM_EARTH)
-            positions.append(state.r)
-        positions = np.array(positions)
+    # Propagate full orbit for plotting
+    n_points = 100
+    positions = []
+    for idx in range(n_points + 1):
+        dt = idx * T / n_points
+        state = kepler_propagate_state(state0, dt, GM_EARTH)
+        positions.append(state.r)
+    positions = np.array(positions)
 
-        fig = go.Figure()
+    fig = go.Figure()
 
-        # Plot orbit
-        fig.add_trace(
-            go.Scatter3d(
-                x=positions[:, 0],
-                y=positions[:, 1],
-                z=positions[:, 2],
-                mode="lines",
-                line=dict(color="blue", width=4),
-                name="Orbit",
-            )
+    # Plot orbit
+    fig.add_trace(
+        go.Scatter3d(
+            x=positions[:, 0],
+            y=positions[:, 1],
+            z=positions[:, 2],
+            mode="lines",
+            line=dict(color="blue", width=4),
+            name="Orbit",
         )
+    )
 
-        # Plot Earth (scaled for visibility)
-        u = np.linspace(0, 2 * np.pi, 30)
-        v = np.linspace(0, np.pi, 20)
-        earth_r = 6371  # km
-        x = earth_r * np.outer(np.cos(u), np.sin(v))
-        y = earth_r * np.outer(np.sin(u), np.sin(v))
-        z = earth_r * np.outer(np.ones(np.size(u)), np.cos(v))
+    # Plot Earth (scaled for visibility)
+    u = np.linspace(0, 2 * np.pi, 30)
+    v = np.linspace(0, np.pi, 20)
+    earth_r = 6371  # km
+    x = earth_r * np.outer(np.cos(u), np.sin(v))
+    y = earth_r * np.outer(np.sin(u), np.sin(v))
+    z = earth_r * np.outer(np.ones(np.size(u)), np.cos(v))
 
-        fig.add_trace(
-            go.Surface(
-                x=x,
-                y=y,
-                z=z,
-                colorscale=[[0, "blue"], [1, "blue"]],
-                opacity=0.3,
-                showscale=False,
-                name="Earth",
-            )
+    fig.add_trace(
+        go.Surface(
+            x=x,
+            y=y,
+            z=z,
+            colorscale=[[0, "blue"], [1, "blue"]],
+            opacity=0.3,
+            showscale=False,
+            name="Earth",
         )
+    )
 
-        # Mark periapsis and apoapsis
-        fig.add_trace(
-            go.Scatter3d(
-                x=[positions[0, 0]],
-                y=[positions[0, 1]],
-                z=[positions[0, 2]],
-                mode="markers",
-                marker=dict(color="green", size=10, symbol="circle"),
-                name="Periapsis",
-            )
+    # Mark periapsis and apoapsis
+    fig.add_trace(
+        go.Scatter3d(
+            x=[positions[0, 0]],
+            y=[positions[0, 1]],
+            z=[positions[0, 2]],
+            mode="markers",
+            marker=dict(color="green", size=10, symbol="circle"),
+            name="Periapsis",
         )
+    )
 
-        fig.add_trace(
-            go.Scatter3d(
-                x=[positions[n_points // 2, 0]],
-                y=[positions[n_points // 2, 1]],
-                z=[positions[n_points // 2, 2]],
-                mode="markers",
-                marker=dict(color="red", size=10, symbol="square"),
-                name="Apoapsis",
-            )
+    fig.add_trace(
+        go.Scatter3d(
+            x=[positions[n_points // 2, 0]],
+            y=[positions[n_points // 2, 1]],
+            z=[positions[n_points // 2, 2]],
+            mode="markers",
+            marker=dict(color="red", size=10, symbol="square"),
+            name="Apoapsis",
         )
+    )
 
-        # Equal aspect ratio
-        max_range = np.max(np.abs(positions)) * 1.1
+    # Equal aspect ratio
+    max_range = np.max(np.abs(positions)) * 1.1
 
-        fig.update_layout(
-            title="GPS Satellite Orbit",
-            scene=dict(
-                xaxis=dict(title="X (km)", range=[-max_range, max_range]),
-                yaxis=dict(title="Y (km)", range=[-max_range, max_range]),
-                zaxis=dict(title="Z (km)", range=[-max_range, max_range]),
-                aspectmode="cube",
-            ),
-            height=700,
-            width=800,
-            showlegend=True,
-        )
-        # Use external CDN for Plotly to reduce file size from 4.5MB to ~50KB
-        fig.write_html(
-            str(OUTPUT_DIR / "orbital_propagation.html"),
-            include_plotlyjs="cdn",
-            div_id="orbital_propagation",
-        )
-        print("\n  [Plot saved to orbital_propagation.html]")
+    fig.update_layout(
+        title="GPS Satellite Orbit",
+        scene=dict(
+            xaxis=dict(title="X (km)", range=[-max_range, max_range]),
+            yaxis=dict(title="Y (km)", range=[-max_range, max_range]),
+            zaxis=dict(title="Z (km)", range=[-max_range, max_range]),
+            aspectmode="cube",
+        ),
+        height=700,
+        width=800,
+        showlegend=True,
+    )
+    # Use external CDN for Plotly to reduce file size from 4.5MB to ~50KB
+    save_figure(fig, "orbital_propagation")
+    print("\n  [Plot saved to orbital_propagation.html]")
 
 
 def demo_lambert_problem():
@@ -581,8 +567,7 @@ def main():
 
     print("\n" + "=" * 70)
     print("Example complete!")
-    if SHOW_PLOTS:
-        print("Plots saved: orbital_propagation.html")
+    print("Plots saved: orbital_propagation.html")
     print("=" * 70)
 
 

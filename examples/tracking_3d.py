@@ -26,19 +26,10 @@ Applications:
 dimension, which is essential for air and space applications.
 """
 
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
+from _plotting import save_figure
 from plotly.subplots import make_subplots
-
-# Output directory for generated plots
-OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "_static" / "images" / "examples"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-# Global flag to control plotting
-SHOW_PLOTS = True
-
 
 from pytcl.dynamic_estimation import (
     RTSResult,
@@ -205,138 +196,133 @@ def demo_3d_kalman_filter():
         )
 
     # Plot 3D trajectory
-    if SHOW_PLOTS:
-        measurements_arr = np.array(measurements)
-        time = np.arange(n_steps) * dt
+    measurements_arr = np.array(measurements)
+    time = np.arange(n_steps) * dt
 
-        fig = make_subplots(
-            rows=1,
-            cols=3,
-            specs=[[{"type": "scatter3d"}, {"type": "xy"}, {"type": "xy"}]],
-            subplot_titles=(
-                "3D Trajectory",
-                "Position Error Over Time",
-                "XY Projection (Top View)",
-            ),
-        )
+    fig = make_subplots(
+        rows=1,
+        cols=3,
+        specs=[[{"type": "scatter3d"}, {"type": "xy"}, {"type": "xy"}]],
+        subplot_titles=(
+            "3D Trajectory",
+            "Position Error Over Time",
+            "XY Projection (Top View)",
+        ),
+    )
 
-        # 3D trajectory plot
-        fig.add_trace(
-            go.Scatter3d(
-                x=true_states[:, 0],
-                y=true_states[:, 2],
-                z=true_states[:, 4],
-                mode="lines",
-                name="True",
-                line=dict(color="blue", width=4),
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_trace(
-            go.Scatter3d(
-                x=estimates[:, 0],
-                y=estimates[:, 2],
-                z=estimates[:, 4],
-                mode="lines",
-                name="Estimate",
-                line=dict(color="red", width=3, dash="dash"),
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_trace(
-            go.Scatter3d(
-                x=measurements_arr[::5, 0],
-                y=measurements_arr[::5, 1],
-                z=measurements_arr[::5, 2],
-                mode="markers",
-                name="Measurements",
-                marker=dict(color="gray", size=3, opacity=0.5),
-            ),
-            row=1,
-            col=1,
-        )
+    # 3D trajectory plot
+    fig.add_trace(
+        go.Scatter3d(
+            x=true_states[:, 0],
+            y=true_states[:, 2],
+            z=true_states[:, 4],
+            mode="lines",
+            name="True",
+            line=dict(color="blue", width=4),
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter3d(
+            x=estimates[:, 0],
+            y=estimates[:, 2],
+            z=estimates[:, 4],
+            mode="lines",
+            name="Estimate",
+            line=dict(color="red", width=3, dash="dash"),
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter3d(
+            x=measurements_arr[::5, 0],
+            y=measurements_arr[::5, 1],
+            z=measurements_arr[::5, 2],
+            mode="markers",
+            name="Measurements",
+            marker=dict(color="gray", size=3, opacity=0.5),
+        ),
+        row=1,
+        col=1,
+    )
 
-        # Position error over time
-        fig.add_trace(
-            go.Scatter(
-                x=time,
-                y=pos_errors,
-                mode="lines",
-                name="Position Error",
-                line=dict(color="blue", width=2),
-            ),
-            row=1,
-            col=2,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=[time[0], time[-1]],
-                y=[np.mean(pos_errors), np.mean(pos_errors)],
-                mode="lines",
-                name=f"Mean={np.mean(pos_errors):.2f}",
-                line=dict(color="red", width=2, dash="dash"),
-            ),
-            row=1,
-            col=2,
-        )
+    # Position error over time
+    fig.add_trace(
+        go.Scatter(
+            x=time,
+            y=pos_errors,
+            mode="lines",
+            name="Position Error",
+            line=dict(color="blue", width=2),
+        ),
+        row=1,
+        col=2,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[time[0], time[-1]],
+            y=[np.mean(pos_errors), np.mean(pos_errors)],
+            mode="lines",
+            name=f"Mean={np.mean(pos_errors):.2f}",
+            line=dict(color="red", width=2, dash="dash"),
+        ),
+        row=1,
+        col=2,
+    )
 
-        # XY projection
-        fig.add_trace(
-            go.Scatter(
-                x=true_states[:, 0],
-                y=true_states[:, 2],
-                mode="lines",
-                name="True",
-                line=dict(color="blue", width=3),
-                showlegend=False,
-            ),
-            row=1,
-            col=3,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=estimates[:, 0],
-                y=estimates[:, 2],
-                mode="lines",
-                name="Estimate",
-                line=dict(color="red", width=2, dash="dash"),
-                showlegend=False,
-            ),
-            row=1,
-            col=3,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=measurements_arr[::5, 0],
-                y=measurements_arr[::5, 1],
-                mode="markers",
-                name="Measurements",
-                marker=dict(color="gray", size=4, opacity=0.5),
-                showlegend=False,
-            ),
-            row=1,
-            col=3,
-        )
+    # XY projection
+    fig.add_trace(
+        go.Scatter(
+            x=true_states[:, 0],
+            y=true_states[:, 2],
+            mode="lines",
+            name="True",
+            line=dict(color="blue", width=3),
+            showlegend=False,
+        ),
+        row=1,
+        col=3,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=estimates[:, 0],
+            y=estimates[:, 2],
+            mode="lines",
+            name="Estimate",
+            line=dict(color="red", width=2, dash="dash"),
+            showlegend=False,
+        ),
+        row=1,
+        col=3,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=measurements_arr[::5, 0],
+            y=measurements_arr[::5, 1],
+            mode="markers",
+            name="Measurements",
+            marker=dict(color="gray", size=4, opacity=0.5),
+            showlegend=False,
+        ),
+        row=1,
+        col=3,
+    )
 
-        fig.update_layout(
-            title="3D Kalman Filter Tracking",
-            height=500,
-            width=1400,
-            showlegend=True,
-        )
-        fig.update_xaxes(title_text="Time (s)", row=1, col=2)
-        fig.update_yaxes(title_text="3D Position Error (m)", row=1, col=2)
-        fig.update_xaxes(title_text="X (m)", row=1, col=3)
-        fig.update_yaxes(title_text="Y (m)", row=1, col=3)
+    fig.update_layout(
+        title="3D Kalman Filter Tracking",
+        height=500,
+        width=1400,
+        showlegend=True,
+    )
+    fig.update_xaxes(title_text="Time (s)", row=1, col=2)
+    fig.update_yaxes(title_text="3D Position Error (m)", row=1, col=2)
+    fig.update_xaxes(title_text="X (m)", row=1, col=3)
+    fig.update_yaxes(title_text="Y (m)", row=1, col=3)
 
-        fig.write_html(
-            str(OUTPUT_DIR / "tracking_3d_kalman.html"),
-            include_plotlyjs="cdn",
-            div_id="tracking_3d_kalman",
-        )
-        print("\n  [Plot saved to tracking_3d_kalman.html]")
+    save_figure(fig, "tracking_3d_kalman")
+    print("\n  [Plot saved to tracking_3d_kalman.html]")
 
     return estimates, true_states, measurements
 
@@ -401,118 +387,113 @@ def demo_3d_rts_smoother():
     print(f"  Improvement: {vel_improvement:.1f}%")
 
     # Plot comparison
-    if SHOW_PLOTS:
-        smooth_states = np.array(result.x_smooth)
-        time = np.arange(n_steps)
+    smooth_states = np.array(result.x_smooth)
+    time = np.arange(n_steps)
 
-        fig = make_subplots(
-            rows=1,
-            cols=3,
-            specs=[[{"type": "scatter3d"}, {"type": "xy"}, {"type": "xy"}]],
-            subplot_titles=(
-                "3D Smoothed Trajectory",
-                "Filter vs Smoother Error",
-                "Uncertainty Comparison",
-            ),
-        )
+    fig = make_subplots(
+        rows=1,
+        cols=3,
+        specs=[[{"type": "scatter3d"}, {"type": "xy"}, {"type": "xy"}]],
+        subplot_titles=(
+            "3D Smoothed Trajectory",
+            "Filter vs Smoother Error",
+            "Uncertainty Comparison",
+        ),
+    )
 
-        # 3D trajectory comparison
-        fig.add_trace(
-            go.Scatter3d(
-                x=true_states[:, 0],
-                y=true_states[:, 2],
-                z=true_states[:, 4],
-                mode="lines",
-                name="True",
-                line=dict(color="blue", width=4),
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_trace(
-            go.Scatter3d(
-                x=smooth_states[:, 0],
-                y=smooth_states[:, 2],
-                z=smooth_states[:, 4],
-                mode="lines",
-                name="Smoothed",
-                line=dict(color="red", width=3, dash="dash"),
-            ),
-            row=1,
-            col=1,
-        )
+    # 3D trajectory comparison
+    fig.add_trace(
+        go.Scatter3d(
+            x=true_states[:, 0],
+            y=true_states[:, 2],
+            z=true_states[:, 4],
+            mode="lines",
+            name="True",
+            line=dict(color="blue", width=4),
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter3d(
+            x=smooth_states[:, 0],
+            y=smooth_states[:, 2],
+            z=smooth_states[:, 4],
+            mode="lines",
+            name="Smoothed",
+            line=dict(color="red", width=3, dash="dash"),
+        ),
+        row=1,
+        col=1,
+    )
 
-        # Position error comparison
-        fig.add_trace(
-            go.Scatter(
-                x=time,
-                y=filter_pos_errors,
-                mode="lines",
-                name="Filter",
-                line=dict(color="blue", width=2),
-                opacity=0.7,
-            ),
-            row=1,
-            col=2,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=time,
-                y=smooth_pos_errors,
-                mode="lines",
-                name="Smoother",
-                line=dict(color="red", width=2),
-                opacity=0.7,
-            ),
-            row=1,
-            col=2,
-        )
+    # Position error comparison
+    fig.add_trace(
+        go.Scatter(
+            x=time,
+            y=filter_pos_errors,
+            mode="lines",
+            name="Filter",
+            line=dict(color="blue", width=2),
+            opacity=0.7,
+        ),
+        row=1,
+        col=2,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=time,
+            y=smooth_pos_errors,
+            mode="lines",
+            name="Smoother",
+            line=dict(color="red", width=2),
+            opacity=0.7,
+        ),
+        row=1,
+        col=2,
+    )
 
-        # Uncertainty comparison (trace of P)
-        filter_trace = [np.trace(result.P_filt[k]) for k in range(n_steps)]
-        smooth_trace = [np.trace(result.P_smooth[k]) for k in range(n_steps)]
-        fig.add_trace(
-            go.Scatter(
-                x=time,
-                y=filter_trace,
-                mode="lines",
-                name="Filter",
-                line=dict(color="blue", width=2),
-                showlegend=False,
-            ),
-            row=1,
-            col=3,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=time,
-                y=smooth_trace,
-                mode="lines",
-                name="Smoother",
-                line=dict(color="red", width=2),
-                showlegend=False,
-            ),
-            row=1,
-            col=3,
-        )
+    # Uncertainty comparison (trace of P)
+    filter_trace = [np.trace(result.P_filt[k]) for k in range(n_steps)]
+    smooth_trace = [np.trace(result.P_smooth[k]) for k in range(n_steps)]
+    fig.add_trace(
+        go.Scatter(
+            x=time,
+            y=filter_trace,
+            mode="lines",
+            name="Filter",
+            line=dict(color="blue", width=2),
+            showlegend=False,
+        ),
+        row=1,
+        col=3,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=time,
+            y=smooth_trace,
+            mode="lines",
+            name="Smoother",
+            line=dict(color="red", width=2),
+            showlegend=False,
+        ),
+        row=1,
+        col=3,
+    )
 
-        fig.update_layout(
-            title="RTS Smoother Comparison",
-            height=500,
-            width=1400,
-            showlegend=True,
-        )
-        fig.update_xaxes(title_text="Time step", row=1, col=2)
-        fig.update_yaxes(title_text="3D Position Error (m)", row=1, col=2)
-        fig.update_xaxes(title_text="Time step", row=1, col=3)
-        fig.update_yaxes(title_text="Covariance Trace", row=1, col=3)
+    fig.update_layout(
+        title="RTS Smoother Comparison",
+        height=500,
+        width=1400,
+        showlegend=True,
+    )
+    fig.update_xaxes(title_text="Time step", row=1, col=2)
+    fig.update_yaxes(title_text="3D Position Error (m)", row=1, col=2)
+    fig.update_xaxes(title_text="Time step", row=1, col=3)
+    fig.update_yaxes(title_text="Covariance Trace", row=1, col=3)
 
-        fig.write_html(
-            str(OUTPUT_DIR / "tracking_3d_smoother.html"),
-            include_plotlyjs="cdn",
-            div_id="tracking_3d_smoother",
-        )
-        print("\n  [Plot saved to tracking_3d_smoother.html]")
+    save_figure(fig, "tracking_3d_smoother")
+    print("\n  [Plot saved to tracking_3d_smoother.html]")
 
 
 def demo_spherical_measurements():
@@ -656,107 +637,102 @@ def demo_spherical_measurements():
     print(f"\nRange: {ranges[0] / 1000:.1f} km -> {ranges[-1] / 1000:.1f} km")
 
     # Plot
-    if SHOW_PLOTS:
-        sph_arr = np.array(spherical_measurements)
-        ranges_km = np.array(ranges) / 1000
+    sph_arr = np.array(spherical_measurements)
+    ranges_km = np.array(ranges) / 1000
 
-        fig = make_subplots(
-            rows=1,
-            cols=3,
-            specs=[[{"type": "scatter3d"}, {"type": "xy"}, {"type": "xy"}]],
-            subplot_titles=(
-                "Radar Tracking (3D)",
-                "Error vs Range",
-                "Radar Measurements (Spherical)",
-            ),
-        )
+    fig = make_subplots(
+        rows=1,
+        cols=3,
+        specs=[[{"type": "scatter3d"}, {"type": "xy"}, {"type": "xy"}]],
+        subplot_titles=(
+            "Radar Tracking (3D)",
+            "Error vs Range",
+            "Radar Measurements (Spherical)",
+        ),
+    )
 
-        # 3D trajectory
-        fig.add_trace(
-            go.Scatter3d(
-                x=true_states[:, 0] / 1000,
-                y=true_states[:, 2] / 1000,
-                z=true_states[:, 4] / 1000,
-                mode="lines",
-                name="True",
-                line=dict(color="blue", width=4),
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_trace(
-            go.Scatter3d(
-                x=estimates[:, 0] / 1000,
-                y=estimates[:, 2] / 1000,
-                z=estimates[:, 4] / 1000,
-                mode="lines",
-                name="Estimate",
-                line=dict(color="red", width=3, dash="dash"),
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_trace(
-            go.Scatter3d(
-                x=[0],
-                y=[0],
-                z=[0],
-                mode="markers",
-                name="Radar",
-                marker=dict(color="green", size=8, symbol="diamond"),
-            ),
-            row=1,
-            col=1,
-        )
+    # 3D trajectory
+    fig.add_trace(
+        go.Scatter3d(
+            x=true_states[:, 0] / 1000,
+            y=true_states[:, 2] / 1000,
+            z=true_states[:, 4] / 1000,
+            mode="lines",
+            name="True",
+            line=dict(color="blue", width=4),
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter3d(
+            x=estimates[:, 0] / 1000,
+            y=estimates[:, 2] / 1000,
+            z=estimates[:, 4] / 1000,
+            mode="lines",
+            name="Estimate",
+            line=dict(color="red", width=3, dash="dash"),
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter3d(
+            x=[0],
+            y=[0],
+            z=[0],
+            mode="markers",
+            name="Radar",
+            marker=dict(color="green", size=8, symbol="diamond"),
+        ),
+        row=1,
+        col=1,
+    )
 
-        # Position error vs range
-        fig.add_trace(
-            go.Scatter(
-                x=ranges_km,
-                y=pos_errors,
-                mode="markers",
-                name="Error",
-                marker=dict(color="blue", size=6, opacity=0.6),
+    # Position error vs range
+    fig.add_trace(
+        go.Scatter(
+            x=ranges_km,
+            y=pos_errors,
+            mode="markers",
+            name="Error",
+            marker=dict(color="blue", size=6, opacity=0.6),
+        ),
+        row=1,
+        col=2,
+    )
+
+    # Spherical measurements (Az vs El, colored by range)
+    fig.add_trace(
+        go.Scatter(
+            x=np.degrees(sph_arr[:, 1]),
+            y=np.degrees(sph_arr[:, 2]),
+            mode="markers",
+            name="Measurements",
+            marker=dict(
+                color=sph_arr[:, 0] / 1000,
+                colorscale="Viridis",
+                size=8,
+                colorbar=dict(title="Range (km)", x=1.02),
             ),
-            row=1,
-            col=2,
-        )
+        ),
+        row=1,
+        col=3,
+    )
 
-        # Spherical measurements (Az vs El, colored by range)
-        fig.add_trace(
-            go.Scatter(
-                x=np.degrees(sph_arr[:, 1]),
-                y=np.degrees(sph_arr[:, 2]),
-                mode="markers",
-                name="Measurements",
-                marker=dict(
-                    color=sph_arr[:, 0] / 1000,
-                    colorscale="Viridis",
-                    size=8,
-                    colorbar=dict(title="Range (km)", x=1.02),
-                ),
-            ),
-            row=1,
-            col=3,
-        )
+    fig.update_layout(
+        title="Spherical (Radar) Measurements Tracking",
+        height=500,
+        width=1400,
+        showlegend=True,
+    )
+    fig.update_xaxes(title_text="Range (km)", row=1, col=2)
+    fig.update_yaxes(title_text="3D Position Error (m)", row=1, col=2)
+    fig.update_xaxes(title_text="Azimuth (deg)", row=1, col=3)
+    fig.update_yaxes(title_text="Elevation (deg)", row=1, col=3)
 
-        fig.update_layout(
-            title="Spherical (Radar) Measurements Tracking",
-            height=500,
-            width=1400,
-            showlegend=True,
-        )
-        fig.update_xaxes(title_text="Range (km)", row=1, col=2)
-        fig.update_yaxes(title_text="3D Position Error (m)", row=1, col=2)
-        fig.update_xaxes(title_text="Azimuth (deg)", row=1, col=3)
-        fig.update_yaxes(title_text="Elevation (deg)", row=1, col=3)
-
-        fig.write_html(
-            str(OUTPUT_DIR / "tracking_3d_radar.html"),
-            include_plotlyjs="cdn",
-            div_id="tracking_3d_radar",
-        )
-        print("\n  [Plot saved to tracking_3d_radar.html]")
+    save_figure(fig, "tracking_3d_radar")
+    print("\n  [Plot saved to tracking_3d_radar.html]")
 
 
 def demo_multi_sensor_3d():
@@ -900,116 +876,111 @@ def demo_multi_sensor_3d():
         print(f"  {name:10s}: {rmse:.3f} m")
 
     # Plot
-    if SHOW_PLOTS:
-        time = np.arange(n_steps)
-        colors = {"GPS": "blue", "Radar": "orange", "Lidar": "green", "Fused": "red"}
+    time = np.arange(n_steps)
+    colors = {"GPS": "blue", "Radar": "orange", "Lidar": "green", "Fused": "red"}
 
-        fig = make_subplots(
-            rows=1,
-            cols=3,
-            specs=[[{"type": "scatter3d"}, {"type": "xy"}, {"type": "xy"}]],
-            subplot_titles=(
-                "Multi-Sensor 3D Tracking",
-                "Position Error Comparison",
-                "XZ Projection (Side View)",
-            ),
-        )
+    fig = make_subplots(
+        rows=1,
+        cols=3,
+        specs=[[{"type": "scatter3d"}, {"type": "xy"}, {"type": "xy"}]],
+        subplot_titles=(
+            "Multi-Sensor 3D Tracking",
+            "Position Error Comparison",
+            "XZ Projection (Side View)",
+        ),
+    )
 
-        # 3D trajectory
+    # 3D trajectory
+    fig.add_trace(
+        go.Scatter3d(
+            x=true_states[:, 0],
+            y=true_states[:, 2],
+            z=true_states[:, 4],
+            mode="lines",
+            name="True",
+            line=dict(color="black", width=4),
+        ),
+        row=1,
+        col=1,
+    )
+    for name in ["GPS", "Fused"]:
+        est = results[name]
         fig.add_trace(
             go.Scatter3d(
-                x=true_states[:, 0],
-                y=true_states[:, 2],
-                z=true_states[:, 4],
+                x=est[:, 0],
+                y=est[:, 2],
+                z=est[:, 4],
                 mode="lines",
-                name="True",
-                line=dict(color="black", width=4),
+                name=name,
+                line=dict(
+                    color=colors[name],
+                    width=3,
+                    dash="dash" if name != "Fused" else "solid",
+                ),
             ),
             row=1,
             col=1,
         )
-        for name in ["GPS", "Fused"]:
-            est = results[name]
-            fig.add_trace(
-                go.Scatter3d(
-                    x=est[:, 0],
-                    y=est[:, 2],
-                    z=est[:, 4],
-                    mode="lines",
-                    name=name,
-                    line=dict(
-                        color=colors[name],
-                        width=3,
-                        dash="dash" if name != "Fused" else "solid",
-                    ),
-                ),
-                row=1,
-                col=1,
-            )
 
-        # Error comparison
-        for name, estimates in results.items():
-            errors = np.sqrt(
-                (estimates[:, 0] - true_states[:, 0]) ** 2
-                + (estimates[:, 2] - true_states[:, 2]) ** 2
-                + (estimates[:, 4] - true_states[:, 4]) ** 2
-            )
-            fig.add_trace(
-                go.Scatter(
-                    x=time,
-                    y=errors,
-                    mode="lines",
-                    name=name,
-                    line=dict(color=colors[name], width=2),
-                    opacity=0.8,
-                ),
-                row=1,
-                col=2,
-            )
-
-        # XZ projection (side view)
-        fig.add_trace(
-            go.Scatter(
-                x=true_states[:, 0],
-                y=true_states[:, 4],
-                mode="lines",
-                name="True",
-                line=dict(color="black", width=3),
-                showlegend=False,
-            ),
-            row=1,
-            col=3,
+    # Error comparison
+    for name, estimates in results.items():
+        errors = np.sqrt(
+            (estimates[:, 0] - true_states[:, 0]) ** 2
+            + (estimates[:, 2] - true_states[:, 2]) ** 2
+            + (estimates[:, 4] - true_states[:, 4]) ** 2
         )
         fig.add_trace(
             go.Scatter(
-                x=results["Fused"][:, 0],
-                y=results["Fused"][:, 4],
+                x=time,
+                y=errors,
                 mode="lines",
-                name="Fused",
-                line=dict(color="red", width=2),
-                showlegend=False,
+                name=name,
+                line=dict(color=colors[name], width=2),
+                opacity=0.8,
             ),
             row=1,
-            col=3,
+            col=2,
         )
 
-        fig.update_layout(
-            title="Multi-Sensor 3D Fusion",
-            height=500,
-            width=1400,
-            showlegend=True,
-        )
-        fig.update_xaxes(title_text="Time step", row=1, col=2)
-        fig.update_yaxes(title_text="3D Position Error (m)", row=1, col=2)
-        fig.update_xaxes(title_text="X (m)", row=1, col=3)
-        fig.update_yaxes(title_text="Z (m)", row=1, col=3)
+    # XZ projection (side view)
+    fig.add_trace(
+        go.Scatter(
+            x=true_states[:, 0],
+            y=true_states[:, 4],
+            mode="lines",
+            name="True",
+            line=dict(color="black", width=3),
+            showlegend=False,
+        ),
+        row=1,
+        col=3,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=results["Fused"][:, 0],
+            y=results["Fused"][:, 4],
+            mode="lines",
+            name="Fused",
+            line=dict(color="red", width=2),
+            showlegend=False,
+        ),
+        row=1,
+        col=3,
+    )
 
-        fig.write_html(
-            str(OUTPUT_DIR / "tracking_3d_multisensor.html"),
-            include_plotlyjs="cdn",
-            div_id="tracking_3d_multisensor",
-        )
-        print("\n  [Plot saved to tracking_3d_multisensor.html]")
+    fig.update_layout(
+        title="Multi-Sensor 3D Fusion",
+        height=500,
+        width=1400,
+        showlegend=True,
+    )
+    fig.update_xaxes(title_text="Time step", row=1, col=2)
+    fig.update_yaxes(title_text="3D Position Error (m)", row=1, col=2)
+    fig.update_xaxes(title_text="X (m)", row=1, col=3)
+    fig.update_yaxes(title_text="Z (m)", row=1, col=3)
+
+    save_figure(fig, "tracking_3d_multisensor")
+    print("\n  [Plot saved to tracking_3d_multisensor.html]")
 
 
 def demo_3d_maneuvering_target():
@@ -1159,167 +1130,162 @@ def demo_3d_maneuvering_target():
         print(f"  {name:18s}: Low Q = {rmse_low:.2f} m, High Q = {rmse_high:.2f} m")
 
     # Plot
-    if SHOW_PLOTS:
-        time = np.arange(n_steps)
+    time = np.arange(n_steps)
 
-        fig = make_subplots(
-            rows=1,
-            cols=3,
-            specs=[[{"type": "scatter3d"}, {"type": "xy"}, {"type": "xy"}]],
-            subplot_titles=(
-                "Maneuvering Target Tracking",
-                "Error Comparison",
-                "Altitude Profile",
-            ),
+    fig = make_subplots(
+        rows=1,
+        cols=3,
+        specs=[[{"type": "scatter3d"}, {"type": "xy"}, {"type": "xy"}]],
+        subplot_titles=(
+            "Maneuvering Target Tracking",
+            "Error Comparison",
+            "Altitude Profile",
+        ),
+    )
+
+    # 3D trajectory
+    fig.add_trace(
+        go.Scatter3d(
+            x=true_states[:, 0],
+            y=true_states[:, 2],
+            z=true_states[:, 4],
+            mode="lines",
+            name="True",
+            line=dict(color="black", width=4),
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter3d(
+            x=est_low[:, 0],
+            y=est_low[:, 2],
+            z=est_low[:, 4],
+            mode="lines",
+            name=f"Low Q ({q_low})",
+            line=dict(color="blue", width=2, dash="dash"),
+            opacity=0.7,
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter3d(
+            x=est_high[:, 0],
+            y=est_high[:, 2],
+            z=est_high[:, 4],
+            mode="lines",
+            name=f"High Q ({q_high})",
+            line=dict(color="red", width=2, dash="dash"),
+            opacity=0.7,
+        ),
+        row=1,
+        col=1,
+    )
+
+    # Error over time
+    fig.add_trace(
+        go.Scatter(
+            x=time,
+            y=err_low,
+            mode="lines",
+            name=f"Low Q ({q_low})",
+            line=dict(color="blue", width=2),
+            opacity=0.7,
+        ),
+        row=1,
+        col=2,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=time,
+            y=err_high,
+            mode="lines",
+            name=f"High Q ({q_high})",
+            line=dict(color="red", width=2),
+            opacity=0.7,
+        ),
+        row=1,
+        col=2,
+    )
+    # Add phase markers using shapes (more compatible with mixed subplot types)
+    for boundary in [40, 80]:
+        fig.add_shape(
+            type="line",
+            x0=boundary,
+            x1=boundary,
+            y0=0,
+            y1=1,
+            yref="y2 domain",
+            xref="x2",
+            line=dict(dash="dash", color="gray"),
         )
 
-        # 3D trajectory
-        fig.add_trace(
-            go.Scatter3d(
-                x=true_states[:, 0],
-                y=true_states[:, 2],
-                z=true_states[:, 4],
-                mode="lines",
-                name="True",
-                line=dict(color="black", width=4),
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_trace(
-            go.Scatter3d(
-                x=est_low[:, 0],
-                y=est_low[:, 2],
-                z=est_low[:, 4],
-                mode="lines",
-                name=f"Low Q ({q_low})",
-                line=dict(color="blue", width=2, dash="dash"),
-                opacity=0.7,
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_trace(
-            go.Scatter3d(
-                x=est_high[:, 0],
-                y=est_high[:, 2],
-                z=est_high[:, 4],
-                mode="lines",
-                name=f"High Q ({q_high})",
-                line=dict(color="red", width=2, dash="dash"),
-                opacity=0.7,
-            ),
-            row=1,
-            col=1,
+    # Altitude profile
+    fig.add_trace(
+        go.Scatter(
+            x=time,
+            y=true_states[:, 4],
+            mode="lines",
+            name="True",
+            line=dict(color="black", width=3),
+            showlegend=False,
+        ),
+        row=1,
+        col=3,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=time,
+            y=est_low[:, 4],
+            mode="lines",
+            name="Low Q",
+            line=dict(color="blue", width=2, dash="dash"),
+            opacity=0.7,
+            showlegend=False,
+        ),
+        row=1,
+        col=3,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=time,
+            y=est_high[:, 4],
+            mode="lines",
+            name="High Q",
+            line=dict(color="red", width=2, dash="dash"),
+            opacity=0.7,
+            showlegend=False,
+        ),
+        row=1,
+        col=3,
+    )
+    # Add phase markers using shapes (compatible with mixed subplot types)
+    for boundary in [40, 80]:
+        fig.add_shape(
+            type="line",
+            x0=boundary,
+            x1=boundary,
+            y0=0,
+            y1=1,
+            yref="y3 domain",
+            xref="x3",
+            line=dict(dash="dash", color="gray"),
         )
 
-        # Error over time
-        fig.add_trace(
-            go.Scatter(
-                x=time,
-                y=err_low,
-                mode="lines",
-                name=f"Low Q ({q_low})",
-                line=dict(color="blue", width=2),
-                opacity=0.7,
-            ),
-            row=1,
-            col=2,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=time,
-                y=err_high,
-                mode="lines",
-                name=f"High Q ({q_high})",
-                line=dict(color="red", width=2),
-                opacity=0.7,
-            ),
-            row=1,
-            col=2,
-        )
-        # Add phase markers using shapes (more compatible with mixed subplot types)
-        for boundary in [40, 80]:
-            fig.add_shape(
-                type="line",
-                x0=boundary,
-                x1=boundary,
-                y0=0,
-                y1=1,
-                yref="y2 domain",
-                xref="x2",
-                line=dict(dash="dash", color="gray"),
-            )
+    fig.update_layout(
+        title="Maneuvering Target Tracking",
+        height=500,
+        width=1400,
+        showlegend=True,
+    )
+    fig.update_xaxes(title_text="Time step", row=1, col=2)
+    fig.update_yaxes(title_text="3D Position Error (m)", row=1, col=2)
+    fig.update_xaxes(title_text="Time step", row=1, col=3)
+    fig.update_yaxes(title_text="Altitude Z (m)", row=1, col=3)
 
-        # Altitude profile
-        fig.add_trace(
-            go.Scatter(
-                x=time,
-                y=true_states[:, 4],
-                mode="lines",
-                name="True",
-                line=dict(color="black", width=3),
-                showlegend=False,
-            ),
-            row=1,
-            col=3,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=time,
-                y=est_low[:, 4],
-                mode="lines",
-                name="Low Q",
-                line=dict(color="blue", width=2, dash="dash"),
-                opacity=0.7,
-                showlegend=False,
-            ),
-            row=1,
-            col=3,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=time,
-                y=est_high[:, 4],
-                mode="lines",
-                name="High Q",
-                line=dict(color="red", width=2, dash="dash"),
-                opacity=0.7,
-                showlegend=False,
-            ),
-            row=1,
-            col=3,
-        )
-        # Add phase markers using shapes (compatible with mixed subplot types)
-        for boundary in [40, 80]:
-            fig.add_shape(
-                type="line",
-                x0=boundary,
-                x1=boundary,
-                y0=0,
-                y1=1,
-                yref="y3 domain",
-                xref="x3",
-                line=dict(dash="dash", color="gray"),
-            )
-
-        fig.update_layout(
-            title="Maneuvering Target Tracking",
-            height=500,
-            width=1400,
-            showlegend=True,
-        )
-        fig.update_xaxes(title_text="Time step", row=1, col=2)
-        fig.update_yaxes(title_text="3D Position Error (m)", row=1, col=2)
-        fig.update_xaxes(title_text="Time step", row=1, col=3)
-        fig.update_yaxes(title_text="Altitude Z (m)", row=1, col=3)
-
-        fig.write_html(
-            str(OUTPUT_DIR / "tracking_3d_maneuver.html"),
-            include_plotlyjs="cdn",
-            div_id="tracking_3d_maneuver",
-        )
-        print("\n  [Plot saved to tracking_3d_maneuver.html]")
+    save_figure(fig, "tracking_3d_maneuver")
+    print("\n  [Plot saved to tracking_3d_maneuver.html]")
 
 
 def main():
@@ -1339,10 +1305,9 @@ def main():
 
     print("\n" + "=" * 70)
     print("Example complete!")
-    if SHOW_PLOTS:
-        print("Plots saved: tracking_3d_kalman.html, tracking_3d_smoother.html,")
-        print("             tracking_3d_radar.html, tracking_3d_multisensor.html,")
-        print("             tracking_3d_maneuver.html")
+    print("Plots saved: tracking_3d_kalman.html, tracking_3d_smoother.html,")
+    print("             tracking_3d_radar.html, tracking_3d_multisensor.html,")
+    print("             tracking_3d_maneuver.html")
     print("=" * 70)
 
 

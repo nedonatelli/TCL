@@ -6,7 +6,13 @@ This example demonstrates Gaussian mixture operations and clustering algorithms.
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/clustering_comparison.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/gaussian_kmeans.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/gaussian_dbscan.html"></iframe>
    </div>
 
 Overview
@@ -21,7 +27,7 @@ Gaussian mixtures and clustering are essential for:
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/gaussian_mixtures.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/gaussian_elbow.html"></iframe>
    </div>
 
 Clustering Algorithms

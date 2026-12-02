@@ -28,11 +28,9 @@ These algorithms are fundamental for multi-target tracking, where
 measurements must be assigned to tracks optimally.
 """
 
-import os
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
+from _plotting import save_figure
 from plotly.subplots import make_subplots
 
 from pytcl.assignment_algorithms import (  # 2D Assignment
@@ -56,9 +54,6 @@ from pytcl.assignment_algorithms import (  # 2D Assignment
     ranked_assignments,
     rectangular_gate,
 )
-
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
-OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 
 
 def demo_2d_assignment():
@@ -614,15 +609,7 @@ def visualize_assignment_problem():
         width=600,
     )
 
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        fig.write_html(
-            str(OUTPUT_DIR / "assignment_algorithms.html"),
-            include_plotlyjs="cdn",
-            div_id="assignment_algorithms",
-        )
+    save_figure(fig, "assignment_algorithms")
 
 
 if __name__ == "__main__":

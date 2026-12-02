@@ -11,11 +11,9 @@ These containers provide efficient data management for multi-target tracking
 applications with immutable design patterns and lazy spatial indexing.
 """
 
-import os
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
+from _plotting import save_figure
 from plotly.subplots import make_subplots
 
 from pytcl.containers import (
@@ -26,9 +24,6 @@ from pytcl.containers import (
 from pytcl.containers.cluster_set import cluster_tracks_dbscan, cluster_tracks_kmeans
 from pytcl.containers.measurement_set import Measurement
 from pytcl.containers.track_list import Track, TrackStatus
-
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
-OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 
 
 def create_sample_tracks(n_tracks: int = 10, seed: int = 42) -> TrackList:
@@ -513,15 +508,7 @@ def visualize_track_distribution():
             showlegend=False,
         )
 
-        if SHOW_PLOTS:
-            fig.show()
-        else:
-            OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-            fig.write_html(
-                str(OUTPUT_DIR / "tracking_containers.html"),
-                include_plotlyjs="cdn",
-                div_id="tracking_containers",
-            )
+        save_figure(fig, "tracking_containers")
 
 
 if __name__ == "__main__":

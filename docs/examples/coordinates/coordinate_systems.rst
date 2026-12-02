@@ -6,7 +6,7 @@ This example demonstrates coordinate conversions, rotations, and projections.
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/coordinate_rotations.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/coordinate_systems.html"></iframe>
    </div>
 
 Overview

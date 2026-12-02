@@ -18,7 +18,7 @@ Examples demonstrating multi-target tracking, data association, and performance 
        <iframe class="plotly-iframe" src="../../_static/images/examples/multi_target_tracking.html"></iframe>
    </div>
 
-**Multi-Target Tracking**: GNN-based multi-target tracker with track management.
+**Multi-Target Tracking**: GNN multi-target tracker output against truth and measurements.
 
 .. list-table::
    :widths: 30 70
@@ -30,10 +30,10 @@ Examples demonstrating multi-target tracking, data association, and performance 
 .. raw:: html
 
    <div class="plotly-container aspect-square">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/tracking_3d.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/tracking_3d_kalman.html"></iframe>
    </div>
 
-**3D Target Tracking**: Helical trajectory tracking with noisy measurements in 3D space.
+**3D Target Tracking**: a 3D Kalman filter's estimate, position error and top view.
 
 .. list-table::
    :widths: 30 70
@@ -42,7 +42,13 @@ Examples demonstrating multi-target tracking, data association, and performance 
    * - :download:`tracking_3d.py <../../../examples/tracking_3d.py>`
      - Advanced 3D target tracking with range-azimuth-elevation measurements
 
-**Track Spatial Distribution**: Track positions and spatial relationships in tracking scenario.
+.. raw:: html
+
+   <div class="plotly-container">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/tracking_containers.html"></iframe>
+   </div>
+
+**Track Spatial Distribution**: the sample track positions stored in the example's track containers.
 
 .. list-table::
    :widths: 30 70
@@ -57,7 +63,7 @@ Examples demonstrating multi-target tracking, data association, and performance 
        <iframe class="plotly-iframe" src="../../_static/images/examples/assignment_algorithms.html"></iframe>
    </div>
 
-**Assignment Algorithms**: Interactive cost matrix visualization for 2D assignment.
+**Assignment Algorithms**: a 2D assignment cost matrix with its optimal assignment.
 
 .. list-table::
    :widths: 30 70
@@ -72,7 +78,7 @@ Examples demonstrating multi-target tracking, data association, and performance 
        <iframe class="plotly-iframe" src="../../_static/images/examples/performance_evaluation.html"></iframe>
    </div>
 
-**Performance Evaluation**: Interactive OSPA metric and tracking quality visualization.
+**Performance Evaluation**: Monte Carlo RMSE, NEES and NIS, and the GNN tracker's OSPA over time.
 
 .. list-table::
    :widths: 30 70

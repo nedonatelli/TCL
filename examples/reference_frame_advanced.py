@@ -21,12 +21,10 @@ SEZ is useful for:
 - Sensor target tracking from ground stations
 """
 
-import os
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
 import plotly.subplots as sp
+from _plotting import PLOT_DIR, SHOW_PLOTS, save_figure
 
 from pytcl.astronomical import (
     OrbitalElements,
@@ -45,9 +43,6 @@ from pytcl.coordinate_systems.conversions.geodetic import (
     geodetic2ecef,
     geodetic2sez,
 )
-
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
-OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 
 
 def azimuth_elevation(sez: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -336,15 +331,9 @@ def example_leo_satellite_tracking():
         hovermode="closest",
     )
 
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        output_path = OUTPUT_DIR / "leo_satellite_pass.html"
-        fig.write_html(
-            str(output_path), include_plotlyjs="cdn", div_id="leo_satellite_pass"
-        )
-        print(f"\nPlot saved to '{output_path}'")
+    save_figure(fig, "leo_satellite_pass")
+    if not SHOW_PLOTS:
+        print(f"\nPlot saved to '{PLOT_DIR / 'leo_satellite_pass.html'}'")
 
     return fig
 

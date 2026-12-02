@@ -6,7 +6,7 @@ This example demonstrates fixed-interval smoothing and information filter formul
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/smoothers_information_filters_result.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/smoothers_information_filters.html"></iframe>
    </div>
 
 Overview

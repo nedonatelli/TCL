@@ -16,6 +16,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 
 import pytest
 
@@ -31,12 +32,17 @@ EXAMPLES = sorted(EXAMPLES_DIR.glob("*.py"))
 # minute; anything past this is a hang, not slowness.
 TIMEOUT_S = 300
 
+# Plots go to scratch, never into the repository: the gallery copies come
+# from scripts/generate_gallery_plots.py, checked by test_gallery_plots.py.
+PLOT_DIR = tempfile.mkdtemp(prefix="pytcl-example-plots-")
+
 pytestmark = pytest.mark.examples
 
 
 def _env():
     env = dict(os.environ)
     env["PYTCL_SHOW_PLOTS"] = "0"  # write HTML instead of opening a browser
+    env["PYTCL_PLOT_DIR"] = PLOT_DIR
     env["MPLBACKEND"] = "Agg"
     env["PYTHONPATH"] = os.pathsep.join(
         [str(GUARD_DIR), env.get("PYTHONPATH", "")]

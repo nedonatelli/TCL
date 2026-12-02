@@ -15,16 +15,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-
-# Output directory for generated plots
-OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "_static" / "images" / "examples"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-import os
 from typing import List, Tuple  # noqa: E402
 
 import numpy as np  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
+from _plotting import save_figure  # noqa: E402
 from plotly.subplots import make_subplots  # noqa: E402
 from scipy.stats import chi2  # noqa: E402
 
@@ -40,8 +35,6 @@ from pytcl.performance_evaluation import (  # noqa: E402
     ospa,
 )
 from pytcl.trackers import MultiTargetTracker  # noqa: E402
-
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
 
 
 def ospa_demo() -> None:
@@ -557,15 +550,8 @@ def plot_results(
     fig.update_xaxes(title_text="Time Step", row=2, col=2)
     fig.update_yaxes(title_text="Component Value", row=2, col=2)
 
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        fig.write_html(
-            str(OUTPUT_DIR / "performance_evaluation.html"),
-            include_plotlyjs="cdn",
-            div_id="performance_evaluation",
-        )
-        print("\nInteractive plot saved to performance_evaluation.html")
+    save_figure(fig, "performance_evaluation")
+    print("\nInteractive plot saved to performance_evaluation.html")
 
 
 def main() -> None:

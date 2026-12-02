@@ -7,11 +7,9 @@ This example shows:
 - Performance characteristics
 """
 
-import os
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
+from _plotting import save_figure
 from plotly.subplots import make_subplots
 
 from pytcl.mathematical_functions.special_functions import (
@@ -19,10 +17,6 @@ from pytcl.mathematical_functions.special_functions import (
     besselj,
     bessely,
 )
-
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
-OUTPUT_DIR = Path("docs/_static/images/examples")
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def demo_bessel_functions() -> None:
@@ -123,14 +117,7 @@ def demo_bessel_functions() -> None:
         legend=dict(x=0.02, y=0.98),
     )
 
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        fig.write_html(
-            str(OUTPUT_DIR / "special_functions_demo.html"),
-            include_plotlyjs="cdn",
-            div_id="special_functions_demo",
-        )
+    save_figure(fig, "special_functions_demo")
 
 
 def demo_higher_order_bessel() -> None:
@@ -176,14 +163,7 @@ def demo_higher_order_bessel() -> None:
         legend=dict(x=0.65, y=0.95),
     )
 
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        fig.write_html(
-            str(OUTPUT_DIR / "special_functions_demo_higher_order.html"),
-            include_plotlyjs="cdn",
-            div_id="special_functions_demo_higher_order",
-        )
+    save_figure(fig, "special_functions_demo_higher_order")
 
 
 def demo_bessel_zeros() -> None:
@@ -220,8 +200,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
-OUTPUT_DIR = Path("docs/_static/images/examples")
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-SHOW_PLOTS = True

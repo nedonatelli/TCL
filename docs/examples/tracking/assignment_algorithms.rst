@@ -29,12 +29,6 @@ Algorithms
    - Bertsekas' auction-based approach
    - Good for sparse cost matrices
 
-.. raw:: html
-
-   <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/multi_target_tracking.html"></iframe>
-   </div>
-
 **Assignment in Action**: The result of optimal assignment showing tracks correctly associated with measurements over time.
 
 **Global Nearest Neighbor (GNN)**
@@ -48,12 +42,6 @@ Algorithms
 **Murty's K-best**
    - Finds k best assignments
    - Used in MHT hypothesis management
-
-.. raw:: html
-
-   <div class="plotly-container aspect-square">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/tracking_3d_multisensor.html"></iframe>
-   </div>
 
 **Multi-Sensor Fusion**: S-D assignment extends 2D methods to fuse measurements from multiple sensors.
 

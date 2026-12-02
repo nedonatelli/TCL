@@ -18,6 +18,7 @@ import pytest
 pytest.importorskip("plotly")
 
 from scripts import generate_tutorial_plots as gen  # noqa: E402
+from scripts import plot_compare  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -31,7 +32,7 @@ def _committed(name):
 
 @pytest.mark.parametrize("name", sorted(gen.PLOTS))
 def test_committed_plot_matches_its_page(name, fresh):
-    diffs = gen.differences(_committed(name), fresh[name])
+    diffs = plot_compare.differences(_committed(name), fresh[name])
     assert not diffs, (
         f"{name}.html no longer matches docs/tutorials/{name}.rst; run "
         f"python scripts/generate_tutorial_plots.py. Differences: {diffs}"
@@ -40,7 +41,7 @@ def test_committed_plot_matches_its_page(name, fresh):
 
 @pytest.mark.parametrize("name", sorted(gen.PLOTS))
 def test_every_trace_carries_data(name):
-    traces, _ = gen.plotted(_committed(name))
+    traces, _ = plot_compare.plotted(_committed(name))
     assert traces
     for trace in traces:
         assert isinstance(trace["x"], np.ndarray) and trace["x"].size > 0
@@ -60,11 +61,11 @@ def test_comparison_detects_a_changed_value(fresh):
     html = fresh["kalman_filtering"]
     m = re.search(r'Plotly\.newPlot\(\s*"[^"]+",\s*', html)
     traces, end = json.JSONDecoder().raw_decode(html, m.end())
-    y = gen._decode(traces[2]["y"]).astype(float).copy()
+    y = plot_compare._decode(traces[2]["y"]).astype(float).copy()
     y[10] += 1e-3
     traces[2]["y"] = y.tolist()
     altered = html[: m.end()] + json.dumps(traces) + html[end:]
-    (diff,) = gen.differences(html, altered)
+    (diff,) = plot_compare.differences(html, altered)
     assert diff.startswith("trace 2 (KF estimate) y: values differ (max |diff| 0.001")
 
 

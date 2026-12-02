@@ -17,7 +17,7 @@ Examples demonstrating orbital mechanics, ephemerides, and reference frames.
        <iframe class="plotly-iframe" src="../../_static/images/examples/orbital_propagation.html"></iframe>
    </div>
 
-**Orbit Propagation**: Interactive visualization of orbital mechanics and trajectory analysis.
+**Orbit Propagation**: a propagated GPS satellite orbit.
 
 .. list-table::
    :widths: 30 70
@@ -29,10 +29,10 @@ Examples demonstrating orbital mechanics, ephemerides, and reference frames.
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/relativity_effects.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/relativity_demo.html"></iframe>
    </div>
 
-**Relativistic Effects**: Gravitational time dilation and relativity effects in space systems.
+**Relativistic Effects**: general-relativistic perihelion precession around the Sun, with Mercury's computed value.
 
 .. list-table::
    :widths: 30 70
@@ -47,7 +47,7 @@ Examples demonstrating orbital mechanics, ephemerides, and reference frames.
        <iframe class="plotly-iframe" src="../../_static/images/examples/ephemeris_demo.html"></iframe>
    </div>
 
-**Planetary Ephemeris**: JPL Development Ephemeris (DE) planetary positions and celestial mechanics.
+**Planetary Ephemeris**: Sun, Earth and Moon positions from the JPL DE440 ephemeris, barycentric and geocentric.
 
 .. list-table::
    :widths: 30 70

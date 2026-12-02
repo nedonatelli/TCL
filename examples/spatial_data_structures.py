@@ -30,18 +30,9 @@ These data structures are essential for efficient data association
 in multi-target tracking and spatial analysis applications.
 """
 
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
-
-# Output directory for generated plots
-OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "_static" / "images" / "examples"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-# Global flag to control plotting
-SHOW_PLOTS = True
-
+from _plotting import save_figure
 
 from pytcl.containers import (  # K-D Tree; Ball Tree; R-Tree; VP-Tree; Cover Tree
     BallTree,
@@ -95,74 +86,69 @@ def demo_kdtree_basics():
         print(f"  {i + 1}. Point {idx}: {points[idx]} (distance={dist:.4f})")
 
     # Plot KDTree result
-    if SHOW_PLOTS:
-        fig = go.Figure()
+    fig = go.Figure()
 
-        # All points
-        fig.add_trace(
-            go.Scatter(
-                x=points[:, 0],
-                y=points[:, 1],
-                mode="markers",
-                marker=dict(color="lightblue", size=8, opacity=0.6),
-                name="Points",
-            )
+    # All points
+    fig.add_trace(
+        go.Scatter(
+            x=points[:, 0],
+            y=points[:, 1],
+            mode="markers",
+            marker=dict(color="lightblue", size=8, opacity=0.6),
+            name="Points",
         )
+    )
 
-        # K nearest neighbors
-        nn_indices = result.indices[0]
-        fig.add_trace(
-            go.Scatter(
-                x=points[nn_indices, 0],
-                y=points[nn_indices, 1],
-                mode="markers",
-                marker=dict(color="green", size=12, opacity=0.8),
-                name=f"{k} nearest neighbors",
-            )
+    # K nearest neighbors
+    nn_indices = result.indices[0]
+    fig.add_trace(
+        go.Scatter(
+            x=points[nn_indices, 0],
+            y=points[nn_indices, 1],
+            mode="markers",
+            marker=dict(color="green", size=12, opacity=0.8),
+            name=f"{k} nearest neighbors",
         )
+    )
 
-        # Query point
-        fig.add_trace(
-            go.Scatter(
-                x=[query[0]],
-                y=[query[1]],
-                mode="markers",
-                marker=dict(color="red", size=15, symbol="star"),
-                name="Query",
-            )
+    # Query point
+    fig.add_trace(
+        go.Scatter(
+            x=[query[0]],
+            y=[query[1]],
+            mode="markers",
+            marker=dict(color="red", size=15, symbol="star"),
+            name="Query",
         )
+    )
 
-        # Draw circle for max distance
-        max_dist = result.distances[0, -1]
-        theta = np.linspace(0, 2 * np.pi, 100)
-        circle_x = query[0] + max_dist * np.cos(theta)
-        circle_y = query[1] + max_dist * np.sin(theta)
-        fig.add_trace(
-            go.Scatter(
-                x=circle_x,
-                y=circle_y,
-                mode="lines",
-                line=dict(color="green", dash="dash", width=2),
-                name="Search radius",
-                showlegend=True,
-            )
-        )
-
-        fig.update_layout(
-            title="K-D Tree: K-Nearest Neighbor Query",
-            xaxis_title="x",
-            yaxis_title="y",
-            height=600,
-            width=600,
+    # Draw circle for max distance
+    max_dist = result.distances[0, -1]
+    theta = np.linspace(0, 2 * np.pi, 100)
+    circle_x = query[0] + max_dist * np.cos(theta)
+    circle_y = query[1] + max_dist * np.sin(theta)
+    fig.add_trace(
+        go.Scatter(
+            x=circle_x,
+            y=circle_y,
+            mode="lines",
+            line=dict(color="green", dash="dash", width=2),
+            name="Search radius",
             showlegend=True,
-            xaxis=dict(scaleanchor="y", scaleratio=1),
         )
-        fig.write_html(
-            str(OUTPUT_DIR / "spatial_kdtree.html"),
-            include_plotlyjs="cdn",
-            div_id="spatial_kdtree",
-        )
-        print("\n  [Plot saved to spatial_kdtree.html]")
+    )
+
+    fig.update_layout(
+        title="K-D Tree: K-Nearest Neighbor Query",
+        xaxis_title="x",
+        yaxis_title="y",
+        height=600,
+        width=600,
+        showlegend=True,
+        xaxis=dict(scaleanchor="y", scaleratio=1),
+    )
+    save_figure(fig, "spatial_kdtree")
+    print("\n  [Plot saved to spatial_kdtree.html]")
 
 
 def demo_kdtree_queries():
@@ -291,86 +277,81 @@ def demo_rtree():
             print(f"  Box {idx}: ({box.min_coords} to {box.max_coords})")
 
     # Plot R-Tree result
-    if SHOW_PLOTS:
-        fig = go.Figure()
+    fig = go.Figure()
 
-        # Draw all boxes
-        for i, box in enumerate(boxes):
-            is_intersecting = i in result.indices
-            color = "green" if is_intersecting else "lightblue"
-            opacity = 0.6 if is_intersecting else 0.3
+    # Draw all boxes
+    for i, box in enumerate(boxes):
+        is_intersecting = i in result.indices
+        color = "green" if is_intersecting else "lightblue"
+        opacity = 0.6 if is_intersecting else 0.3
 
-            # Create rectangle as a filled shape
-            x0, y0 = box.min_coords
-            x1, y1 = box.max_coords
+        # Create rectangle as a filled shape
+        x0, y0 = box.min_coords
+        x1, y1 = box.max_coords
 
-            fig.add_shape(
-                type="rect",
-                x0=x0,
-                y0=y0,
-                x1=x1,
-                y1=y1,
-                fillcolor=color,
-                line=dict(color="black", width=1),
-                opacity=opacity,
-            )
-
-        # Draw search region
         fig.add_shape(
             type="rect",
-            x0=search_min[0],
-            y0=search_min[1],
-            x1=search_max[0],
-            y1=search_max[1],
-            fillcolor="rgba(0,0,0,0)",
+            x0=x0,
+            y0=y0,
+            x1=x1,
+            y1=y1,
+            fillcolor=color,
+            line=dict(color="black", width=1),
+            opacity=opacity,
+        )
+
+    # Draw search region
+    fig.add_shape(
+        type="rect",
+        x0=search_min[0],
+        y0=search_min[1],
+        x1=search_max[0],
+        y1=search_max[1],
+        fillcolor="rgba(0,0,0,0)",
+        line=dict(color="red", width=3, dash="dash"),
+    )
+
+    # Add legend traces (invisible points for legend)
+    fig.add_trace(
+        go.Scatter(
+            x=[None],
+            y=[None],
+            mode="markers",
+            marker=dict(size=15, color="green", opacity=0.6),
+            name="Intersecting",
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[None],
+            y=[None],
+            mode="markers",
+            marker=dict(size=15, color="lightblue", opacity=0.3),
+            name="Non-intersecting",
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[None],
+            y=[None],
+            mode="lines",
             line=dict(color="red", width=3, dash="dash"),
+            name="Search region",
         )
+    )
 
-        # Add legend traces (invisible points for legend)
-        fig.add_trace(
-            go.Scatter(
-                x=[None],
-                y=[None],
-                mode="markers",
-                marker=dict(size=15, color="green", opacity=0.6),
-                name="Intersecting",
-            )
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=[None],
-                y=[None],
-                mode="markers",
-                marker=dict(size=15, color="lightblue", opacity=0.3),
-                name="Non-intersecting",
-            )
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=[None],
-                y=[None],
-                mode="lines",
-                line=dict(color="red", width=3, dash="dash"),
-                name="Search region",
-            )
-        )
-
-        fig.update_layout(
-            title=f"R-Tree: {len(result.indices)} boxes intersecting search region",
-            xaxis_title="x",
-            yaxis_title="y",
-            height=700,
-            width=700,
-            showlegend=True,
-            xaxis=dict(range=[-60, 60], scaleanchor="y", scaleratio=1),
-            yaxis=dict(range=[-60, 60]),
-        )
-        fig.write_html(
-            str(OUTPUT_DIR / "spatial_rtree.html"),
-            include_plotlyjs="cdn",
-            div_id="spatial_rtree",
-        )
-        print("\n  [Plot saved to spatial_rtree.html]")
+    fig.update_layout(
+        title=f"R-Tree: {len(result.indices)} boxes intersecting search region",
+        xaxis_title="x",
+        yaxis_title="y",
+        height=700,
+        width=700,
+        showlegend=True,
+        xaxis=dict(range=[-60, 60], scaleanchor="y", scaleratio=1),
+        yaxis=dict(range=[-60, 60]),
+    )
+    save_figure(fig, "spatial_rtree")
+    print("\n  [Plot saved to spatial_rtree.html]")
 
 
 def demo_bounding_box_operations():
@@ -664,8 +645,7 @@ def main():
 
     print("\n" + "=" * 70)
     print("Example complete!")
-    if SHOW_PLOTS:
-        print("Plots saved: spatial_kdtree.html, spatial_rtree.html")
+    print("Plots saved: spatial_kdtree.html, spatial_rtree.html")
     print("=" * 70)
 
 

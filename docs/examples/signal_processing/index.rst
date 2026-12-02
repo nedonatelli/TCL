@@ -16,7 +16,7 @@ Examples demonstrating signal processing, transforms, and special functions.
        <iframe class="plotly-iframe" src="../../_static/images/examples/signal_processing.html"></iframe>
    </div>
 
-**Digital Filters**: Butterworth vs FIR filter frequency response comparison.
+**Digital Filters**: Butterworth and FIR frequency responses.
 
 .. list-table::
    :widths: 30 70
@@ -28,10 +28,10 @@ Examples demonstrating signal processing, transforms, and special functions.
 .. raw:: html
 
    <div class="plotly-container aspect-wide">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/transforms_fft.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/transforms.html"></iframe>
    </div>
 
-**FFT Analysis**: Time and frequency domain visualization of multi-frequency signal.
+**FFT Analysis**: a multi-frequency signal in the time and frequency domains.
 
 .. list-table::
    :widths: 30 70
@@ -43,10 +43,10 @@ Examples demonstrating signal processing, transforms, and special functions.
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/special_functions.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/special_functions_demo.html"></iframe>
    </div>
 
-**Mathematical Special Functions**: Bessel functions, error function, and other special functions used in signal processing.
+**Special Functions**: Bessel functions of the first and second kind.
 
 .. list-table::
    :widths: 30 70

@@ -6,7 +6,19 @@ This example visualizes filter covariance ellipses and uncertainty propagation.
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/filter_uncertainty.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/filter_viz_tracking_ellipses.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/filter_viz_uncertainty_evolution.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/filter_viz_estimation_errors.html"></iframe>
    </div>
 
 Overview

@@ -7,7 +7,7 @@ great-circle navigation.
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/navigation_trajectory.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/navigation_coverage_map.html"></iframe>
    </div>
 
 Overview
@@ -32,12 +32,6 @@ Geodetic Calculations
    - Simpler calculation
    - Good for short distances
    - Assumes spherical Earth
-
-.. raw:: html
-
-   <div class="plotly-container aspect-square">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/coord_viz_earth.html"></iframe>
-   </div>
 
 **Earth Ellipsoid**: The WGS84 reference ellipsoid with coordinate frames at various locations.
 

@@ -9,6 +9,18 @@ This example demonstrates using the JPL Development Ephemeris (DE) to compute hi
        <iframe class="plotly-iframe" src="../../_static/images/examples/ephemeris_demo.html"></iframe>
    </div>
 
+.. raw:: html
+
+   <div class="plotly-container">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/ephemeris_demo_sun_distance.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/ephemeris_demo_moon_distance.html"></iframe>
+   </div>
+
 Overview
 --------
 

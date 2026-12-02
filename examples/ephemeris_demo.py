@@ -18,11 +18,9 @@ The example covers:
 8. Relativistic time scales
 """
 
-import os
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
+from _plotting import save_figure
 from plotly.subplots import make_subplots
 
 from pytcl.astronomical import (
@@ -34,11 +32,6 @@ from pytcl.astronomical import (
     sun_position,
 )
 from pytcl.astronomical.relativity import AU
-
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
-OUTPUT_DIR = (
-    Path(__file__).resolve().parent.parent / "docs" / "_static" / "images" / "examples"
-)
 
 KM_PER_AU = AU / 1e3
 MPS_PER_AU_PER_DAY = AU / 86400.0
@@ -202,15 +195,7 @@ def plot_sun_earth_moon_positions(
         showlegend=True,
     )
 
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        fig.write_html(
-            str(OUTPUT_DIR / "ephemeris_demo.html"),
-            include_plotlyjs="cdn",
-            div_id="ephemeris_demo",
-        )
+    save_figure(fig, "ephemeris_demo")
 
 
 def plot_geocentric_distance(body: str, jd_start: float, num_days: float) -> None:
@@ -264,16 +249,7 @@ def plot_geocentric_distance(body: str, jd_start: float, num_days: float) -> Non
         xaxis_tickangle=-45,
     )
 
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        name = f"ephemeris_demo_{body}_distance"
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        fig.write_html(
-            str(OUTPUT_DIR / f"{name}.html"),
-            include_plotlyjs="cdn",
-            div_id=name,
-        )
+    save_figure(fig, f"ephemeris_demo_{body}_distance")
 
 
 def example_sun_position():

@@ -6,7 +6,7 @@ This example demonstrates dynamic models and state transition matrices used in K
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/kalman_filter_comparison.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/dynamic_models_demo.html"></iframe>
    </div>
 
 Overview
@@ -35,12 +35,6 @@ Key Concepts
    - Discrete: difference equations (x[k+1] = Phi*x[k])
    - Conversion: Phi = exp(F*dt)
 
-.. raw:: html
-
-   <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/filter_viz_tracking_ellipses.html"></iframe>
-   </div>
-
 **State Estimation**: The state transition matrix propagates the state estimate and covariance through time, shown as uncertainty ellipses.
 
 Models Demonstrated
@@ -56,12 +50,6 @@ Models Demonstrated
    - Position changes at velocity rate
    - Velocity remains constant (for CV model)
    - Acceleration noise enters through the velocity states
-
-.. raw:: html
-
-   <div class="plotly-container aspect-square">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/tracking_3d_kalman.html"></iframe>
-   </div>
 
 **3D Tracking**: Dynamic models enable prediction of 3D target trajectories using the state transition matrix.
 

@@ -6,7 +6,7 @@ This example demonstrates advanced reference frame transformations including PEF
 .. raw:: html
 
    <div class="plotly-container aspect-square">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/coord_viz_earth.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/leo_satellite_pass.html"></iframe>
    </div>
 
 Overview
@@ -44,12 +44,6 @@ The complete transformation from inertial to Earth-fixed coordinates::
 
 **ITRF**: Standard Earth-fixed frame for geodetic coordinates
 
-.. raw:: html
-
-   <div class="plotly-container aspect-square">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/coord_viz_rotation_axes.html"></iframe>
-   </div>
-
 **Rotation Axes**: Each step in the transformation chain involves rotations about specific axes.
 
 SEZ Frame
@@ -67,12 +61,6 @@ Applications:
 - Line-of-sight observations
 - Ground station to satellite geometry
 - Horizon crossing calculations
-
-.. raw:: html
-
-   <div class="plotly-container aspect-square">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/coord_viz_spherical.html"></iframe>
-   </div>
 
 **Spherical Coordinates**: The SEZ frame uses spherical coordinates (range, azimuth, elevation) for tracking applications.
 

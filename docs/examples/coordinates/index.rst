@@ -14,10 +14,10 @@ Examples demonstrating coordinate systems, navigation, and geodesy.
 .. raw:: html
 
    <div class="plotly-container aspect-wide">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/coordinate_rotations.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/coordinate_systems.html"></iframe>
    </div>
 
-**Coordinate Rotations**: 3D visualization of rotation matrices and transformations.
+**Coordinate Conversions**: spherical coordinates converted to Cartesian.
 
 .. list-table::
    :widths: 30 70
@@ -31,10 +31,10 @@ Examples demonstrating coordinate systems, navigation, and geodesy.
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/navigation_trajectory.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/ins_gnss_navigation.html"></iframe>
    </div>
 
-**Navigation Trajectory**: INS trajectory with measurement noise and integration errors.
+**INS/GNSS Navigation**: loosely coupled INS/GNSS estimate against truth and the GNSS fixes, with the filter's error bounds.
 
 .. list-table::
    :widths: 30 70

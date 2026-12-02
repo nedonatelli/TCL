@@ -23,15 +23,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-# Output directory for generated plots
-OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "_static" / "images" / "examples"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-# Global flag to control plotting
-SHOW_PLOTS = True
-
 import numpy as np  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
+from _plotting import save_figure  # noqa: E402
 from plotly.subplots import make_subplots  # noqa: E402
 
 from pytcl.dynamic_estimation.kalman.linear import kf_predict, kf_update  # noqa: E402
@@ -151,85 +145,80 @@ def demo_resampling_methods():
     print("and has lower variance than multinomial resampling.")
 
     # Plot resampling comparison
-    if SHOW_PLOTS:
-        fig = make_subplots(
-            rows=2,
-            cols=2,
-            subplot_titles=(
-                f"Original Particles (ESS={effective_sample_size(weights):.0f})",
-                "After Multinomial Resampling",
-                "After Systematic Resampling",
-                "After Residual Resampling",
-            ),
-        )
+    fig = make_subplots(
+        rows=2,
+        cols=2,
+        subplot_titles=(
+            f"Original Particles (ESS={effective_sample_size(weights):.0f})",
+            "After Multinomial Resampling",
+            "After Systematic Resampling",
+            "After Residual Resampling",
+        ),
+    )
 
-        # Original particles with weights
-        fig.add_trace(
-            go.Scatter(
-                x=particles[:, 0],
-                y=particles[:, 1],
-                mode="markers",
-                marker=dict(size=5, color=weights, colorscale="Viridis", opacity=0.6),
-                name="Original",
-            ),
-            row=1,
-            col=1,
-        )
+    # Original particles with weights
+    fig.add_trace(
+        go.Scatter(
+            x=particles[:, 0],
+            y=particles[:, 1],
+            mode="markers",
+            marker=dict(size=5, color=weights, colorscale="Viridis", opacity=0.6),
+            name="Original",
+        ),
+        row=1,
+        col=1,
+    )
 
-        # Multinomial resampling
-        fig.add_trace(
-            go.Scatter(
-                x=particles_multi[:, 0],
-                y=particles_multi[:, 1],
-                mode="markers",
-                marker=dict(size=5, color="blue", opacity=0.6),
-                name="Multinomial",
-            ),
-            row=1,
-            col=2,
-        )
+    # Multinomial resampling
+    fig.add_trace(
+        go.Scatter(
+            x=particles_multi[:, 0],
+            y=particles_multi[:, 1],
+            mode="markers",
+            marker=dict(size=5, color="blue", opacity=0.6),
+            name="Multinomial",
+        ),
+        row=1,
+        col=2,
+    )
 
-        # Systematic resampling
-        fig.add_trace(
-            go.Scatter(
-                x=particles_sys[:, 0],
-                y=particles_sys[:, 1],
-                mode="markers",
-                marker=dict(size=5, color="green", opacity=0.6),
-                name="Systematic",
-            ),
-            row=2,
-            col=1,
-        )
+    # Systematic resampling
+    fig.add_trace(
+        go.Scatter(
+            x=particles_sys[:, 0],
+            y=particles_sys[:, 1],
+            mode="markers",
+            marker=dict(size=5, color="green", opacity=0.6),
+            name="Systematic",
+        ),
+        row=2,
+        col=1,
+    )
 
-        # Residual resampling
-        fig.add_trace(
-            go.Scatter(
-                x=particles_res[:, 0],
-                y=particles_res[:, 1],
-                mode="markers",
-                marker=dict(size=5, color="red", opacity=0.6),
-                name="Residual",
-            ),
-            row=2,
-            col=2,
-        )
+    # Residual resampling
+    fig.add_trace(
+        go.Scatter(
+            x=particles_res[:, 0],
+            y=particles_res[:, 1],
+            mode="markers",
+            marker=dict(size=5, color="red", opacity=0.6),
+            name="Residual",
+        ),
+        row=2,
+        col=2,
+    )
 
-        fig.update_layout(
-            height=800,
-            width=1000,
-            title_text="Comparison of Resampling Methods",
-            showlegend=False,
-        )
-        fig.update_xaxes(title_text="x")
-        fig.update_yaxes(title_text="y")
+    fig.update_layout(
+        height=800,
+        width=1000,
+        title_text="Comparison of Resampling Methods",
+        showlegend=False,
+    )
+    fig.update_xaxes(title_text="x")
+    fig.update_yaxes(title_text="y")
 
-        fig.write_html(
-            str(OUTPUT_DIR / "particle_resampling_comparison.html"),
-            include_plotlyjs="cdn",
-            div_id="particle_resampling_comparison",
-        )
-        print("\n  [Plot saved to particle_resampling_comparison.html]")
+    save_figure(fig, "particle_resampling_comparison")
+    print("\n  [Plot saved to particle_resampling_comparison.html]")
 
 
 def demo_linear_tracking():
@@ -348,109 +337,104 @@ def demo_linear_tracking():
     print("PF approaches KF performance as particle count increases.")
 
     # Plot tracking comparison
-    if SHOW_PLOTS:
-        fig = make_subplots(
-            rows=1,
-            cols=2,
-            subplot_titles=(
-                "Trajectory Tracking: KF vs PF",
-                "Position Error Over Time",
-            ),
-        )
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=(
+            "Trajectory Tracking: KF vs PF",
+            "Position Error Over Time",
+        ),
+    )
 
-        measurements_arr = np.array(measurements)
+    measurements_arr = np.array(measurements)
 
-        # Trajectory plot
-        fig.add_trace(
-            go.Scatter(
-                x=true_states[:, 0],
-                y=true_states[:, 2],
-                mode="lines",
-                name="True trajectory",
-                line=dict(color="black", width=2),
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=kf_estimates[:, 0],
-                y=kf_estimates[:, 2],
-                mode="lines",
-                name=f"Kalman Filter (RMSE={kf_rmse:.3f})",
-                line=dict(color="blue", width=1.5, dash="dash"),
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=pf_estimates[:, 0],
-                y=pf_estimates[:, 2],
-                mode="lines",
-                name=f"Particle Filter (RMSE={pf_rmse:.3f})",
-                line=dict(color="red", width=1.5, dash="dot"),
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=measurements_arr[:, 0],
-                y=measurements_arr[:, 1],
-                mode="markers",
-                name="Measurements",
-                marker=dict(size=5, color="gray", opacity=0.5),
-            ),
-            row=1,
-            col=1,
-        )
+    # Trajectory plot
+    fig.add_trace(
+        go.Scatter(
+            x=true_states[:, 0],
+            y=true_states[:, 2],
+            mode="lines",
+            name="True trajectory",
+            line=dict(color="black", width=2),
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=kf_estimates[:, 0],
+            y=kf_estimates[:, 2],
+            mode="lines",
+            name=f"Kalman Filter (RMSE={kf_rmse:.3f})",
+            line=dict(color="blue", width=1.5, dash="dash"),
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=pf_estimates[:, 0],
+            y=pf_estimates[:, 2],
+            mode="lines",
+            name=f"Particle Filter (RMSE={pf_rmse:.3f})",
+            line=dict(color="red", width=1.5, dash="dot"),
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=measurements_arr[:, 0],
+            y=measurements_arr[:, 1],
+            mode="markers",
+            name="Measurements",
+            marker=dict(size=5, color="gray", opacity=0.5),
+        ),
+        row=1,
+        col=1,
+    )
 
-        # Error comparison
-        time = np.arange(n_steps)
-        kf_pos_err = np.sqrt(
-            (kf_estimates[:, 0] - true_states[:, 0]) ** 2
-            + (kf_estimates[:, 2] - true_states[:, 2]) ** 2
-        )
-        pf_pos_err = np.sqrt(
-            (pf_estimates[:, 0] - true_states[:, 0]) ** 2
-            + (pf_estimates[:, 2] - true_states[:, 2]) ** 2
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=time,
-                y=kf_pos_err,
-                mode="lines",
-                name="Kalman Filter",
-                line=dict(color="blue"),
-            ),
-            row=1,
-            col=2,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=time,
-                y=pf_pos_err,
-                mode="lines",
-                name="Particle Filter",
-                line=dict(color="red"),
-            ),
-            row=1,
-            col=2,
-        )
+    # Error comparison
+    time = np.arange(n_steps)
+    kf_pos_err = np.sqrt(
+        (kf_estimates[:, 0] - true_states[:, 0]) ** 2
+        + (kf_estimates[:, 2] - true_states[:, 2]) ** 2
+    )
+    pf_pos_err = np.sqrt(
+        (pf_estimates[:, 0] - true_states[:, 0]) ** 2
+        + (pf_estimates[:, 2] - true_states[:, 2]) ** 2
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=time,
+            y=kf_pos_err,
+            mode="lines",
+            name="Kalman Filter",
+            line=dict(color="blue"),
+        ),
+        row=1,
+        col=2,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=time,
+            y=pf_pos_err,
+            mode="lines",
+            name="Particle Filter",
+            line=dict(color="red"),
+        ),
+        row=1,
+        col=2,
+    )
 
-        fig.update_xaxes(title_text="x position", row=1, col=1)
-        fig.update_yaxes(title_text="y position", row=1, col=1)
-        fig.update_xaxes(title_text="Time step", row=1, col=2)
-        fig.update_yaxes(title_text="Position error", row=1, col=2)
+    fig.update_xaxes(title_text="x position", row=1, col=1)
+    fig.update_yaxes(title_text="y position", row=1, col=1)
+    fig.update_xaxes(title_text="Time step", row=1, col=2)
+    fig.update_yaxes(title_text="Position error", row=1, col=2)
 
-        fig.update_layout(height=500, width=1200)
-        fig.write_html(
-            str(OUTPUT_DIR / "particle_linear_tracking.html"),
-            include_plotlyjs="cdn",
-            div_id="particle_linear_tracking",
-        )
-        print("\n  [Plot saved to particle_linear_tracking.html]")
+    fig.update_layout(height=500, width=1200)
+    save_figure(fig, "particle_linear_tracking")
+    print("\n  [Plot saved to particle_linear_tracking.html]")
 
 
 def demo_nonlinear_tracking():
@@ -602,139 +586,134 @@ def demo_nonlinear_tracking():
         )
 
     # Plot nonlinear tracking results
-    if SHOW_PLOTS:
-        fig = make_subplots(
-            rows=2,
-            cols=2,
-            subplot_titles=(
-                "Circular Motion Tracking with Range-Bearing Sensor",
-                "Position Error Over Time",
-                "ESS History (resampling when ESS < N/2)",
-                "Range-Bearing Measurements (color=time)",
-            ),
-        )
+    fig = make_subplots(
+        rows=2,
+        cols=2,
+        subplot_titles=(
+            "Circular Motion Tracking with Range-Bearing Sensor",
+            "Position Error Over Time",
+            "ESS History (resampling when ESS < N/2)",
+            "Range-Bearing Measurements (color=time)",
+        ),
+    )
 
-        # Trajectory plot
-        fig.add_trace(
-            go.Scatter(
-                x=true_states[:, 0],
-                y=true_states[:, 1],
-                mode="lines",
-                name="True trajectory",
-                line=dict(color="black", width=2),
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=pf_estimates[:, 0],
-                y=pf_estimates[:, 1],
-                mode="lines",
-                name="PF estimate",
-                line=dict(color="red", width=1.5, dash="dash"),
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=[true_states[0, 0]],
-                y=[true_states[0, 1]],
-                mode="markers",
-                name="Start",
-                marker=dict(size=15, color="green", symbol="circle"),
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=[true_states[-1, 0]],
-                y=[true_states[-1, 1]],
-                mode="markers",
-                name="End",
-                marker=dict(size=15, color="blue", symbol="square"),
-            ),
-            row=1,
-            col=1,
-        )
+    # Trajectory plot
+    fig.add_trace(
+        go.Scatter(
+            x=true_states[:, 0],
+            y=true_states[:, 1],
+            mode="lines",
+            name="True trajectory",
+            line=dict(color="black", width=2),
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=pf_estimates[:, 0],
+            y=pf_estimates[:, 1],
+            mode="lines",
+            name="PF estimate",
+            line=dict(color="red", width=1.5, dash="dash"),
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[true_states[0, 0]],
+            y=[true_states[0, 1]],
+            mode="markers",
+            name="Start",
+            marker=dict(size=15, color="green", symbol="circle"),
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[true_states[-1, 0]],
+            y=[true_states[-1, 1]],
+            mode="markers",
+            name="End",
+            marker=dict(size=15, color="blue", symbol="square"),
+        ),
+        row=1,
+        col=1,
+    )
 
-        # Position error over time
-        time_axis = np.arange(n_steps) * dt
-        fig.add_trace(
-            go.Scatter(
-                x=time_axis,
-                y=pos_errors,
-                mode="lines",
-                line=dict(color="blue", width=1.5),
+    # Position error over time
+    time_axis = np.arange(n_steps) * dt
+    fig.add_trace(
+        go.Scatter(
+            x=time_axis,
+            y=pos_errors,
+            mode="lines",
+            line=dict(color="blue", width=1.5),
+        ),
+        row=1,
+        col=2,
+    )
+    fig.add_hline(
+        y=np.mean(pos_errors),
+        line_dash="dash",
+        line_color="red",
+        annotation_text=f"Mean={np.mean(pos_errors):.3f}",
+        row=1,
+        col=2,
+    )
+
+    # ESS history
+    fig.add_trace(
+        go.Scatter(
+            x=time_axis,
+            y=ess_history,
+            mode="lines",
+            line=dict(color="green", width=1.5),
+        ),
+        row=2,
+        col=1,
+    )
+    fig.add_hline(
+        y=n_particles / 2,
+        line_dash="dash",
+        line_color="red",
+        annotation_text="Resampling threshold",
+        row=2,
+        col=1,
+    )
+
+    # Measurements in polar form
+    meas_arr = np.array(measurements)
+    fig.add_trace(
+        go.Scatter(
+            x=np.degrees(meas_arr[:, 1]),
+            y=meas_arr[:, 0],
+            mode="markers",
+            marker=dict(
+                size=5,
+                color=time_axis,
+                colorscale="Viridis",
+                colorbar=dict(title="Time (s)", x=1.0),
             ),
-            row=1,
-            col=2,
-        )
-        fig.add_hline(
-            y=np.mean(pos_errors),
-            line_dash="dash",
-            line_color="red",
-            annotation_text=f"Mean={np.mean(pos_errors):.3f}",
-            row=1,
-            col=2,
-        )
+        ),
+        row=2,
+        col=2,
+    )
 
-        # ESS history
-        fig.add_trace(
-            go.Scatter(
-                x=time_axis,
-                y=ess_history,
-                mode="lines",
-                line=dict(color="green", width=1.5),
-            ),
-            row=2,
-            col=1,
-        )
-        fig.add_hline(
-            y=n_particles / 2,
-            line_dash="dash",
-            line_color="red",
-            annotation_text="Resampling threshold",
-            row=2,
-            col=1,
-        )
+    fig.update_xaxes(title_text="x position (m)", row=1, col=1)
+    fig.update_yaxes(title_text="y position (m)", row=1, col=1)
+    fig.update_xaxes(title_text="Time (s)", row=1, col=2)
+    fig.update_yaxes(title_text="Position error (m)", row=1, col=2)
+    fig.update_xaxes(title_text="Time (s)", row=2, col=1)
+    fig.update_yaxes(title_text="Effective Sample Size", row=2, col=1)
+    fig.update_xaxes(title_text="Bearing (degrees)", row=2, col=2)
+    fig.update_yaxes(title_text="Range (m)", row=2, col=2)
 
-        # Measurements in polar form
-        meas_arr = np.array(measurements)
-        fig.add_trace(
-            go.Scatter(
-                x=np.degrees(meas_arr[:, 1]),
-                y=meas_arr[:, 0],
-                mode="markers",
-                marker=dict(
-                    size=5,
-                    color=time_axis,
-                    colorscale="Viridis",
-                    colorbar=dict(title="Time (s)", x=1.0),
-                ),
-            ),
-            row=2,
-            col=2,
-        )
-
-        fig.update_xaxes(title_text="x position (m)", row=1, col=1)
-        fig.update_yaxes(title_text="y position (m)", row=1, col=1)
-        fig.update_xaxes(title_text="Time (s)", row=1, col=2)
-        fig.update_yaxes(title_text="Position error (m)", row=1, col=2)
-        fig.update_xaxes(title_text="Time (s)", row=2, col=1)
-        fig.update_yaxes(title_text="Effective Sample Size", row=2, col=1)
-        fig.update_xaxes(title_text="Bearing (degrees)", row=2, col=2)
-        fig.update_yaxes(title_text="Range (m)", row=2, col=2)
-
-        fig.update_layout(height=800, width=1000, showlegend=True)
-        fig.write_html(
-            str(OUTPUT_DIR / "particle_nonlinear_tracking.html"),
-            include_plotlyjs="cdn",
-            div_id="particle_nonlinear_tracking",
-        )
-        print("\n  [Plot saved to particle_nonlinear_tracking.html]")
+    fig.update_layout(height=800, width=1000, showlegend=True)
+    save_figure(fig, "particle_nonlinear_tracking")
+    print("\n  [Plot saved to particle_nonlinear_tracking.html]")
 
 
 def demo_multimodal():
@@ -799,85 +778,80 @@ def demo_multimodal():
     print("after receiving the confirming measurement.")
 
     # Plot multimodal distribution
-    if SHOW_PLOTS:
-        fig = make_subplots(
-            rows=1,
-            cols=2,
-            subplot_titles=(
-                "Prior: Bimodal Distribution",
-                "Posterior: After Measurement Update",
-            ),
-        )
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=(
+            "Prior: Bimodal Distribution",
+            "Posterior: After Measurement Update",
+        ),
+    )
 
-        # Prior distribution
-        fig.add_trace(
-            go.Scatter(
-                x=prior_particles[:, 0],
-                y=prior_particles[:, 1],
-                mode="markers",
-                marker=dict(size=3, color="blue", opacity=0.3),
-                name="Prior particles",
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=[mode1[0], mode2[0]],
-                y=[mode1[1], mode2[1]],
-                mode="markers",
-                marker=dict(size=15, color="green", symbol="x", line=dict(width=3)),
-                name="Modes",
-            ),
-            row=1,
-            col=1,
-        )
+    # Prior distribution
+    fig.add_trace(
+        go.Scatter(
+            x=prior_particles[:, 0],
+            y=prior_particles[:, 1],
+            mode="markers",
+            marker=dict(size=3, color="blue", opacity=0.3),
+            name="Prior particles",
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[mode1[0], mode2[0]],
+            y=[mode1[1], mode2[1]],
+            mode="markers",
+            marker=dict(size=15, color="green", symbol="x", line=dict(width=3)),
+            name="Modes",
+        ),
+        row=1,
+        col=1,
+    )
 
-        # Posterior distribution
-        fig.add_trace(
-            go.Scatter(
-                x=particles[:, 0],
-                y=particles[:, 1],
-                mode="markers",
-                marker=dict(
-                    size=weights * n_particles * 50,
-                    color=weights,
-                    colorscale="Reds",
-                    opacity=0.5,
-                ),
-                name="Posterior particles",
+    # Posterior distribution
+    fig.add_trace(
+        go.Scatter(
+            x=particles[:, 0],
+            y=particles[:, 1],
+            mode="markers",
+            marker=dict(
+                size=weights * n_particles * 50,
+                color=weights,
+                colorscale="Reds",
+                opacity=0.5,
             ),
-            row=1,
-            col=2,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=[z[0]],
-                y=[z[1]],
-                mode="markers",
-                marker=dict(size=20, color="blue", symbol="star"),
-                name="Measurement",
-            ),
-            row=1,
-            col=2,
-        )
+            name="Posterior particles",
+        ),
+        row=1,
+        col=2,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[z[0]],
+            y=[z[1]],
+            mode="markers",
+            marker=dict(size=20, color="blue", symbol="star"),
+            name="Measurement",
+        ),
+        row=1,
+        col=2,
+    )
 
-        fig.update_xaxes(range=[-10, 10], row=1, col=1)
-        fig.update_yaxes(range=[-5, 5], row=1, col=1)
-        fig.update_xaxes(range=[-10, 10], row=1, col=2)
-        fig.update_yaxes(range=[-5, 5], row=1, col=2)
+    fig.update_xaxes(range=[-10, 10], row=1, col=1)
+    fig.update_yaxes(range=[-5, 5], row=1, col=1)
+    fig.update_xaxes(range=[-10, 10], row=1, col=2)
+    fig.update_yaxes(range=[-5, 5], row=1, col=2)
 
-        fig.update_layout(
-            height=500,
-            width=1200,
-            title_text="Particle Filter for Multimodal Distribution (Point size proportional to weight)",
-        )
-        fig.write_html(
-            str(OUTPUT_DIR / "particle_multimodal.html"),
-            include_plotlyjs="cdn",
-            div_id="particle_multimodal",
-        )
-        print("\n  [Plot saved to particle_multimodal.html]")
+    fig.update_layout(
+        height=500,
+        width=1200,
+        title_text="Particle Filter for Multimodal Distribution (Point size proportional to weight)",
+    )
+    save_figure(fig, "particle_multimodal")
+    print("\n  [Plot saved to particle_multimodal.html]")
 
 
 def main():
@@ -899,11 +873,10 @@ def main():
 
     print("\n" + "=" * 70)
     print("Example complete!")
-    if SHOW_PLOTS:
-        print("Plots saved: particle_resampling_comparison.html, ")
-        print("             particle_linear_tracking.html,")
-        print("             particle_nonlinear_tracking.html,")
-        print("             particle_multimodal.html")
+    print("Plots saved: particle_resampling_comparison.html, ")
+    print("             particle_linear_tracking.html,")
+    print("             particle_nonlinear_tracking.html,")
+    print("             particle_multimodal.html")
     print("=" * 70)
 
 
