@@ -66,7 +66,7 @@ def test_comparison_detects_a_changed_value(fresh):
     traces[2]["y"] = y.tolist()
     altered = html[: m.end()] + json.dumps(traces) + html[end:]
     (diff,) = plot_compare.differences(html, altered)
-    assert diff.startswith("trace 2 (KF estimate) y: values differ (max |diff| 0.001")
+    assert diff.startswith("trace 2 (KF estimate).y: max |diff| 0.001")
 
 
 def test_section_lookup_rejects_a_missing_heading():
