@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two tutorial plots showed invented results.** The nonlinear-filtering
+  plot's "EKF" and "UKF" curves were the true path plus random noise, the
+  UKF given less of it, and the multi-target plot's "tracks" were the true
+  paths plus noise; no filter or tracker ran. All four tutorial plots are
+  now drawn by `scripts/generate_tutorial_plots.py` from the page's own
+  example code, and `tests/contract/test_tutorial_plots.py` fails when a
+  committed plot stops matching its page. The real comparison is close:
+  EKF position RMSE 2.252, UKF 2.249. The signal-processing plot now uses
+  the page's 50 Hz cutoff and pytcl's `filtfilt` (it used 30 Hz and
+  scipy's). The multi-target example runs at `dt = 1.0`, so its three
+  targets actually cross, as its comment already claimed. What to do:
+  nothing.
+
 ## [2.12.0] - 2026-11-27
 
 **This release changes behavior and numerical results.** It is the audit

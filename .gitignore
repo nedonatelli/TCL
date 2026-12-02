@@ -171,6 +171,7 @@ temp/
 *.html
 !docs/_static/images/examples/*.png
 !docs/_static/images/examples/*.html
+!docs/_static/images/tutorials/*.html
 
 # Example output directories and generated files
 examples/output/
