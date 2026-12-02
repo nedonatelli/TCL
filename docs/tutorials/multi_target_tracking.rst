@@ -318,7 +318,7 @@ Complete Example
 
    # Setup
    np.random.seed(42)
-   dt = 0.1
+   dt = 1.0
 
    F = np.array([[1, dt, 0, 0], [0, 1, 0, 0],
                  [0, 0, 1, dt], [0, 0, 0, 1]])
@@ -333,7 +333,7 @@ Complete Example
        confirm_hits=3, max_misses=5
    )
 
-   # Simulate 3 crossing targets
+   # Three targets crossing at (50, 50) halfway through
    n_steps = 100
    targets = [
        np.array([0, 1, 50, 0]),      # Moving right
@@ -342,6 +342,7 @@ Complete Example
    ]
 
    ospa_values = []
+   history = []  # per scan: truth, measurements, confirmed track positions
 
    for t in range(n_steps):
        # Propagate true states
@@ -374,6 +375,11 @@ Complete Example
 
        ospa_result = ospa(truth, estimates, c=50.0, p=2)
        ospa_values.append(ospa_result.ospa)
+       history.append({
+           "truth": truth,
+           "measurements": measurements,
+           "tracks": {tr.id: est for tr, est in zip(tracks, estimates)},
+       })
 
    print(f"Mean OSPA: {np.mean(ospa_values):.2f}")
    print(f"Final tracks: {len(tracks)}")

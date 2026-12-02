@@ -23,57 +23,55 @@ Gravity Models
 --------------
 
 **Normal Gravity (Somigliana)**
-   - Gravity variation with latitude
-   - ~0.5% increase from equator to poles
-   - Due to Earth's rotation and flattening
+   - Gravity variation with latitude on the WGS84 ellipsoid
+   - The example computes the equator-to-pole difference (about 5186 mGal)
+   - Height dependence via the second-order free-air series in
+     ``normal_gravity()``, including the surface free-air gradient
 
-**WGS84 Gravity Model**
-   - Full gravity vector computation
-   - Includes deflection of vertical
-   - Essential for inertial navigation
-
-**J2 Gravity Model**
-   - Simplified model using J2 oblateness term
-   - Adequate for many applications
-   - Faster computation than full models
+**WGS84 Normal Gravity and the J2 Model**
+   - ``gravity_wgs84()`` returns WGS84 normal gravity, directed along the
+     ellipsoid normal
+   - ``gravity_j2()`` uses only the J2 oblateness term
+   - The example compares the two at the surface and with altitude
 
 **Geoid Height**
-   - Separation between geoid and ellipsoid
-   - J2 approximation captures main flattening
-   - Full models (EGM96/2008) for precision
+   - ``geoid_height_j2()`` returns the J2 level surface relative to a sphere
+     of radius *a*, not the geoid height above the ellipsoid
+   - ``geoid_height()`` gives the geoid height above the WGS84 ellipsoid from
+     EGM96 or EGM2008; the example uses EGM96 when its coefficient file is
+     installed in the data directory and skips it otherwise
 
 **Gravity Anomalies**
-   - Free-air anomaly
-   - Gravity disturbance
-   - Used for geophysical exploration
+   - ``free_air_anomaly()`` usage: an example reading minus WGS84 normal
+     gravity at the station height, for several heights
 
 **Tidal Effects**
-   - Solid Earth tide displacement (~30 cm)
-   - Tidal gravity variations (~300 uGal)
-   - Essential for precision gravimetry
+   - Solid Earth tide displacement (radial, north, east) and the tidal
+     gravity correction over 24 hours, from a Modified Julian Date input
 
 Magnetic Field Models
 ---------------------
 
-**World Magnetic Model (WMM2020)**
-   - Standard model for navigation
-   - Updated every 5 years
-   - Valid 2020-2025
+**World Magnetic Model (WMM2025)**
+   - ``wmm()`` defaults to WMM2025, valid 2025.0-2030.0
+   - WMM2020 is used for the 2020-2024 secular-variation entries
 
-**IGRF-14** (IGRF-13 retained for reproducibility)
+**IGRF-14**
    - International Geomagnetic Reference Field
-   - Historical (1900.0-2025.0) and predictive (2025-30) coefficients
-   - Used for scientific applications
+   - Default model for ``igrf()``, ``magnetic_north_pole()`` and
+     ``dipole_moment()``
 
 **Key Parameters**
    - Declination: angle between true and magnetic north
    - Inclination: dip angle of field lines
    - Total intensity: field strength in nT
 
-**Notable Features**
-   - South Atlantic Anomaly: weak field region
-   - Magnetic poles: ~11° offset from geographic
-   - Secular variation: field changes over time
+**Computed Features**
+   - The magnetic north pole, located with ``magnetic_north_pole()``
+   - A point on the dip equator, found by root-finding the inclination
+   - The weakest sea-level field on a 5-degree grid (the South Atlantic
+     Anomaly region)
+   - Secular variation of declination from 2020 to 2025
 
 Code Highlights
 ---------------
@@ -82,11 +80,13 @@ The example demonstrates:
 
 - Normal gravity with ``normal_gravity_somigliana()``
 - WGS84 gravity with ``gravity_wgs84()``
-- Geoid height with ``geoid_height_j2()``
+- The J2 level surface with ``geoid_height_j2()`` and EGM96 geoid height
+  with ``geoid_height()``
 - Free-air anomaly with ``free_air_anomaly()``
 - Solid Earth tides with ``solid_earth_tide_displacement()``
 - Magnetic field with ``wmm()`` and ``igrf()``
 - Magnetic declination with ``magnetic_declination()``
+- Dipole moment with ``dipole_moment()``
 
 Source Code
 -----------

@@ -51,10 +51,11 @@ Models Demonstrated
    - Assumes constant velocity between updates
    - Process noise models unknown accelerations
 
-**Drift Functions**
+**Drift and Diffusion Functions**
    - Continuous-time rate of change
    - Position changes at velocity rate
    - Velocity remains constant (for CV model)
+   - Acceleration noise enters through the velocity states
 
 .. raw:: html
 
@@ -70,9 +71,10 @@ Code Highlights
 The example demonstrates:
 
 - State transition matrix computation with ``f_constant_velocity()``
-- Process noise covariance with ``diffusion_constant_velocity()``
-- Drift function evaluation with ``drift_constant_velocity()``
-- Continuous to discrete time conversion
+- Process noise covariance with ``q_constant_velocity()``
+- Drift and diffusion with ``drift_constant_velocity()`` and
+  ``diffusion_constant_velocity()``
+- Continuous to discrete time conversion, checked against ``scipy.linalg.expm``
 
 Source Code
 -----------

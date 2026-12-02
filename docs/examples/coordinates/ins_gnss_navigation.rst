@@ -23,8 +23,8 @@ Key Concepts
 
 - **Strapdown mechanization**: Integrating IMU measurements
 - **Error state**: Modeling INS drift
-- **Loosely coupled**: GNSS position updates
-- **Tightly coupled**: GNSS pseudorange updates
+- **Loosely coupled**: GNSS position and velocity updates (demonstrated here)
+- **Tightly coupled**: GNSS pseudorange updates (not demonstrated in this script)
 
 INS Mechanization
 -----------------
@@ -50,11 +50,19 @@ Code Highlights
 
 The example demonstrates:
 
-- INS state initialization with ``INSState``
+- INS state initialization with ``initialize_ins_state()`` and
+  ``initialize_ins_gnss()``
 - Strapdown mechanization with ``mechanize_ins_ned()``
-- GNSS update with Kalman filter
-- Error state estimation and correction
-- Trajectory visualization
+- Loosely-coupled integration with ``loose_coupled_predict()`` and
+  ``loose_coupled_update()`` over 60 s of a simulated constant-velocity
+  flight: the IMU readings are generated from the truth motion plus noise,
+  and each GNSS fix is truth plus noise
+- GNSS position covariance supplied in the error-state units
+  ``[rad^2, rad^2, m^2]`` via ``position_std_to_error_state_units()``, and the
+  filter's position std converted back to meters for reporting
+- A plot of the truth track, GNSS fixes and INS/GNSS estimate, alongside the
+  filter's horizontal error against its horizontal DRMS and its vertical
+  error against its vertical 1-sigma
 
 Source Code
 -----------

@@ -91,23 +91,16 @@ Examples Demonstrated
    - Visibility determination
 
 **LEO Satellite Tracking**
-   - Satellite pass over ground station
-   - Time evolution of azimuth/elevation
-   - Polar plot of satellite track
-   - Maximum elevation and range
+   - Circular 408 km, 51.6 deg orbit propagated for one day with
+     ``kepler_propagate_state()`` (two-body, no perturbations)
+   - GCRF to ITRF with ``gcrf_to_itrf()``, then ECEF to SEZ with ``ecef2sez()``
+   - The highest pass over the station, sampled from rise to set
+   - Elevation, azimuth (from north) and slant range against time, and a sky plot
 
 **Earth Observation Geometry**
    - Multiple ground stations
    - Satellite visibility analysis
    - Observation feasibility
-
-.. raw:: html
-
-   <div class="plotly-container aspect-square">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/orbital_propagation.html"></iframe>
-   </div>
-
-**Satellite Tracking**: LEO satellite passes show time-varying azimuth and elevation as seen from a ground station.
 
 Code Highlights
 ---------------
@@ -116,8 +109,9 @@ The example demonstrates:
 
 - GCRF to ITRF with ``gcrf_to_itrf()``
 - GCRF to PEF with ``gcrf_to_pef()``
-- Geodetic to SEZ with ``geodetic2sez()``
-- Julian date computation with ``cal_to_jd()``
+- Geodetic to SEZ with ``geodetic2sez()``, ECEF to SEZ with ``ecef2sez()``
+- Two-body propagation with ``kepler_propagate_state()``
+- Julian dates with ``cal_to_jd()`` and ``utc_to_tt()``
 - Polar motion corrections
 
 Source Code
