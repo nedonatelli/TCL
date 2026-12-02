@@ -392,9 +392,12 @@ def geodetic_precession(
 ) -> float:
     """Compute geodetic (de Sitter) precession per orbit.
 
-    A gyroscope (or the orbital angular momentum vector of a satellite)
-    transported around a central mass precesses due to spacetime curvature.
-    The geodetic precession accumulated over one orbit is:
+    The spin axis of a gyroscope carried around a central mass precesses due
+    to spacetime curvature. The same holds for the orbital angular momentum
+    of a bound pair orbiting a third body, such as the Earth-Moon system in
+    the Sun's field. A satellite's own orbital angular momentum does not
+    undergo this precession in its central body's field. The geodetic
+    precession accumulated over one orbit is:
 
     Δω = 3π * GM / (c^2 * a * (1 - e^2))
 
@@ -420,7 +423,7 @@ def geodetic_precession(
 
     Examples
     --------
-    Geodetic precession for a typical Earth satellite:
+    Geodetic precession of a gyroscope in a ~300 km Earth orbit:
 
     >>> a = 6.678e6  # ~300 km altitude
     >>> e = 0.0      # Circular

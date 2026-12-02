@@ -3,10 +3,10 @@ Performance Evaluation Example.
 
 This example demonstrates:
 1. OSPA (Optimal Sub-Pattern Assignment) metric for multi-target tracking
-2. NEES (Normalized Estimation Error Squared) for filter consistency
-3. NIS (Normalized Innovation Squared) for measurement consistency
-4. Monte Carlo simulation for tracker evaluation
-5. Track quality metrics (purity, fragmentation)
+2. MOSPA/MMOSPA estimation under labeling ambiguity
+3. NEES (Normalized Estimation Error Squared) for filter consistency
+4. Monte Carlo NEES/NIS consistency tests with chi-squared bounds
+5. OSPA over time for a GNN multi-target tracker with births, deaths and clutter
 
 Run with: python examples/performance_evaluation.py
 """
@@ -26,6 +26,7 @@ from typing import List, Tuple  # noqa: E402
 import numpy as np  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
 from plotly.subplots import make_subplots  # noqa: E402
+from scipy.stats import chi2  # noqa: E402
 
 from pytcl.dynamic_estimation import (  # noqa: E402
     kf_predict,
@@ -35,9 +36,10 @@ from pytcl.dynamic_models import (  # noqa: E402
     f_constant_velocity,
     q_constant_velocity,
 )
-from pytcl.performance_evaluation import (
+from pytcl.performance_evaluation import (  # noqa: E402
     ospa,
 )
+from pytcl.trackers import MultiTargetTracker  # noqa: E402
 
 SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
 
@@ -134,109 +136,110 @@ def mospa_demo() -> None:
 
 
 def nees_consistency_demo() -> None:
-    """Demonstrate NEES for filter consistency evaluation."""
+    """Single-run filter consistency: NIS test, with NEES as an indicator."""
     print("\n" + "=" * 60)
-    print("3. NEES FOR FILTER CONSISTENCY")
+    print("3. SINGLE-RUN FILTER CONSISTENCY (NIS AND NEES)")
     print("=" * 60)
 
-    print("\nNEES (Normalized Estimation Error Squared) tests if the filter's")
-    print("covariance estimate matches the actual estimation errors.")
-    print("For a consistent filter, NEES should average to the state dimension.")
+    print("\nNEES (Normalized Estimation Error Squared) compares the actual")
+    print("estimation error with the filter's covariance; it should average to")
+    print("the state dimension. It needs the true state, so it is a simulation")
+    print("indicator. NIS (Normalized Innovation Squared) needs only the")
+    print("measurements and should average to the measurement dimension.")
 
     np.random.seed(42)
 
-    # Simulate a simple 2D tracking scenario
     n_steps = 100
     dt = 1.0
 
-    # System matrices
     F = f_constant_velocity(dt, 2)  # 4-state CV model
     Q = q_constant_velocity(dt, 0.1, 2)
     H = np.array([[1, 0, 0, 0], [0, 0, 1, 0]])  # Measure position
     R = np.diag([5.0**2, 5.0**2])
 
-    # True initial state
-    x_true = np.array([0.0, 2.0, 0.0, 1.0])
+    # The filter's prior; the true initial state is drawn from it, so the
+    # correctly tuned filter is consistent from the first step.
+    x0_hat = np.array([0.0, 2.0, 0.0, 1.0])
+    P0 = np.diag([25.0, 10.0, 25.0, 10.0])
+    x0_true = np.random.multivariate_normal(x0_hat, P0)
 
-    # Run filter with correct process noise (consistent)
     print("\n--- Correctly Tuned Filter ---")
-    nees_correct = run_filter_get_nees(x_true, F, Q, H, R, Q, n_steps)
+    correct = run_filter_get_nees(x0_true, x0_hat, P0, F, Q, H, R, Q, n_steps)
 
-    # Run filter with underestimated process noise (optimistic)
     print("\n--- Underestimated Process Noise (Optimistic) ---")
     Q_low = q_constant_velocity(dt, 0.01, 2)  # Too low
-    nees_optimistic = run_filter_get_nees(x_true, F, Q, H, R, Q_low, n_steps)
+    optimistic = run_filter_get_nees(x0_true, x0_hat, P0, F, Q, H, R, Q_low, n_steps)
 
-    # Run filter with overestimated process noise (conservative)
     print("\n--- Overestimated Process Noise (Conservative) ---")
     Q_high = q_constant_velocity(dt, 1.0, 2)  # Too high
-    nees_conservative = run_filter_get_nees(x_true, F, Q, H, R, Q_high, n_steps)
+    conservative = run_filter_get_nees(x0_true, x0_hat, P0, F, Q, H, R, Q_high, n_steps)
 
-    # Statistical test
+    # Bar-Shalom single-run test: for a consistent filter the innovations are
+    # white, so n_steps * mean(NIS) ~ chi2(n_steps * meas_dim). Successive NEES
+    # values are correlated, so no such bound applies to the time-averaged NEES.
     state_dim = 4
-    print(f"\n{'Filter Type':<30} {'Mean NEES':<12} {'Expected':<12} {'Consistent?'}")
-    print("-" * 70)
+    meas_dim = 2
+    lower = chi2.ppf(0.025, n_steps * meas_dim) / n_steps
+    upper = chi2.ppf(0.975, n_steps * meas_dim) / n_steps
+    print(f"\n95% chi-squared bounds on time-averaged NIS: [{lower:.2f}, {upper:.2f}]")
+    print(
+        f"\n{'Filter Type':<24} {'Mean NEES':<11} {'(exp.)':<8} "
+        f"{'Mean NIS':<10} {'(exp.)':<8} {'NIS consistent?'}"
+    )
+    print("-" * 78)
 
-    for name, nees_vals in [
-        ("Correctly tuned", nees_correct),
-        ("Optimistic (low Q)", nees_optimistic),
-        ("Conservative (high Q)", nees_conservative),
+    for name, (nees_vals, nis_vals) in [
+        ("Correctly tuned", correct),
+        ("Optimistic (low Q)", optimistic),
+        ("Conservative (high Q)", conservative),
     ]:
         mean_nees = np.mean(nees_vals)
-        # Chi-squared bounds (95% confidence)
-        lower = state_dim * 0.5  # Rough approximation
-        upper = state_dim * 1.5
-        consistent = lower <= mean_nees <= upper
-        status = "Yes" if consistent else "No"
-
-        print(f"{name:<30} {mean_nees:<12.2f} {state_dim:<12} {status}")
+        mean_nis = np.mean(nis_vals)
+        status = "Yes" if lower <= mean_nis <= upper else "No"
+        print(
+            f"{name:<24} {mean_nees:<11.2f} {state_dim:<8} "
+            f"{mean_nis:<10.2f} {meas_dim:<8} {status}"
+        )
 
 
 def run_filter_get_nees(
     x_true_init: np.ndarray,
+    x0_hat: np.ndarray,
+    P0: np.ndarray,
     F: np.ndarray,
     Q_true: np.ndarray,
     H: np.ndarray,
     R: np.ndarray,
     Q_filter: np.ndarray,
     n_steps: int,
-) -> List[float]:
-    """Run Kalman filter and compute NEES at each step."""
-    # Generate true trajectory
+) -> Tuple[List[float], List[float]]:
+    """Run a Kalman filter and return its NEES and NIS at each step."""
     x_true = x_true_init.copy()
     true_states = [x_true.copy()]
-
     for _ in range(n_steps - 1):
-        # Process noise
         w = np.random.multivariate_normal(np.zeros(4), Q_true)
         x_true = F @ x_true + w
         true_states.append(x_true.copy())
 
-    # Generate measurements
-    measurements = []
-    for x in true_states:
-        v = np.random.multivariate_normal(np.zeros(2), R)
-        z = H @ x + v
-        measurements.append(z)
+    measurements = [
+        H @ x + np.random.multivariate_normal(np.zeros(2), R) for x in true_states
+    ]
 
-    # Run filter
-    x = np.array([measurements[0][0], 0.0, measurements[0][1], 0.0])
-    P = np.diag([25.0, 10.0, 25.0, 10.0])
-
+    x, P = x0_hat.copy(), P0.copy()
     nees_values = []
+    nis_values = []
 
     for k in range(n_steps):
         if k > 0:
             x, P = kf_predict(x, P, F, Q_filter)
-            result = kf_update(x, P, measurements[k], H, R)
-            x, P = result.x, result.P
+        result = kf_update(x, P, measurements[k], H, R)
+        nis_values.append(float(result.y @ np.linalg.solve(result.S, result.y)))
+        x, P = result.x, result.P
 
-        # Compute NEES
         err = x - true_states[k]
-        nees_val = float(err.T @ np.linalg.solve(P, err))
-        nees_values.append(nees_val)
+        nees_values.append(float(err @ np.linalg.solve(P, err)))
 
-    return nees_values
+    return nees_values, nis_values
 
 
 def monte_carlo_demo() -> Tuple[List[float], List[float], List[float]]:
@@ -267,17 +270,16 @@ def monte_carlo_demo() -> Tuple[List[float], List[float], List[float]]:
     all_rmse = []
     all_nees = []
     all_nis = []
+    nees_by_step = np.zeros((n_runs, n_steps))
+    nis_by_step = np.zeros((n_runs, n_steps))
+
+    # Each run's true initial state is drawn from the filter's own prior
+    # N(x0_hat, P0), so the filter is consistent by construction.
+    x0_hat = np.array([0.0, 2.0, 0.0, 2.0])
+    P0 = np.diag([25.0, 10.0, 25.0, 10.0])
 
     for run in range(n_runs):
-        # Random initial state
-        x_true = np.array(
-            [
-                np.random.uniform(-50, 50),  # x
-                np.random.uniform(1, 3),  # vx
-                np.random.uniform(-50, 50),  # y
-                np.random.uniform(1, 3),  # vy
-            ]
-        )
+        x_true = np.random.multivariate_normal(x0_hat, P0)
 
         # Generate trajectory and measurements
         true_states = [x_true.copy()]
@@ -296,9 +298,7 @@ def monte_carlo_demo() -> Tuple[List[float], List[float], List[float]]:
 
         true_states = true_states[:-1]  # Match measurement count
 
-        # Run filter
-        x = np.array([measurements[0][0], 0.0, measurements[0][1], 0.0])
-        P = np.diag([25.0, 10.0, 25.0, 10.0])
+        x, P = x0_hat.copy(), P0.copy()
 
         run_errors = []
         run_nees = []
@@ -307,16 +307,9 @@ def monte_carlo_demo() -> Tuple[List[float], List[float], List[float]]:
         for k in range(n_steps):
             if k > 0:
                 x, P = kf_predict(x, P, F, Q)
-                z_pred = H @ x
-                S = H @ P @ H.T + R
-                innovation = measurements[k] - z_pred
-
-                # NIS
-                nis_val = float(innovation.T @ np.linalg.solve(S, innovation))
-                run_nis.append(nis_val)
-
-                result = kf_update(x, P, measurements[k], H, R)
-                x, P = result.x, result.P
+            result = kf_update(x, P, measurements[k], H, R)
+            run_nis.append(float(result.y @ np.linalg.solve(result.S, result.y)))
+            x, P = result.x, result.P
 
             # Position error
             err = np.sqrt(
@@ -329,6 +322,8 @@ def monte_carlo_demo() -> Tuple[List[float], List[float], List[float]]:
             nees_val = float(state_err.T @ np.linalg.solve(P, state_err))
             run_nees.append(nees_val)
 
+        nees_by_step[run] = run_nees
+        nis_by_step[run] = run_nis
         all_rmse.append(np.sqrt(np.mean(np.array(run_errors) ** 2)))
         all_nees.append(np.mean(run_nees))
         all_nis.append(np.mean(run_nis))
@@ -351,87 +346,112 @@ def monte_carlo_demo() -> Tuple[List[float], List[float], List[float]]:
     print(f"  Mean:   {np.mean(all_nis):.2f}")
     print(f"  Std:    {np.std(all_nis):.2f}")
 
-    # Chi-squared test
-    print("\nConsistency check:")
-    nees_pass = 3.0 <= np.mean(all_nees) <= 5.0
-    nis_pass = 1.5 <= np.mean(all_nis) <= 2.5
-    print(f"  NEES within bounds: {'PASS' if nees_pass else 'FAIL'}")
-    print(f"  NIS within bounds:  {'PASS' if nis_pass else 'FAIL'}")
+    # Bar-Shalom Monte Carlo test. For a linear-Gaussian filter whose prior,
+    # Q and R match the simulation, each step's NEES (NIS) is exactly
+    # chi2(dim); the runs are independent, so n_runs * ANEES ~
+    # chi2(n_runs * dim) holds exactly at every step.
+    anees = nees_by_step.mean(axis=0)
+    anis = nis_by_step.mean(axis=0)
+    nees_lo, nees_hi = chi2.ppf([0.025, 0.975], n_runs * 4) / n_runs
+    nis_lo, nis_hi = chi2.ppf([0.025, 0.975], n_runs * 2) / n_runs
+    nees_in = np.sum((anees >= nees_lo) & (anees <= nees_hi))
+    nis_in = np.sum((anis >= nis_lo) & (anis <= nis_hi))
+    print("\nConsistency check (per-step 95% chi-squared bounds):")
+    print(
+        f"  ANEES in [{nees_lo:.2f}, {nees_hi:.2f}]: "
+        f"{nees_in}/{len(anees)} steps ({100 * nees_in / len(anees):.0f}%)"
+    )
+    print(
+        f"  ANIS in [{nis_lo:.2f}, {nis_hi:.2f}]:  "
+        f"{nis_in}/{len(anis)} steps ({100 * nis_in / len(anis):.0f}%)"
+    )
 
     return all_rmse, all_nees, all_nis
 
 
 def ospa_over_time_demo() -> Tuple[List[float], List[float], List[float]]:
-    """Demonstrate OSPA metric evolution over time."""
+    """Run a GNN multi-target tracker and score its confirmed tracks with OSPA."""
     print("\n" + "=" * 60)
     print("5. OSPA OVER TIME FOR TRACKER EVALUATION")
     print("=" * 60)
 
-    np.random.seed(456)
+    rng = np.random.default_rng(456)
 
     n_steps = 50
+    dt = 1.0
+    sigma_meas = 5.0
+    p_detect = 0.9
+    clutter_rate = 0.5  # mean false alarms per scan
+    region = np.array([[0.0, 100.0], [0.0, 80.0]])
 
-    # Simulate ground truth: 2 targets, one appears at t=10, one disappears at t=40
-    print("\nSimulating scenario with target birth/death:")
+    print("\nScenario with target birth/death:")
     print("  - Target 1: present throughout")
     print("  - Target 2: appears at t=10, disappears at t=40")
+    print(
+        f"  - Detection probability {p_detect}, measurement sigma {sigma_meas} m, "
+        f"{clutter_rate} clutter points per scan"
+    )
 
-    # Generate trajectories
     truth_history = []
     for t in range(n_steps):
-        targets = []
-        # Target 1: always present, moving right
-        targets.append(np.array([10.0 + t * 2, 30.0 + t * 0.5]))
-
-        # Target 2: appears at t=10, disappears at t=40
+        targets = [np.array([10.0 + t * 2, 30.0 + t * 0.5])]
         if 10 <= t < 40:
             targets.append(np.array([80.0 - t * 1.5, 20.0 + t * 1.0]))
+        truth_history.append(np.array(targets))
 
-        truth_history.append(
-            np.array(targets) if targets else np.array([]).reshape(0, 2)
-        )
+    H = np.array([[1.0, 0, 0, 0], [0, 0, 1.0, 0]])
+    R = np.eye(2) * sigma_meas**2
+    tracker = MultiTargetTracker(
+        state_dim=4,
+        meas_dim=2,
+        F=lambda T: f_constant_velocity(T, 2),
+        H=H,
+        Q=lambda T: q_constant_velocity(T, 0.5, 2),
+        R=R,
+        confirm_hits=3,
+        confirm_window=5,
+        max_misses=3,
+        init_covariance=np.diag([sigma_meas**2, 10.0**2, sigma_meas**2, 10.0**2]),
+    )
 
-    # Simulate tracker estimates (with some noise and occasional misses)
-    estimate_history = []
-    for t, truth in enumerate(truth_history):
-        estimates = []
-        for target in truth:
-            # 90% detection probability
-            if np.random.rand() < 0.9:
-                noise = np.random.randn(2) * 5.0
-                estimates.append(target + noise)
-
-        # 10% false alarm probability
-        if np.random.rand() < 0.1:
-            false_alarm = np.array(
-                [np.random.uniform(0, 100), np.random.uniform(0, 80)]
-            )
-            estimates.append(false_alarm)
-
-        estimate_history.append(
-            np.array(estimates) if estimates else np.array([]).reshape(0, 2)
-        )
-
-    # Compute OSPA over time
     c = 50.0
     p = 2
     ospa_history = []
     loc_history = []
     card_history = []
+    n_confirmed = []
 
-    for truth, estimates in zip(truth_history, estimate_history, strict=True):
-        if len(truth) == 0 and len(estimates) == 0:
-            ospa_history.append(0.0)
-            loc_history.append(0.0)
-            card_history.append(0.0)
-        else:
-            result = ospa(truth, estimates, c=c, p=p)
-            ospa_history.append(result.ospa)
-            loc_history.append(result.localization)
-            card_history.append(result.cardinality)
+    for truth in truth_history:
+        measurements = [
+            target + rng.normal(0.0, sigma_meas, 2)
+            for target in truth
+            if rng.random() < p_detect
+        ]
+        for _ in range(rng.poisson(clutter_rate)):
+            measurements.append(rng.uniform(region[:, 0], region[:, 1]))
 
-    # Summary
-    print(f"\nOSPA statistics over {n_steps} time steps:")
+        tracker.process(measurements, dt=dt)
+        confirmed = tracker.confirmed_tracks
+        n_confirmed.append(len(confirmed))
+        estimates = (
+            np.array([[trk.state[0], trk.state[2]] for trk in confirmed])
+            if confirmed
+            else np.empty((0, 2))
+        )
+
+        result = ospa(truth, estimates, c=c, p=p)
+        ospa_history.append(result.ospa)
+        loc_history.append(result.localization)
+        card_history.append(result.cardinality)
+
+    true_counts = [len(t) for t in truth_history]
+    print(f"\nConfirmed tracks vs truth over {n_steps} scans:")
+    print(
+        f"  Scans with correct track count: "
+        f"{sum(a == b for a, b in zip(n_confirmed, true_counts, strict=True))}"
+        f"/{n_steps}"
+    )
+    print(f"\nOSPA statistics (c={c}, p={p}):")
     print(f"  Mean OSPA:         {np.mean(ospa_history):.2f}")
     print(f"  Mean Localization: {np.mean(loc_history):.2f}")
     print(f"  Mean Cardinality:  {np.mean(card_history):.2f}")
@@ -454,8 +474,8 @@ def plot_results(
         subplot_titles=(
             "Monte Carlo RMSE Distribution",
             "NEES/NIS Distribution",
-            "OSPA Over Time",
-            "OSPA Components",
+            "GNN Tracker OSPA Over Time",
+            "GNN Tracker OSPA Components",
         ),
     )
 
@@ -537,21 +557,15 @@ def plot_results(
     fig.update_xaxes(title_text="Time Step", row=2, col=2)
     fig.update_yaxes(title_text="Component Value", row=2, col=2)
 
-    fig.write_html(
-        str(OUTPUT_DIR / "performance_evaluation.html"),
-        include_plotlyjs="cdn",
-        div_id="performance_evaluation",
-    )
-    print("\nInteractive plot saved to performance_evaluation.html")
     if SHOW_PLOTS:
         fig.show()
     else:
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
         fig.write_html(
             str(OUTPUT_DIR / "performance_evaluation.html"),
             include_plotlyjs="cdn",
             div_id="performance_evaluation",
         )
+        print("\nInteractive plot saved to performance_evaluation.html")
 
 
 def main() -> None:

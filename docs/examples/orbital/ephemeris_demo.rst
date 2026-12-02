@@ -19,45 +19,43 @@ Planetary ephemerides provide high-accuracy positions essential for:
 - **Satellite operations**: Eclipse and conjunction predictions
 - **Time systems**: Planetary aberration corrections
 
-Ephemeris Versions
-------------------
+Units and Frames
+----------------
 
-**DE405** (1997)
-   JPL Planetary Ephemeris covering 1997-2050
+``sun_position``, ``moon_position`` and ``planet_position`` return positions
+in AU and velocities in AU/day in the ICRF, relative to the solar system
+barycenter. The example forms geocentric vectors either as differences of
+barycentric ones (``planet_position("earth", jd)``) or with the Moon's
+``"earth_centered"`` frame.
 
-**DE430** (2013)
-   Extended coverage from 1550-2650
-
-**DE440** (2020)
-   Latest JPL ephemeris with improved accuracy
+The default kernel is DE440; ``DEEphemeris(version=...)`` also accepts
+DE405, DE430 and DE432s. The example reads the DE440 coverage span from the
+loaded kernel.
 
 Examples Covered
 ----------------
 
 **Sun Position**
-   - Heliocentric distance variation (Earth's orbital eccentricity)
-   - Perihelion and aphelion distances
-   - Position in ICRF (International Celestial Reference Frame)
+   - The Sun's position and velocity relative to the barycenter
+   - Earth-Sun distance over a year, with its minimum and maximum
 
 **Moon Position**
-   - Earth-centered position and velocity
-   - Perigee and apogee variations
-   - Lunar orbital ellipticity
+   - Geocentric position and velocity
+   - Earth-Moon distance over a month and over a year
 
 **Planetary Positions**
    - All major planets: Mercury through Neptune
-   - Heliocentric coordinates
-   - Ecliptic longitude and latitude
+   - Heliocentric distance, ecliptic longitude and latitude
 
 **Solar System Barycenter**
-   - Center of mass of the solar system
-   - Jupiter's gravitational influence
-   - Reference for high-precision astrometry
+   - The Sun's offset from the barycenter
+   - Jupiter's distance from the barycenter and from the Sun
 
 **Reference Frames**
-   - ICRF (default inertial frame)
-   - Ecliptic frame transformations
-   - Earth-centered coordinates
+   - ICRF (default) and ecliptic frames for the geocentric Sun vector
+
+**Time Scales**
+   - TDB - TT and TCG - TT, and Greenwich mean sidereal time
 
 Code Highlights
 ---------------
@@ -69,7 +67,7 @@ The example demonstrates:
 - Planet positions with ``planet_position()``
 - Barycenter calculations with ``barycenter_position()``
 - Julian date conversions with ``jd_to_cal()``
-- Ephemeris version selection with ``DEEphemeris()``
+- Kernel access with ``DEEphemeris()``
 
 Source Code
 -----------

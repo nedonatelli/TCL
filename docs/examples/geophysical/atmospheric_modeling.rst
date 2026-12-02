@@ -1,7 +1,7 @@
 Atmospheric Modeling
 ====================
 
-This example demonstrates the NRLMSISE-00 atmosphere model and drag calculations for analyzing satellite orbital decay and atmospheric interactions.
+This example evaluates the NRLMSISE-00 atmosphere model across altitude and under different solar and geomagnetic activity levels.
 
 .. raw:: html
 
@@ -14,37 +14,31 @@ Overview
 
 Atmospheric density models are essential for:
 
-- **LEO satellite operations**: Predicting orbital decay and drag
-- **Reentry analysis**: Determining vehicle heating and trajectory
-- **Space weather effects**: Understanding solar activity impacts
-- **Mission planning**: Fuel requirements for station-keeping
+- **LEO satellite operations**: Drag and orbit-decay prediction
+- **Reentry analysis**: Vehicle heating and trajectory
+- **Space weather effects**: Solar and geomagnetic activity impacts
 
 Key Scenarios
 -------------
 
-**ISS Altitude Profile**
-   Atmospheric density varies significantly with solar activity level,
-   affecting ISS orbital decay rate and reboost requirements.
+**Quiet vs Storm**
+   Total mass density and temperature profiles for quiet and
+   geomagnetic-storm conditions, with the computed storm/quiet density
+   ratio near 400 km.
 
-**Satellite Drag**
-   Drag coefficients depend on satellite geometry and atmospheric
-   composition at orbital altitudes.
+**Density vs Altitude**
+   Total mass density from the ground to 1000 km for quiet and active solar
+   conditions, with the US Standard Atmosphere 1976 below 85 km.
+
+**ISS Altitude**
+   Density and temperature at 408 km as the solar flux (F10.7) varies.
 
 **Temperature Profiles**
-   The thermosphere temperature increases dramatically with altitude
-   and varies with solar flux (F10.7) and geomagnetic activity (Ap).
+   Temperature against altitude for several solar activity levels.
 
-**Composition Transitions**
-   The atmosphere transitions from molecular (N2, O2) to atomic (O, He, H)
-   species with increasing altitude.
-
-.. raw:: html
-
-   <div class="plotly-container aspect-square">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/orbital_propagation.html"></iframe>
-   </div>
-
-**Orbital Decay**: Atmospheric drag causes LEO satellites to gradually lose altitude, with decay rate depending on solar activity levels.
+**Composition**
+   Species number densities against altitude, and the transition from
+   molecular (N2, O2) to atomic species with increasing altitude.
 
 Models Covered
 --------------

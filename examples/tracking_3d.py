@@ -7,7 +7,8 @@ This example demonstrates target tracking with 3D position measurements
 
 State Estimation:
 - 3D constant-velocity Kalman filter
-- Extended Kalman filter for nonlinear measurements
+- Converted-measurement Kalman filter for radar: spherical measurements are
+  converted to Cartesian and filtered with a linear KF (no EKF)
 - RTS smoother for batch processing
 
 Measurement Types:
@@ -633,17 +634,9 @@ def demo_spherical_measurements():
 
     estimates = []
     for k in range(n_steps):
-        # Predict
-        x = F @ x
-        P = F @ P @ F.T + Q
-
-        # Update with Cartesian measurement
-        z = cartesian_measurements[k]
-        y = z - H @ x
-        S = H @ P @ H.T + R_cart
-        K = P @ H.T @ np.linalg.inv(S)
-        x = x + K @ y
-        P = (np.eye(6) - K @ H) @ P
+        x, P = kf_predict(x, P, F, Q)
+        upd = kf_update(x, P, cartesian_measurements[k], H, R_cart)
+        x, P = upd.x, upd.P
 
         estimates.append(x.copy())
 

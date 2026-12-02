@@ -398,15 +398,17 @@ def run_rbpf_filter(
         rbpf.predict(g, Qy, f_linear, F_v, Qx)
         rbpf.update(z, h_rbpf, H_v, scenario.R)
 
-        # Estimate
-        y_est, v_est, P_v = rbpf.estimate()
+        y_est, v_est, _ = rbpf.estimate()
         x_est[k] = np.concatenate([y_est, v_est])
 
-        # Full covariance (approximate)
-        P_est[k, :2, :2] = np.eye(2) * 0.1
-        P_est[k, 2:, 2:] = P_v
-        P_est[k, :2, 2:] = 0
-        P_est[k, 2:, :2] = 0
+        # Joint mixture covariance: spread of the weighted particle means
+        # [y_i, x_i], plus each particle's Kalman covariance on the linear
+        # block (a particle's position carries no covariance of its own).
+        particles = rbpf.get_particles()
+        w = np.array([pt.w for pt in particles])
+        dz = np.array([np.concatenate([pt.y, pt.x]) for pt in particles]) - x_est[k]
+        P_est[k] = (w[:, None] * dz).T @ dz
+        P_est[k, 2:, 2:] += np.einsum("i,ijk->jk", w, [pt.P for pt in particles])
 
     return x_est, P_est
 
