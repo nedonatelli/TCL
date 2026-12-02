@@ -63,11 +63,12 @@ class MultiTargetTracker:
 
     This tracker maintains multiple tracks and handles:
     - Track initiation from unassociated measurements
-    - Track update via GNN data association, confirmed tracks first:
-      tentative tracks are assigned only the measurements no confirmed
-      track takes
+    - Track update via GNN data association
     - Track confirmation (M-of-N logic)
     - Track deletion (miss count)
+
+    Confirmed tracks are associated first; tentative tracks compete only for
+    the measurements no confirmed track takes.
 
     Parameters
     ----------
