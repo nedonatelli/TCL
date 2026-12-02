@@ -218,7 +218,6 @@ def demo_resampling_methods():
     fig.update_yaxes(title_text="y")
 
     save_figure(fig, "particle_resampling_comparison")
-    print("\n  [Plot saved to particle_resampling_comparison.html]")
 
 
 def demo_linear_tracking():
@@ -434,7 +433,6 @@ def demo_linear_tracking():
 
     fig.update_layout(height=500, width=1200)
     save_figure(fig, "particle_linear_tracking")
-    print("\n  [Plot saved to particle_linear_tracking.html]")
 
 
 def demo_nonlinear_tracking():
@@ -713,7 +711,6 @@ def demo_nonlinear_tracking():
 
     fig.update_layout(height=800, width=1000, showlegend=True)
     save_figure(fig, "particle_nonlinear_tracking")
-    print("\n  [Plot saved to particle_nonlinear_tracking.html]")
 
 
 def demo_multimodal():
@@ -851,7 +848,6 @@ def demo_multimodal():
         title_text="Particle Filter for Multimodal Distribution (Point size proportional to weight)",
     )
     save_figure(fig, "particle_multimodal")
-    print("\n  [Plot saved to particle_multimodal.html]")
 
 
 def main():

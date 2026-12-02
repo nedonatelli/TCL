@@ -18,7 +18,7 @@ Key scenarios:
 import numpy as np
 import plotly.graph_objects as go
 import plotly.subplots as sp
-from _plotting import PLOT_DIR, SHOW_PLOTS, save_figure
+from _plotting import save_figure
 
 from pytcl.atmosphere import (
     nrlmsise00,
@@ -414,33 +414,20 @@ if __name__ == "__main__":
     # Generate all plots
     fig0 = plot_nrlmsise00_profiles()
     save_figure(fig0, "nrlmsise00_profiles")
-    if not SHOW_PLOTS:
-        print(f"Saved: {PLOT_DIR / 'nrlmsise00_profiles.html'}")
 
     fig1 = plot_density_vs_altitude()
     save_figure(fig1, "thermosphere_density")
-    if not SHOW_PLOTS:
-        print(f"Saved: {PLOT_DIR / 'thermosphere_density.html'}")
 
     fig2 = plot_composition_profile()
     save_figure(fig2, "thermosphere_composition")
-    if not SHOW_PLOTS:
-        print(f"Saved: {PLOT_DIR / 'thermosphere_composition.html'}")
 
     fig3 = plot_temperature_profile()
     save_figure(fig3, "thermosphere_temperature")
-    if not SHOW_PLOTS:
-        print(f"Saved: {PLOT_DIR / 'thermosphere_temperature.html'}")
 
     fig4 = plot_solar_activity_effect()
     save_figure(fig4, "thermosphere_solar_activity")
-    if not SHOW_PLOTS:
-        print(f"Saved: {PLOT_DIR / 'thermosphere_solar_activity.html'}")
 
     fig5 = plot_composition_transitions()
     save_figure(fig5, "thermosphere_composition_transition")
-    if not SHOW_PLOTS:
-        print(f"Saved: {PLOT_DIR / 'thermosphere_composition_transition.html'}")
 
     print("\nAll visualizations complete!")
-    print("View the HTML files in a browser to interact with the plots.")

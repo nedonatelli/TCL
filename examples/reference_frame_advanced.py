@@ -24,7 +24,7 @@ SEZ is useful for:
 import numpy as np
 import plotly.graph_objects as go
 import plotly.subplots as sp
-from _plotting import PLOT_DIR, SHOW_PLOTS, save_figure
+from _plotting import save_figure
 
 from pytcl.astronomical import (
     OrbitalElements,
@@ -332,8 +332,6 @@ def example_leo_satellite_tracking():
     )
 
     save_figure(fig, "leo_satellite_pass")
-    if not SHOW_PLOTS:
-        print(f"\nPlot saved to '{PLOT_DIR / 'leo_satellite_pass.html'}'")
 
     return fig
 

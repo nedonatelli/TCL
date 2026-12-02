@@ -20,7 +20,7 @@ from typing import List, Tuple  # noqa: E402
 
 import numpy as np  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
-from _plotting import PLOT_DIR, SHOW_PLOTS, save_figure  # noqa: E402
+from _plotting import save_figure  # noqa: E402
 from plotly.subplots import make_subplots  # noqa: E402
 
 from pytcl.dynamic_estimation import (
@@ -523,10 +523,6 @@ def plot_results(
     fig.update_yaxes(title_text="RMSE (m)", row=2, col=2)
 
     save_figure(fig, "kalman_filter_comparison")
-    if not SHOW_PLOTS:
-        print(
-            f"\nInteractive plot saved to {PLOT_DIR / 'kalman_filter_comparison.html'}"
-        )
 
 
 def main() -> None:

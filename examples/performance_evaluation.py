@@ -551,7 +551,6 @@ def plot_results(
     fig.update_yaxes(title_text="Component Value", row=2, col=2)
 
     save_figure(fig, "performance_evaluation")
-    print("\nInteractive plot saved to performance_evaluation.html")
 
 
 def main() -> None:

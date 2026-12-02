@@ -252,7 +252,6 @@ def plot_results(
     )
 
     save_figure(fig, "multi_target_tracking")
-    print("Interactive plot saved to multi_target_tracking.html")
 
 
 def main():

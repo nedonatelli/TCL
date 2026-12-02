@@ -376,7 +376,6 @@ def plot_coverage_map() -> None:
     )
 
     save_figure(fig, "navigation_coverage_map")
-    print("\nInteractive coverage map saved to navigation_coverage_map.html")
 
 
 def main() -> None:

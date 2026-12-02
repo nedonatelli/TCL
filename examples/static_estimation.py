@@ -163,7 +163,6 @@ def demo_ordinary_least_squares():
 
     fig.update_layout(height=500, width=1000, showlegend=True)
     save_figure(fig, "static_ols")
-    print("\n  [Plot saved to static_ols.html]")
 
 
 def demo_weighted_least_squares():
@@ -492,7 +491,6 @@ def demo_robust_estimation():
 
     fig.update_layout(height=500, width=1200, showlegend=True)
     save_figure(fig, "static_robust_estimation")
-    print("\n  [Plot saved to static_robust_estimation.html]")
 
 
 def demo_ransac():
@@ -613,7 +611,6 @@ def demo_ransac():
         showlegend=True,
     )
     save_figure(fig, "static_ransac")
-    print("\n  [Plot saved to static_ransac.html]")
 
 
 def demo_mle_and_fisher():
@@ -812,7 +809,6 @@ def demo_model_selection():
 
     fig.update_layout(height=500, width=1200, showlegend=True)
     save_figure(fig, "static_model_selection")
-    print("\n  [Plot saved to static_model_selection.html]")
 
 
 def main():

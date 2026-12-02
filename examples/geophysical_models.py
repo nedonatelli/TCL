@@ -22,7 +22,7 @@ These models are used in navigation, geodesy, and aerospace applications.
 
 import numpy as np
 import plotly.graph_objects as go
-from _plotting import SHOW_PLOTS, save_figure
+from _plotting import save_figure
 from plotly.subplots import make_subplots
 from scipy.optimize import brentq
 
@@ -145,8 +145,6 @@ def demo_normal_gravity():
 
     fig.update_layout(height=500, width=1200, showlegend=False)
     save_figure(fig, "geophysical_gravity_latitude")
-    if not SHOW_PLOTS:
-        print("\n  [Plot saved to geophysical_gravity_latitude.html]")
 
 
 def demo_gravity_models():
@@ -250,8 +248,6 @@ def demo_gravity_models():
 
     fig.update_layout(height=500, width=1200)
     save_figure(fig, "geophysical_gravity_altitude")
-    if not SHOW_PLOTS:
-        print("\n  [Plot saved to geophysical_gravity_altitude.html]")
 
 
 def demo_geoid():
@@ -402,8 +398,6 @@ def demo_tidal_effects():
 
     fig.update_layout(height=600, width=1000)
     save_figure(fig, "geophysical_tides")
-    if not SHOW_PLOTS:
-        print("\n  [Plot saved to geophysical_tides.html]")
 
 
 def magnetic_equator_latitude(lon: float, year: float) -> float:
@@ -545,8 +539,6 @@ def demo_magnetic_field():
 
     fig.update_layout(height=500, width=1400)
     save_figure(fig, "geophysical_magnetic_field")
-    if not SHOW_PLOTS:
-        print("\n  [Plot saved to geophysical_magnetic_field.html]")
 
 
 def demo_magnetic_properties():
@@ -649,11 +641,6 @@ def main():
 
     print("\n" + "=" * 70)
     print("Example complete!")
-    if not SHOW_PLOTS:
-        print("Plots saved: geophysical_gravity_latitude.html,")
-        print("             geophysical_gravity_altitude.html,")
-        print("             geophysical_tides.html,")
-        print("             geophysical_magnetic_field.html")
     print("=" * 70)
 
 

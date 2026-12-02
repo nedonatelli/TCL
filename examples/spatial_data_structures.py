@@ -148,7 +148,6 @@ def demo_kdtree_basics():
         xaxis=dict(scaleanchor="y", scaleratio=1),
     )
     save_figure(fig, "spatial_kdtree")
-    print("\n  [Plot saved to spatial_kdtree.html]")
 
 
 def demo_kdtree_queries():
@@ -351,7 +350,6 @@ def demo_rtree():
         yaxis=dict(range=[-60, 60]),
     )
     save_figure(fig, "spatial_rtree")
-    print("\n  [Plot saved to spatial_rtree.html]")
 
 
 def demo_bounding_box_operations():

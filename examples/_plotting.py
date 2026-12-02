@@ -18,7 +18,7 @@ PLOT_DIR = Path(
 
 
 def save_figure(fig, name):
-    """Show ``fig`` or write it to ``PLOT_DIR/<name>.html``.
+    """Show ``fig`` or write it to ``PLOT_DIR/<name>.html`` and print the path.
 
     The div id is fixed to ``name`` so rerunning an example rewrites an
     identical file.
@@ -26,11 +26,13 @@ def save_figure(fig, name):
     if SHOW_PLOTS:
         fig.show()
         return
+    path = PLOT_DIR / f"{name}.html"
     PLOT_DIR.mkdir(parents=True, exist_ok=True)
     fig.write_html(
-        PLOT_DIR / f"{name}.html",
+        path,
         include_plotlyjs="cdn",
         full_html=True,
         div_id=name,
         config={"responsive": True},
     )
+    print(f"  [plot saved to {path}]")

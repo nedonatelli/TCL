@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import numpy as np  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
-from _plotting import PLOT_DIR, SHOW_PLOTS, save_figure  # noqa: E402
+from _plotting import save_figure  # noqa: E402
 from plotly.subplots import make_subplots  # noqa: E402
 
 from pytcl.dynamic_estimation.kalman import (  # noqa: E402
@@ -593,29 +593,21 @@ def main():
     print("\n1. Generating tracking with covariance ellipses...")
     fig1 = plot_tracking_with_ellipses(data)
     save_figure(fig1, "filter_viz_tracking_ellipses")
-    if not SHOW_PLOTS:
-        print(f"   Saved to {PLOT_DIR / 'filter_viz_tracking_ellipses.html'}")
 
     # 2. Uncertainty evolution
     print("\n2. Generating uncertainty evolution plot...")
     fig2 = plot_uncertainty_evolution(data)
     save_figure(fig2, "filter_viz_uncertainty_evolution")
-    if not SHOW_PLOTS:
-        print(f"   Saved to {PLOT_DIR / 'filter_viz_uncertainty_evolution.html'}")
 
     # 3. Estimation errors
     print("\n3. Generating estimation error plot...")
     fig3 = plot_estimation_errors(data)
     save_figure(fig3, "filter_viz_estimation_errors")
-    if not SHOW_PLOTS:
-        print(f"   Saved to {PLOT_DIR / 'filter_viz_estimation_errors.html'}")
 
     # 4. Animated tracking
     print("\n4. Generating animated tracking visualization...")
     fig4 = plot_animated_tracking(data)
     save_figure(fig4, "filter_viz_animated")
-    if not SHOW_PLOTS:
-        print(f"   Saved to {PLOT_DIR / 'filter_viz_animated.html'}")
 
     print("\nDone!")
 

@@ -305,7 +305,6 @@ def demo_orbit_propagation():
     )
     # Use external CDN for Plotly to reduce file size from 4.5MB to ~50KB
     save_figure(fig, "orbital_propagation")
-    print("\n  [Plot saved to orbital_propagation.html]")
 
 
 def demo_lambert_problem():

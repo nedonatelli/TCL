@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import numpy as np  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
-from _plotting import PLOT_DIR, SHOW_PLOTS, save_figure  # noqa: E402
+from _plotting import save_figure  # noqa: E402
 from plotly.subplots import make_subplots  # noqa: E402
 
 from pytcl.coordinate_systems import (  # noqa: E402
@@ -611,36 +611,26 @@ def main():
     print("\n1. Generating rotation axes visualization...")
     fig1 = plot_rotation_axes()
     save_figure(fig1, "coord_viz_rotation_axes")
-    if not SHOW_PLOTS:
-        print(f"   Saved to {PLOT_DIR / 'coord_viz_rotation_axes.html'}")
 
     # 2. Euler rotation sequence
     print("\n2. Generating Euler rotation sequence...")
     fig2 = plot_euler_rotation_sequence()
     save_figure(fig2, "coord_viz_euler_sequence")
-    if not SHOW_PLOTS:
-        print(f"   Saved to {PLOT_DIR / 'coord_viz_euler_sequence.html'}")
 
     # 3. Quaternion SLERP
     print("\n3. Generating quaternion SLERP visualization...")
     fig3 = plot_quaternion_slerp()
     save_figure(fig3, "coord_viz_slerp")
-    if not SHOW_PLOTS:
-        print(f"   Saved to {PLOT_DIR / 'coord_viz_slerp.html'}")
 
     # 4. Spherical coordinates
     print("\n4. Generating spherical coordinates visualization...")
     fig4 = plot_spherical_coordinates()
     save_figure(fig4, "coord_viz_spherical")
-    if not SHOW_PLOTS:
-        print(f"   Saved to {PLOT_DIR / 'coord_viz_spherical.html'}")
 
     # 5. Earth coordinates
     print("\n5. Generating Earth coordinates visualization...")
     fig5 = plot_earth_coordinates()
     save_figure(fig5, "coord_viz_earth")
-    if not SHOW_PLOTS:
-        print(f"   Saved to {PLOT_DIR / 'coord_viz_earth.html'}")
 
     print("\nDone!")
 

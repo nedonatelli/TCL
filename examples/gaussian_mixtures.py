@@ -23,7 +23,7 @@ hypothesis reduction in MHT, and general density estimation.
 
 import numpy as np
 import plotly.graph_objects as go
-from _plotting import SHOW_PLOTS, save_figure
+from _plotting import save_figure
 from plotly.subplots import make_subplots
 
 
@@ -361,8 +361,6 @@ def demo_kmeans():
     fig.update_yaxes(title_text="y")
     fig.update_layout(height=500, width=1000, showlegend=True)
     save_figure(fig, "gaussian_kmeans")
-    if not SHOW_PLOTS:
-        print("\n  [Plot saved to gaussian_kmeans.html]")
 
 
 def demo_kmeans_plusplus():
@@ -475,8 +473,6 @@ def demo_elbow_method():
         showlegend=True,
     )
     save_figure(fig, "gaussian_elbow")
-    if not SHOW_PLOTS:
-        print("\n  [Plot saved to gaussian_elbow.html]")
 
 
 def demo_dbscan():
@@ -616,8 +612,6 @@ def demo_dbscan():
     fig.update_yaxes(title_text="y")
     fig.update_layout(height=500, width=1000, showlegend=True)
     save_figure(fig, "gaussian_dbscan")
-    if not SHOW_PLOTS:
-        print("\n  [Plot saved to gaussian_dbscan.html]")
 
 
 def demo_hierarchical():
@@ -757,10 +751,6 @@ def main():
 
     print("\n" + "=" * 70)
     print("Example complete!")
-    if not SHOW_PLOTS:
-        print(
-            "Plots saved: gaussian_kmeans.html, gaussian_elbow.html, gaussian_dbscan.html"
-        )
     print("=" * 70)
 
 
