@@ -64,7 +64,8 @@ def test_comparison_detects_a_changed_value(fresh):
     y[10] += 1e-3
     traces[2]["y"] = y.tolist()
     altered = html[: m.end()] + json.dumps(traces) + html[end:]
-    assert gen.differences(html, altered) == ["trace 2 (KF estimate) y: values differ"]
+    (diff,) = gen.differences(html, altered)
+    assert diff.startswith("trace 2 (KF estimate) y: values differ (max |diff| 0.001")
 
 
 def test_section_lookup_rejects_a_missing_heading():

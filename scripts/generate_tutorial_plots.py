@@ -307,8 +307,14 @@ def plotted(html):
     return decoded, layout
 
 
-def differences(committed_html, fresh_html, rtol=1e-9):
-    """Human-readable differences between two plots' data and layout."""
+def differences(committed_html, fresh_html, rtol=1e-6):
+    """Human-readable differences between two plots' data and layout.
+
+    Each array is compared against its own scale: ``rtol`` of its largest
+    magnitude. Platforms' BLAS and libm differ by far more than an ulp after
+    a hundred filter steps (Linux and macOS disagree near 1e-8 on the UKF
+    error trace), while a fabricated or stale trace differs at order one.
+    """
     old, old_layout = plotted(committed_html)
     new, new_layout = plotted(fresh_html)
     out = []
@@ -320,14 +326,17 @@ def differences(committed_html, fresh_html, rtol=1e-9):
             if isinstance(x, np.ndarray) and isinstance(y, np.ndarray):
                 if x.shape != y.shape:
                     out.append(f"trace {i} {key}: shape {x.shape} -> {y.shape}")
-                elif not np.allclose(
-                    x.astype(float),
-                    y.astype(float),
-                    rtol=rtol,
-                    atol=rtol * max(1.0, float(np.nanmax(np.abs(x), initial=0))),
-                    equal_nan=True,
-                ):
-                    out.append(f"trace {i} ({b.get('name')}) {key}: values differ")
+                else:
+                    xf, yf = x.astype(float), y.astype(float)
+                    scale = max(1.0, float(np.nanmax(np.abs(xf), initial=0)))
+                    if not np.allclose(
+                        xf, yf, rtol=0, atol=rtol * scale, equal_nan=True
+                    ):
+                        worst = float(np.nanmax(np.abs(xf - yf)))
+                        out.append(
+                            f"trace {i} ({b.get('name')}) {key}: values differ "
+                            f"(max |diff| {worst:.3g} vs scale {scale:.3g})"
+                        )
             elif isinstance(x, np.ndarray) != isinstance(y, np.ndarray) or (
                 not isinstance(x, np.ndarray) and x != y
             ):
