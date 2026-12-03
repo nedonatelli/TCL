@@ -171,12 +171,12 @@ validation = [
 ]
 
 [tool.uv]
-# soupsieve 4.0 (the fix for GHSA-mmhr-3c5m-f64f) needs Python >= 3.11.5.
-# Without this floor the resolver serves Python 3.11.0-3.11.4 a 2018
-# beautifulsoup4 (4.6.3, which has no soupsieve dependency) under nbconvert;
-# with it, those versions keep a current bs4 and get soupsieve 3.x instead.
-# Dev tooling only: [tool.uv] is not part of the published metadata.
-constraint-dependencies = ["beautifulsoup4>=4.13"]
+# Lock for Python >= 3.11.5 only. soupsieve's fixes for GHSA-mmhr-3c5m-f64f
+# and later advisories need 3.11.5, so a lock covering 3.11.0-3.11.4 keeps
+# an old soupsieve (or a 2018 beautifulsoup4) under nbconvert there.
+# Dev tooling only: [tool.uv] is not part of the published metadata, and
+# the package itself still supports every Python >= 3.11.
+environments = ["python_full_version >= '3.11.5'"]
 
 [tool.setuptools.packages.find]
 where = ["."]
