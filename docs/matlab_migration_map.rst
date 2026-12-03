@@ -599,10 +599,9 @@ Mathematical Functions
    * - ``nullspace``
      - ``pytcl.mathematical_functions.basic_matrix.decompositions.null_space``
    * - ``perm``
-     - *unported* -- MATLAB's ``perm`` is the matrix **permanent**
-       (Ryser); ``gamma_functions.perm`` is the permutation
-       coefficient nPk, a different function (this row previously
-       mismapped the two)
+     - ``pytcl.mathematical_functions.combinatorics.matrix_permanent``
+       (the matrix **permanent**; ``gamma_functions.perm`` is the
+       permutation coefficient nPk, a different function)
    * - ``polyRootsMultiDim``
      - ``pytcl.mathematical_functions.polynomials.poly_roots_multi_dim``
    * - ``polygamma``

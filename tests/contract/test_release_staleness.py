@@ -368,15 +368,6 @@ def test_recorded_test_count_is_fresh():
 CLAIMED_ABSENT: list = [
     {
         "file": "docs/matlab_migration_map.rst",
-        "text": "*unported* -- MATLAB's ``perm`` is the matrix **permanent**",
-        "symbols": [
-            "pytcl.mathematical_functions.combinatorics.permanent",
-            "pytcl.mathematical_functions.permanent",
-            "pytcl.mathematical_functions.basic_matrix.permanent",
-        ],
-    },
-    {
-        "file": "docs/matlab_migration_map.rst",
         "text": "``zTx``/``zRx`` arguments of ``Cart2Sphere`` — are unported",
         "parameters": {
             "pytcl.coordinate_systems.cart2sphere": ["z_tx", "z_rx", "zTx", "zRx"],
@@ -402,15 +393,6 @@ CLAIMED_ABSENT: list = [
         ],
     },
     # The v2.13 ports, named as ROADMAP.md names them.
-    {
-        "file": "ROADMAP.md",
-        "text": "(Ryser's formula); pytcl `matrix_permanent`.",
-        "symbols": [
-            "pytcl.mathematical_functions.combinatorics.matrix_permanent",
-            "pytcl.mathematical_functions.matrix_permanent",
-            "pytcl.mathematical_functions.basic_matrix.matrix_permanent",
-        ],
-    },
     {
         "file": "ROADMAP.md",
         "text": "pytcl `state_cart2ruv`, the inverse of the shipped `state_ruv2cart`.",

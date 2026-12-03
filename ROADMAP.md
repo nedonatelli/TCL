@@ -49,8 +49,6 @@ names each would take:
   few digits and the iteration raises "did not converge" although a
   solution exists. Needs a formulation that keeps `y` accurate there (for
   example Izzo's, as a fallback).
-- **Matrix permanent.** MATLAB `Mathematical_Functions/Combinatorics/perm.m`
-  (Ryser's formula); pytcl `matrix_permanent`.
 - **`stateCart2Ruv`.** MATLAB
   `Coordinate_Systems/State_Coordinate_System_Conversion/stateCart2Ruv.m`;
   pytcl `state_cart2ruv`, the inverse of the shipped `state_ruv2cart`.
