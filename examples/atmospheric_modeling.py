@@ -15,12 +15,10 @@ Key scenarios:
 6. Molecular-to-atomic composition transition
 """
 
-import os
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
 import plotly.subplots as sp
+from _plotting import save_figure
 
 from pytcl.atmosphere import (
     nrlmsise00,
@@ -413,52 +411,23 @@ def plot_composition_transitions():
 if __name__ == "__main__":
     print("Generating thermosphere modeling visualizations...")
 
-    # Create output directory
-    output_dir = os.path.join(os.path.dirname(__file__), "output")
-    os.makedirs(output_dir, exist_ok=True)
-
     # Generate all plots
     fig0 = plot_nrlmsise00_profiles()
-    output_path0 = os.path.join(output_dir, "nrlmsise00_profiles.html")
-    fig0.write_html(
-        output_path0, include_plotlyjs="cdn", div_id=Path(output_path0).stem
-    )
-    print(f"Saved: {output_path0}")
+    save_figure(fig0, "nrlmsise00_profiles")
 
     fig1 = plot_density_vs_altitude()
-    output_path1 = os.path.join(output_dir, "thermosphere_density.html")
-    fig1.write_html(
-        output_path1, include_plotlyjs="cdn", div_id=Path(output_path1).stem
-    )
-    print(f"Saved: {output_path1}")
+    save_figure(fig1, "thermosphere_density")
 
     fig2 = plot_composition_profile()
-    output_path2 = os.path.join(output_dir, "thermosphere_composition.html")
-    fig2.write_html(
-        output_path2, include_plotlyjs="cdn", div_id=Path(output_path2).stem
-    )
-    print(f"Saved: {output_path2}")
+    save_figure(fig2, "thermosphere_composition")
 
     fig3 = plot_temperature_profile()
-    output_path3 = os.path.join(output_dir, "thermosphere_temperature.html")
-    fig3.write_html(
-        output_path3, include_plotlyjs="cdn", div_id=Path(output_path3).stem
-    )
-    print(f"Saved: {output_path3}")
+    save_figure(fig3, "thermosphere_temperature")
 
     fig4 = plot_solar_activity_effect()
-    output_path4 = os.path.join(output_dir, "thermosphere_solar_activity.html")
-    fig4.write_html(
-        output_path4, include_plotlyjs="cdn", div_id=Path(output_path4).stem
-    )
-    print(f"Saved: {output_path4}")
+    save_figure(fig4, "thermosphere_solar_activity")
 
     fig5 = plot_composition_transitions()
-    output_path5 = os.path.join(output_dir, "thermosphere_composition_transition.html")
-    fig5.write_html(
-        output_path5, include_plotlyjs="cdn", div_id=Path(output_path5).stem
-    )
-    print(f"Saved: {output_path5}")
+    save_figure(fig5, "thermosphere_composition_transition")
 
     print("\nAll visualizations complete!")
-    print("View the HTML files in a browser to interact with the plots.")

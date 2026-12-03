@@ -6,7 +6,7 @@ This example demonstrates Inertial Navigation System (INS) and GNSS integration.
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/navigation_trajectory.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/ins_gnss_navigation.html"></iframe>
    </div>
 
 Overview

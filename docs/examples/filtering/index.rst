@@ -19,7 +19,7 @@ Examples demonstrating Kalman filters, particle filters, smoothers, and static e
        <iframe class="plotly-iframe" src="../../_static/images/examples/kalman_filter_comparison.html"></iframe>
    </div>
 
-**Kalman Filter Comparison**: Linear KF vs EKF vs UKF performance on 1D tracking.
+**Kalman Filter Comparison**: KF, EKF and UKF trajectories, position errors and NEES on the same scenario.
 
 .. list-table::
    :widths: 30 70
@@ -31,10 +31,10 @@ Examples demonstrating Kalman filters, particle filters, smoothers, and static e
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/filter_uncertainty.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/filter_viz_tracking_ellipses.html"></iframe>
    </div>
 
-**Filter Uncertainty Visualization**: Visualize filter covariance ellipses and uncertainty propagation.
+**Filter Uncertainty Visualization**: Kalman filter estimates with their 2-sigma covariance ellipses.
 
 .. list-table::
    :widths: 30 70
@@ -49,7 +49,7 @@ Examples demonstrating Kalman filters, particle filters, smoothers, and static e
        <iframe class="plotly-iframe" src="../../_static/images/examples/advanced_filters_comparison.html"></iframe>
    </div>
 
-**Advanced Filters**: Extended Kalman Filter, Gaussian Sum Filter, and Rao-Blackwellized Particle Filter comparison.
+**Advanced Filters**: constrained EKF, Gaussian sum filter and Rao-Blackwellized particle filter: trajectories, errors and estimated uncertainty.
 
 .. list-table::
    :widths: 30 70
@@ -61,10 +61,10 @@ Examples demonstrating Kalman filters, particle filters, smoothers, and static e
 .. raw:: html
 
    <div class="plotly-container aspect-wide">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/smoothers_information_filters_result.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/smoothers_information_filters.html"></iframe>
    </div>
 
-**RTS Smoother vs Kalman Filter**: Fixed-interval smoothing improves estimates using future measurements.
+**RTS Smoother vs Kalman Filter**: the forward Kalman filter and the RTS smoother on the same 2D constant-velocity run.
 
 .. list-table::
    :widths: 30 70
@@ -76,10 +76,10 @@ Examples demonstrating Kalman filters, particle filters, smoothers, and static e
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/particle_filter_resampling.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/particle_resampling_comparison.html"></iframe>
    </div>
 
-**Particle Filter Tracking**: Interactive visualization of particle filter with resampling.
+**Particle Resampling**: one particle set before and after multinomial, systematic and residual resampling.
 
 .. list-table::
    :widths: 30 70
@@ -91,18 +91,18 @@ Examples demonstrating Kalman filters, particle filters, smoothers, and static e
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/particle_filters_demo.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/particle_nonlinear_tracking.html"></iframe>
    </div>
 
-**Particle Filtering for Nonlinear Tracking**: Tracking nonlinear trajectories using particle filter.
+**Particle Filtering for Nonlinear Tracking**: a bootstrap particle filter tracking circular motion from range-bearing measurements, with its error and effective sample size.
 
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/static_estimation.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/static_ols.html"></iframe>
    </div>
 
-**Static Position Estimation**: Least squares, weighted least squares, and RANSAC estimation.
+**Static Estimation**: an ordinary least-squares line fit and its residuals.
 
 .. list-table::
    :widths: 30 70

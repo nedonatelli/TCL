@@ -27,19 +27,7 @@ Key Concepts
 - **Track scoring**: M/N logic and likelihood-based confirmation
 - **Clutter modeling**: False alarm rate estimation
 
-.. raw:: html
-
-   <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/assignment_algorithms.html"></iframe>
-   </div>
-
 **Data Association**: The Hungarian algorithm finds the optimal measurement-to-track assignment by minimizing total cost.
-
-.. raw:: html
-
-   <div class="plotly-container aspect-wide">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/performance_evaluation.html"></iframe>
-   </div>
 
 **Performance Metrics**: OSPA (Optimal Sub-Pattern Assignment) measures tracking accuracy including localization error, cardinality error, and labeling error.
 

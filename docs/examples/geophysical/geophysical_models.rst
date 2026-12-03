@@ -6,7 +6,25 @@ This example demonstrates gravity and magnetic field models essential for high-p
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/geophysical_models.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/geophysical_gravity_latitude.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/geophysical_gravity_altitude.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/geophysical_tides.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/geophysical_magnetic_field.html"></iframe>
    </div>
 
 Overview

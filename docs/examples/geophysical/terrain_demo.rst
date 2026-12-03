@@ -3,12 +3,6 @@ Terrain Modeling
 
 This example demonstrates the pytcl.terrain module capabilities, including digital elevation model (DEM) creation, synthetic terrain generation, and terrain analysis.
 
-.. raw:: html
-
-   <div class="plotly-container aspect-square">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/coord_viz_earth.html"></iframe>
-   </div>
-
 Overview
 --------
 
@@ -85,12 +79,6 @@ Applications
    - Avoid steep terrain
    - Minimize exposure
    - Optimize fuel consumption
-
-.. raw:: html
-
-   <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/navigation_trajectory.html"></iframe>
-   </div>
 
 **Terrain-Aided Navigation**: Vehicle trajectories can be matched against terrain models for position updates without GPS.
 

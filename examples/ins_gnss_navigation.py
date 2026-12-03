@@ -16,10 +16,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import os
-
 import numpy as np  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
+from _plotting import save_figure  # noqa: E402
 from plotly.subplots import make_subplots  # noqa: E402
 from scipy.stats import chi2  # noqa: E402
 
@@ -46,9 +45,6 @@ from pytcl.navigation import (  # noqa: E402
     sculling_correction,
     transport_rate_ned,
 )
-
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
-OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 
 
 def ins_basics_demo() -> None:
@@ -693,15 +689,7 @@ def visualize_navigation_trajectory(history: dict) -> None:
         width=1100,
     )
 
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        fig.write_html(
-            str(OUTPUT_DIR / "ins_gnss_navigation.html"),
-            include_plotlyjs="cdn",
-            div_id="ins_gnss_navigation",
-        )
+    save_figure(fig, "ins_gnss_navigation")
 
 
 if __name__ == "__main__":

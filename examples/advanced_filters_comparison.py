@@ -8,11 +8,9 @@ Demonstrates three advanced filtering techniques:
 Scenario: Nonlinear target tracking with constraints on valid state region.
 """
 
-import os
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
+from _plotting import save_figure
 from plotly.subplots import make_subplots
 
 from pytcl.dynamic_estimation.gaussian_sum_filter import (
@@ -24,10 +22,6 @@ from pytcl.dynamic_estimation.kalman.constrained import (
     ConstraintFunction,
 )
 from pytcl.dynamic_estimation.rbpf import RBPFFilter
-
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
-OUTPUT_DIR = Path("docs/_static/images/examples")
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 class TargetTrackingScenario:
@@ -640,14 +634,7 @@ def plot_filter_comparison(
         plot_bgcolor="rgba(240,240,240,0.5)",
     )
 
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        fig.write_html(
-            str(OUTPUT_DIR / "advanced_filters_comparison.html"),
-            include_plotlyjs="cdn",
-            div_id="advanced_filters_comparison",
-        )
+    save_figure(fig, "advanced_filters_comparison")
 
 
 def main():
@@ -695,9 +682,6 @@ def main():
     # Generate interactive Plotly visualizations
     plot_filter_comparison(x_true, x_cekf, x_gsf, x_rbpf, P_cekf, P_gsf, P_rbpf)
 
-
-OUTPUT_DIR = Path("docs/_static/images/examples")
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 if __name__ == "__main__":
     main()

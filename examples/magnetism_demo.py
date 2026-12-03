@@ -11,11 +11,9 @@ Functions demonstrated:
 - wmm(): Evaluate the field, here with the WMM2020 coefficients
 """
 
-import os
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
+from _plotting import save_figure
 from plotly.subplots import make_subplots
 
 from pytcl.magnetism import (
@@ -24,25 +22,6 @@ from pytcl.magnetism import (
     dipole_moment,
     wmm,
 )
-
-# Controls for visualization
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
-OUTPUT_DIR = (
-    Path(__file__).resolve().parent.parent / "docs" / "_static" / "images" / "examples"
-)
-
-
-def save_or_show(fig: go.Figure, name: str) -> None:
-    """Show ``fig`` interactively, or write it to ``OUTPUT_DIR/<name>.html``."""
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        fig.write_html(
-            str(OUTPUT_DIR / f"{name}.html"),
-            include_plotlyjs="cdn",
-            div_id=name,
-        )
 
 
 def demo_wmm2020_coefficients() -> None:
@@ -106,7 +85,7 @@ def demo_wmm2020_coefficients() -> None:
     fig.update_yaxes(title_text="Mean |h[n,m]| [nT]", type="log", row=2, col=1)
     fig.update_layout(height=500, showlegend=True)
 
-    save_or_show(fig, "magnetism_demo_coefficients")
+    save_figure(fig, "magnetism_demo_coefficients")
 
 
 def demo_dipole_moment() -> None:
@@ -161,7 +140,7 @@ def demo_dipole_moment() -> None:
         hovermode="x unified",
     )
 
-    save_or_show(fig, "magnetism_demo_spectrum")
+    save_figure(fig, "magnetism_demo_spectrum")
 
 
 def demo_dipole_axis() -> None:
@@ -225,7 +204,7 @@ def demo_dipole_axis() -> None:
         showlegend=True,
     )
 
-    save_or_show(fig, "magnetism_demo")
+    save_figure(fig, "magnetism_demo")
 
 
 def demo_magnetic_coordinates() -> None:

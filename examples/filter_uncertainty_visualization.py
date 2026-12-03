@@ -15,14 +15,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-# Output directory for generated plots
-OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "_static" / "images" / "examples"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-import os
-
 import numpy as np  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
+from _plotting import save_figure  # noqa: E402
 from plotly.subplots import make_subplots  # noqa: E402
 
 from pytcl.dynamic_estimation.kalman import (  # noqa: E402
@@ -33,8 +28,6 @@ from pytcl.dynamic_models import (  # noqa: E402
     f_constant_velocity,
     q_constant_velocity,
 )
-
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
 
 
 def covariance_ellipse(
@@ -599,53 +592,22 @@ def main():
     # 1. Tracking with ellipses
     print("\n1. Generating tracking with covariance ellipses...")
     fig1 = plot_tracking_with_ellipses(data)
-    fig1.write_html(
-        str(OUTPUT_DIR / "filter_viz_tracking_ellipses.html"),
-        include_plotlyjs="cdn",
-        div_id="filter_viz_tracking_ellipses",
-    )
-    print("   Saved to filter_viz_tracking_ellipses.html")
+    save_figure(fig1, "filter_viz_tracking_ellipses")
 
     # 2. Uncertainty evolution
     print("\n2. Generating uncertainty evolution plot...")
     fig2 = plot_uncertainty_evolution(data)
-    fig2.write_html(
-        str(OUTPUT_DIR / "filter_viz_uncertainty_evolution.html"),
-        include_plotlyjs="cdn",
-        div_id="filter_viz_uncertainty_evolution",
-    )
-    print("   Saved to filter_viz_uncertainty_evolution.html")
+    save_figure(fig2, "filter_viz_uncertainty_evolution")
 
     # 3. Estimation errors
     print("\n3. Generating estimation error plot...")
     fig3 = plot_estimation_errors(data)
-    fig3.write_html(
-        str(OUTPUT_DIR / "filter_viz_estimation_errors.html"),
-        include_plotlyjs="cdn",
-        div_id="filter_viz_estimation_errors",
-    )
-    print("   Saved to filter_viz_estimation_errors.html")
+    save_figure(fig3, "filter_viz_estimation_errors")
 
     # 4. Animated tracking
     print("\n4. Generating animated tracking visualization...")
     fig4 = plot_animated_tracking(data)
-    fig4.write_html(
-        str(OUTPUT_DIR / "filter_viz_animated.html"),
-        include_plotlyjs="cdn",
-        div_id="filter_viz_animated",
-    )
-    print("   Saved to filter_viz_animated.html")
-
-    # Show all figures
-    print("\nOpening visualizations in browser...")
-    if SHOW_PLOTS:
-        fig1.show()
-    if SHOW_PLOTS:
-        fig2.show()
-    if SHOW_PLOTS:
-        fig3.show()
-    if SHOW_PLOTS:
-        fig4.show()
+    save_figure(fig4, "filter_viz_animated")
 
     print("\nDone!")
 

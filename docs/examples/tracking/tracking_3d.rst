@@ -6,7 +6,31 @@ This example demonstrates tracking targets in 3D space with range-azimuth-elevat
 .. raw:: html
 
    <div class="plotly-container aspect-square">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/tracking_3d.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/tracking_3d_kalman.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container aspect-square">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/tracking_3d_radar.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container aspect-square">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/tracking_3d_maneuver.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container aspect-square">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/tracking_3d_multisensor.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container aspect-square">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/tracking_3d_smoother.html"></iframe>
    </div>
 
 Overview

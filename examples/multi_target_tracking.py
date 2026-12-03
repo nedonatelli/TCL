@@ -15,22 +15,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-# Output directory for generated plots
-OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "_static" / "images" / "examples"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-import os
 from typing import List, Tuple  # noqa: E402
 
 import numpy as np  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
+from _plotting import save_figure  # noqa: E402
 
 from pytcl.trackers import (  # noqa: E402
     MultiTargetTracker,
     TrackStatus,
 )
-
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
 
 
 def simulate_targets(
@@ -257,21 +251,7 @@ def plot_results(
         showlegend=True,
     )
 
-    # Save as HTML (interactive) and PNG (static)
-    output_path = OUTPUT_DIR / "multi_target_tracking_result.html"
-    fig.write_html(
-        str(output_path), include_plotlyjs="cdn", div_id=Path(output_path).stem
-    )
-    print(f"Interactive plot saved to {output_path}")
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        fig.write_html(
-            str(OUTPUT_DIR / "multi_target_tracking.html"),
-            include_plotlyjs="cdn",
-            div_id="multi_target_tracking",
-        )
+    save_figure(fig, "multi_target_tracking")
 
 
 def main():

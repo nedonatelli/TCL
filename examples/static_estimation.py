@@ -26,19 +26,10 @@ These methods are fundamental for parameter estimation, sensor calibration,
 and model fitting in the presence of noise and outliers.
 """
 
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
+from _plotting import save_figure
 from plotly.subplots import make_subplots
-
-# Output directory for generated plots
-OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "_static" / "images" / "examples"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-# Global flag to control plotting
-SHOW_PLOTS = True
-
 
 from pytcl.static_estimation import (  # Least squares; Robust estimation; MLE and Fisher Information; Model selection
     aic,
@@ -98,86 +89,80 @@ def demo_ordinary_least_squares():
     print(f"R² = {r_squared:.4f}")
 
     # Plot OLS fit
-    if SHOW_PLOTS:
-        fig = make_subplots(
-            rows=1,
-            cols=2,
-            subplot_titles=[
-                f"Ordinary Least Squares (R² = {r_squared:.4f})",
-                "Residual Plot",
-            ],
-        )
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=[
+            f"Ordinary Least Squares (R² = {r_squared:.4f})",
+            "Residual Plot",
+        ],
+    )
 
-        # Fit plot
-        fig.add_trace(
-            go.Scatter(
-                x=x,
-                y=y,
-                mode="markers",
-                marker=dict(color="blue", size=8, opacity=0.6),
-                name="Data",
-            ),
-            row=1,
-            col=1,
-        )
+    # Fit plot
+    fig.add_trace(
+        go.Scatter(
+            x=x,
+            y=y,
+            mode="markers",
+            marker=dict(color="blue", size=8, opacity=0.6),
+            name="Data",
+        ),
+        row=1,
+        col=1,
+    )
 
-        x_line = np.linspace(x.min(), x.max(), 100)
-        y_true_line = true_intercept + true_slope * x_line
-        y_fit_line = result.x[0] + result.x[1] * x_line
+    x_line = np.linspace(x.min(), x.max(), 100)
+    y_true_line = true_intercept + true_slope * x_line
+    y_fit_line = result.x[0] + result.x[1] * x_line
 
-        fig.add_trace(
-            go.Scatter(
-                x=x_line,
-                y=y_true_line,
-                mode="lines",
-                line=dict(color="green", width=2, dash="dash"),
-                name="True line",
-            ),
-            row=1,
-            col=1,
-        )
+    fig.add_trace(
+        go.Scatter(
+            x=x_line,
+            y=y_true_line,
+            mode="lines",
+            line=dict(color="green", width=2, dash="dash"),
+            name="True line",
+        ),
+        row=1,
+        col=1,
+    )
 
-        fig.add_trace(
-            go.Scatter(
-                x=x_line,
-                y=y_fit_line,
-                mode="lines",
-                line=dict(color="red", width=2),
-                name="OLS fit",
-            ),
-            row=1,
-            col=1,
-        )
+    fig.add_trace(
+        go.Scatter(
+            x=x_line,
+            y=y_fit_line,
+            mode="lines",
+            line=dict(color="red", width=2),
+            name="OLS fit",
+        ),
+        row=1,
+        col=1,
+    )
 
-        # Residuals plot
-        residuals = y - (result.x[0] + result.x[1] * x)
-        fig.add_trace(
-            go.Scatter(
-                x=x,
-                y=residuals,
-                mode="markers",
-                marker=dict(color="blue", size=8, opacity=0.6),
-                name="Residuals",
-                showlegend=False,
-            ),
-            row=1,
-            col=2,
-        )
+    # Residuals plot
+    residuals = y - (result.x[0] + result.x[1] * x)
+    fig.add_trace(
+        go.Scatter(
+            x=x,
+            y=residuals,
+            mode="markers",
+            marker=dict(color="blue", size=8, opacity=0.6),
+            name="Residuals",
+            showlegend=False,
+        ),
+        row=1,
+        col=2,
+    )
 
-        fig.add_hline(y=0, line_dash="dash", line_color="red", row=1, col=2)
+    fig.add_hline(y=0, line_dash="dash", line_color="red", row=1, col=2)
 
-        fig.update_xaxes(title_text="x", row=1, col=1)
-        fig.update_yaxes(title_text="y", row=1, col=1)
-        fig.update_xaxes(title_text="x", row=1, col=2)
-        fig.update_yaxes(title_text="Residual", row=1, col=2)
+    fig.update_xaxes(title_text="x", row=1, col=1)
+    fig.update_yaxes(title_text="y", row=1, col=1)
+    fig.update_xaxes(title_text="x", row=1, col=2)
+    fig.update_yaxes(title_text="Residual", row=1, col=2)
 
-        fig.update_layout(height=500, width=1000, showlegend=True)
-        fig.write_html(
-            str(OUTPUT_DIR / "static_ols.html"),
-            include_plotlyjs="cdn",
-            div_id="static_ols",
-        )
-        print("\n  [Plot saved to static_ols.html]")
+    fig.update_layout(height=500, width=1000, showlegend=True)
+    save_figure(fig, "static_ols")
 
 
 def demo_weighted_least_squares():
@@ -394,124 +379,118 @@ def demo_robust_estimation():
     print(f"True outlier indices: {sorted(outlier_idx)}")
 
     # Plot robust estimation comparison
-    if SHOW_PLOTS:
-        fig = make_subplots(
-            rows=1,
-            cols=2,
-            subplot_titles=[
-                "Robust Estimation: OLS vs M-estimators",
-                "Tukey M-estimator Weights (red = true outliers)",
-            ],
-        )
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=[
+            "Robust Estimation: OLS vs M-estimators",
+            "Tukey M-estimator Weights (red = true outliers)",
+        ],
+    )
 
-        # Fit comparison
-        # Regular data points
-        regular_mask = np.ones(n_samples, dtype=bool)
-        regular_mask[outlier_idx] = False
+    # Fit comparison
+    # Regular data points
+    regular_mask = np.ones(n_samples, dtype=bool)
+    regular_mask[outlier_idx] = False
 
-        fig.add_trace(
-            go.Scatter(
-                x=x[regular_mask],
-                y=y[regular_mask],
-                mode="markers",
-                marker=dict(color="blue", size=8, opacity=0.6),
-                name="Data",
-            ),
-            row=1,
-            col=1,
-        )
+    fig.add_trace(
+        go.Scatter(
+            x=x[regular_mask],
+            y=y[regular_mask],
+            mode="markers",
+            marker=dict(color="blue", size=8, opacity=0.6),
+            name="Data",
+        ),
+        row=1,
+        col=1,
+    )
 
-        fig.add_trace(
-            go.Scatter(
-                x=x[outlier_idx],
-                y=y[outlier_idx],
-                mode="markers",
-                marker=dict(color="red", size=10, opacity=0.8),
-                name="Outliers",
-            ),
-            row=1,
-            col=1,
-        )
+    fig.add_trace(
+        go.Scatter(
+            x=x[outlier_idx],
+            y=y[outlier_idx],
+            mode="markers",
+            marker=dict(color="red", size=10, opacity=0.8),
+            name="Outliers",
+        ),
+        row=1,
+        col=1,
+    )
 
-        x_line = np.linspace(x.min(), x.max(), 100)
+    x_line = np.linspace(x.min(), x.max(), 100)
 
-        fig.add_trace(
-            go.Scatter(
-                x=x_line,
-                y=true_intercept + true_slope * x_line,
-                mode="lines",
-                line=dict(color="green", width=2, dash="dash"),
-                name="True",
-            ),
-            row=1,
-            col=1,
-        )
+    fig.add_trace(
+        go.Scatter(
+            x=x_line,
+            y=true_intercept + true_slope * x_line,
+            mode="lines",
+            line=dict(color="green", width=2, dash="dash"),
+            name="True",
+        ),
+        row=1,
+        col=1,
+    )
 
-        fig.add_trace(
-            go.Scatter(
-                x=x_line,
-                y=result_ols.x[0] + result_ols.x[1] * x_line,
-                mode="lines",
-                line=dict(color="black", width=2),
-                name="OLS",
-            ),
-            row=1,
-            col=1,
-        )
+    fig.add_trace(
+        go.Scatter(
+            x=x_line,
+            y=result_ols.x[0] + result_ols.x[1] * x_line,
+            mode="lines",
+            line=dict(color="black", width=2),
+            name="OLS",
+        ),
+        row=1,
+        col=1,
+    )
 
-        fig.add_trace(
-            go.Scatter(
-                x=x_line,
-                y=result_huber.x[0] + result_huber.x[1] * x_line,
-                mode="lines",
-                line=dict(color="magenta", width=2, dash="dash"),
-                name="Huber",
-            ),
-            row=1,
-            col=1,
-        )
+    fig.add_trace(
+        go.Scatter(
+            x=x_line,
+            y=result_huber.x[0] + result_huber.x[1] * x_line,
+            mode="lines",
+            line=dict(color="magenta", width=2, dash="dash"),
+            name="Huber",
+        ),
+        row=1,
+        col=1,
+    )
 
-        fig.add_trace(
-            go.Scatter(
-                x=x_line,
-                y=result_tukey.x[0] + result_tukey.x[1] * x_line,
-                mode="lines",
-                line=dict(color="cyan", width=2, dash="dot"),
-                name="Tukey",
-            ),
-            row=1,
-            col=1,
-        )
+    fig.add_trace(
+        go.Scatter(
+            x=x_line,
+            y=result_tukey.x[0] + result_tukey.x[1] * x_line,
+            mode="lines",
+            line=dict(color="cyan", width=2, dash="dot"),
+            name="Tukey",
+        ),
+        row=1,
+        col=1,
+    )
 
-        # Weights from Tukey estimator
-        colors = ["red" if i in outlier_idx else "blue" for i in range(n_samples)]
-        fig.add_trace(
-            go.Scatter(
-                x=x,
-                y=weights,
-                mode="markers",
-                marker=dict(color=colors, size=8, opacity=0.7),
-                name="Weights",
-                showlegend=False,
-            ),
-            row=1,
-            col=2,
-        )
+    # Weights from Tukey estimator
+    colors = ["red" if i in outlier_idx else "blue" for i in range(n_samples)]
+    fig.add_trace(
+        go.Scatter(
+            x=x,
+            y=weights,
+            mode="markers",
+            marker=dict(color=colors, size=8, opacity=0.7),
+            name="Weights",
+            showlegend=False,
+        ),
+        row=1,
+        col=2,
+    )
 
-        fig.add_hline(y=0.1, line_dash="dash", line_color="red", row=1, col=2)
+    fig.add_hline(y=0.1, line_dash="dash", line_color="red", row=1, col=2)
 
-        fig.update_xaxes(title_text="x", row=1, col=1)
-        fig.update_yaxes(title_text="y", row=1, col=1)
-        fig.update_xaxes(title_text="x", row=1, col=2)
-        fig.update_yaxes(title_text="Tukey weight", row=1, col=2)
+    fig.update_xaxes(title_text="x", row=1, col=1)
+    fig.update_yaxes(title_text="y", row=1, col=1)
+    fig.update_xaxes(title_text="x", row=1, col=2)
+    fig.update_yaxes(title_text="Tukey weight", row=1, col=2)
 
-        fig.update_layout(height=500, width=1200, showlegend=True)
-        fig.write_html(
-            str(OUTPUT_DIR / "static_robust_estimation.html"),
-            include_plotlyjs="cdn",
-            div_id="static_robust_estimation",
-        )
-        print("\n  [Plot saved to static_robust_estimation.html]")
+    fig.update_layout(height=500, width=1200, showlegend=True)
+    save_figure(fig, "static_robust_estimation")
 
 
 def demo_ransac():
@@ -564,80 +543,74 @@ def demo_ransac():
     print("33% of the data being outliers.")
 
     # Plot RANSAC
-    if SHOW_PLOTS:
-        fig = go.Figure()
+    fig = go.Figure()
 
-        # Determine inliers based on RANSAC residuals
-        y_pred = result_ransac.x[0] + result_ransac.x[1] * x
-        residuals = np.abs(y - y_pred)
-        is_inlier = residuals < threshold
+    # Determine inliers based on RANSAC residuals
+    y_pred = result_ransac.x[0] + result_ransac.x[1] * x
+    residuals = np.abs(y - y_pred)
+    is_inlier = residuals < threshold
 
-        fig.add_trace(
-            go.Scatter(
-                x=x[is_inlier],
-                y=y[is_inlier],
-                mode="markers",
-                marker=dict(color="blue", size=8, opacity=0.6),
-                name="Inliers",
-            )
+    fig.add_trace(
+        go.Scatter(
+            x=x[is_inlier],
+            y=y[is_inlier],
+            mode="markers",
+            marker=dict(color="blue", size=8, opacity=0.6),
+            name="Inliers",
         )
+    )
 
-        fig.add_trace(
-            go.Scatter(
-                x=x[~is_inlier],
-                y=y[~is_inlier],
-                mode="markers",
-                marker=dict(color="red", size=8, opacity=0.6),
-                name="Outliers",
-            )
+    fig.add_trace(
+        go.Scatter(
+            x=x[~is_inlier],
+            y=y[~is_inlier],
+            mode="markers",
+            marker=dict(color="red", size=8, opacity=0.6),
+            name="Outliers",
         )
+    )
 
-        x_line = np.linspace(x.min(), x.max(), 100)
+    x_line = np.linspace(x.min(), x.max(), 100)
 
-        fig.add_trace(
-            go.Scatter(
-                x=x_line,
-                y=1 + 2 * x_line,
-                mode="lines",
-                line=dict(color="green", width=2, dash="dash"),
-                name="True line",
-            )
+    fig.add_trace(
+        go.Scatter(
+            x=x_line,
+            y=1 + 2 * x_line,
+            mode="lines",
+            line=dict(color="green", width=2, dash="dash"),
+            name="True line",
         )
+    )
 
-        fig.add_trace(
-            go.Scatter(
-                x=x_line,
-                y=result_ols.x[0] + result_ols.x[1] * x_line,
-                mode="lines",
-                line=dict(color="black", width=2),
-                name="OLS",
-            )
+    fig.add_trace(
+        go.Scatter(
+            x=x_line,
+            y=result_ols.x[0] + result_ols.x[1] * x_line,
+            mode="lines",
+            line=dict(color="black", width=2),
+            name="OLS",
         )
+    )
 
-        fig.add_trace(
-            go.Scatter(
-                x=x_line,
-                y=result_ransac.x[0] + result_ransac.x[1] * x_line,
-                mode="lines",
-                line=dict(color="red", width=2),
-                name="RANSAC",
-            )
+    fig.add_trace(
+        go.Scatter(
+            x=x_line,
+            y=result_ransac.x[0] + result_ransac.x[1] * x_line,
+            mode="lines",
+            line=dict(color="red", width=2),
+            name="RANSAC",
         )
+    )
 
-        fig.update_layout(
-            title=f"RANSAC Line Fitting ({result_ransac.n_inliers} inliers / {len(x)} total)",
-            xaxis_title="x",
-            yaxis_title="y",
-            height=500,
-            width=800,
-            showlegend=True,
-        )
-        fig.write_html(
-            str(OUTPUT_DIR / "static_ransac.html"),
-            include_plotlyjs="cdn",
-            div_id="static_ransac",
-        )
-        print("\n  [Plot saved to static_ransac.html]")
+    fig.update_layout(
+        title=f"RANSAC Line Fitting ({result_ransac.n_inliers} inliers / {len(x)} total)",
+        xaxis_title="x",
+        yaxis_title="y",
+        height=500,
+        width=800,
+        showlegend=True,
+    )
+    save_figure(fig, "static_ransac")
 
 
 def demo_mle_and_fisher():
@@ -747,101 +720,95 @@ def demo_model_selection():
     print("\nNote: True model is degree 2. AIC/BIC help avoid overfitting.")
 
     # Plot model selection
-    if SHOW_PLOTS:
-        fig = make_subplots(
-            rows=1,
-            cols=2,
-            subplot_titles=["Polynomial Model Fits", "Model Selection: AIC vs BIC"],
-        )
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=["Polynomial Model Fits", "Model Selection: AIC vs BIC"],
+    )
 
-        # Model fits
-        fig.add_trace(
-            go.Scatter(
-                x=x,
-                y=y,
-                mode="markers",
-                marker=dict(color="blue", size=8, opacity=0.6),
-                name="Data",
-            ),
-            row=1,
-            col=1,
-        )
+    # Model fits
+    fig.add_trace(
+        go.Scatter(
+            x=x,
+            y=y,
+            mode="markers",
+            marker=dict(color="blue", size=8, opacity=0.6),
+            name="Data",
+        ),
+        row=1,
+        col=1,
+    )
 
-        x_line = np.linspace(x.min(), x.max(), 100)
+    x_line = np.linspace(x.min(), x.max(), 100)
+    fig.add_trace(
+        go.Scatter(
+            x=x_line,
+            y=1 + 2 * x_line + 0.5 * x_line**2,
+            mode="lines",
+            line=dict(color="green", width=2, dash="dash"),
+            name="True (deg 2)",
+        ),
+        row=1,
+        col=1,
+    )
+
+    # Fit degrees 1, 2, 3
+    colors = ["red", "green", "purple"]
+    for i, deg in enumerate([1, 2, 3]):
+        A_fit = np.column_stack([x_line**j for j in range(deg + 1)])
+        A_data = np.column_stack([x**j for j in range(deg + 1)])
+        coef = ordinary_least_squares(A_data, y).x
+        y_fit = A_fit @ coef
         fig.add_trace(
             go.Scatter(
                 x=x_line,
-                y=1 + 2 * x_line + 0.5 * x_line**2,
+                y=y_fit,
                 mode="lines",
-                line=dict(color="green", width=2, dash="dash"),
-                name="True (deg 2)",
+                line=dict(width=1.5, dash="solid" if deg == 2 else "dot"),
+                name=f"Degree {deg}",
             ),
             row=1,
             col=1,
         )
 
-        # Fit degrees 1, 2, 3
-        colors = ["red", "green", "purple"]
-        for i, deg in enumerate([1, 2, 3]):
-            A_fit = np.column_stack([x_line**j for j in range(deg + 1)])
-            A_data = np.column_stack([x**j for j in range(deg + 1)])
-            coef = ordinary_least_squares(A_data, y).x
-            y_fit = A_fit @ coef
-            fig.add_trace(
-                go.Scatter(
-                    x=x_line,
-                    y=y_fit,
-                    mode="lines",
-                    line=dict(width=1.5, dash="solid" if deg == 2 else "dot"),
-                    name=f"Degree {deg}",
-                ),
-                row=1,
-                col=1,
-            )
+    # AIC/BIC comparison
+    degrees = [r[0] for r in results]
+    aic_vals = [r[3] for r in results]
+    bic_vals = [r[4] for r in results]
 
-        # AIC/BIC comparison
-        degrees = [r[0] for r in results]
-        aic_vals = [r[3] for r in results]
-        bic_vals = [r[4] for r in results]
+    fig.add_trace(
+        go.Bar(
+            x=[d - 0.2 for d in degrees],
+            y=aic_vals,
+            width=0.35,
+            name="AIC",
+            marker_color="blue",
+            opacity=0.7,
+        ),
+        row=1,
+        col=2,
+    )
 
-        fig.add_trace(
-            go.Bar(
-                x=[d - 0.2 for d in degrees],
-                y=aic_vals,
-                width=0.35,
-                name="AIC",
-                marker_color="blue",
-                opacity=0.7,
-            ),
-            row=1,
-            col=2,
-        )
+    fig.add_trace(
+        go.Bar(
+            x=[d + 0.2 for d in degrees],
+            y=bic_vals,
+            width=0.35,
+            name="BIC",
+            marker_color="orange",
+            opacity=0.7,
+        ),
+        row=1,
+        col=2,
+    )
 
-        fig.add_trace(
-            go.Bar(
-                x=[d + 0.2 for d in degrees],
-                y=bic_vals,
-                width=0.35,
-                name="BIC",
-                marker_color="orange",
-                opacity=0.7,
-            ),
-            row=1,
-            col=2,
-        )
+    fig.update_xaxes(title_text="x", row=1, col=1)
+    fig.update_yaxes(title_text="y", row=1, col=1)
+    fig.update_xaxes(title_text="Polynomial Degree", row=1, col=2)
+    fig.update_yaxes(title_text="Information Criterion", row=1, col=2)
 
-        fig.update_xaxes(title_text="x", row=1, col=1)
-        fig.update_yaxes(title_text="y", row=1, col=1)
-        fig.update_xaxes(title_text="Polynomial Degree", row=1, col=2)
-        fig.update_yaxes(title_text="Information Criterion", row=1, col=2)
-
-        fig.update_layout(height=500, width=1200, showlegend=True)
-        fig.write_html(
-            str(OUTPUT_DIR / "static_model_selection.html"),
-            include_plotlyjs="cdn",
-            div_id="static_model_selection",
-        )
-        print("\n  [Plot saved to static_model_selection.html]")
+    fig.update_layout(height=500, width=1200, showlegend=True)
+    save_figure(fig, "static_model_selection")
 
 
 def main():
@@ -867,9 +834,8 @@ def main():
 
     print("\n" + "=" * 70)
     print("Example complete!")
-    if SHOW_PLOTS:
-        print("Plots saved: static_ols.html, static_robust_estimation.html,")
-        print("             static_ransac.html, static_model_selection.html")
+    print("Plots saved: static_ols.html, static_robust_estimation.html,")
+    print("             static_ransac.html, static_model_selection.html")
     print("=" * 70)
 
 

@@ -12,10 +12,10 @@ Examples demonstrating Gaussian mixtures, clustering algorithms, and spatial dat
 .. raw:: html
 
    <div class="plotly-container aspect-wide">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/clustering_comparison.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/gaussian_kmeans.html"></iframe>
    </div>
 
-**Clustering Comparison**: Interactive K-Means visualization with DBSCAN comparison.
+**K-Means Clustering**: k-means clusters against the ground-truth clusters they were drawn from.
 
 .. list-table::
    :widths: 30 70
@@ -27,10 +27,10 @@ Examples demonstrating Gaussian mixtures, clustering algorithms, and spatial dat
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/gaussian_mixtures.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/spatial_kdtree.html"></iframe>
    </div>
 
-**Gaussian Mixture Model**: Clustering with Gaussian mixture models showing cluster centers.
+**K-D Tree Queries**: k-nearest-neighbor query on a k-d tree, with the neighbors it returns.
 
 .. list-table::
    :widths: 30 70

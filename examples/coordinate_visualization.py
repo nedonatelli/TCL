@@ -15,14 +15,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-# Output directory for generated plots
-OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "_static" / "images" / "examples"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-import os
-
 import numpy as np  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
+from _plotting import save_figure  # noqa: E402
 from plotly.subplots import make_subplots  # noqa: E402
 
 from pytcl.coordinate_systems import (  # noqa: E402
@@ -35,8 +30,6 @@ from pytcl.coordinate_systems import (  # noqa: E402
     sphere2cart,
 )
 from pytcl.navigation import geodetic_to_ecef  # noqa: E402
-
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
 
 
 def plot_rotation_axes() -> go.Figure:
@@ -617,65 +610,27 @@ def main():
     # 1. Rotation axes
     print("\n1. Generating rotation axes visualization...")
     fig1 = plot_rotation_axes()
-    fig1.write_html(
-        str(OUTPUT_DIR / "coord_viz_rotation_axes.html"),
-        include_plotlyjs="cdn",
-        div_id="coord_viz_rotation_axes",
-    )
-    print(f"   Saved to {OUTPUT_DIR / 'coord_viz_rotation_axes.html'}")
+    save_figure(fig1, "coord_viz_rotation_axes")
 
     # 2. Euler rotation sequence
     print("\n2. Generating Euler rotation sequence...")
     fig2 = plot_euler_rotation_sequence()
-    fig2.write_html(
-        str(OUTPUT_DIR / "coord_viz_euler_sequence.html"),
-        include_plotlyjs="cdn",
-        div_id="coord_viz_euler_sequence",
-    )
-    print(f"   Saved to {OUTPUT_DIR / 'coord_viz_euler_sequence.html'}")
+    save_figure(fig2, "coord_viz_euler_sequence")
 
     # 3. Quaternion SLERP
     print("\n3. Generating quaternion SLERP visualization...")
     fig3 = plot_quaternion_slerp()
-    fig3.write_html(
-        str(OUTPUT_DIR / "coord_viz_slerp.html"),
-        include_plotlyjs="cdn",
-        div_id="coord_viz_slerp",
-    )
-    print(f"   Saved to {OUTPUT_DIR / 'coord_viz_slerp.html'}")
+    save_figure(fig3, "coord_viz_slerp")
 
     # 4. Spherical coordinates
     print("\n4. Generating spherical coordinates visualization...")
     fig4 = plot_spherical_coordinates()
-    fig4.write_html(
-        str(OUTPUT_DIR / "coord_viz_spherical.html"),
-        include_plotlyjs="cdn",
-        div_id="coord_viz_spherical",
-    )
-    print(f"   Saved to {OUTPUT_DIR / 'coord_viz_spherical.html'}")
+    save_figure(fig4, "coord_viz_spherical")
 
     # 5. Earth coordinates
     print("\n5. Generating Earth coordinates visualization...")
     fig5 = plot_earth_coordinates()
-    fig5.write_html(
-        str(OUTPUT_DIR / "coord_viz_earth.html"),
-        include_plotlyjs="cdn",
-        div_id="coord_viz_earth",
-    )
-    print(f"   Saved to {OUTPUT_DIR / 'coord_viz_earth.html'}")
-
-    # Show all figures
-    print("\nOpening visualizations in browser...")
-    if SHOW_PLOTS:
-        fig1.show()
-    if SHOW_PLOTS:
-        fig2.show()
-    if SHOW_PLOTS:
-        fig3.show()
-    if SHOW_PLOTS:
-        fig4.show()
-    if SHOW_PLOTS:
-        fig5.show()
+    save_figure(fig5, "coord_viz_earth")
 
     print("\nDone!")
 

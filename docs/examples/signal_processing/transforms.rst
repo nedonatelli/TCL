@@ -6,7 +6,7 @@ This example demonstrates FFT, power spectrum, wavelets, and other transforms.
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/transforms_fft.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/transforms.html"></iframe>
    </div>
 
 Overview

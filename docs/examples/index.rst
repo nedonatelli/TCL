@@ -53,8 +53,12 @@ Some examples require additional dependencies for visualization::
 Generating Documentation Images
 -------------------------------
 
-To regenerate the static images shown in this documentation::
+The interactive plots on these pages are the output of the example scripts
+themselves. To refresh them after changing an example::
 
-   python scripts/generate_example_plots.py
+   python scripts/generate_gallery_plots.py
 
-This will create PNG images in ``docs/_static/images/examples/``.
+This runs every script in ``examples/`` and copies the plots the pages embed
+into ``docs/_static/images/examples/``. Run on its own, an example opens its
+plots in a browser; with ``PYTCL_SHOW_PLOTS=0`` it writes them to
+``PYTCL_PLOT_DIR`` (default ``examples/output``).

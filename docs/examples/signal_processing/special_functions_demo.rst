@@ -6,7 +6,13 @@ This example demonstrates special mathematical functions including Bessel functi
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/special_functions.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/special_functions_demo.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/special_functions_demo_higher_order.html"></iframe>
    </div>
 
 Overview

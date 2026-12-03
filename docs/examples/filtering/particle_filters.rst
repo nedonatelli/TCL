@@ -6,7 +6,19 @@ This example demonstrates bootstrap particle filters with various resampling met
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/particle_filter_resampling.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/particle_linear_tracking.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/particle_nonlinear_tracking.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/particle_multimodal.html"></iframe>
    </div>
 
 Overview
@@ -39,7 +51,7 @@ The example compares different resampling strategies:
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/particle_filters_demo.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/particle_resampling_comparison.html"></iframe>
    </div>
 
 Code Highlights

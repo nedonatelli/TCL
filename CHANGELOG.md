@@ -24,6 +24,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Fourteen examples-gallery plots showed invented data, and pages showed
+  plots from unrelated examples.** `scripts/generate_example_plots.py` drew
+  its own gallery figures: particle "clouds", RTS-smoother and INS
+  "estimates" built as truth plus noise, a filter "estimate" equal to the
+  truth formula, an "EGM96" anomaly that was `30 sin(lat)`, a linear
+  time-dilation rule, hand-typed planet positions. It is deleted. Every
+  gallery plot is now the output of its page's own example script,
+  refreshed by `scripts/generate_gallery_plots.py`, and
+  `tests/contract/test_gallery_plots.py` fails when a committed plot stops
+  matching a fresh run, when a page embeds another example's plot, or when
+  a committed plot is embedded nowhere (17 such files are removed). Examples
+  now save plots through `examples/_plotting.py` to `PYTCL_PLOT_DIR` and no
+  longer write into `docs/`. What to do: nothing.
 - **Two tutorial plots showed invented results.** The nonlinear-filtering
   plot's "EKF" and "UKF" curves were the true path plus random noise, the
   UKF given less of it, and the multi-target plot's "tracks" were the true

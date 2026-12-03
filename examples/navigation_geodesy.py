@@ -16,14 +16,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-# Output directory for generated plots
-OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "_static" / "images" / "examples"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-import os
-
 import numpy as np  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
+from _plotting import save_figure  # noqa: E402
 
 from pytcl.navigation import (
     direct_geodetic,
@@ -34,8 +29,6 @@ from pytcl.navigation import (
     haversine_distance,
     inverse_geodetic,
 )
-
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
 
 
 def geodetic_basics_demo() -> None:
@@ -382,14 +375,7 @@ def plot_coverage_map() -> None:
         height=700,
     )
 
-    fig.write_html(
-        str(OUTPUT_DIR / "navigation_coverage_map.html"),
-        include_plotlyjs="cdn",
-        div_id="navigation_coverage_map",
-    )
-    print("\nInteractive coverage map saved to navigation_coverage_map.html")
-    if SHOW_PLOTS:
-        fig.show()
+    save_figure(fig, "navigation_coverage_map")
 
 
 def main() -> None:

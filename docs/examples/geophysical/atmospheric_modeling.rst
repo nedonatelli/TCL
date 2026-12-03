@@ -6,7 +6,13 @@ This example evaluates the NRLMSISE-00 atmosphere model across altitude and unde
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/geophysical_gravity_altitude.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/nrlmsise00_profiles.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/thermosphere_density.html"></iframe>
    </div>
 
 Overview

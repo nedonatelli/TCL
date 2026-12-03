@@ -8,11 +8,9 @@ This example shows:
 - The continuous-to-discrete relation Phi = expm(F * dt)
 """
 
-import os
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
+from _plotting import save_figure
 from scipy.linalg import expm
 
 from pytcl.dynamic_models import q_constant_velocity
@@ -21,9 +19,6 @@ from pytcl.dynamic_models.continuous_time import (
     drift_constant_velocity,
 )
 from pytcl.dynamic_models.discrete_time import f_constant_velocity
-
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
-OUTPUT_DIR = Path(__file__).resolve().parent.parent / "docs/_static/images/examples"
 
 
 def demo_state_transition_matrix() -> None:
@@ -121,15 +116,7 @@ def demo_continuous_to_discrete_conversion() -> None:
         height=400,
     )
 
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        fig.write_html(
-            str(OUTPUT_DIR / "dynamic_models_demo.html"),
-            include_plotlyjs="cdn",
-            div_id="dynamic_models_demo",
-        )
+    save_figure(fig, "dynamic_models_demo")
 
 
 def main() -> None:

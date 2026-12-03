@@ -3,12 +3,6 @@ Static Estimation
 
 This example demonstrates static estimation algorithms for parameter estimation, sensor calibration, and model fitting.
 
-.. raw:: html
-
-   <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/static_estimation.html"></iframe>
-   </div>
-
 Overview
 --------
 

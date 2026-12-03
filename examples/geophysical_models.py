@@ -20,10 +20,9 @@ Magnetic Field Models:
 These models are used in navigation, geodesy, and aerospace applications.
 """
 
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
+from _plotting import save_figure
 from plotly.subplots import make_subplots
 from scipy.optimize import brentq
 
@@ -48,13 +47,6 @@ from pytcl.magnetism import (
     magnetic_north_pole,
     wmm,
 )
-
-# Output directory for generated plots
-OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "_static" / "images" / "examples"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-# Global flag to control plotting
-SHOW_PLOTS = True
 
 MGAL_PER_MPS2 = 1e5
 UGAL_PER_MPS2 = 1e8
@@ -97,68 +89,62 @@ def demo_normal_gravity():
     g_diff = (g_values - g_values[0]) * MGAL_PER_MPS2
     print(f"\n  Equator-to-pole difference: {g_diff[-1]:.1f} mGal")
 
-    if SHOW_PLOTS:
-        fig = make_subplots(
-            rows=1,
-            cols=2,
-            subplot_titles=(
-                "Normal Gravity vs Latitude (Somigliana)",
-                "Gravity Increase from Equator",
-            ),
-        )
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=(
+            "Normal Gravity vs Latitude (Somigliana)",
+            "Gravity Increase from Equator",
+        ),
+    )
 
-        fig.add_trace(
-            go.Scatter(
-                x=lats_fine,
-                y=g_values,
-                mode="lines",
-                name="Gravity",
-                line=dict(color="blue", width=2),
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_hline(
-            y=g_values[0],
-            line_dash="dash",
-            line_color="red",
-            annotation_text=f"Equator: {g_values[0]:.4f}",
-            row=1,
-            col=1,
-        )
-        fig.add_hline(
-            y=g_values[-1],
-            line_dash="dash",
-            line_color="green",
-            annotation_text=f"Pole: {g_values[-1]:.4f}",
-            row=1,
-            col=1,
-        )
+    fig.add_trace(
+        go.Scatter(
+            x=lats_fine,
+            y=g_values,
+            mode="lines",
+            name="Gravity",
+            line=dict(color="blue", width=2),
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_hline(
+        y=g_values[0],
+        line_dash="dash",
+        line_color="red",
+        annotation_text=f"Equator: {g_values[0]:.4f}",
+        row=1,
+        col=1,
+    )
+    fig.add_hline(
+        y=g_values[-1],
+        line_dash="dash",
+        line_color="green",
+        annotation_text=f"Pole: {g_values[-1]:.4f}",
+        row=1,
+        col=1,
+    )
 
-        fig.add_trace(
-            go.Scatter(
-                x=lats_fine,
-                y=g_diff,
-                mode="lines",
-                name="Δg",
-                line=dict(color="blue", width=2),
-            ),
-            row=1,
-            col=2,
-        )
+    fig.add_trace(
+        go.Scatter(
+            x=lats_fine,
+            y=g_diff,
+            mode="lines",
+            name="Δg",
+            line=dict(color="blue", width=2),
+        ),
+        row=1,
+        col=2,
+    )
 
-        fig.update_xaxes(title_text="Latitude (°)", range=[0, 90], row=1, col=1)
-        fig.update_yaxes(title_text="Normal Gravity (m/s²)", row=1, col=1)
-        fig.update_xaxes(title_text="Latitude (°)", range=[0, 90], row=1, col=2)
-        fig.update_yaxes(title_text="Δg from Equator (mGal)", row=1, col=2)
+    fig.update_xaxes(title_text="Latitude (°)", range=[0, 90], row=1, col=1)
+    fig.update_yaxes(title_text="Normal Gravity (m/s²)", row=1, col=1)
+    fig.update_xaxes(title_text="Latitude (°)", range=[0, 90], row=1, col=2)
+    fig.update_yaxes(title_text="Δg from Equator (mGal)", row=1, col=2)
 
-        fig.update_layout(height=500, width=1200, showlegend=False)
-        fig.write_html(
-            str(OUTPUT_DIR / "geophysical_gravity_latitude.html"),
-            include_plotlyjs="cdn",
-            div_id="geophysical_gravity_latitude",
-        )
-        print("\n  [Plot saved to geophysical_gravity_latitude.html]")
+    fig.update_layout(height=500, width=1200, showlegend=False)
+    save_figure(fig, "geophysical_gravity_latitude")
 
 
 def demo_gravity_models():
@@ -195,79 +181,73 @@ def demo_gravity_models():
     gradient = (normal_gravity(lat, 0.0) - normal_gravity(lat, 1.0)) * MGAL_PER_MPS2
     print(f"\nFree-air gradient at the surface: {gradient:.4f} mGal per meter")
 
-    if SHOW_PLOTS:
-        fig = make_subplots(
-            rows=1,
-            cols=2,
-            subplot_titles=(
-                "Gravity vs Altitude",
-                "Gravity Reduction with Altitude (WGS84)",
-            ),
-        )
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=(
+            "Gravity vs Altitude",
+            "Gravity Reduction with Altitude (WGS84)",
+        ),
+    )
 
-        alts = np.linspace(0, 500000, 501)
-        g_values = np.array([gravity_wgs84(lat, lon, a).magnitude for a in alts])
-        g_j2_values = np.array([gravity_j2(lat, lon, a).magnitude for a in alts])
+    alts = np.linspace(0, 500000, 501)
+    g_values = np.array([gravity_wgs84(lat, lon, a).magnitude for a in alts])
+    g_j2_values = np.array([gravity_j2(lat, lon, a).magnitude for a in alts])
 
-        fig.add_trace(
-            go.Scatter(
-                x=alts / 1000,
-                y=g_values,
-                mode="lines",
-                name="WGS84 normal gravity (2nd-order height series)",
-                line=dict(color="blue", width=2),
-            ),
-            row=1,
-            col=1,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=alts / 1000,
-                y=g_j2_values,
-                mode="lines",
-                name="J2 model",
-                line=dict(color="orange", width=2, dash="dash"),
-            ),
-            row=1,
-            col=1,
-        )
+    fig.add_trace(
+        go.Scatter(
+            x=alts / 1000,
+            y=g_values,
+            mode="lines",
+            name="WGS84 normal gravity (2nd-order height series)",
+            line=dict(color="blue", width=2),
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=alts / 1000,
+            y=g_j2_values,
+            mode="lines",
+            name="J2 model",
+            line=dict(color="orange", width=2, dash="dash"),
+        ),
+        row=1,
+        col=1,
+    )
 
-        g_reduction = (g_values[0] - g_values) / g_values[0] * 100
-        fig.add_trace(
-            go.Scatter(
-                x=alts / 1000,
-                y=g_reduction,
-                mode="lines",
-                name="Reduction",
-                line=dict(color="red", width=2),
-                showlegend=False,
-            ),
-            row=1,
-            col=2,
-        )
+    g_reduction = (g_values[0] - g_values) / g_values[0] * 100
+    fig.add_trace(
+        go.Scatter(
+            x=alts / 1000,
+            y=g_reduction,
+            mode="lines",
+            name="Reduction",
+            line=dict(color="red", width=2),
+            showlegend=False,
+        ),
+        row=1,
+        col=2,
+    )
 
-        i_400 = int(np.searchsorted(alts, 400000.0))
-        fig.add_hline(
-            y=g_reduction[i_400],
-            line_dash="dash",
-            line_color="green",
-            annotation_text=f"400 km: {g_reduction[i_400]:.1f}% reduction",
-            row=1,
-            col=2,
-        )
+    i_400 = int(np.searchsorted(alts, 400000.0))
+    fig.add_hline(
+        y=g_reduction[i_400],
+        line_dash="dash",
+        line_color="green",
+        annotation_text=f"400 km: {g_reduction[i_400]:.1f}% reduction",
+        row=1,
+        col=2,
+    )
 
-        fig.update_xaxes(title_text="Altitude (km)", row=1, col=1)
-        fig.update_yaxes(title_text="Gravity (m/s²)", row=1, col=1)
-        fig.update_xaxes(title_text="Altitude (km)", row=1, col=2)
-        fig.update_yaxes(title_text="Gravity Reduction (%)", row=1, col=2)
+    fig.update_xaxes(title_text="Altitude (km)", row=1, col=1)
+    fig.update_yaxes(title_text="Gravity (m/s²)", row=1, col=1)
+    fig.update_xaxes(title_text="Altitude (km)", row=1, col=2)
+    fig.update_yaxes(title_text="Gravity Reduction (%)", row=1, col=2)
 
-        fig.update_layout(height=500, width=1200)
-        fig.write_html(
-            str(OUTPUT_DIR / "geophysical_gravity_altitude.html"),
-            include_plotlyjs="cdn",
-            div_id="geophysical_gravity_altitude",
-        )
-        print("\n  [Plot saved to geophysical_gravity_altitude.html]")
+    fig.update_layout(height=500, width=1200)
+    save_figure(fig, "geophysical_gravity_altitude")
 
 
 def demo_geoid():
@@ -369,61 +349,55 @@ def demo_tidal_effects():
     print(f"  East:   {np.ptp(disp_e):.1f} mm")
     print(f"  Gravity correction: {np.ptp(dg):.1f} µGal")
 
-    if SHOW_PLOTS:
-        fig = make_subplots(
-            rows=2,
-            cols=1,
-            subplot_titles=(
-                "Solid Earth Tide - Washington DC (2025-01-01)",
-                "Tidal Gravity Correction",
-            ),
-            shared_xaxes=True,
-        )
+    fig = make_subplots(
+        rows=2,
+        cols=1,
+        subplot_titles=(
+            "Solid Earth Tide - Washington DC (2025-01-01)",
+            "Tidal Gravity Correction",
+        ),
+        shared_xaxes=True,
+    )
 
-        for y, name, color, width in (
-            (disp_r, "Radial", "red", 2),
-            (disp_n, "North", "blue", 1.5),
-            (disp_e, "East", "green", 1.5),
-        ):
-            fig.add_trace(
-                go.Scatter(
-                    x=hours,
-                    y=y,
-                    mode="lines",
-                    name=name,
-                    line=dict(color=color, width=width),
-                ),
-                row=1,
-                col=1,
-            )
-        fig.add_hline(y=0, line_color="black", line_width=0.5, row=1, col=1)
-
+    for y, name, color, width in (
+        (disp_r, "Radial", "red", 2),
+        (disp_n, "North", "blue", 1.5),
+        (disp_e, "East", "green", 1.5),
+    ):
         fig.add_trace(
             go.Scatter(
                 x=hours,
-                y=dg,
+                y=y,
                 mode="lines",
-                name="Gravity correction",
-                line=dict(color="purple", width=2),
-                fill="tozeroy",
-                fillcolor="rgba(128,0,128,0.3)",
+                name=name,
+                line=dict(color=color, width=width),
             ),
-            row=2,
+            row=1,
             col=1,
         )
-        fig.add_hline(y=0, line_color="black", line_width=0.5, row=2, col=1)
+    fig.add_hline(y=0, line_color="black", line_width=0.5, row=1, col=1)
 
-        fig.update_xaxes(title_text="Hour (UTC)", range=[0, 24], row=2, col=1)
-        fig.update_yaxes(title_text="Displacement (mm)", row=1, col=1)
-        fig.update_yaxes(title_text="Correction (µGal)", row=2, col=1)
+    fig.add_trace(
+        go.Scatter(
+            x=hours,
+            y=dg,
+            mode="lines",
+            name="Gravity correction",
+            line=dict(color="purple", width=2),
+            fill="tozeroy",
+            fillcolor="rgba(128,0,128,0.3)",
+        ),
+        row=2,
+        col=1,
+    )
+    fig.add_hline(y=0, line_color="black", line_width=0.5, row=2, col=1)
 
-        fig.update_layout(height=600, width=1000)
-        fig.write_html(
-            str(OUTPUT_DIR / "geophysical_tides.html"),
-            include_plotlyjs="cdn",
-            div_id="geophysical_tides",
-        )
-        print("\n  [Plot saved to geophysical_tides.html]")
+    fig.update_xaxes(title_text="Hour (UTC)", range=[0, 24], row=2, col=1)
+    fig.update_yaxes(title_text="Displacement (mm)", row=1, col=1)
+    fig.update_yaxes(title_text="Correction (µGal)", row=2, col=1)
+
+    fig.update_layout(height=600, width=1000)
+    save_figure(fig, "geophysical_tides")
 
 
 def magnetic_equator_latitude(lon: float, year: float) -> float:
@@ -511,66 +485,60 @@ def demo_magnetic_field():
             print(f"{np.degrees(dec):>8.1f}", end="")
         print()
 
-    if SHOW_PLOTS:
-        fig = make_subplots(
-            rows=1,
-            cols=2,
-            subplot_titles=(
-                f"Magnetic Declination (WMM2025, {decimal_year:.1f})",
-                f"Magnetic Field Intensity (WMM2025, {decimal_year:.1f})",
-            ),
-        )
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=(
+            f"Magnetic Declination (WMM2025, {decimal_year:.1f})",
+            f"Magnetic Field Intensity (WMM2025, {decimal_year:.1f})",
+        ),
+    )
 
-        fig.add_trace(
-            go.Contour(
-                x=lon_grid,
-                y=lat_grid,
-                z=DEC.T,
-                colorscale="RdBu_r",
-                contours=dict(showlines=True),
-                colorbar=dict(title="Declination (°)", x=0.45),
-            ),
-            row=1,
-            col=1,
-        )
+    fig.add_trace(
+        go.Contour(
+            x=lon_grid,
+            y=lat_grid,
+            z=DEC.T,
+            colorscale="RdBu_r",
+            contours=dict(showlines=True),
+            colorbar=dict(title="Declination (°)", x=0.45),
+        ),
+        row=1,
+        col=1,
+    )
 
-        fig.add_trace(
-            go.Contour(
-                x=lon_grid,
-                y=lat_grid,
-                z=F.T,
-                colorscale="Viridis",
-                colorbar=dict(title="Intensity (nT)", x=1.0),
-            ),
-            row=1,
-            col=2,
-        )
+    fig.add_trace(
+        go.Contour(
+            x=lon_grid,
+            y=lat_grid,
+            z=F.T,
+            colorscale="Viridis",
+            colorbar=dict(title="Intensity (nT)", x=1.0),
+        ),
+        row=1,
+        col=2,
+    )
 
-        fig.add_trace(
-            go.Scatter(
-                x=[f_min_lon],
-                y=[f_min_lat],
-                mode="markers",
-                marker=dict(symbol="star", size=15, color="red"),
-                name=f"Grid minimum: {F[i_min, j_min]:.0f} nT",
-                showlegend=True,
-            ),
-            row=1,
-            col=2,
-        )
+    fig.add_trace(
+        go.Scatter(
+            x=[f_min_lon],
+            y=[f_min_lat],
+            mode="markers",
+            marker=dict(symbol="star", size=15, color="red"),
+            name=f"Grid minimum: {F[i_min, j_min]:.0f} nT",
+            showlegend=True,
+        ),
+        row=1,
+        col=2,
+    )
 
-        fig.update_xaxes(title_text="Longitude (°)", range=[-180, 180], row=1, col=1)
-        fig.update_yaxes(title_text="Latitude (°)", range=[-80, 80], row=1, col=1)
-        fig.update_xaxes(title_text="Longitude (°)", range=[-180, 180], row=1, col=2)
-        fig.update_yaxes(title_text="Latitude (°)", range=[-80, 80], row=1, col=2)
+    fig.update_xaxes(title_text="Longitude (°)", range=[-180, 180], row=1, col=1)
+    fig.update_yaxes(title_text="Latitude (°)", range=[-80, 80], row=1, col=1)
+    fig.update_xaxes(title_text="Longitude (°)", range=[-180, 180], row=1, col=2)
+    fig.update_yaxes(title_text="Latitude (°)", range=[-80, 80], row=1, col=2)
 
-        fig.update_layout(height=500, width=1400)
-        fig.write_html(
-            str(OUTPUT_DIR / "geophysical_magnetic_field.html"),
-            include_plotlyjs="cdn",
-            div_id="geophysical_magnetic_field",
-        )
-        print("\n  [Plot saved to geophysical_magnetic_field.html]")
+    fig.update_layout(height=500, width=1400)
+    save_figure(fig, "geophysical_magnetic_field")
 
 
 def demo_magnetic_properties():
@@ -673,11 +641,6 @@ def main():
 
     print("\n" + "=" * 70)
     print("Example complete!")
-    if SHOW_PLOTS:
-        print("Plots saved: geophysical_gravity_latitude.html,")
-        print("             geophysical_gravity_altitude.html,")
-        print("             geophysical_tides.html,")
-        print("             geophysical_magnetic_field.html")
     print("=" * 70)
 
 

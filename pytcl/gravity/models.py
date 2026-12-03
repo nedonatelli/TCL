@@ -69,6 +69,10 @@ GRS80 = GravityConstants(
 class GravityResult(NamedTuple):
     """Result of gravity computation.
 
+    The local frame's "down" axis depends on the producing function: the
+    ellipsoid normal for :func:`gravity_wgs84`, the direction to Earth's
+    center for :func:`gravity_j2`. See each function's Returns section.
+
     Attributes
     ----------
     magnitude : float
@@ -76,7 +80,8 @@ class GravityResult(NamedTuple):
     g_down : float
         Downward component (positive down) (m/s^2).
     g_north : float
-        Northward component (m/s^2).
+        Northward component, perpendicular to down in the meridian plane
+        (m/s^2).
     g_east : float
         Eastward component (m/s^2).
     """
@@ -227,7 +232,9 @@ def gravity_wgs84(
     Returns
     -------
     result : GravityResult
-        Gravity components and magnitude.
+        Gravity components and magnitude in the geodetic local level:
+        ``g_down`` is along the ellipsoid normal. Normal gravity is
+        normal to the ellipsoid, so ``g_north`` and ``g_east`` are zero.
 
     Examples
     --------
@@ -277,7 +284,14 @@ def gravity_j2(
     Returns
     -------
     result : GravityResult
-        Gravity components and magnitude.
+        Gravity components and magnitude in a geocentric local frame:
+        ``g_down`` is along the line to Earth's center, not the ellipsoid
+        normal, and ``g_north`` is perpendicular to it toward geocentric
+        north. The axes differ from the geodetic local level by the
+        geodetic-minus-geocentric latitude angle (largest, about 0.19 deg,
+        at 45 deg latitude). That tilt is nearly all of ``g_north``
+        (about -0.033 m/s^2 at 45 deg), so the components are not
+        comparable to :func:`gravity_wgs84`'s; ``magnitude`` is.
 
     Examples
     --------

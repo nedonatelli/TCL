@@ -21,18 +21,10 @@ These algorithms are essential for multi-target tracking (PHD filters),
 hypothesis reduction in MHT, and general density estimation.
 """
 
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
-
-# Output directory for generated plots
-OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "_static" / "images" / "examples"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+from _plotting import save_figure
 from plotly.subplots import make_subplots
-
-# Global flag to control plotting
-SHOW_PLOTS = True
 
 
 def create_ellipse_trace(mean, cov, color="blue", opacity=0.3, n_std=2, name=None):
@@ -95,7 +87,7 @@ def _rng(seed: int = 42) -> np.random.Generator:
 
     ``np.random.seed`` seeds the legacy global RNG; ``kmeans`` and friends
     default to ``np.random.default_rng()``, a separate stream that ignores it.
-    Without passing this the figures under docs/_static change every rebuild.
+    Without passing this the figures change on every run.
     """
     return np.random.default_rng(seed)
 
@@ -302,79 +294,73 @@ def demo_kmeans():
     print("\n  Cluster sizes:", dict(zip(unique, counts, strict=True)))
 
     # Plot K-means result
-    if SHOW_PLOTS:
-        fig = make_subplots(
-            rows=1,
-            cols=2,
-            subplot_titles=["Ground Truth Clusters", "K-means Clustering Result"],
-        )
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=["Ground Truth Clusters", "K-means Clustering Result"],
+    )
 
-        # True clusters
-        colors = ["blue", "green", "orange"]
-        for i, center in enumerate(centers_true):
-            mask = np.arange(len(data)) // n_per_cluster == i
-            fig.add_trace(
-                go.Scatter(
-                    x=data[mask, 0],
-                    y=data[mask, 1],
-                    mode="markers",
-                    marker=dict(color=colors[i], size=6, opacity=0.6),
-                    name=f"True cluster {i}",
-                ),
-                row=1,
-                col=1,
-            )
-
+    # True clusters
+    colors = ["blue", "green", "orange"]
+    for i, center in enumerate(centers_true):
+        mask = np.arange(len(data)) // n_per_cluster == i
         fig.add_trace(
             go.Scatter(
-                x=centers_true[:, 0],
-                y=centers_true[:, 1],
+                x=data[mask, 0],
+                y=data[mask, 1],
                 mode="markers",
-                marker=dict(color="black", size=15, symbol="x", line=dict(width=3)),
-                name="True centers",
+                marker=dict(color=colors[i], size=6, opacity=0.6),
+                name=f"True cluster {i}",
             ),
             row=1,
             col=1,
         )
 
-        # K-means result
-        colors_km = ["red", "green", "blue"]
-        for i in range(3):
-            mask = result.labels == i
-            fig.add_trace(
-                go.Scatter(
-                    x=data[mask, 0],
-                    y=data[mask, 1],
-                    mode="markers",
-                    marker=dict(color=colors_km[i], size=6, opacity=0.6),
-                    name=f"Cluster {i}",
-                    showlegend=True,
-                ),
-                row=1,
-                col=2,
-            )
+    fig.add_trace(
+        go.Scatter(
+            x=centers_true[:, 0],
+            y=centers_true[:, 1],
+            mode="markers",
+            marker=dict(color="black", size=15, symbol="x", line=dict(width=3)),
+            name="True centers",
+        ),
+        row=1,
+        col=1,
+    )
 
+    # K-means result
+    colors_km = ["red", "green", "blue"]
+    for i in range(3):
+        mask = result.labels == i
         fig.add_trace(
             go.Scatter(
-                x=result.centers[:, 0],
-                y=result.centers[:, 1],
+                x=data[mask, 0],
+                y=data[mask, 1],
                 mode="markers",
-                marker=dict(color="black", size=15, symbol="x", line=dict(width=3)),
-                name="K-means centers",
+                marker=dict(color=colors_km[i], size=6, opacity=0.6),
+                name=f"Cluster {i}",
+                showlegend=True,
             ),
             row=1,
             col=2,
         )
 
-        fig.update_xaxes(title_text="x")
-        fig.update_yaxes(title_text="y")
-        fig.update_layout(height=500, width=1000, showlegend=True)
-        fig.write_html(
-            str(OUTPUT_DIR / "gaussian_kmeans.html"),
-            include_plotlyjs="cdn",
-            div_id="gaussian_kmeans",
-        )
-        print("\n  [Plot saved to gaussian_kmeans.html]")
+    fig.add_trace(
+        go.Scatter(
+            x=result.centers[:, 0],
+            y=result.centers[:, 1],
+            mode="markers",
+            marker=dict(color="black", size=15, symbol="x", line=dict(width=3)),
+            name="K-means centers",
+        ),
+        row=1,
+        col=2,
+    )
+
+    fig.update_xaxes(title_text="x")
+    fig.update_yaxes(title_text="y")
+    fig.update_layout(height=500, width=1000, showlegend=True)
+    save_figure(fig, "gaussian_kmeans")
 
 
 def demo_kmeans_plusplus():
@@ -463,38 +449,30 @@ def demo_elbow_method():
     print("(where adding more clusters gives diminishing returns)")
 
     # Plot elbow method
-    if SHOW_PLOTS:
-        fig = go.Figure()
+    fig = go.Figure()
 
-        fig.add_trace(
-            go.Scatter(
-                x=list(k_values),
-                y=inertias,
-                mode="lines+markers",
-                line=dict(color="blue", width=2),
-                marker=dict(size=10),
-                name="Inertia",
-            )
+    fig.add_trace(
+        go.Scatter(
+            x=list(k_values),
+            y=inertias,
+            mode="lines+markers",
+            line=dict(color="blue", width=2),
+            marker=dict(size=10),
+            name="Inertia",
         )
+    )
 
-        fig.add_vline(
-            x=3, line_dash="dash", line_color="red", annotation_text="True K=3"
-        )
+    fig.add_vline(x=3, line_dash="dash", line_color="red", annotation_text="True K=3")
 
-        fig.update_layout(
-            title="Elbow Method for K Selection",
-            xaxis_title="Number of Clusters (K)",
-            yaxis_title="Inertia (Within-cluster Sum of Squares)",
-            height=500,
-            width=700,
-            showlegend=True,
-        )
-        fig.write_html(
-            str(OUTPUT_DIR / "gaussian_elbow.html"),
-            include_plotlyjs="cdn",
-            div_id="gaussian_elbow",
-        )
-        print("\n  [Plot saved to gaussian_elbow.html]")
+    fig.update_layout(
+        title="Elbow Method for K Selection",
+        xaxis_title="Number of Clusters (K)",
+        yaxis_title="Inertia (Within-cluster Sum of Squares)",
+        height=500,
+        width=700,
+        showlegend=True,
+    )
+    save_figure(fig, "gaussian_elbow")
 
 
 def demo_dbscan():
@@ -535,113 +513,105 @@ def demo_dbscan():
     print("and doesn't require specifying the number of clusters.")
 
     # Plot DBSCAN result
-    if SHOW_PLOTS:
-        fig = make_subplots(
-            rows=1,
-            cols=2,
-            subplot_titles=[
-                "Ground Truth",
-                f"DBSCAN Result ({result.n_clusters} clusters)",
-            ],
-        )
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=[
+            "Ground Truth",
+            f"DBSCAN Result ({result.n_clusters} clusters)",
+        ],
+    )
 
-        # Ground truth
-        fig.add_trace(
-            go.Scatter(
-                x=cluster1[:, 0],
-                y=cluster1[:, 1],
-                mode="markers",
-                marker=dict(color="blue", size=8, opacity=0.6),
-                name="Cluster 1",
-            ),
-            row=1,
-            col=1,
-        )
+    # Ground truth
+    fig.add_trace(
+        go.Scatter(
+            x=cluster1[:, 0],
+            y=cluster1[:, 1],
+            mode="markers",
+            marker=dict(color="blue", size=8, opacity=0.6),
+            name="Cluster 1",
+        ),
+        row=1,
+        col=1,
+    )
 
-        fig.add_trace(
-            go.Scatter(
-                x=cluster2[:, 0],
-                y=cluster2[:, 1],
-                mode="markers",
-                marker=dict(color="green", size=8, opacity=0.6),
-                name="Cluster 2",
-            ),
-            row=1,
-            col=1,
-        )
+    fig.add_trace(
+        go.Scatter(
+            x=cluster2[:, 0],
+            y=cluster2[:, 1],
+            mode="markers",
+            marker=dict(color="green", size=8, opacity=0.6),
+            name="Cluster 2",
+        ),
+        row=1,
+        col=1,
+    )
 
-        fig.add_trace(
-            go.Scatter(
-                x=noise[:, 0],
-                y=noise[:, 1],
-                mode="markers",
-                marker=dict(color="red", size=8, opacity=0.6),
-                name="Noise",
-            ),
-            row=1,
-            col=1,
-        )
+    fig.add_trace(
+        go.Scatter(
+            x=noise[:, 0],
+            y=noise[:, 1],
+            mode="markers",
+            marker=dict(color="red", size=8, opacity=0.6),
+            name="Noise",
+        ),
+        row=1,
+        col=1,
+    )
 
-        # DBSCAN result
-        colors = ["blue", "green", "purple", "orange"]
-        for label in unique_labels:
-            mask = result.labels == label
-            if label == -1:
-                fig.add_trace(
-                    go.Scatter(
-                        x=data[mask, 0],
-                        y=data[mask, 1],
-                        mode="markers",
-                        marker=dict(color="red", size=8, opacity=0.6, symbol="x"),
-                        name="Noise",
-                        showlegend=True,
-                    ),
-                    row=1,
-                    col=2,
-                )
-            else:
-                fig.add_trace(
-                    go.Scatter(
-                        x=data[mask, 0],
-                        y=data[mask, 1],
-                        mode="markers",
-                        marker=dict(
-                            color=colors[label % len(colors)], size=8, opacity=0.6
-                        ),
-                        name=f"Cluster {label}",
-                        showlegend=True,
-                    ),
-                    row=1,
-                    col=2,
-                )
-
-        # Mark core samples
-        core_mask = np.zeros(len(data), dtype=bool)
-        core_mask[result.core_sample_indices] = True
-        fig.add_trace(
-            go.Scatter(
-                x=data[core_mask, 0],
-                y=data[core_mask, 1],
-                mode="markers",
-                marker=dict(
-                    color="rgba(0,0,0,0)", size=15, line=dict(color="black", width=1)
+    # DBSCAN result
+    colors = ["blue", "green", "purple", "orange"]
+    for label in unique_labels:
+        mask = result.labels == label
+        if label == -1:
+            fig.add_trace(
+                go.Scatter(
+                    x=data[mask, 0],
+                    y=data[mask, 1],
+                    mode="markers",
+                    marker=dict(color="red", size=8, opacity=0.6, symbol="x"),
+                    name="Noise",
+                    showlegend=True,
                 ),
-                name="Core samples",
-                showlegend=True,
-            ),
-            row=1,
-            col=2,
-        )
+                row=1,
+                col=2,
+            )
+        else:
+            fig.add_trace(
+                go.Scatter(
+                    x=data[mask, 0],
+                    y=data[mask, 1],
+                    mode="markers",
+                    marker=dict(color=colors[label % len(colors)], size=8, opacity=0.6),
+                    name=f"Cluster {label}",
+                    showlegend=True,
+                ),
+                row=1,
+                col=2,
+            )
 
-        fig.update_xaxes(title_text="x")
-        fig.update_yaxes(title_text="y")
-        fig.update_layout(height=500, width=1000, showlegend=True)
-        fig.write_html(
-            str(OUTPUT_DIR / "gaussian_dbscan.html"),
-            include_plotlyjs="cdn",
-            div_id="gaussian_dbscan",
-        )
-        print("\n  [Plot saved to gaussian_dbscan.html]")
+    # Mark core samples
+    core_mask = np.zeros(len(data), dtype=bool)
+    core_mask[result.core_sample_indices] = True
+    fig.add_trace(
+        go.Scatter(
+            x=data[core_mask, 0],
+            y=data[core_mask, 1],
+            mode="markers",
+            marker=dict(
+                color="rgba(0,0,0,0)", size=15, line=dict(color="black", width=1)
+            ),
+            name="Core samples",
+            showlegend=True,
+        ),
+        row=1,
+        col=2,
+    )
+
+    fig.update_xaxes(title_text="x")
+    fig.update_yaxes(title_text="y")
+    fig.update_layout(height=500, width=1000, showlegend=True)
+    save_figure(fig, "gaussian_dbscan")
 
 
 def demo_hierarchical():
@@ -756,9 +726,8 @@ def demo_tracking_application():
 def main():
     """Run all demonstrations."""
     # Seed once for the whole run. Individual demos below reseed, but
-    # not all of them do, and the figures are committed under
-    # docs/_static -- an unseeded draw makes every rebuild produce a
-    # different file and a spurious diff.
+    # not all of them do, and the gallery embeds these figures -- an
+    # unseeded draw makes every rebuild produce a different file.
     np.random.seed(42)
     print("\n" + "#" * 70)
     print("# PyTCL Gaussian Mixtures and Clustering Example")
@@ -782,10 +751,6 @@ def main():
 
     print("\n" + "=" * 70)
     print("Example complete!")
-    if SHOW_PLOTS:
-        print(
-            "Plots saved: gaussian_kmeans.html, gaussian_elbow.html, gaussian_dbscan.html"
-        )
     print("=" * 70)
 
 

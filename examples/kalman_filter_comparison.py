@@ -16,15 +16,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-# Output directory for generated plots
-OUTPUT_DIR = Path(__file__).parent.parent / "docs" / "_static" / "images" / "examples"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-import os
 from typing import List, Tuple  # noqa: E402
 
 import numpy as np  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
+from _plotting import save_figure  # noqa: E402
 from plotly.subplots import make_subplots  # noqa: E402
 
 from pytcl.dynamic_estimation import (
@@ -38,8 +34,6 @@ from pytcl.dynamic_models import (  # noqa: E402
     f_constant_velocity,
     q_constant_velocity,
 )
-
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
 
 
 def generate_trajectory(
@@ -528,20 +522,7 @@ def plot_results(
     fig.update_xaxes(title_text="Filter Type", row=2, col=2)
     fig.update_yaxes(title_text="RMSE (m)", row=2, col=2)
 
-    output_path = OUTPUT_DIR / "kalman_filter_comparison.html"
-    fig.write_html(
-        str(output_path), include_plotlyjs="cdn", div_id=Path(output_path).stem
-    )
-    print(f"\nInteractive plot saved to {output_path}")
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        fig.write_html(
-            str(OUTPUT_DIR / "kalman_filter_comparison.html"),
-            include_plotlyjs="cdn",
-            div_id="kalman_filter_comparison",
-        )
+    save_figure(fig, "kalman_filter_comparison")
 
 
 def main() -> None:

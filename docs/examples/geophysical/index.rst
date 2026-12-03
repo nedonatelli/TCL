@@ -14,10 +14,10 @@ Examples demonstrating geophysical models, magnetism, atmosphere, and terrain.
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/geophysical_models.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/geophysical_gravity_latitude.html"></iframe>
    </div>
 
-**Earth Gravity and Magnetic Field Models**: WGS84/J2 gravity and geoid approximations with WMM/IGRF magnetic field.
+**Earth Gravity and Magnetic Field Models**: WGS84 normal gravity against latitude; the example also covers altitude, tides and the WMM/IGRF field.
 
 .. list-table::
    :widths: 30 70

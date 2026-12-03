@@ -6,7 +6,13 @@ This example demonstrates relativistic corrections for precision applications.
 .. raw:: html
 
    <div class="plotly-container">
-       <iframe class="plotly-iframe" src="../../_static/images/examples/relativity_effects.html"></iframe>
+       <iframe class="plotly-iframe" src="../../_static/images/examples/relativity_demo.html"></iframe>
+   </div>
+
+.. raw:: html
+
+   <div class="plotly-container">
+       <iframe class="plotly-iframe" src="../../_static/images/examples/relativity_time_dilation.html"></iframe>
    </div>
 
 Overview

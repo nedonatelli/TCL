@@ -15,11 +15,9 @@ These effects are essential for high-precision positioning, timing,
 and fundamental physics tests.
 """
 
-import os
-from pathlib import Path
-
 import numpy as np
 import plotly.graph_objects as go
+from _plotting import save_figure
 
 from pytcl.astronomical.relativity import (
     AU,
@@ -37,9 +35,6 @@ from pytcl.astronomical.relativity import (
 )
 from pytcl.core.constants import EARTH_ROTATION_RATE, EARTH_SEMI_MAJOR_AXIS
 
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
-OUTPUT_DIR = Path(__file__).resolve().parent / "output"
-
 ARCSEC_PER_RAD = np.degrees(1.0) * 3600.0
 SECONDS_PER_DAY = 86400.0
 DAYS_PER_JULIAN_CENTURY = 36525.0
@@ -51,17 +46,6 @@ R_SUN = 6.957e8
 # Reference clock: on the equator of a spherical Earth, co-rotating with it.
 R_GROUND = EARTH_SEMI_MAJOR_AXIS
 V_GROUND = EARTH_ROTATION_RATE * R_GROUND
-
-
-def write_or_show(fig: go.Figure, name: str) -> None:
-    """Show the figure interactively or write it to ``OUTPUT_DIR``."""
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        fig.write_html(
-            str(OUTPUT_DIR / f"{name}.html"), include_plotlyjs="cdn", div_id=name
-        )
 
 
 def precession_arcsec_per_century(a: float, e: float) -> float:
@@ -146,7 +130,7 @@ def plot_precession_effects() -> None:
         plot_bgcolor="rgba(240,240,240,0.5)",
         showlegend=True,
     )
-    write_or_show(fig, "relativity_demo")
+    save_figure(fig, "relativity_demo")
 
 
 def plot_time_dilation_with_altitude() -> None:
@@ -192,7 +176,7 @@ def plot_time_dilation_with_altitude() -> None:
         plot_bgcolor="rgba(240,240,240,0.5)",
         legend=dict(x=0.6, y=0.05),
     )
-    write_or_show(fig, "relativity_time_dilation")
+    save_figure(fig, "relativity_time_dilation")
 
 
 def gps_orbit_radius() -> float:

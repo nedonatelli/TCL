@@ -15,10 +15,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import os
 
 import numpy as np  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
+from _plotting import save_figure  # noqa: E402
 from plotly.subplots import make_subplots  # noqa: E402
 
 from pytcl.mathematical_functions.signal_processing import (  # noqa: E402
@@ -37,9 +37,6 @@ from pytcl.mathematical_functions.signal_processing import (  # noqa: E402
     pulse_compression,
     threshold_factor,
 )
-
-SHOW_PLOTS = os.environ.get("PYTCL_SHOW_PLOTS", "1") != "0"
-OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 
 
 def filter_design_demo() -> None:
@@ -379,15 +376,7 @@ def visualize_filter_response() -> None:
         hovermode="x unified",
     )
 
-    if SHOW_PLOTS:
-        fig.show()
-    else:
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        fig.write_html(
-            str(OUTPUT_DIR / "signal_processing.html"),
-            include_plotlyjs="cdn",
-            div_id="signal_processing",
-        )
+    save_figure(fig, "signal_processing")
 
 
 if __name__ == "__main__":
