@@ -49,15 +49,6 @@ names each would take:
   few digits and the iteration raises "did not converge" although a
   solution exists. Needs a formulation that keeps `y` accurate there (for
   example Izzo's, as a fallback).
-- **`hyp1f1` overflow proofs: speed and coverage.** v2.12.0 returns `+-inf`
-  only for a proven overflow. The proof is a Python-level series sum, so an
-  array of overflowing elements runs 17 to 28 times slower than 2.11.1's
-  scipy pass-through at `abs(a)`, `abs(b)` up to 1000, and with
-  cancellation in the series (`abs(a)`, `abs(b)` above about 200) up to 11%
-  of overflows stay unproven and return NaN with a `RuntimeWarning`. Move
-  the term recurrence into a numba kernel, and prove overflows past the
-  cancellation (for example from the tail beyond `k = ceil(-a)`, or in
-  higher precision).
 - **Matrix permanent.** MATLAB `Mathematical_Functions/Combinatorics/perm.m`
   (Ryser's formula); pytcl `matrix_permanent`.
 - **`stateCart2Ruv`.** MATLAB

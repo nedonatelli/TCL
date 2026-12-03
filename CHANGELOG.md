@@ -39,6 +39,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`hyp1f1` proves the overflows v2.12.0 left as NaN, faster.** Proving
+  that a scipy overflow is a true overflow summed the series in a
+  Python-level loop over numpy blocks, stored every term, and gave up past
+  1e6 terms or where the sum cancelled below its error bound. With `a` and
+  `b` uniform on [-m, m] and `abs(z)` log-uniform on [1e2, 1e6], 15 of 802
+  overflows at m = 500 and 92 of 816 at m = 1000 came back NaN. That
+  CHANGELOG entry blamed cancellation; 69 of the 92 were the term cap. The
+  sum now streams through two numba passes in constant memory, with an
+  Ogita-Rump-Oishi compensated sum and its error bound in place of
+  `math.fsum`, up to 1e7 terms; a sum that cancels past double precision
+  (the other 23 lose about 62 digits) is repeated in `decimal` arithmetic
+  at the precision it needs, within a budget of 2e8 digits times terms.
+  Over three samples (m = 200, 500, 1000, 1,500 points each) every scipy
+  overflow is now proven. Newly proven values were checked against the
+  series summed term by term in mpmath: all 23 cancelling cases at a
+  precision sized to their cancellation, and 14 long ones (for `z < 0`
+  through Kummer's form, whose terms are all positive; the direct series
+  there cancels by about `abs(z) log10(e)` digits and gave a wrong-signed
+  reference at 40 digits). A 1,500-point array takes 0.2 s at
+  m = 500 (0.57 s before) and 0.7 to 1.0 s at m = 1000 (1.0 s before, with
+  92 NaN). Along the way: `mpmath.hyp1f1(-1401.3019969167487,
+  -3092.1991021034255, 1950.0466930916314)` returns e^742.92 at any
+  precision, but the series is e^714.4728655; the test that used it now
+  takes the explicit sum. What to do: nothing; expect `+-inf` where NaN
+  with a warning was returned.
 - **`srif_predict` made unknown state components known, and singular
   information came back as a finite covariance.** With a singular
   square-root information matrix (a partly unknown state, such as a diffuse

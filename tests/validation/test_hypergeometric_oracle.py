@@ -377,9 +377,18 @@ class TestLargeFiniteArgument:
         "a, b, z",
         [(-9999.5, 1.5, 1e6), (9999.5, -9999.5, 1e6), (1e4, -9999.5, 1e6)],
     )
-    def test_unproven_scipy_overflow_is_nan_with_warning(self, a, b, z):
+    def test_overflow_past_the_old_term_cap_is_proven(self, a, b, z, recwarn):
+        # v2.12.0 returned NaN: the certified sum needs 6.1e6 terms, past its
+        # 1e6 cap. The series summed term by term at 40 digits is +e^944,040,
+        # +e^1,112,300 and +e^1,112,302 (log10 409989.26, 483063.64,
+        # 483064.65); mpmath.hyp1f1 did not finish in 500 s.
+        assert hyp1f1(a, b, z) == math.inf
+        assert not recwarn
+
+    def test_unproven_scipy_overflow_past_the_term_cap_is_nan_with_warning(self):
+        # 1.6e7 terms, past _CERTIFIED_SUM_MAX_TERMS (1e7), and no other proof.
         with pytest.warns(RuntimeWarning, match="could not be proven"):
-            assert np.isnan(hyp1f1(a, b, z))
+            assert np.isnan(hyp1f1(0.5, -2000000.5, 2e6))
 
     @pytest.mark.parametrize(
         "a, b, z",
@@ -644,16 +653,23 @@ class TestCertifiedOverflow:
         assert hyp1f1(a, b, z) == math.inf
         assert not recwarn
 
-    def test_sum_past_the_term_cap_is_nan_with_warning(self):
+    def test_sum_past_the_term_cap_is_nan_with_warning(self, monkeypatch):
+        # The cap itself (1e7 terms) is too long a sum for the no-JIT coverage
+        # run, so the boundary is tested at v2.12.0's cap of 1e6.
+        import pytcl.mathematical_functions.special_functions.hypergeometric as H
+
+        monkeypatch.setattr(H, "_CERTIFIED_SUM_MAX_TERMS", 1_000_000)
         a, b = self.CAP_CASE
         z = 165844.0
-        assert self._terms(a, b, z) > _CERTIFIED_SUM_MAX_TERMS
+        assert self._terms(a, b, z) > H._CERTIFIED_SUM_MAX_TERMS
         with pytest.warns(RuntimeWarning, match="could not be proven"):
             assert np.isnan(hyp1f1(a, b, z))
 
-    def test_seed_43_past_cap_point_is_nan_with_warning(self):
-        with pytest.warns(RuntimeWarning, match="could not be proven"):
-            assert np.isnan(hyp1f1(-80.725, -2418.98, 178743.4))
+    def test_seed_43_past_old_cap_point_is_proven(self, recwarn):
+        # NaN in v2.12.0 (1.07e6 terms, past its cap). The series summed term
+        # by term at 40 digits is +10^82892.70.
+        assert hyp1f1(-80.725, -2418.98, 178743.4) == math.inf
+        assert not recwarn
 
     @pytest.mark.parametrize(
         "a, z",
@@ -785,12 +801,13 @@ class TestExpansionAndProofPaths:
         assert hyp1f1(-500.5, 0.5, 3000.0) == -math.inf
         assert not recwarn
 
-    def test_overflow_past_the_tail_cap_is_nan_with_warning(self):
-        # scipy returns inf; the exponential series of the expansion decays
-        # too slowly to settle in 200 terms, the tail proof needs k0 > 1e6
-        # and the certified sum more than 1e6 terms.
-        with pytest.warns(RuntimeWarning, match="could not be proven"):
-            assert np.isnan(hyp1f1(0.5, -1000000.5, 1e6))
+    def test_overflow_past_the_tail_cap_is_proven_by_the_series(self, recwarn):
+        # scipy returns +inf; the exponential series of the expansion decays
+        # too slowly to settle in 200 terms and the tail proof needs k0 > 1e6,
+        # but the certified sum (8e6 terms) now runs: the value is
+        # -10^868588.66 (the series summed term by term at 40 digits).
+        assert hyp1f1(0.5, -1000000.5, 1e6) == -math.inf
+        assert not recwarn
 
     def test_expansion_whose_exponential_series_diverges_is_nan_with_warning(self):
         # 1F1(1e-17; 5e9; -1e9) = 1 - 2e-18, but the exponential series has
@@ -809,14 +826,20 @@ class TestExpansionAndProofPaths:
         assert np.isnan(generalized_hypergeometric([1.0], [np.nan, 3.0], -np.inf))
         assert not recwarn
 
-    def test_certified_series_declines_at_a_zero_crossing(self):
+    def test_certified_series_at_a_zero_crossing_needs_the_decimal_sum(self):
         from pytcl.mathematical_functions.special_functions.hypergeometric import (
             _certified_series,
         )
 
         a, b, z0 = -1401.3019969167487, -3092.1991021034255, 1950.0466930916314
-        assert _certified_series(a, b, z0) is None  # |sum| below its error bound
-        assert np.isnan(_certified_overflow(a, b, z0))
+        # The double sum cancels below its error bound here; the decimal
+        # repeat certifies it. The series summed term by term at 100 and 200
+        # digits is +e^714.4728655 (mpmath.hyp1f1 returns e^742.92 here at
+        # 50 to 400 digits, which is wrong).
+        sign, log_lower = _certified_series(a, b, z0)
+        assert sign == 1.0
+        assert 714.4728655 - 1e-6 < log_lower <= 714.472865504
+        assert _certified_overflow(a, b, z0) == math.inf
         # 1e-4 away the value is +-e^(709.8 + 24.6) with signs -/+.
         for dz, sign in ((1e-4, -1.0), (-1e-4, 1.0)):
             want = _series_sum(a, b, z0 + dz, 120)
@@ -844,3 +867,54 @@ class TestExpansionAndProofPaths:
             sign, log_lower = _certified_series(a, b, x, err)
             assert sign == -1.0 == mpmath.sign(want)
             assert log_lower < float(mpmath.log(abs(want))) < log_lower + 1e-2
+
+
+class TestCertifiedSumParts:
+    """The two-pass numba sum and its decimal repeat, against closed forms."""
+
+    def test_short_series_brackets_the_closed_form(self):
+        # 1F1(1; 2; 1) = e - 1; 108 terms, no block-end early stop.
+        from pytcl.mathematical_functions.special_functions.hypergeometric import (
+            _certified_series,
+        )
+
+        sign, log_lower = _certified_series(1.0, 2.0, 1.0)
+        true = float(mpmath.log(mpmath.e - 1))
+        assert sign == 1.0
+        # The returned log is rounded to a double: it may sit one ulp above.
+        assert true - 1e-12 < log_lower <= true + 2.3e-16
+
+    def test_decimal_sum_brackets_the_closed_form(self):
+        from pytcl.mathematical_functions.special_functions.hypergeometric import (
+            _certified_series_decimal,
+        )
+
+        sign, log_lower = _certified_series_decimal(1.0, 2.0, 1.0, 0.0, 40)
+        true = float(mpmath.log(mpmath.e - 1))
+        assert sign == 1.0
+        assert true - 2.3e-16 <= log_lower <= true + 2.3e-16
+
+    def test_decimal_sum_too_short_for_the_cancellation_declines(self):
+        # The zero-crossing point cancels by about 12.6 digits; 20 digits
+        # certify it, 18 do not (the bound carries (10 n + 20) u).
+        from pytcl.mathematical_functions.special_functions.hypergeometric import (
+            _certified_series_decimal,
+        )
+
+        a, b, z0 = -1401.3019969167487, -3092.1991021034255, 1950.0466930916314
+        assert _certified_series_decimal(a, b, z0, 0.0, 18) is None
+
+    def test_cancellation_past_the_decimal_work_budget_declines(self, monkeypatch):
+        import pytcl.mathematical_functions.special_functions.hypergeometric as H
+
+        monkeypatch.setattr(H, "_DECIMAL_MAX_WORK", 1000)
+        a, b, z0 = -1401.3019969167487, -3092.1991021034255, 1950.0466930916314
+        assert H._certified_series(a, b, z0) is None
+
+    def test_inverse_distance_sum_is_infinite_at_a_non_positive_integer(self):
+        from pytcl.mathematical_functions.special_functions.hypergeometric import (
+            _inverse_distance_sum,
+        )
+
+        assert _inverse_distance_sum(-3.0, 10) == math.inf
+        assert _inverse_distance_sum(0.5, 3) == pytest.approx(2 + 2 / 3 + 2 / 5)
