@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 340
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # tests/validation/_v2110.py loads v2.11.0 code from git history;
           # without it mutmut's clean-run stats fail and nothing is mutated.

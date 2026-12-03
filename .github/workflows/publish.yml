@@ -17,6 +17,10 @@ on:
         required: false
         default: false
         type: boolean
+  # Monthly dry run from main: builds and checks every distribution, so a
+  # retired runner or a broken action surfaces before release day.
+  schedule:
+    - cron: "17 6 1 * *"
 
 # The build jobs only read the repo; the publish job alone adds the
 # OIDC token for PyPI trusted publishing.
@@ -46,7 +50,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-15, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
 
@@ -70,7 +74,7 @@ jobs:
             out = nrlmsise00(172, 29000.0, 400.0, 60.0, -70.0, 16.0);
             assert abs(out.t[0] - 1250.5399435607994) < 1e-9"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wheels-${{ matrix.os }}
           path: wheelhouse/*.whl
@@ -78,12 +82,12 @@ jobs:
   build_sdist:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -98,21 +102,39 @@ jobs:
         shell: bash
         run: tar tzf dist/*.tar.gz | grep "csrc/nrlmsise00/nrlmsise-00.c"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sdist
           path: dist/*.tar.gz
 
-  publish:
+  check_distributions:
     needs: [build_wheels, build_sdist]
-    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: List and check distributions
+        run: |
+          ls -l dist/
+          pipx run twine check --strict dist/*
+
+  publish:
+    needs: [check_distributions]
+    # An allow-list, not "!inputs.dry_run": on a scheduled run inputs are
+    # empty and that test would publish.
+    if: >-
+      github.event_name == 'release' ||
+      (github.event_name == 'workflow_dispatch' && !inputs.dry_run)
     runs-on: ubuntu-latest
     # environment: github
     permissions:
       id-token: write  # For trusted publishing
 
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true

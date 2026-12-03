@@ -21,6 +21,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   23.3 at 2, and 41.9 to 40.7 at 5, with every seed improving. What to do:
   nothing, unless you depended on exact track outputs; results in
   clutter change.
+- **The development lock needs Python 3.11.5 or newer.** `uv.lock` now
+  resolves only for `python_full_version >= '3.11.5'`, so every
+  development environment gets soupsieve 4.0.1. It used to keep soupsieve
+  2.10, which has three open advisories, for Python 3.11.0-3.11.4, because
+  every fixed release needs 3.11.5. The published package still supports
+  every Python >= 3.11. What to do: contributors on Python 3.11.0-3.11.4
+  upgrade their interpreter before `uv sync`.
+- **CI actions moved to their Node 24 releases, and publishing has a
+  monthly dry run.** GitHub is retiring the Node 20 runtime that every job
+  warned about; codecov-action goes to v7, whose bundled github-script
+  is on Node 24 too. `publish.yml` now builds every distribution from `main` on
+  the first of each month and runs `twine check --strict` on them, without
+  publishing, so a retired runner or broken action shows up before release
+  day. It publishes only for a published release or a dispatch without
+  `dry_run`. What to do: nothing.
 
 ### Fixed
 
