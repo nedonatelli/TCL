@@ -24,6 +24,7 @@ This module provides
   conditioning the SRIF name implies (see ``srif_predict`` Notes, gh-25)
 """
 
+import warnings
 from typing import Callable, List, NamedTuple, Optional, Tuple
 
 import numpy as np
@@ -44,6 +45,36 @@ from pytcl.dynamic_estimation.kalman.matrix_utils import (
 # (20000 trials, n=2..8) was 0.93 eps, so this is 2.1x above SVD roundoff at
 # n=2 and grows with n; conditioning below 1/(n eps) (4.5e15 at n=2) passes.
 _EPS = float(np.finfo(np.float64).eps)
+
+
+def _state_from_singular_information(
+    v: NDArray[np.floating], Y: NDArray[np.floating]
+) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+    """State and covariance from an information pair ``(v, Y)``, ``Y`` singular.
+
+    The CONTRIBUTING unidentifiable-covariance convention: ``inf`` variance on
+    the state components the information does not identify, NaN on their
+    cross terms, the identified block intact. The state is the minimum-norm
+    solution of ``Y x = v``.
+    """
+    from pytcl.static_estimation.maximum_likelihood import (
+        _covariance_from_information,
+    )
+
+    P, _ = _covariance_from_information(Y, len(Y) * _EPS)
+    return np.linalg.pinv(Y) @ v, P
+
+
+def _warn_unidentified(func: str, steps: List[int]) -> None:
+    if steps:
+        warnings.warn(
+            f"{func}: the information matrix is singular at {len(steps)} "
+            f"step(s) (first: {steps[0]}); x_filt there is the minimum-norm "
+            "estimate and P_filt has inf variance on the unidentified state "
+            "components and NaN on their cross terms",
+            RuntimeWarning,
+            stacklevel=3,
+        )
 
 
 class InformationState(NamedTuple):
@@ -293,6 +324,16 @@ def information_filter(
         Information filter results including both information form
         and state form estimates.
 
+    Warns
+    -----
+    RuntimeWarning
+        Once per call, if the information matrix is singular at any step
+        (for example a diffuse ``Y0`` before every state component is
+        observed). At those steps ``x_filt`` is the minimum-norm estimate
+        and ``P_filt`` has ``inf`` variance on the unidentified components
+        and NaN on their cross terms (CONTRIBUTING, unidentifiable
+        covariance); v2.12.0 returned ``pinv(Y)``, zero variance there.
+
     Examples
     --------
     >>> import numpy as np
@@ -338,6 +379,7 @@ def information_filter(
 
     y = y0.copy()
     Y = Y0.copy()
+    unidentified: List[int] = []
 
     for k in range(n_steps):
         # Get time-varying matrices
@@ -364,18 +406,64 @@ def information_filter(
         if np.linalg.matrix_rank(Y) == Y.shape[0]:
             x, P = information_to_state(y, Y)
         else:
-            # State is still uncertain - use pseudo-inverse
-            P = np.linalg.pinv(Y)
-            x = P @ y
+            x, P = _state_from_singular_information(y, Y)
+            unidentified.append(k)
         x_filt.append(x)
         P_filt.append(P)
 
+    _warn_unidentified("information_filter", unidentified)
     return InformationFilterResult(
         y_filt=y_filt,
         Y_filt=Y_filt,
         x_filt=x_filt,
         P_filt=P_filt,
     )
+
+
+def _srif_predict_qr(
+    r: NDArray[np.floating],
+    R: NDArray[np.floating],
+    F: NDArray[np.floating],
+    Q: NDArray[np.floating],
+) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+    r"""Square-root information prediction by QR, for a singular ``R``.
+
+    Transcribes MATLAB TCL ``sqrtInfoFilterDiscPred.m`` (``u = 0``,
+    ``Gamma = I``)::
+
+        PInvSqrtTilde=PInvSqrtPrev/F;
+        A=[inv(SQ),               zeros(QDim,xDim), SQ\u;
+           -PInvSqrtTilde*Gamma,  PInvSqrtTilde,    ySqrtPrev];
+        [~,T]=qr(A);
+        ySqrtPred=T((QDim+1):end,end);
+        PInvSqrtPred=T((QDim+1):end,(end-xDim):(end-1));
+
+    It never inverts ``R``, so state components ``R`` says nothing about
+    stay unknown. The covariance route this replaces took ``pinv(R' R)``,
+    which gives them zero variance: one step with ``R = diag(1, 0)``,
+    ``F = I``, ``Q = 0.01 I`` came back claiming the unknown component was
+    known to a variance of 0.01.
+    """
+    n = len(r)
+    try:
+        F_inv = np.linalg.inv(F)
+        SQ = np.linalg.cholesky(Q)
+    except np.linalg.LinAlgError as exc:
+        raise np.linalg.LinAlgError(
+            "srif_predict: with a singular square-root information matrix R "
+            "(partly unknown state) the prediction needs an invertible F and "
+            "a positive definite Q (sqrtInfoFilterDiscPred). Use the "
+            "covariance-form Kalman filter for singular dynamics or noise."
+        ) from exc
+    R_tilde = R @ F_inv
+    A = np.block(
+        [
+            [np.linalg.inv(SQ), np.zeros((n, n)), np.zeros((n, 1))],
+            [-R_tilde, R_tilde, r[:, np.newaxis]],
+        ]
+    )
+    T = np.linalg.qr(A, mode="r")
+    return T[n:, -1].copy(), T[n:, n : 2 * n].copy()
 
 
 def srif_predict(
@@ -445,6 +533,12 @@ def srif_predict(
     So the result is right; the numerical robustness advertised by "square
     root information filter" is not delivered by this step. For an
     ill-conditioned ``Y`` the ordinary information filter would do no worse.
+
+    A singular ``R`` (a partly unknown state) takes the QR prediction of MATLAB
+    ``sqrtInfoFilterDiscPred`` instead, which needs an invertible ``F`` and a
+    positive definite ``Q``. v2.12.0 used ``pinv(R' R)`` there, which gives
+    the unknown components zero variance: one step with ``R = diag(1, 0)``
+    came back claiming component 1 was known to a variance of ``Q[1, 1]``.
     """
     r = np.asarray(r, dtype=np.float64).flatten()
     R = np.asarray(R, dtype=np.float64)
@@ -453,16 +547,13 @@ def srif_predict(
 
     n = len(r)
 
+    if np.linalg.matrix_rank(R) < n:
+        return _srif_predict_qr(r, R, F, Q)
+
     # Convert to state form
-    if np.linalg.matrix_rank(R) == n:
-        Y = R.T @ R
-        P = np.linalg.inv(Y)
-        x = np.linalg.solve(R.T @ R, R.T @ r)
-    else:
-        # Handle singular case
-        Y = R.T @ R
-        P = np.linalg.pinv(Y)
-        x = P @ (R.T @ r)
+    Y = R.T @ R
+    P = np.linalg.inv(Y)
+    x = np.linalg.solve(R.T @ R, R.T @ r)
 
     # Predict in state space
     x_pred = F @ x
@@ -705,6 +796,13 @@ def srif_filter(
         SRIF results including square root information form
         and state form estimates.
 
+    Warns
+    -----
+    RuntimeWarning
+        Once per call, if ``R.T @ R`` is singular at any step; ``x_filt`` and
+        ``P_filt`` there follow the same convention as
+        :func:`information_filter`.
+
     Examples
     --------
     >>> import numpy as np
@@ -761,6 +859,7 @@ def srif_filter(
 
     r = r0.copy()
     R = R0.copy()
+    unidentified: List[int] = []
 
     for k in range(n_steps):
         # Predict
@@ -781,12 +880,13 @@ def srif_filter(
             P = np.linalg.inv(Y)
             x = np.linalg.solve(Y, R.T @ r)
         else:
-            P = np.linalg.pinv(Y)
-            x = P @ (R.T @ r)
+            x, P = _state_from_singular_information(R.T @ r, Y)
+            unidentified.append(k)
 
         x_filt.append(x)
         P_filt.append(P)
 
+    _warn_unidentified("srif_filter", unidentified)
     return SRIFResult(
         r_filt=r_filt,
         R_filt=R_filt,

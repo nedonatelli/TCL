@@ -39,6 +39,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`srif_predict` made unknown state components known, and singular
+  information came back as a finite covariance.** With a singular
+  square-root information matrix (a partly unknown state, such as a diffuse
+  prior), `srif_predict` converted through `pinv(R' R)`, which gives the
+  unknown components zero variance: one step with `R = diag(1, 0)`, `F = I`,
+  `Q = diag(0.01, 0.02)` came back claiming component 1 was known to a
+  variance of 0.02, and `srif_filter` carried that on. That branch now
+  transcribes MATLAB `sqrtInfoFilterDiscPred` (QR, never inverting `R`;
+  it needs an invertible `F` and positive definite `Q`, and raises
+  otherwise), matching MATLAB to 2.2e-16 on two captured cases. Separately,
+  `weighted_least_squares` (singular `A^T W A`), `information_filter` and
+  `srif_filter` (singular information at a step) returned `pinv` values;
+  they now follow the CONTRIBUTING unidentifiable-covariance convention:
+  minimum-norm estimate, `inf` variance on the unidentified components,
+  NaN cross terms, identified block intact, and a `RuntimeWarning`.
+  Full-rank results are unchanged. `two_filter_smoother` keeps its
+  pseudo-inverse: its singular case is a component known exactly, where
+  `pinv` gives the right answer. What to do: expect `inf`/NaN instead of
+  finite `pinv` covariances in those cases, and a `LinAlgError` from
+  `srif_predict` with a singular `R` and a singular `F` or `Q`.
 - **`inverse_geodetic` and `direct_geodetic` returned results for rounded
   inputs.** Their cache rounded latitudes, longitudes and azimuths to
   1e-10 rad and distances to 1 mm before computing: up to 0.65 mm off on
