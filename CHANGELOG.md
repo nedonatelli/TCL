@@ -30,7 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   upgrade their interpreter before `uv sync`.
 - **CI actions moved to their Node 24 releases, and publishing has a
   monthly dry run.** GitHub is retiring the Node 20 runtime that every job
-  warned about. `publish.yml` now builds every distribution from `main` on
+  warned about; codecov-action goes to v7, whose bundled github-script
+  is on Node 24 too. `publish.yml` now builds every distribution from `main` on
   the first of each month and runs `twine check --strict` on them, without
   publishing, so a retired runner or broken action shows up before release
   day. It publishes only for a published release or a dispatch without
