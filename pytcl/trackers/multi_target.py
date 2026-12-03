@@ -15,6 +15,7 @@ from numpy.typing import ArrayLike, NDArray
 from pytcl.assignment_algorithms import chi2_gate_threshold, gnn_association
 from pytcl.core.exceptions import ConfigurationError
 from pytcl.diagnostics import NIS_WINDOW, diagnostics_enabled, log_filter_health, logger
+from pytcl.dynamic_estimation.kalman.matrix_utils import _mahalanobis_squared
 from pytcl.trackers.configs import MultiTargetConfig
 
 
@@ -385,19 +386,14 @@ class MultiTargetTracker:
             HPHt = self.H @ track.covariance @ self.H.T
 
             if R_list is None:
-                # One innovation covariance for the whole row.
-                S_inv = np.linalg.inv(HPHt + self.R)
-                for j in range(n_meas):
-                    innovation = Z[j] - z_pred
-                    cost_matrix[i, j] = float(innovation @ S_inv @ innovation)
+                # One innovation covariance, factored once, for the whole row.
+                cost_matrix[i] = _mahalanobis_squared(Z - z_pred, HPHt + self.R)
             else:
                 # The gate has to be evaluated in each detection's own metric.
                 for j in range(n_meas):
-                    innovation = Z[j] - z_pred
-                    S = HPHt + R_list[j]
-                    cost_matrix[i, j] = float(
-                        innovation @ np.linalg.solve(S, innovation)
-                    )
+                    cost_matrix[i, j] = _mahalanobis_squared(
+                        (Z[j] - z_pred)[np.newaxis, :], HPHt + R_list[j]
+                    )[0]
 
         if diagnostics_enabled():
             for i, track in enumerate(self._tracks):
@@ -492,12 +488,11 @@ class MultiTargetTracker:
                 track.status = TrackStatus.CONFIRMED
 
         if diagnostics_enabled():
-            # Reuses S_inv already computed above for the Kalman gain -- no
-            # extra inversion, and none of this touches state/covariance.
-            # _nis_history is not cleared on disable, so a later re-enable
-            # resumes the same deque -- the health window can blend NIS
-            # values from before the disable/enable toggle.
-            nis = float(innovation @ S_inv @ innovation)
+            # None of this touches state/covariance. _nis_history is not
+            # cleared on disable, so a later re-enable resumes the same
+            # deque -- the health window can blend NIS values from before
+            # the disable/enable toggle.
+            nis = float(_mahalanobis_squared(innovation[np.newaxis, :], S)[0])
             history = getattr(track, "_nis_history", None)
             if history is None:
                 history = deque(maxlen=NIS_WINDOW)

@@ -24,6 +24,7 @@ from scipy.stats import chi2
 
 from pytcl.assignment_algorithms.gating import mahalanobis_distance
 from pytcl.diagnostics import diagnostics_enabled, logger
+from pytcl.dynamic_estimation.kalman.matrix_utils import _mahalanobis_squared
 from pytcl.trackers.hypothesis import (
     Hypothesis,
     HypothesisTree,
@@ -299,16 +300,15 @@ class MHTTracker:
 
             for j in range(len(Z)):
                 innovation = Z[j] - z_pred
-                mahal_dist = mahalanobis_distance(innovation, S)
+                mahal_sq = mahalanobis_distance(innovation, S)
 
-                if mahal_dist <= self.gate_threshold:
+                if mahal_sq <= self.gate_threshold:
                     gated.add((tid, j))
 
                     # Compute likelihood
                     det_S = np.linalg.det(S)
                     if det_S > 0:
                         m = len(innovation)
-                        mahal_sq = innovation @ np.linalg.solve(S, innovation)
                         likelihood = (
                             self.config.detection_prob
                             * np.exp(-0.5 * mahal_sq)
@@ -395,7 +395,7 @@ class MHTTracker:
         # tracker does.
         det_S = np.linalg.det(S)
         if det_S > 0:
-            mahal_sq = innovation @ np.linalg.solve(S, innovation)
+            mahal_sq = _mahalanobis_squared(innovation[np.newaxis, :], S)[0]
             meas_dim = len(innovation)
             score_update = (
                 np.log(self.config.detection_prob)

@@ -68,11 +68,6 @@ names each would take:
   `Dynamic_Estimation/Measurement_Update/Complete_Measurement_Updates/multipleModelUpdate.m`;
   pytcl `pytcl.dynamic_estimation.imm` gains the `GPB1`, `GPB2` and `AMM`
   algorithms.
-- **Remaining inline squared-Mahalanobis copies.** `trackers/multi_target.py`,
-  `trackers/single_target.py`, `trackers/mht.py` and
-  `clustering/gaussian_mixture.py` each compute the squared distance inline
-  instead of through the shared Cholesky body in
-  `kalman.matrix_utils.compute_mahalanobis_distance`.
 - **Coplanar-sensor range-only localization (beyond MATLAB, pending owner
   sign-off).** MATLAB `rangeOnlyStaticLocEstNP.m` excludes coplanar
   sensors, and since v2.12.0 `range_only_static_loc_est_np` raises
