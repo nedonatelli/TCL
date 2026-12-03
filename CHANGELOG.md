@@ -39,6 +39,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`lambert_universal` lost accuracy near antipodal positions, rejected
+  correct long-way transfers, and failed to converge on ordinary ones.**
+  The transfer angle came from `arccos` of the rounded cosine, and the
+  chord term from `sin(dnu) / sqrt(1 - cos(dnu))`: near pi the solution
+  missed `r2` by up to 2.3e-2 relative at `sin(dnu) = 1e-7` and 3.1e-3 at
+  1e-6. They now come from `atan2(|r1 x r2|, r1 . r2)` and
+  `sqrt(2 |r1| |r2|) cos(dnu / 2)`; checked against Kepler's equation in
+  60-digit arithmetic, the worst miss is 8.4e-8 at 1e-7 and 8.9e-9 at
+  1e-6. v2.12.0 also rejected long-way transfers within
+  `sin(dnu) < 1e-7` of 2 pi as missing by order 1: that was the
+  numerical-integration oracle failing on their nearly rectilinear orbits,
+  and the solutions were correct. They are solved again, with the short
+  way, down to `sin(dnu) = 1e-12` (worst miss 3.4e-11). The stopping test
+  `|tof_calc - tof| < 1e-10` s was absolute and below what the iteration
+  can resolve for long flights: in 20,000 random transfers between LEO and
+  GEO radii with flights up to a day it raised "did not converge" on
+  1,260 solvable ones; it is now relative to `tof` (`tol`, default
+  1e-12), and raised on 1. `_stumpff_c2` uses `2 sin^2(x / 2)` for
+  `1 - cos(x)`. What to do: if you pass `tol`, it is now relative to `tof`.
+  Elsewhere `v1` changes by up to 4e-12 relative (3,000 random transfers
+  with `sin(dnu) >= 1e-3`).
 - **Fourteen examples-gallery plots showed invented data, and pages showed
   plots from unrelated examples.** `scripts/generate_example_plots.py` drew
   its own gallery figures: particle "clouds", RTS-smoother and INS

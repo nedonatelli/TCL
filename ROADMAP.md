@@ -42,21 +42,13 @@ names each would take:
   `EGM2008.cof`); someone with that file must run it once before its oracle
   claims count.
 - **`simple_iri` checked against IRI-2020** (pending IRI permission).
-- **Near-antipodal and long-way near-parallel `lambert_universal`.**
-  v2.12.0 rejects `|sin(dnu)| < 1e-7` near `dnu = pi` and, on the long
-  way, near `2 pi`. Above that the `arccos` transfer angle still loses
-  accuracy near pi (relative miss 6.8e-3 at `sin(dnu) = 1e-7` and 1.1e-3
-  at 1e-6 for `|r2| = 1.3 |r1|`, `tof = 5000` s; up to 0.28 relative at `sin(dnu)` = 1.1e-7 over `|r2| / |r1|` 0.8 to 2 and `tof` 1500 to 8000 s). The long way near
-  `2 pi` is worse: for `sin(dnu)` from 1e-7 to 1e-2 it either raises "did
-  not converge" (as throughout the sampled 1e-5 to 1.2e-2 for that
-  geometry) or returns a nearly radial `v1` missing `r2` by order 1, at up
-  to `sin(dnu)` of about 8e-5 over `|r2| / |r1|` of 0.8 to 2 and `tof` of 1500
-  to 8000 s.
-  Compute `dnu = atan2(|r1 x r2|, r1 . r2)` and make the
-  `abs(tof_calc - tof) < tol` stopping test relative to `tof`: the atan2
-  change alone moved ordinary results by up to 3.3e-13 relative and flipped
-  14 of 3000 random geometries to "did not converge" in one branch, because
-  the absolute 1e-10 s test sits at the floating-point floor.
+- **`lambert_universal` long way near 2 pi between nearly equal radii.**
+  With `|r2| / |r1|` within about 5% of 1 and `sin(dnu)` up to about 0.13,
+  the long-way time of flight lies where the universal variable approaches
+  `4 pi^2`; `y = |r1| + |r2| + A (psi c3 - 1) / sqrt(c2)` then cancels to a
+  few digits and the iteration raises "did not converge" although a
+  solution exists. Needs a formulation that keeps `y` accurate there (for
+  example Izzo's, as a fallback).
 - **`hyp1f1` overflow proofs: speed and coverage.** v2.12.0 returns `+-inf`
   only for a proven overflow. The proof is a Python-level series sum, so an
   array of overflowing elements runs 17 to 28 times slower than 2.11.1's

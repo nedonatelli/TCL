@@ -22,11 +22,9 @@ from numpy.typing import NDArray
 
 from pytcl.astronomical.orbital_mechanics import GM_EARTH
 
-# |sin(dnu)| below which lambert_universal rejects a transfer angle near pi,
-# or near 2*pi on the long way. Near dnu = pi, A is proportional to
-# sin(dnu), and sin(arccos(c)) has relative error about eps / sin(dnu)^2
-# from the rounding of c: order 1 at sqrt(eps), about 2e-2 at 1e-7. See
-# the Notes of lambert_universal.
+# |sin(dnu)| below which lambert_universal rejects a transfer angle near pi.
+# The transfer plane and the chord term there carry a relative error of
+# about eps / sin(dnu); see the Notes of lambert_universal.
 _ANTIPODAL_SIN_TOL = 1e-7
 
 
@@ -57,8 +55,8 @@ class LambertSolution(NamedTuple):
 def _stumpff_c2(psi: float) -> float:
     """Stumpff function c2(psi)."""
     if psi > 1e-6:
-        sqrt_psi = np.sqrt(psi)
-        return (1 - np.cos(sqrt_psi)) / psi
+        # 1 - cos(x) = 2 sin^2(x / 2): no cancellation near x = 0 or 2 pi.
+        return 2.0 * np.sin(np.sqrt(psi) / 2.0) ** 2 / psi
     elif psi < -1e-6:
         sqrt_neg_psi = np.sqrt(-psi)
         return (1 - np.cosh(sqrt_neg_psi)) / psi
@@ -88,7 +86,7 @@ def lambert_universal(
     prograde: bool = True,
     low_path: bool = True,
     max_iter: int = 100,
-    tol: float = 1e-10,
+    tol: float = 1e-12,
 ) -> LambertSolution:
     """
     Solve Lambert's problem using universal variables.
@@ -115,7 +113,8 @@ def lambert_universal(
     max_iter : int, optional
         Maximum iterations. Default 100.
     tol : float, optional
-        Convergence tolerance. Default 1e-10.
+        Convergence tolerance on the time of flight, relative to ``tof``.
+        Default 1e-12.
 
     Returns
     -------
@@ -126,49 +125,36 @@ def lambert_universal(
     ------
     ValueError
         If ``r1`` or ``r2`` is not a 3-vector, ``tof`` is not positive and
-        finite, ``r1`` and ``r2`` are collinear, nearly antipodal, or nearly
-        parallel on the long way (see Notes), or the solution does not
-        converge.
+        finite, ``r1`` and ``r2`` are collinear or nearly antipodal (see
+        Notes), or the solution does not converge.
 
     Notes
     -----
-    Exactly collinear ``r1`` and ``r2`` (``r1 x r2 = 0``) are rejected:
-    the transfer plane is undefined. With ``|sin(dnu)| =
-    |r1 x r2| / (|r1| |r2|) < 1e-7``, two further cases are rejected, and
-    the error names which:
+    Exactly collinear ``r1`` and ``r2`` (``r1 x r2 = 0``) are rejected: the
+    transfer plane is undefined. Nearly antipodal positions
+    (``|sin(dnu)| = |r1 x r2| / (|r1| |r2|) < 1e-7`` with ``dnu`` near pi)
+    are rejected too: the transfer plane and the chord term then carry a
+    relative error of about ``eps / sin(dnu)``. The transfer angle comes
+    from ``atan2(|r1 x r2|, r1 . r2)`` and the chord term from
+    ``sqrt(2 |r1| |r2|) cos(dnu / 2)``, so nothing worse than that is lost.
 
-    - Nearly antipodal (``dnu`` near pi, either way). The chord term ``A``
-      is proportional to ``sin(dnu)``, computed as ``sin(arccos(c))``;
-      rounding ``c`` costs a relative error of about ``eps / sin(dnu)^2``
-      in it, order 1 at ``sqrt(eps)`` and about 2e-2 at 1e-7. Above the
-      threshold accuracy still degrades toward antipodal. Measured for
-      ``|r1| = 7000`` km, ``|r2| = 1.3 |r1|``, ``tof = 5000`` s, with the
-      returned ``v1`` propagated by an independent integrator (scipy DOP853,
-      rtol 1e-13), the relative miss of ``r2`` is 6.8e-3 at
-      ``sin(dnu) = 1e-7``, 1.1e-3 at 1e-6, 2.0e-5 at 1e-5 and 2.6e-7 at
-      1e-4. Other geometries miss by more just above the threshold:
-      up to 0.28 relative at ``sin(dnu)`` = 1.1e-7 over ``|r2| / |r1|`` 0.8 to 2 and ``tof`` 1500 to 8000 s, both ``low_path`` values. A few inputs now
-      rejected below the threshold were accurate to about 1e-3 in v2.11.1
-      (4 of 801 sampled).
-    - The long way around nearly parallel positions (``dnu`` near 2 pi).
-      Every v2.11.1 solution in this band that was checked (68, with
-      ``|r2| / |r1|`` of 0.8, 1.3 and 2 and ``tof`` from 1500 to 8000 s)
-      missed ``r2`` by order 1.
+    Accuracy was measured by propagating the returned ``v1`` with Kepler's
+    equation in 60-digit arithmetic, for ``|r1| = 7000`` km,
+    ``|r2| / |r1|`` from 0.8 to 2 and ``tof`` from 1500 to 8000 s. The worst
+    relative miss of ``r2`` near pi (either ``low_path``) is 8.4e-8 at
+    ``sin(dnu) = 1e-7``, 8.9e-9 at 1e-6, 9.4e-10 at 1e-5 and 6.4e-11 at
+    1e-4. The short way near 0 and the long way near 2 pi are solved down
+    to ``sin(dnu) = 1e-12``, with worst misses of 1.4e-11 and 3.4e-11. The
+    long way near 2 pi is a nearly rectilinear orbit through the close
+    neighborhood of the center (a periapsis of a few millimeters at
+    ``sin(dnu) = 1e-5``): correct, though in practice it would hit the
+    central body.
 
-    The short way around nearly parallel positions (``dnu`` near 0) is not
-    rejected: there ``A`` tends to ``sqrt(2 |r1| |r2|)`` and does not depend
-    on the rounded angle, and in the geometry above the solution misses
-    ``r2`` by below 1e-12 down to ``sin(dnu) = 2e-8``, below which
-    ``cos(dnu)`` rounds to 1 and the zero-transfer-angle error is raised.
-
-    The long way near 2 pi stays unreliable above the threshold. In a
-    sweep of ``sin(dnu)`` from 1e-7 to 1e-2 (the geometries above) it
-    either raises the did-not-converge ``ValueError`` (for example at
-    ``sin(dnu)`` = 1e-5, 5.9e-5, 3.5e-4, 2.1e-3 and 1.2e-2 with
-    ``|r2| = 1.3 |r1|``, ``tof = 5000`` s) or returns a nearly radial
-    ``v1`` that misses ``r2`` by order 1; the largest ``sin(dnu)`` with a
-    miss above 1e-3 was about 8e-5 (8.4e-5 in a separate sweep of 1e-5 to
-    0.3).
+    The solver covers a single revolution, so a ``tof`` longer than that
+    raises the did-not-converge ``ValueError``. So can a long-way transfer
+    near 2 pi between radii within about 5% of each other, for
+    ``sin(dnu)`` up to about 0.13: its ``tof`` lies where the universal
+    variable approaches ``4 pi^2`` and the iteration runs out of digits.
 
     Examples
     --------
@@ -189,79 +175,56 @@ def lambert_universal(
     r1_mag = np.linalg.norm(r1)
     r2_mag = np.linalg.norm(r2)
 
-    # Cross product to determine direction
     cross = np.cross(r1, r2)
+    cross_mag = np.linalg.norm(cross)
+    # The angle between r1 and r2 in [0, pi]. atan2 keeps its relative
+    # accuracy near 0 and pi, where arccos of the rounded cosine loses half
+    # its digits.
+    theta = np.arctan2(cross_mag, np.dot(r1, r2))
 
-    # Determine transfer angle
-    cos_dnu = np.dot(r1, r2) / (r1_mag * r2_mag)
-    cos_dnu = np.clip(cos_dnu, -1, 1)
-
-    # Determine direction of motion
-    if prograde:
-        if cross[2] >= 0:
-            dnu = np.arccos(cos_dnu)
-        else:
-            dnu = 2 * np.pi - np.arccos(cos_dnu)
-    else:
-        if cross[2] < 0:
-            dnu = np.arccos(cos_dnu)
-        else:
-            dnu = 2 * np.pi - np.arccos(cos_dnu)
-
-    # Short way vs long way
+    # The transfer goes the short way (dnu = theta) or around the other
+    # side (dnu = 2 pi - theta).
+    short_way = (cross[2] >= 0) if prograde else (cross[2] < 0)
     if not low_path:
-        dnu = 2 * np.pi - dnu
+        short_way = not short_way
 
-    sin_dnu = np.sin(dnu)
-
-    # Degenerate transfer angle (dnu -> 0 or 2*pi): the chord formula
-    # divides by 1 - cos(dnu). Guard before dividing rather than
-    # letting inf/nan propagate.
-    if 1.0 - cos_dnu == 0.0:
+    if theta == 0.0:
         raise ValueError(
             "Cannot solve Lambert problem: transfer angle is zero (degenerate case)"
         )
-
-    cross_mag = np.linalg.norm(cross)
     if cross_mag == 0.0:
         raise ValueError(
             "Cannot solve Lambert problem: r1 and r2 are collinear, so the "
             "transfer plane is undefined"
         )
-    if cross_mag < _ANTIPODAL_SIN_TOL * r1_mag * r2_mag:
-        if cos_dnu < 0.0:
-            raise ValueError(
-                "Cannot solve Lambert problem: r1 and r2 are within "
-                "|sin(transfer angle)| < 1e-7 of antipodal, where the computed "
-                "transfer angle has too few correct digits"
-            )
-        if dnu > np.pi:
-            raise ValueError(
-                "Cannot solve Lambert problem: long-way transfer angle within "
-                "|sin(transfer angle)| < 1e-7 of 2*pi (r1 and r2 nearly "
-                "parallel), where the solution misses r2 by order 1"
-            )
+    if cross_mag < _ANTIPODAL_SIN_TOL * r1_mag * r2_mag and theta > np.pi / 2:
+        raise ValueError(
+            "Cannot solve Lambert problem: r1 and r2 are within "
+            "|sin(transfer angle)| < 1e-7 of antipodal, where the transfer "
+            "plane has too few correct digits"
+        )
 
     if not (np.isfinite(tof) and tof > 0):
         raise ValueError(f"tof must be positive and finite, got {tof}")
 
-    # Chord and semi-perimeter
-    A = sin_dnu * np.sqrt(r1_mag * r2_mag / (1 - cos_dnu))
+    # A = sin(dnu) sqrt(r1 r2 / (1 - cos(dnu))) = sqrt(2 r1 r2) cos(dnu / 2),
+    # and cos(dnu / 2) = +-cos(theta / 2): no cancellation near dnu = pi.
+    A = np.sqrt(2.0 * r1_mag * r2_mag) * np.cos(theta / 2.0)
+    if not short_way:
+        A = -A
 
-    # Initial guess for psi (universal variable)
+    # Bisection on the universal variable psi over one revolution.
     psi = 0.0
     psi_low = -4 * np.pi * np.pi
     psi_high = 4 * np.pi * np.pi
 
-    # Newton iteration
-    for iteration in range(max_iter):
+    for _ in range(max_iter):
         c2 = _stumpff_c2(psi)
         c3 = _stumpff_c3(psi)
 
         y = r1_mag + r2_mag + A * (psi * c3 - 1) / np.sqrt(c2)
 
         if y < 0:
-            # Adjust bounds
             psi_low = psi
             psi = (psi_low + psi_high) / 2
             continue
@@ -269,10 +232,9 @@ def lambert_universal(
         chi = np.sqrt(y / c2)
         tof_calc = (chi**3 * c3 + A * np.sqrt(y)) / np.sqrt(mu)
 
-        if abs(tof_calc - tof) < tol:
+        if abs(tof_calc - tof) < tol * tof:
             break
 
-        # Newton-Raphson update
         if tof_calc <= tof:
             psi_low = psi
         else:
