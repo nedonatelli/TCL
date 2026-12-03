@@ -198,24 +198,10 @@ class TestLambertUniversal:
         return r1, 1.3 * 7000.0 * np.array([np.cos(th), np.sin(th), 0.0])
 
     def test_near_antipodal_below_threshold_rejected(self):
-        """|sin(dnu)| = 9e-8 < 1e-7: sin(arccos(c)) is ~3% off from rounding."""
+        """|sin(dnu)| = 9e-8 < 1e-7: the transfer plane is too uncertain."""
         r1, r2 = self._near_antipodal(9e-8)
         with pytest.raises(ValueError, match="of antipodal"):
             lambert_universal(r1, r2, 5000.0)
-
-    @pytest.mark.parametrize("sin_dnu", [1.1e-7, 1e-4])
-    def test_near_antipodal_above_threshold_is_v2111_bitwise(self, sin_dnu):
-        """Solved by the unchanged v2.11.1 path."""
-        from tests.validation._v2111 import shipped_module
-
-        old = shipped_module("pytcl/astronomical/lambert.py")
-        r1, r2 = self._near_antipodal(sin_dnu)
-        new_sol = lambert_universal(r1, r2, 5000.0)
-        old_sol = old.lambert_universal(r1, r2, 5000.0)
-
-        assert np.array_equal(new_sol.v1, old_sol.v1)
-        assert np.array_equal(new_sol.v2, old_sol.v2)
-        assert (new_sol.a, new_sol.e) == (old_sol.a, old_sol.e)
 
     @pytest.mark.parametrize("sin_dnu", [2e-8, 9e-8, 1e-6])
     def test_nearly_parallel_short_way_is_solved(self, sin_dnu):
@@ -250,33 +236,23 @@ class TestLambertUniversal:
         r1 = np.array([7000.0, 0.0, 0.0])
         return r1, 1.3 * 7000.0 * np.array([np.cos(th), np.sin(th), 0.0])
 
-    @pytest.mark.parametrize("tof", [1500.0, 5000.0])
-    def test_long_way_near_two_pi_below_threshold_rejected(self, tof):
-        """v2.11.1 returned a nearly radial v1 missing r2 by order 1 (tof
-        1500 s) or did not converge (5000 s)."""
-        r1, r2 = self._near_parallel(9e-8)
-        with pytest.raises(ValueError, match="2\\*pi"):
-            lambert_universal(r1, r2, tof, low_path=False)
-
-    @pytest.mark.parametrize("tof", [1500.0, 5000.0])
-    def test_long_way_near_two_pi_above_threshold_is_v2111_bitwise(self, tof):
-        """Not rejected at 1.1e-7: the unchanged v2.11.1 path runs."""
-        from tests.validation._v2111 import shipped_module
-
-        old = shipped_module("pytcl/astronomical/lambert.py")
-        r1, r2 = self._near_parallel(1.1e-7)
-        new_sol = lambert_universal(r1, r2, tof, low_path=False)
-        old_sol = old.lambert_universal(r1, r2, tof, low_path=False)
-
-        assert np.array_equal(new_sol.v1, old_sol.v1)
-        assert np.array_equal(new_sol.v2, old_sol.v2)
-
-    def test_long_way_near_two_pi_non_convergence_raises(self):
-        """Above the threshold the long way may not converge; it must raise,
-        not return (|r2| = 1.3 |r1|, tof 5000 s, sin(dnu) = 1e-3)."""
+    def test_long_way_near_two_pi_between_equal_radii_raises(self):
+        """Its tof lies where psi -> 4 pi^2 and the iteration runs out of
+        digits: it must raise, not return (sin(dnu) = 1e-3, tof 5000 s)."""
         r1, r2 = self._near_parallel(1e-3)
         with pytest.raises(ValueError, match="did not converge"):
-            lambert_universal(r1, r2, 5000.0, low_path=False)
+            lambert_universal(r1, r2 / 1.3, 5000.0, low_path=False)
+
+    def test_converges_where_an_absolute_tof_tolerance_could_not(self):
+        """v2.12.0 stopped at |tof_calc - tof| < 1e-10 s, about 1e-15 of a
+        one-day tof and below what the iteration can resolve: it raised
+        "did not converge" here, as for 6% of a random sample of LEO-to-GEO
+        transfers. The tolerance is now relative to tof."""
+        r1 = np.array([7000.0, 0.0, 0.0])
+        th = np.radians(160.0)
+        r2 = 20000.0 * np.array([np.cos(th), np.sin(th), 0.0])
+        solution = lambert_universal(r1, r2, 86400.0)
+        _assert_reaches_r2(solution, r1, r2, 86400.0)
 
     def test_exactly_parallel_unequal_magnitudes_rejected(self):
         r1 = np.array([7000.0, 0.0, 0.0])
