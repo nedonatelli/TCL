@@ -200,3 +200,165 @@ class TestTotalLeastSquaresStillRaises:
         b = np.array([0.0, 0.0, 3.0])
         with pytest.raises(ValueError, match="does not exist"):
             total_least_squares(A, b, rank=2)
+
+
+def _assert_convention(P, unidentified):
+    """inf variance on the unidentified components, NaN on their cross
+    terms, finite elsewhere."""
+    P = np.asarray(P)
+    for i in range(len(P)):
+        for j in range(len(P)):
+            if i == j and i in unidentified:
+                assert P[i, j] == np.inf
+            elif i in unidentified or j in unidentified:
+                assert np.isnan(P[i, j])
+            else:
+                assert np.isfinite(P[i, j])
+
+
+class TestWeightedLeastSquares:
+    """A^T W A singular: v2.12.0 fell back to pinv(A^T W A), a finite
+    covariance for parameters the data cannot separate."""
+
+    A = np.array([[1.0, 1.0, 0.0], [2.0, 2.0, 1.0], [1.0, 1.0, -1.0], [0.0, 0.0, 1.0]])
+    b = np.array([1.0, 2.5, 0.2, 0.7])
+
+    def test_unidentified_parameters_have_infinite_variance(self):
+        from pytcl.static_estimation import weighted_least_squares
+
+        with pytest.warns(RuntimeWarning, match="2 parameter"):
+            res = weighted_least_squares(self.A, self.b, weights=[1.0, 2.0, 1.0, 3.0])
+        _assert_convention(res.covariance, {0, 1})
+        # The identified parameter keeps its exact variance: x2 alone,
+        # after eliminating the x0 + x1 direction.
+        W = np.diag([1.0, 2.0, 1.0, 3.0])
+        u = self.A[:, 0]
+        proj = W - np.outer(W @ u, u @ W) / (u @ W @ u)
+        assert res.covariance[2, 2] == pytest.approx(
+            1.0 / (self.A[:, 2] @ proj @ self.A[:, 2])
+        )
+        # Minimum-norm estimate: x0 = x1.
+        assert res.x[0] == pytest.approx(res.x[1])
+
+    def test_full_rank_keeps_v2111_bits(self):
+        from pytcl.static_estimation import weighted_least_squares
+
+        old = shipped_module("pytcl/static_estimation/least_squares.py")
+        A = self.A[:, 1:]
+        new_res = weighted_least_squares(A, self.b)
+        old_res = old.weighted_least_squares(A, self.b)
+        assert np.array_equal(new_res.covariance, old_res.covariance)
+        assert np.array_equal(new_res.x, old_res.x)
+
+
+# A 2-state random walk with no prior information that only ever measures
+# component 0: component 1 is never identified.
+F2 = np.eye(2)
+Q2 = np.diag([0.01, 0.02])
+H2 = np.array([[1.0, 0.0]])
+R2 = np.array([[0.25]])
+Z2 = [np.array([1.0]), np.array([1.1]), np.array([0.9])]
+
+
+class TestInformationFilterOutputs:
+    def test_information_filter_reports_the_unknown_component(self):
+        from pytcl.dynamic_estimation.information_filter import information_filter
+
+        with pytest.warns(RuntimeWarning, match="singular at 3 step"):
+            res = information_filter(np.zeros(2), np.zeros((2, 2)), Z2, F2, Q2, H2, R2)
+        for P in res.P_filt:
+            _assert_convention(P, {1})
+
+    def test_srif_filter_reports_the_unknown_component(self):
+        """v2.12.0's srif_predict took pinv of the singular information, so
+        after one step component 1 was 'known' to a variance of Q[1, 1]."""
+        from pytcl.dynamic_estimation.information_filter import srif_filter
+
+        with pytest.warns(RuntimeWarning, match="singular at 3 step"):
+            res = srif_filter(np.zeros(2), np.zeros((2, 2)), Z2, F2, Q2, H2, R2)
+        for P in res.P_filt:
+            _assert_convention(P, {1})
+
+
+_SRIF_PREDICT_CASES = {
+    "2state": (
+        np.array([[1.0, 0.0], [0.0, 0.0]]),
+        np.array([2.0, 0.0]),
+        np.array([[1.0, 0.5], [0.0, 1.0]]),
+        np.diag([0.01, 0.02]),
+    ),
+    "3state": (
+        np.array([[2.0, 0.5, 0.0], [0.0, 1.0, -0.3], [0.0, 0.0, 0.0]]),
+        np.array([1.0, -0.5, 0.0]),
+        np.array([[1.0, 0.1, 0.0], [0.0, 1.0, 0.1], [0.05, 0.0, 1.0]]),
+        np.array([[0.04, 0.01, 0.0], [0.01, 0.03, 0.005], [0.0, 0.005, 0.02]]),
+    ),
+}
+
+
+class TestSrifPredictSingular:
+    """The singular-R branch is MATLAB sqrtInfoFilterDiscPred (QR)."""
+
+    @pytest.mark.parametrize("name", list(_SRIF_PREDICT_CASES))
+    def test_matches_matlab(self, name):
+        """REFERENCE: scripts/matlab_capture/capture_srif_predict.m, a9acd8f;
+        row 1 is T' ySqrt, the rest T' T (sign-invariant)."""
+        from pathlib import Path
+
+        from pytcl.dynamic_estimation.information_filter import srif_predict
+
+        path = (
+            Path(__file__).parent.parent
+            / "fixtures"
+            / "matlab"
+            / f"srif_predict_{name}.csv"
+        )
+        ref = np.loadtxt(path, delimiter=",", ndmin=2)
+        R, r, F, Q = _SRIF_PREDICT_CASES[name]
+        r_pred, R_pred = srif_predict(r, R, F, Q)
+        np.testing.assert_allclose(R_pred.T @ r_pred, ref[0], rtol=0, atol=1e-15)
+        np.testing.assert_allclose(R_pred.T @ R_pred, ref[1:], rtol=0, atol=1e-15)
+
+    @pytest.mark.parametrize("name", list(_SRIF_PREDICT_CASES))
+    def test_matches_the_information_form_prediction(self, name):
+        """REFERENCE: MATLAB infoFilterDiscPred, a different algorithm."""
+        from pytcl.dynamic_estimation.information_filter import (
+            _information_predict_singular,
+            srif_predict,
+        )
+
+        R, r, F, Q = _SRIF_PREDICT_CASES[name]
+        r_pred, R_pred = srif_predict(r, R, F, Q)
+        y, Y = _information_predict_singular(R.T @ r, R.T @ R, F, Q)
+        np.testing.assert_allclose(R_pred.T @ R_pred, Y, rtol=1e-12, atol=1e-15)
+        np.testing.assert_allclose(R_pred.T @ r_pred, y, rtol=1e-12, atol=1e-15)
+
+    def test_singular_noise_raises(self):
+        from pytcl.dynamic_estimation.information_filter import srif_predict
+
+        R, r, F, _ = _SRIF_PREDICT_CASES["2state"]
+        with pytest.raises(np.linalg.LinAlgError, match="positive definite Q"):
+            srif_predict(r, R, F, np.diag([0.01, 0.0]))
+
+
+def test_two_filter_smoother_keeps_its_pseudo_inverse():
+    """Not migrated, deliberately. The fused information there is singular
+    only when a filter's covariance is (a component known exactly), so the
+    true fused covariance is 0 in that direction, which pinv(pinv(P)) gives:
+    two diag(1, 0) estimates fuse to diag(0.5, 0)."""
+    from pytcl.dynamic_estimation.smoothers import two_filter_smoother
+
+    P = np.diag([1.0, 0.0])
+    with pytest.warns(RuntimeWarning):
+        res = two_filter_smoother(
+            np.zeros(2),
+            P,
+            np.zeros(2),
+            P,
+            [None],
+            np.eye(2),
+            np.zeros((2, 2)),
+            np.eye(2),
+            0.1 * np.eye(2),
+        )
+    np.testing.assert_allclose(res.P_smooth[0], np.diag([0.5, 0.0]), atol=1e-15)

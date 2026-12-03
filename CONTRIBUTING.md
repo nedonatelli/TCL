@@ -54,9 +54,9 @@ We follow these conventions:
   into any gate or fusion step where a `pinv` value would be silently
   wrong. Use
   `static_estimation.maximum_likelihood._covariance_from_information`
-  rather than a new implementation. Known exceptions pending migration
-  (ROADMAP v2.13): `least_squares.weighted_least_squares` (`pinv(AtWA)`),
-  `information_filter.py` and `smoothers.py`.
+  rather than a new implementation. Not covered: a `pinv` of a *covariance*
+  (`two_filter_smoother`'s fusion), where singular means a component known
+  exactly and the information is infinite, not zero.
 
 ### Text encoding
 

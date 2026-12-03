@@ -194,3 +194,15 @@ method). Consumed by `TestFukushimaMatlabFixtures.test_matches_matlab` in
 latitude by altitude grid (-6300 km to 36000 km) and 54 within `60 e2 a` of
 the center. Points with `z = 0` are left out: MATLAB can return
 `alt = -b` there, which the port deliberately does not reproduce.
+
+## srif_predict_\<case\>.csv
+
+Produced by `scripts/matlab_capture/capture_srif_predict.m` with MATLAB
+R2026a against commit `a9acd8f` (`sqrtInfoFilterDiscPred`, `u = 0`,
+`Gamma = I`). Consumed by `TestSrifPredictSingular.test_matches_matlab` in
+`tests/validation/test_unidentifiable_covariance.py`, which mirrors the
+inputs. Both cases (`2state`, `3state`) have a singular square-root
+information matrix, the branch `srif_predict` takes the QR route for. The
+state is undefined there and QR signs differ between LAPACK builds, so row 1
+is the predicted information vector `T'*ySqrt` and the remaining rows the
+predicted information matrix `T'*T`, `%.17g`.

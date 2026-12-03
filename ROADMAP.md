@@ -58,11 +58,6 @@ names each would take:
   the term recurrence into a numba kernel, and prove overflows past the
   cancellation (for example from the tail beyond `k = ceil(-a)`, or in
   higher precision).
-- **Pseudo-inverse sites to the unidentifiable-covariance convention.**
-  `least_squares.weighted_least_squares` (`pinv(AtWA)`),
-  `information_filter.py` and `smoothers.py` still return finite
-  pseudo-inverse values where CONTRIBUTING.md's convention returns `inf`
-  variance with a `RuntimeWarning`; migrate them.
 - **Matrix permanent.** MATLAB `Mathematical_Functions/Combinatorics/perm.m`
   (Ryser's formula); pytcl `matrix_permanent`.
 - **`stateCart2Ruv`.** MATLAB

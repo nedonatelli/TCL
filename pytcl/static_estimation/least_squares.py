@@ -12,6 +12,7 @@ References
   Johns Hopkins University Press, 2013.
 """
 
+import warnings
 from typing import NamedTuple, Optional
 
 import numpy as np
@@ -180,6 +181,15 @@ def weighted_least_squares(
     >>> weights = np.array([1, 2, 1])  # Higher weight on middle observation
     >>> result = weighted_least_squares(A, b, weights=weights)
 
+    Warns
+    -----
+    RuntimeWarning
+        If ``A^T W A`` is singular. ``x`` is then the minimum-norm solution,
+        and ``covariance`` has ``inf`` variance on the parameters the data do
+        not identify, NaN on their cross terms and the identified block
+        intact (CONTRIBUTING, unidentifiable covariance); v2.12.0 returned
+        ``pinv(A^T W A)``, a finite covariance for them.
+
     Notes
     -----
     The covariance of the estimated parameters is (A^T W A)^{-1}.
@@ -213,9 +223,25 @@ def weighted_least_squares(
         x = np.linalg.solve(L.T, y)
         cov = np.linalg.solve(L.T, np.linalg.solve(L, np.eye(n)))
     except np.linalg.LinAlgError:
-        # Fall back to pseudoinverse if not positive definite
-        cov = np.linalg.pinv(AtWA)
-        x = cov @ AtWb
+        # A^T W A is singular: the minimum-norm solution is still a point
+        # estimate, but the unidentified parameters have infinite variance
+        # (CONTRIBUTING, unidentifiable covariance), not a pinv value.
+        from pytcl.static_estimation.maximum_likelihood import (
+            _covariance_from_information,
+        )
+
+        x = np.linalg.pinv(AtWA) @ AtWb
+        cov, unidentified = _covariance_from_information(
+            AtWA, n * np.finfo(np.float64).eps
+        )
+        warnings.warn(
+            "weighted_least_squares: A^T W A is singular; x is the "
+            f"minimum-norm solution and {int(unidentified.sum())} "
+            "parameter(s) are unidentified (inf variance, NaN cross terms "
+            "in covariance)",
+            RuntimeWarning,
+            stacklevel=2,
+        )
 
     # Compute residuals and weighted sum
     residuals = b - A @ x
