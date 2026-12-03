@@ -39,6 +39,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`inverse_geodetic` and `direct_geodetic` returned results for rounded
+  inputs.** Their cache rounded latitudes, longitudes and azimuths to
+  1e-10 rad and distances to 1 mm before computing: up to 0.65 mm off on
+  inverse distances and 0.95 mm on direct destinations, against
+  geographiclib on 3000 random cases, where Vincenty itself is within
+  0.08 mm. The cache now keys on the exact inputs. What to do: nothing;
+  results change by under 1 mm.
 - **`wmm`, `igrf`, `emm` and the heading conversions returned the field at
   rounded inputs.** The magnetic-field cache rounded latitude and longitude
   to 1e-6 rad, radius to 1e-3 km and the decimal year to 0.01 (3.65 days)

@@ -111,17 +111,18 @@ The navigation module implements Patterns 3 and 4:
 2. **`pytcl/navigation/geodesy.py`**:
    - `_inverse_geodetic_cached()`: Cached Vincenty inverse (128 entries)
    - `_direct_geodetic_cached()`: Cached Vincenty direct (128 entries)
-   - `_VINCENTY_CACHE_DECIMALS = 10`: inputs rounded to 1e-10 rad (~0.64 mm)
+   - Keyed on the exact inputs (until v2.13 rounded to 1e-10 rad and 1 mm,
+     which moved results by up to 0.95 mm)
    - Cache management: `clear_geodesy_cache()`, `get_geodesy_cache_info()`
 
 ### Cache Configuration Guidelines
 
 | Module | Function | Cache Size | Precision | Typical Use Case |
 |--------|----------|------------|-----------|------------------|
-| great_circle | distance | 256 | 10 decimals | Batch navigation |
-| great_circle | azimuth | 256 | 10 decimals | Path planning |
-| geodesy | inverse | 128 | 10 decimals | Survey calculations |
-| geodesy | direct | 128 | 10 decimals | Waypoint generation |
+| great_circle | distance | 256 | exact | Batch navigation |
+| great_circle | azimuth | 256 | exact | Path planning |
+| geodesy | inverse | 128 | exact | Survey calculations |
+| geodesy | direct | 128 | exact | Waypoint generation |
 | ref_frames | precession | 128 | 0.001 days | Epoch conversions |
 | spherical_harmonics | legendre | 64 | 8 decimals | Gravity evaluation |
 

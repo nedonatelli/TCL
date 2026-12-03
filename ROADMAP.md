@@ -82,10 +82,6 @@ names each would take:
   `Dynamic_Estimation/Measurement_Update/Complete_Measurement_Updates/multipleModelUpdate.m`;
   pytcl `pytcl.dynamic_estimation.imm` gains the `GPB1`, `GPB2` and `AMM`
   algorithms.
-- **Vincenty cache input rounding.** `navigation.geodesy`'s inverse/direct
-  caches round their inputs to 1e-10 rad (about 0.64 mm) before computing,
-  the same rounding the great-circle caches no longer do; keying on the
-  exact inputs removes it.
 - **Remaining inline squared-Mahalanobis copies.** `trackers/multi_target.py`,
   `trackers/single_target.py`, `trackers/mht.py` and
   `clustering/gaussian_mixture.py` each compute the squared distance inline
