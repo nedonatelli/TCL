@@ -28,8 +28,9 @@ from pytcl.core.exceptions import ConvergenceError
 # Module logger
 _logger = logging.getLogger("pytcl.navigation.geodesy")
 
-# Cache configuration for Vincenty geodetic calculations
-_VINCENTY_CACHE_DECIMALS = 10  # 1e-10 rad ~ 0.64 mm on Earth (not 0.01 mm)
+# Vincenty results are cached on the exact inputs: rounding the key would
+# return the answer for the rounded point (up to 0.95 mm off when inputs were
+# rounded to 1e-10 rad and 1 mm).
 _VINCENTY_CACHE_MAXSIZE = 128  # Max cached coordinate pairs
 
 
@@ -68,11 +69,6 @@ class Ellipsoid(NamedTuple):
 WGS84 = Ellipsoid(a=6378137.0, f=1.0 / 298.257223563)
 GRS80 = Ellipsoid(a=6378137.0, f=1.0 / 298.257222101)
 SPHERE = Ellipsoid(a=EARTH_MEAN_RADIUS, f=0.0)
-
-
-def _quantize_geodetic(val: float) -> float:
-    """Quantize geodetic coordinate for cache key compatibility."""
-    return round(val, _VINCENTY_CACHE_DECIMALS)
 
 
 @lru_cache(maxsize=_VINCENTY_CACHE_MAXSIZE)
@@ -744,10 +740,10 @@ def direct_geodetic(
       Ellipsoid with Application of Nested Equations", Survey Review, 1975.
     """
     return _direct_geodetic_cached(
-        _quantize_geodetic(lat1),
-        _quantize_geodetic(lon1),
-        _quantize_geodetic(azimuth),
-        round(distance, 3),  # 1mm precision for distance
+        float(lat1),
+        float(lon1),
+        float(azimuth),
+        float(distance),
         ellipsoid.a,
         ellipsoid.f,
     )
@@ -815,10 +811,10 @@ def inverse_geodetic(
       Ellipsoid with Application of Nested Equations", Survey Review, 1975.
     """
     return _inverse_geodetic_cached(
-        _quantize_geodetic(lat1),
-        _quantize_geodetic(lon1),
-        _quantize_geodetic(lat2),
-        _quantize_geodetic(lon2),
+        float(lat1),
+        float(lon1),
+        float(lat2),
+        float(lon2),
         ellipsoid.a,
         ellipsoid.f,
     )

@@ -11,6 +11,7 @@ import pytest
 from scipy.integrate import solve_ivp
 
 from pytcl.coordinate_systems.rotations import quat2rotmat
+from pytcl.core.exceptions import ConvergenceError
 from pytcl.navigation.geodesy import (
     WGS84,
     direct_geodetic,
@@ -119,8 +120,11 @@ class TestGeodesyReference:
         ref = GEO.Inverse(la1, lo1, la2, lo2)
         dist, az1, az2 = inverse_geodetic(d(la1), d(lo1), d(la2), d(lo2))
         assert dist == pytest.approx(ref["s12"], abs=1e-3)
-        assert np.degrees(az1) % 360 == pytest.approx(ref["azi1"] % 360, abs=1e-6)
-        assert np.degrees(az2) % 360 == pytest.approx(ref["azi2"] % 360, abs=1e-6)
+        # Wrapped difference: due north may come back as -1e-15 deg, which
+        # % 360 turns into 360.0 (the "polar" pair crosses the pole).
+        for got, want in ((az1, ref["azi1"]), (az2, ref["azi2"])):
+            diff = (np.degrees(got) - want + 180) % 360 - 180
+            assert diff == pytest.approx(0.0, abs=1e-6)
 
     @pytest.mark.parametrize(
         "la1,lo1,azdeg,dist",
@@ -139,6 +143,45 @@ class TestGeodesyReference:
         dlon = (np.degrees(lon2) - ref["lon2"] + 180) % 360 - 180
         assert dlon == pytest.approx(0.0, abs=1e-7)
         assert np.degrees(az2) % 360 == pytest.approx(ref["azi2"] % 360, abs=1e-6)
+
+    def test_random_sample_within_vincentys_own_accuracy(self):
+        """1000 random pairs and destinations: within 0.2 mm of geographiclib
+        (Vincenty itself measured 0.08 mm over 3000). Until v2.13 the cache
+        rounded inputs to 1e-10 rad and 1 mm first: 0.65 mm on distances,
+        0.95 mm on destinations, hidden by the 1 mm / 1e-7 deg checks above."""
+        rng = np.random.default_rng(11)
+        worst_s = worst_p = 0.0
+        for _ in range(1000):
+            la1, la2 = np.arcsin(rng.uniform(-1, 1, 2))
+            lo1, lo2 = rng.uniform(-np.pi, np.pi, 2)
+            ref = GEO.Inverse(*np.degrees([la1, lo1, la2, lo2]))
+            try:
+                dist = inverse_geodetic(la1, lo1, la2, lo2)[0]
+            except ConvergenceError:
+                continue
+            worst_s = max(worst_s, abs(dist - ref["s12"]))
+            az, s12 = rng.uniform(0, 2 * np.pi), rng.uniform(1.0, 1.5e7)
+            ref = GEO.Direct(np.degrees(la1), np.degrees(lo1), np.degrees(az), s12)
+            lat2, lon2, _ = direct_geodetic(la1, lo1, az, s12)
+            back = GEO.Inverse(ref["lat2"], ref["lon2"], *np.degrees([lat2, lon2]))
+            worst_p = max(worst_p, back["s12"])
+        assert worst_s < 2e-4
+        assert worst_p < 2e-4
+
+    def test_cache_returns_the_exact_input_result(self):
+        from pytcl.navigation.geodesy import (
+            _direct_geodetic_cached,
+            _inverse_geodetic_cached,
+        )
+
+        args = (0.712345678912345, -1.2345678901234, 0.9, -0.0000123456789)
+        assert inverse_geodetic(*args) == _inverse_geodetic_cached.__wrapped__(
+            *args, WGS84.a, WGS84.f
+        )
+        args = (0.712345678912345, -1.2345678901234, 0.31415926535, 123456.7891234)
+        assert direct_geodetic(*args) == _direct_geodetic_cached.__wrapped__(
+            *args, WGS84.a, WGS84.f
+        )
 
     @pytest.mark.parametrize("name,la1,lo1,la2,lo2", CITY_PAIRS)
     def test_direct_inverse_roundtrip(self, name, la1, lo1, la2, lo2):
