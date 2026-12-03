@@ -53,6 +53,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   functions now use `arctan2`, as MATLAB `Cart2Sphere` does. What to do:
   nothing; results change by up to 0.85 nT. If you set `precision`
   expecting the old default, pass `{'lat': 6, 'lon': 6, 'r': 3, 'year': 2}`.
+- **`ecef2geodetic` is accurate near the Earth's center.** v2.12.0 warned
+  that `'direct'` returns NaN or values wrong by up to 3.5e159 m within
+  `e2 a` (42.7 km for WGS84) and that `'iterative'` is off by up to
+  4.25e4 m and by more than 1 mm out to 3.14e5 m, but returned those
+  values. Points within `10 e2 a` (`'direct'`) or `30 e2 a`
+  (`'iterative'`) of the center are now computed with Fukushima's Halley
+  iteration, ported from MATLAB `Cart2Ellipse` and also available as
+  `method='fukushima'`; the warning is gone. Forward residual in 40-digit
+  arithmetic, over 309 directions at radii from 1e-300 m to `60 e2 a`: at
+  most 6.2e-9 m on WGS84, 8.3e-9 m at `f = 1/50`, 3.7e-9 m on a sphere.
+  Deep inside the Earth (-6300 km to -1000 km) `'iterative'` goes from
+  6.1 m to 2.0e-8 m off. Every row outside those radii is bit-identical to
+  v2.12.0. Two deliberate departures from MATLAB: it stops when `S`
+  repeats exactly, which about 10% of surface points never do (they run
+  all 500 steps); the port stops within 4 ulp, 50x faster. And in the
+  equatorial plane, where its step can divide 0 by 0, MATLAB returns
+  `alt = -b` (2.1e4 m wrong on WGS84); the port returns the exact
+  `lat = 0`, `alt = p - a`. Checked against 270 MATLAB rows
+  (`tests/fixtures/matlab/cart2ellipse_fukushima.csv`; 199 bit-identical,
+  the rest within 4.9e-15 rad and 5.6e-9 m). What to do: nothing; drop any
+  filter for the interior `RuntimeWarning`.
 - **`lambert_universal` lost accuracy near antipodal positions, rejected
   correct long-way transfers, and failed to converge on ordinary ones.**
   The transfer angle came from `arccos` of the rounded cosine, and the

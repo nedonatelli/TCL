@@ -1,56 +1,37 @@
-"""Oracle tests for ``ecef2geodetic`` (v2.12.0 Task 3.5).
+"""Oracle tests for ``ecef2geodetic`` (v2.12.0 Task 3.5; v2.13 Tier 1b).
 
 The oracle solves ``p = (N + h) cos(lat)``, ``z = (N (1 - e2) + h) sin(lat)``
 by 2-D Newton in mpmath at 40 digits. Measured on 20000 seeded points per
 band. This file samples 2000 points per band to stay fast, but the
 tolerances are 1.5x the 20000-point maxima below.
 
-Maximum error, ``direct`` -- latitude (rad) / altitude (m):
+Maximum error, latitude (rad) / altitude (m), 20000 points per band:
 
-    surface   3.0e-16 / 3.2e-09
-    leo       3.0e-16 / 2.7e-09
-    geo       2.9e-16 / 1.7e-08
-    interior  2.9e-16 / 3.6e-09
+    band       direct            iterative         fukushima
+    surface    3.0e-16 / 3.2e-09  5.0e-14 / 2.8e-07  3.8e-16 / 4.4e-09
+    leo        3.0e-16 / 2.7e-09  2.4e-14 / 1.5e-07  3.6e-16 / 4.2e-09
+    geo        2.9e-16 / 1.7e-08  2.6e-15 / 8.8e-08  3.2e-16 / 2.1e-08
+    interior   2.9e-16 / 5.3e-09  3.0e-14 / 2.0e-08  3.6e-16 / 5.3e-09
 
-Maximum error, ``iterative`` -- latitude (rad) / altitude (m):
+Near the Earth's center ``direct`` and ``iterative`` fail on their own
+(v2.12.0, forward residual over 309 directions: ``direct`` NaN or up to
+3.5e159 m wrong within 1.00 e2 a, ``iterative`` above 1 mm out to
+7.35 e2 a on WGS84 and 10.5 e2 a at f = 1/50, up to 42501 m), so since
+v2.13 they hand every point within 10 e2 a (``direct``) or 30 e2 a
+(``iterative``) of the center to ``fukushima``; v2.12.0 only warned. In the
+interior band that takes ``iterative`` from 6.1 m to 2.0e-8 m.
 
-    surface   5.0e-14 / 2.8e-07
-    leo       2.4e-14 / 1.5e-07
-    geo       2.6e-15 / 8.8e-08
-    interior  2.8e-04 / 6.1
-
-Near the Earth's center, forward residual (distance between the input and
-the point rebuilt from the result, mpmath at 40 digits) over 309 directions
-(300 seeded random, 9 axis and near-axis). Radii are in units of ``e2 a``
-(42697.7 m for WGS84). The edges were bisected to 2e-5 relative; the 1 mm
-criterion is scaled by ``a / 6378137`` for the ``a = 1`` case.
-
-    ellipsoid             e2 a       direct NaN/wrong   iterative > 1 mm
-    WGS84                 42697.7 m  r < 1.0034 e2 a    r < 7.352 e2 a
-    WGS84 scaled to a=1   0.0066944  r < 1.0034 e2 a    r < 7.352 e2 a
-    a = WGS84.a, f=1/50   252574 m   r < 1.0204 e2 a    r < 10.501 e2 a
-
-Inside its edge ``direct`` gives NaN on 67487 of 74160 WGS84 rows (240
-radii, 1e-300 m .. 1 e2 a) and finite values up to 3.5e159 m wrong (WGS84;
-8.3e159 m at f = 1/50); outside it, at most 3.4e-9 m (WGS84) and 4.2e-9 m
-(f = 1/50) at the 70 log-spaced radii up to 60 e2 a. ``iterative`` is
-wrong by up to 0.995 e2 a (42501 m, at 16 m from the center) on WGS84 and
-1.012 e2 a at f = 1/50; at those radii beyond its edge it is within
-4.4e-4 m (WGS84), limited by its 1e-12 rad stopping tolerance. Warning radii: ``direct`` 10 e2 a (about
-10x its edge), ``iterative`` 30 e2 a (4.1x its WGS84 edge, 2.9x at
-f = 1/50); 4.27e5 m and 1.28e6 m for WGS84.
-
-On a sphere (f = 0, e2 a = 0) neither method warns. Over 306 directions at
-radii 1e-300 m .. 1.5 a: ``iterative`` within 1.7e-8 m everywhere;
-``direct`` within 2.9e-9 m from 7.8e-47 m up, NaN at 1.3e-47 m and below
-(squared coordinates underflow).
-
-Before the fix, ``method='Direct'`` (any non-``'iterative'`` string) silently
-ran the closed form, and the closed form returned NaN with two
-RuntimeWarnings at the ECEF origin.
+``fukushima`` is a port of MATLAB ``Cart2Ellipse`` algorithm 2. Its forward
+residual (distance between the input and the point rebuilt from the result,
+mpmath at 40 digits) over the same 309 directions at 70 radii from
+1e-300 m to 60 e2 a: at most 6.2e-9 m on WGS84, 8.3e-9 m at f = 1/50 and
+3.7e-9 m on a sphere. MATLAB's own code returns ``alt = -b`` (2.1e4 m
+wrong on WGS84) in the equatorial plane where its step divides 0 by 0;
+the port uses the exact ``lat = 0``, ``alt = p - a`` there.
 """
 
 import warnings
+from pathlib import Path
 
 import mpmath as mp
 import numpy as np
@@ -74,8 +55,11 @@ BANDS = {
     "interior": (-6.3e6, -1e6),
 }
 N_POINTS = 2000
-LAT_TOL = 4.5e-16
-H_TOL = {"surface": 4.8e-9, "leo": 4.1e-9, "geo": 2.6e-8, "interior": 5.4e-9}
+LAT_TOL = {"direct": 4.5e-16, "fukushima": 5.7e-16}
+H_TOL = {
+    "direct": {"surface": 4.8e-9, "leo": 4.1e-9, "geo": 2.6e-8, "interior": 8e-9},
+    "fukushima": {"surface": 6.6e-9, "leo": 6.3e-9, "geo": 3.2e-8, "interior": 8e-9},
+}
 
 
 def _geodetic_mp(x, y, z, lat0, h0):
@@ -118,18 +102,19 @@ def _max_errors(method, band):
     return lat_err, h_err
 
 
-@pytest.mark.filterwarnings("ignore:ecef2geodetic:RuntimeWarning")
+@pytest.mark.parametrize("method", ["direct", "fukushima"])
 @pytest.mark.parametrize("band", BANDS)
-def test_direct_matches_the_oracle(band):
-    lat_err, h_err = _max_errors("direct", band)
-    assert lat_err <= LAT_TOL
-    assert h_err <= H_TOL[band]
+def test_matches_the_oracle(method, band):
+    lat_err, h_err = _max_errors(method, band)
+    assert lat_err <= LAT_TOL[method]
+    assert h_err <= H_TOL[method][band]
 
 
-@pytest.mark.filterwarnings("ignore:ecef2geodetic:RuntimeWarning")
-def test_iterative_is_off_deep_inside():
+def test_iterative_is_accurate_deep_inside():
+    """v2.12.0: off by up to 6.1 m in this band; its points near the center
+    now go to fukushima (2.0e-8 m worst on 20000 points)."""
     _, h_err = _max_errors("iterative", "interior")
-    assert h_err > 1.0
+    assert h_err <= 3e-8
 
 
 def test_direct_handles_origin_inside_an_array(recwarn):
@@ -149,7 +134,7 @@ def test_origin_matches_between_methods():
 
 @pytest.mark.parametrize("method", ["Direct", "ITERATIVE", "closed", "iterativ", ""])
 def test_method_is_case_sensitive(method):
-    with pytest.raises(MethodError, match="'iterative' or 'direct'"):
+    with pytest.raises(MethodError, match="'iterative', 'direct' or 'fukushima'"):
         ecef2geodetic(np.array([7e6, 0.0, 0.0]), method=method)
 
 
@@ -171,20 +156,11 @@ def _no_warning(*args, **kwargs):
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("scale", [0.99, 0.5, 1e-3])
 @pytest.mark.parametrize("axis", [(1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.6, -0.48, 0.64)])
-def test_rows_inside_the_radius_warn_once(method, scale, axis):
+def test_rows_inside_the_radius_use_fukushima(method, scale, axis):
     point = scale * R[method] * np.array(axis)
-    with pytest.warns(RuntimeWarning, match=rf"\(method='{method}'\): 1 point") as rec:
-        ecef2geodetic(point, method=method)
-    assert len(rec) == 1
-
-
-def test_warning_text_names_each_methods_failure():
-    with pytest.warns(RuntimeWarning, match="'direct' returns NaN") as rec:
-        ecef2geodetic(np.array([1e3, 0.0, 0.0]), method="direct")
-    assert "4.27e+05 m" in str(rec[0].message)
-    with pytest.warns(RuntimeWarning, match="'iterative' is off by up to") as rec:
-        ecef2geodetic(np.array([1e3, 0.0, 0.0]), method="iterative")
-    assert "1.28e+06 m" in str(rec[0].message)
+    got = _no_warning(point, method=method)
+    assert got == ecef2geodetic(point, method="fukushima")
+    assert _residual(point, got) < 1e-8
 
 
 @pytest.mark.parametrize("method", METHODS)
@@ -213,7 +189,7 @@ def test_every_row_outside_the_radius_is_bit_identical_to_v2_11_1(method):
             assert np.array_equal(g, w)
 
 
-@pytest.mark.parametrize("method", METHODS)
+@pytest.mark.parametrize("method", [*METHODS, "fukushima"])
 @pytest.mark.parametrize(
     "point", [(3e5, 2e5, 4e5), (1.0, 2.0, 3.0), (SPHERE.a, 0.0, 0.0)]
 )
@@ -229,12 +205,16 @@ def test_sphere_never_warns_and_is_accurate(method, point):
 @pytest.mark.parametrize("method", METHODS)
 def test_radius_scales_with_the_ellipsoid(method):
     a, f = 1.0, WGS84.f
-    _no_warning(np.array([1.0, 0.0, 0.0]), a, f, method=method)
-    with pytest.warns(RuntimeWarning, match="1 point"):
-        ecef2geodetic(np.array([0.05, 0.0, 0.0]), a, f, method=method)
+    point = np.array([0.05, 0.0, 0.01])
+    inside = _no_warning(point, a, f, method=method)
+    assert inside == ecef2geodetic(point, a, f, method="fukushima")
+    surface = np.array([1.0, 0.0, 0.0])
+    assert _no_warning(surface, a, f, method=method) == (
+        _shipped().ecef2geodetic(surface, a, f, method=method)
+    )
 
 
-@pytest.mark.parametrize("method", METHODS)
+@pytest.mark.parametrize("method", [*METHODS, "fukushima"])
 def test_exact_origin_does_not_warn(method):
     lat, lon, h = _no_warning(np.zeros(3), method=method)
     assert (lat, lon) == (np.pi / 2, 0.0)
@@ -242,7 +222,7 @@ def test_exact_origin_does_not_warn(method):
 
 
 @pytest.mark.parametrize("method", METHODS)
-def test_mixed_array_warns_once_and_surface_rows_are_unchanged(method):
+def test_mixed_array_surface_rows_are_unchanged(method):
     surface = np.array(
         [geodetic2ecef(0.3, 0.4, 100.0), geodetic2ecef(-0.9, 2.0, 5e5)]
     ).T
@@ -250,11 +230,95 @@ def test_mixed_array_warns_once_and_surface_rows_are_unchanged(method):
     mixed = np.column_stack(
         [surface[:, 0], [1e5, 2e5, 1e5], np.zeros(3), surface[:, 1]]
     )
-    with pytest.warns(RuntimeWarning, match="1 point") as rec:
-        out = ecef2geodetic(mixed, method=method)
-    assert len(rec) == 1
+    out = _no_warning(mixed, method=method)
+    inside = ecef2geodetic(mixed[:, 1], method="fukushima")
+    assert (out[0][1], out[2][1]) == (inside[0], inside[2])
     # 'iterative' stops when every row has converged, so its rows are coupled
     # (as in v2.11.1): the altitude moves by up to 5e-6 m, not bitwise.
     tol = 0.0 if method == "direct" else 1e-5
     for got, want in zip(out, alone, strict=True):
         assert abs(got[0] - want[0]) <= tol and abs(got[3] - want[1]) <= tol
+
+
+def _residual(point, geodetic, a=WGS84.a, f=WGS84.f):
+    """Distance between ``point`` and the point rebuilt from ``geodetic``,
+    in 40-digit arithmetic."""
+    lat, lon, h = (mp.mpf(float(v)) for v in geodetic)
+    a, f = mp.mpf(a), mp.mpf(f)
+    e2 = 2 * f - f * f
+    n = a / mp.sqrt(1 - e2 * mp.sin(lat) ** 2)
+    rebuilt = (
+        (n + h) * mp.cos(lat) * mp.cos(lon),
+        (n + h) * mp.cos(lat) * mp.sin(lon),
+        (n * (1 - e2) + h) * mp.sin(lat),
+    )
+    return float(
+        mp.sqrt(
+            sum(
+                (r - mp.mpf(float(c))) ** 2 for r, c in zip(rebuilt, point, strict=True)
+            )
+        )
+    )
+
+
+def _directions():
+    rng = np.random.default_rng(0)
+    d = rng.normal(size=(60, 3))
+    axes = [[1, 0, 0], [0, 0, 1], [0, 0, -1], [1, 0, 1e-12], [1, 1, 0], [1, 0, -1e-300]]
+    d = np.vstack([d, axes])
+    return d / np.linalg.norm(d, axis=1)[:, None]
+
+
+@pytest.mark.parametrize(
+    ("a", "f"), [(WGS84.a, WGS84.f), (WGS84.a, 1 / 50), (SPHERE.a, SPHERE.f)]
+)
+def test_fukushima_forward_residual_from_the_center_out(a, f):
+    """Every radius from 1e-300 m to 60 e2 a (1.5 a on a sphere), in 66
+    directions: within 2e-8 m (measured over 309 directions: 6.2e-9 m on
+    WGS84, 8.3e-9 m at f = 1/50, 3.7e-9 m on the sphere)."""
+    e2a = (2 * f - f * f) * a or a / 40
+    radii = np.concatenate(
+        [np.geomspace(1e-300, 1e-3, 6), np.geomspace(1e-3, 60 * e2a, 14)]
+    )
+    worst = 0.0
+    for r in radii:
+        pts = r * _directions()
+        lat, lon, h = ecef2geodetic(pts.T, a, f, method="fukushima")
+        for k, pt in enumerate(pts):
+            worst = max(worst, _residual(pt, (lat[k], lon[k], h[k]), a, f))
+    assert worst < 2e-8
+
+
+@pytest.mark.parametrize(
+    "point",
+    [(1e-300, 0.0, 0.0), (1e-100, 1e-100, 0.0), (30191.81391213, 30191.81391213, 0.0)],
+)
+def test_fukushima_equatorial_plane_is_exact(point):
+    """MATLAB's Cart2Ellipse returns alt = -b at these points (its step
+    divides 0 by 0 and it takes them for z-axis points), 2.1e4 m wrong."""
+    lat, _, h = ecef2geodetic(np.array(point), method="fukushima")
+    assert lat == 0.0
+    assert h == np.hypot(point[0], point[1]) - WGS84.a
+
+
+class TestFukushimaMatlabFixtures:
+    """REFERENCE: MATLAB Cart2Ellipse algorithm 2 at commit a9acd8f
+    (scripts/matlab_capture/capture_cart2ellipse.m). 199 of 270 rows are
+    bit-identical; the rest differ where MATLAB stops on an exact repeat of
+    S and the port within 4 ulp (measured: 4.9e-15 rad, 5.6e-9 m)."""
+
+    FIXTURE = (
+        Path(__file__).resolve().parents[1]
+        / "fixtures"
+        / "matlab"
+        / "cart2ellipse_fukushima.csv"
+    )
+
+    def test_matches_matlab(self):
+        data = np.loadtxt(self.FIXTURE, delimiter=",")
+        for f in np.unique(data[:, 0]):
+            rows = data[data[:, 0] == f]
+            lat, lon, h = ecef2geodetic(rows[:, 1:4].T, WGS84.a, f, method="fukushima")
+            np.testing.assert_allclose(lat, rows[:, 4], rtol=0, atol=1e-14)
+            np.testing.assert_allclose(lon, rows[:, 5], rtol=0, atol=4e-16)
+            np.testing.assert_allclose(h, rows[:, 6], rtol=0, atol=1.5e-8)

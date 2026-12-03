@@ -6,7 +6,6 @@ longitude, altitude) and Earth-centered coordinate systems (ECEF), as well
 as local tangent plane coordinates (ENU, NED).
 """
 
-import warnings
 from typing import Any, Optional, Tuple
 
 import numpy as np
@@ -97,11 +96,68 @@ def geodetic2ecef(
     return np.array([x, y, z], dtype=np.float64)
 
 
-# Warning radius per method, as a multiple of e2 * a (42.7 km for WGS84). The
-# forward residual on WGS84, WGS84 scaled to a = 1 and f = 1/50 puts the
-# 'direct' failure edge at 1.00 to 1.02 e2 * a and the 'iterative' 1 mm edge
-# at 7.35 e2 * a (10.5 at f = 1/50); the radii are about 10x and 3x those.
-_INTERIOR_WARN_E2A = {"direct": 10.0, "iterative": 30.0}
+# Radius, as a multiple of e2 * a (42.7 km for WGS84), inside which 'direct'
+# and 'iterative' hand a point to Fukushima's method. The forward residual on
+# WGS84, WGS84 scaled to a = 1 and f = 1/50 puts the 'direct' failure edge
+# at 1.00 to 1.02 e2 * a and the 'iterative' 1 mm edge at 7.35 e2 * a (10.5
+# at f = 1/50); the radii are about 10x and 3x those.
+_INTERIOR_E2A = {"direct": 10.0, "iterative": 30.0}
+
+
+def _fukushima(p, z, a, e2):
+    """Fukushima's Halley iteration for geodetic latitude and altitude.
+
+    Port of ``FukishimaAlg`` in MATLAB ``Cart2Ellipse.m`` (T. Fukushima,
+    "Transformation from Cartesian to geodetic coordinates accelerated by
+    Halley's method", J. Geodesy 79 (2006) 689-693), vectorized. As in
+    MATLAB, ``C`` is renormalized to 1 after each step, and a point stops
+    when ``S`` becomes non-finite (on the z axis) or after 500 steps.
+    MATLAB also stops when ``S`` repeats exactly; here it stops when ``S``
+    moves by at most 4 ulp, because about 10% of surface points cycle
+    between neighboring floats and never repeat, running all 500 steps. Returns latitude and altitude; on the z axis
+    (including the origin, where ``sign(z) = 0``) latitude is
+    ``sign(z) pi / 2`` and altitude ``|z| - b``.
+    """
+    ec = np.sqrt(1.0 - e2)
+    b = a * ec
+    zp = np.abs(z)
+    P = p / a
+    Z = (ec / a) * zp
+    S = Z.copy()
+    C = ec * P
+    A = np.hypot(S, C)
+    active = np.ones(S.shape, dtype=bool)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        for _ in range(500):
+            Si, Ci, Pi, Zi = S[active], C[active], P[active], Z[active]
+            Ai = np.sqrt(Si**2 + Ci**2)
+            Bi = 1.5 * e2 * Si * Ci**2 * ((Pi * Si - Zi * Ci) * Ai - e2 * Si * Ci)
+            Fi = Pi * Ai**3 - e2 * Ci**3
+            Di = Zi * Ai**3 + e2 * Si**3
+            S_new = (Di * Fi - Bi * Si) / (Fi**2 - Bi * Ci)
+            finite = np.isfinite(S_new)
+            A[active] = Ai
+            S[active] = S_new
+            C[active] = np.where(finite, 1.0, Ci)
+            settled = np.abs(S_new - Si) <= 4 * np.finfo(float).eps * np.abs(S_new)
+            active[active] = finite & ~(settled & (Ci == 1.0))
+            if not active.any():
+                break
+        Cc = ec * C
+        on_axis = ~np.isfinite(S)
+        lat = np.where(on_axis, np.pi / 2, np.arctan(S / Cc)) * np.sign(z)
+        alt = np.where(
+            on_axis, zp - b, (p * Cc + zp * S - b * A) / np.sqrt(Cc**2 + S**2)
+        )
+    # In the equatorial plane S stays 0 and the result is lat = 0,
+    # alt = p - a, except where the step's denominator is exactly 0 (p = e2 a
+    # for some directions, or p so small that C^3 underflows): MATLAB then
+    # takes the point for one on the z axis and returns alt = -b, up to
+    # 2.1e4 m wrong for WGS84. Use the closed form there.
+    equatorial = (z == 0) & (p > 0)
+    lat = np.where(equatorial, 0.0, lat)
+    alt = np.where(equatorial, p - a, alt)
+    return lat, alt
 
 
 def _vermeille(
@@ -145,11 +201,12 @@ def ecef2geodetic(
     f : float, optional
         Flattening of the reference ellipsoid.
     method : str, optional
-        Algorithm to use, matched exactly (case-sensitive; see Notes for the
-        region near the Earth's center where neither is reliable):
+        Algorithm to use, matched exactly (case-sensitive):
 
         - ``'iterative'``: Bowring-style fixed-point iteration (default)
         - ``'direct'``: Closed-form solution (Vermeille's method)
+        - ``'fukushima'``: Fukushima's Halley iteration, the method MATLAB
+          ``Cart2Ellipse`` uses for large flattening and near the center
 
         Measured against a 40-digit oracle on 20000 seeded points per band,
         ``'direct'`` is more accurate in altitude than ``'iterative'`` by
@@ -157,9 +214,9 @@ def ecef2geodetic(
         2000 km, and about 5x near GEO (35000 km to 36000 km). For altitudes
         of -6300 km to -1000 km (deep inside the Earth) ``'direct'`` stays
         within nanometers while ``'iterative'`` is off by meters (6 m worst
-        measured). Both are accurate to well under a millimeter in the three
-        bands above the interior; altitudes between 2000 km and 35000 km
-        were not measured.
+        measured). On 2000 of those points per band ``'fukushima'`` is
+        within 1.8e-8 m of the oracle and ``'direct'`` within 1.5e-8 m.
+        Altitudes between 2000 km and 35000 km were not measured.
 
     Returns
     -------
@@ -173,39 +230,37 @@ def ecef2geodetic(
     Raises
     ------
     MethodError
-        If ``method`` is not exactly ``'iterative'`` or ``'direct'``.
-
-    Warns
-    -----
-    RuntimeWarning
-        Once per call, if any point other than the exact origin lies within
-        a method-specific radius of the Earth's center: ``10 e2 a`` for
-        ``'direct'`` and ``30 e2 a`` for ``'iterative'``, where ``e2`` is the
-        first eccentricity squared. For WGS84 (``e2 a`` = 42.7 km) these are
-        4.27e5 m and 1.28e6 m. A sphere (``f = 0``) never warns.
+        If ``method`` is not exactly ``'iterative'``, ``'direct'`` or
+        ``'fukushima'``.
 
     Notes
     -----
-    Near the Earth's center the results are returned unchanged, but are
-    unreliable. Measured by the forward residual (the distance between the
+    Near the Earth's center ``'direct'`` returns NaN or values wrong by
+    many orders of magnitude (within about ``e2 a``, 42.7 km for WGS84, with
+    ``e2`` the first eccentricity squared), and ``'iterative'`` is off by up
+    to about ``e2 a`` and by more than 1 mm out to about ``7 e2 a``. Points
+    within ``10 e2 a`` (``'direct'``) or ``30 e2 a`` (``'iterative'``) of the
+    center are therefore computed with ``'fukushima'``; the rest are
+    unchanged. Measured by the forward residual (the distance between the
     input and the point rebuilt from the result, in 40-digit arithmetic)
-    over 309 directions at radii from 1e-300 m to ``60 e2 a``, for WGS84:
+    over 309 directions at 70 radii from 1e-300 m to ``60 e2 a``,
+    ``'fukushima'`` stays within 6.2e-9 m on WGS84, 8.3e-9 m at
+    ``f = 1/50`` and 3.7e-9 m on a sphere. Inside ``e2 a`` the geodetic
+    coordinates of a point are not unique (several ellipsoid normals pass
+    through it); any of them gives a zero residual.
 
-    - ``'direct'`` returns NaN, or values wrong by up to 3.5e159 m, within
-      ``1.00 e2 a`` (4.28e4 m), and is accurate to 3.5e-9 m beyond it;
-    - ``'iterative'`` is off by up to 4.25e4 m (about ``e2 a``, worst at
-      16 m from the center), by more than 1 mm out to ``7.35 e2 a``
-      (3.14e5 m), and by at most 4.4e-4 m beyond it.
+    ``'fukushima'`` departs from MATLAB in two places. MATLAB stops when
+    ``S`` repeats exactly, which about 10% of surface points never do (they
+    cycle between neighboring floats), so they run all 500 steps; here a
+    point stops when ``S`` moves by at most 4 ulp. And in the equatorial
+    plane (``z = 0``), where the step's denominator can be exactly zero
+    (``p = e2 a`` along some directions, or ``p`` so small that it
+    underflows), MATLAB treats the point as on the z axis and returns
+    ``alt = -b``, up to 2.1e4 m wrong; here such points get the exact
+    ``lat = 0``, ``alt = p - a``.
 
-    The same multiples of ``e2 a`` hold for WGS84 scaled to ``a = 1``; at
-    ``f = 1/50`` the edges are ``1.02 e2 a`` and ``10.5 e2 a``. Such points
-    are not physical geodetic inputs. On a sphere both methods are accurate
-    (residual at most 1.7e-8 m for radii from 1e-46 m to ``1.5 a``), except
-    that ``'direct'`` returns NaN, without a warning, for radii below about
-    1e-46 m, where the squared coordinates underflow. The exact ECEF
-    origin, where latitude is undefined, is the one exception to the
-    warning: both methods return ``(pi/2, 0, -b)`` there, with ``b`` the
-    semi-minor axis.
+    The exact ECEF origin, where latitude is undefined, gives
+    ``(pi/2, 0, -b)`` for every method, with ``b`` the semi-minor axis.
 
     Examples
     --------
@@ -220,9 +275,9 @@ def ecef2geodetic(
     --------
     geodetic2ecef : Inverse conversion.
     """
-    if method not in ("iterative", "direct"):
+    if method not in ("iterative", "direct", "fukushima"):
         raise MethodError(
-            f"unknown method {method!r}: expected 'iterative' or 'direct'"
+            f"unknown method {method!r}: expected 'iterative', 'direct' or 'fukushima'"
         )
 
     ecef = np.asarray(ecef, dtype=np.float64)
@@ -241,36 +296,18 @@ def ecef2geodetic(
     b = a * (1 - f)  # Semi-minor axis
     ep2 = (a**2 - b**2) / b**2  # Second eccentricity squared
 
-    radius = np.sqrt(x**2 + y**2 + z**2)
-    warn_radius = _INTERIOR_WARN_E2A[method] * e2 * a
-    n_interior = int(np.count_nonzero((radius < warn_radius) & (radius > 0)))
-    if n_interior:
-        if method == "direct":
-            failure = (
-                f"'direct' returns NaN or values wrong by many orders of "
-                f"magnitude within about e2*a = {e2 * a:.3g} m"
-            )
-        else:
-            failure = (
-                f"'iterative' is off by up to about e2*a = {e2 * a:.3g} m "
-                "nearest the center and by more than 1 mm out to about "
-                "7 to 10 e2*a"
-            )
-        warnings.warn(
-            f"ecef2geodetic(method={method!r}): {n_interior} point(s) lie within "
-            f"{warn_radius:.3g} m of the Earth's center; {failure} (the exact "
-            "origin is exempt)",
-            RuntimeWarning,
-            stacklevel=2,
-        )
-
     # Longitude is straightforward
     lon = np.arctan2(y, x)
 
     # Distance from z-axis
     p = np.sqrt(x**2 + y**2)
 
-    if method == "iterative":
+    if method == "fukushima":
+        # hypot: x**2 + y**2 underflows to 0 for |x|, |y| below about 1e-154.
+        lat, alt = _fukushima(np.hypot(x, y), z, a, e2)
+        at_origin = (x == 0) & (y == 0) & (z == 0)
+        lat = np.where(at_origin, np.pi / 2, lat)
+    elif method == "iterative":
         # Bowring's iterative method
         # Initial estimate
         theta = np.arctan2(z * a, p * b)
@@ -306,6 +343,17 @@ def ecef2geodetic(
         at_origin = (p == 0) & (z == 0)
         lat = np.where(at_origin, np.pi / 2, lat)
         alt = np.where(at_origin, -b, alt)
+
+    if method != "fukushima":
+        p_exact = np.hypot(x, y)
+        radius = np.hypot(p_exact, z)
+        interior = (radius < _INTERIOR_E2A[method] * e2 * a) & (radius > 0)
+        if interior.any():
+            lat = np.where(interior, 0.0, lat)
+            alt = np.where(interior, 0.0, alt)
+            lat[interior], alt[interior] = _fukushima(
+                p_exact[interior], z[interior], a, e2
+            )
 
     if lat.size == 1:
         return lat.item(), lon.item(), alt.item()
