@@ -108,7 +108,11 @@ _LOG_DOUBLE_MAX = math.log(np.finfo(np.float64).max)
 _LOG_DOUBLE_TINY = math.log(np.finfo(np.float64).smallest_subnormal)
 _LOG_EPS = math.log(np.finfo(np.float64).eps)
 _LN2 = math.log(2.0)
-_CERTIFIED_SUM_MAX_TERMS = 1_000_000
+_CERTIFIED_SUM_MAX_TERMS = 10_000_000
+# Work budget of the decimal fallback for series that cancel past double
+# precision, in digits times terms: about 2 ns each (819 digits over 7,680
+# terms took 14 ms), so at most about half a second per element.
+_DECIMAL_MAX_WORK = 200_000_000
 _TERM_FLOOR = 2.0**-64
 _ASYMPTOTIC_MAX_TERMS = 200
 # scipy's hyp1f1 at 1e2 <= -z < 1e9 loses up to eps * abs(b - a) / d of its
@@ -349,6 +353,70 @@ def _overflow_from_tail(a: float, b: float, z: float) -> float:
     return np.nan
 
 
+_SERIES_BLOCK = 512
+
+
+@njit(cache=True)
+def _series_pass1(a, b, z, n):
+    """Stream the 1F1 term-ratio recurrence in mantissa/exponent form.
+
+    Returns the number of terms actually needed (the block-end early stop
+    of ``_certified_series``), the largest term exponent, and the last
+    term's mantissa and exponent. Never stores the terms.
+    """
+    m, e = 0.5, 1
+    top = 1
+    for k in range(n):
+        rm, re = math.frexp((a + k) * z / ((b + k) * (k + 1.0)))
+        m, de = math.frexp(m * rm)
+        e = e + re + de
+        if m != 0.0 and e > top:
+            top = e
+        stop = k + 1
+        if (
+            stop % _SERIES_BLOCK == 0
+            and stop < n
+            and stop > abs(b)
+            and (stop + abs(a)) * abs(z) <= 0.5 * (stop - abs(b)) * (stop + 1.0)
+            and (m == 0.0 or e < top - 70)
+        ):
+            return stop, top, m, e
+    return n, top, m, e
+
+
+@njit(cache=True)
+def _series_pass2(a, b, z, n, top):
+    """Sum the terms scaled by 2^-top (Ogita-Rump-Oishi Sum2).
+
+    Terms below 2^-64 are counted, not summed. Returns the compensated sum,
+    the plain sum of the kept magnitudes, the number of kept and dropped
+    terms, and the scaled last term.
+    """
+    m, e = 0.5, 1
+    s = 0.0
+    c = 0.0
+    mag = 0.0
+    kept = 0
+    dropped = 0
+    x = math.ldexp(m, e - top)
+    for k in range(n + 1):
+        if k:
+            rm, re = math.frexp((a + (k - 1)) * z / ((b + (k - 1)) * k))
+            m, de = math.frexp(m * rm)
+            e = e + re + de
+            x = math.ldexp(m, e - top) if e - top > -1100 else 0.0
+        if abs(x) >= 2.0**-64:
+            t = s + x
+            bp = t - s
+            c += (s - (t - bp)) + (x - bp)
+            s = t
+            mag += abs(x)
+            kept += 1
+        else:
+            dropped += 1
+    return s + c, mag, kept, dropped, x
+
+
 def _certified_series(
     a: float, b: float, z: float, a_err: float = 0.0
 ) -> tuple[float, float] | None:
@@ -362,17 +430,20 @@ def _certified_series(
     largest. Past N each ratio is at most
     r = (N + abs(a)) abs(z) / ((N - abs(b)) (N + 1)) < 1 (r decreases in N
     for N > abs(b)), so the rest is at most abs(t_N) r / (1 - r). The terms
-    are scaled by the largest; those at or above 2^-64 are summed exactly
-    (``math.fsum``) and the others are bounded by their count times 2^-63.
-    With E the rounding bound plus those two, the sign is certified only
-    when abs(sum) > 2 E, and the magnitude is then at least abs(sum) - E,
-    which is what is returned (the sum itself is known only to within a
-    factor of about 1.5). None otherwise, or when the full N exceeds
-    ``_CERTIFIED_SUM_MAX_TERMS``.
+    are scaled by the largest; those at or above 2^-64 are summed with
+    Ogita-Rump-Oishi Sum2 (error at most u abs(s) + gamma_n^2 sum abs(t),
+    u = 2^-53) and the others are bounded by their count times 2^-63. Two
+    streamed passes (numba) keep the memory constant. With E the rounding
+    bound plus those, the sign is certified only when abs(sum) > 2 E, and
+    the magnitude is then at least abs(sum) - E, which is what is returned
+    (the sum itself is known only to within a factor of about 1.5). None
+    when the full N exceeds ``_CERTIFIED_SUM_MAX_TERMS``. Where it fails
+    from cancellation instead, the sum is repeated in decimal arithmetic at
+    the precision the cancellation needs (``_certified_series_decimal``).
 
-    ``a_err`` is the magnitude of the rounding error in ``a`` when it is a
-    rounded difference (Kummer's form): term k of the exact series is term
-    k here times prod_{j<k} (1 + err / (a + j)), within a factor
+    ``a_err`` is the rounding error of ``a`` when it is a rounded difference
+    (Kummer's form), so the exact parameter is ``a + a_err``: term k of the
+    exact series is term k here times prod_{j<k} (1 + err / (a + j)), within a factor
     exp(+-P) of it with P = a_err sum_{j<N} 1 / abs(a + j). P is added to
     the rounding bound (e^P - 1 < 2 P for P <= 1e-2) and is None beyond
     that, which includes every ``a`` within ``a_err`` of a non-positive
@@ -381,66 +452,106 @@ def _certified_series(
     n = math.ceil(2.0 * max(abs(a), abs(b)) + 6.0 * abs(z) + 100.0)
     if n > _CERTIFIED_SUM_MAX_TERMS:
         return None
+    n, top, _, _ = _series_pass1(a, b, z, n)
     perturbation = 0.0
     if a_err:
-        k = np.arange(n, dtype=np.float64)
-        with np.errstate(divide="ignore"):
-            perturbation = a_err * float(np.sum(1.0 / np.abs(a + k)))
+        perturbation = abs(a_err) * _inverse_distance_sum(a, n)
         if not perturbation <= 1e-2:
             return None
-    mant = np.empty(n + 1)
-    expo = np.empty(n + 1, dtype=np.int64)
-    mant[0], expo[0] = 0.5, 1
-    carry_m, carry_e = 0.5, 1
-    top = 1
-    for start in range(0, n, 512):
-        stop = min(n, start + 512)
-        k = np.arange(start, stop, dtype=np.float64)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            rm, re = np.frexp((a + k) * z / ((b + k) * (k + 1.0)))
-        block_m = carry_m * np.cumprod(rm)
-        block_e = carry_e + np.cumsum(re)
-        bm, be = np.frexp(block_m)
-        mant[start + 1 : stop + 1] = bm
-        expo[start + 1 : stop + 1] = block_e + be
-        carry_m, carry_e = float(bm[-1]), int(block_e[-1] + be[-1])
-        block_nonzero = bm != 0.0
-        if np.any(block_nonzero):
-            top = max(top, int(np.max(expo[start + 1 : stop + 1][block_nonzero])))
-        # The tail bound below holds at any n > abs(b) where its ratio bound
-        # r is below 1 (r decreases in n there), and past such an n the terms
-        # shrink, so the sum can stop once the last term is negligible.
-        if (
-            stop < n
-            and stop > abs(b)
-            and (stop + abs(a)) * abs(z) <= 0.5 * (stop - abs(b)) * (stop + 1.0)
-            and (carry_m == 0.0 or carry_e < top - 70)
-        ):
-            n = stop
-            mant, expo = mant[: n + 1], expo[: n + 1]
-            break
-    with np.errstate(under="ignore"):
-        scaled = np.ldexp(mant, (expo - top).astype(np.int64))
-    # fsum slows down as the exponent range it holds widens, so terms below
-    # 2^-64 of the largest are left out and bounded instead: each exact term
-    # there is under 2^-63 (its rounding included), and the count is added
-    # to the error.
-    kept = np.abs(scaled) >= _TERM_FLOOR
-    significant = scaled[kept]
-    dropped = (n + 1 - significant.size) * 2.0 * _TERM_FLOOR
-    total = math.fsum(significant.tolist())
-    magnitude = math.fsum(np.abs(significant).tolist())
+    total, magnitude, kept, dropped, last = _series_pass2(a, b, z, n, top)
     eps = np.finfo(np.float64).eps
+    u = eps / 2.0
+    gamma = kept * u / (1.0 - kept * u)
+    magnitude *= 1.0 + 2.0 * gamma
     # The tail starts from the exact t_n (its rounding and the perturbation
     # included) and, in Kummer's form, from the exact a.
     term_error = 8.0 * (n + 2) * eps + 2.0 * perturbation
-    r = (n + abs(a) + a_err) * abs(z) / ((n - abs(b)) * (n + 1.0))
-    remainder = abs(scaled[-1]) * (1.0 + term_error) * r / (1.0 - r)
-    rounding = term_error * magnitude
-    error = rounding + remainder + dropped
-    if abs(total) <= 2.0 * error:
+    r = (n + abs(a) + abs(a_err)) * abs(z) / ((n - abs(b)) * (n + 1.0))
+    remainder = abs(last) * (1.0 + term_error) * r / (1.0 - r)
+    error = (
+        term_error * magnitude
+        + remainder
+        + dropped * 2.0 * _TERM_FLOOR
+        + u * abs(total)
+        + gamma * gamma * magnitude
+    )
+    if abs(total) > 2.0 * error:
+        return math.copysign(1.0, total), math.log(abs(total) - error) + top * _LN2
+    # Repeat in decimal at the precision that resolves the double range in
+    # units of 2^top, which is what proving an overflow needs (it declines
+    # too if the remainder, not rounding, is what fell short).
+    digits = math.log10(magnitude) + (top * _LN2 - _LOG_DOUBLE_MAX) / math.log(10.0)
+    # At least 40 digits so that a + a_err, two doubles, is exact.
+    prec = max(40, math.ceil(digits + math.log10(10.0 * n + 20.0)) + 20)
+    if prec * n > _DECIMAL_MAX_WORK:
         return None
-    return math.copysign(1.0, total), math.log(abs(total) - error) + top * _LN2
+    return _certified_series_decimal(a, b, z, a_err, prec)
+
+
+@njit(cache=True)
+def _inverse_distance_sum(a, n):
+    """sum_{k<n} 1 / abs(a + k), inf at a non-positive integer a."""
+    total = 0.0
+    for k in range(n):
+        d = abs(a + k)
+        if d == 0.0:
+            return math.inf
+        total += 1.0 / d
+    return total
+
+
+def _certified_series_decimal(
+    a: float, b: float, z: float, a_err: float, prec: int
+) -> tuple[float, float] | None:
+    """``_certified_series`` in ``prec``-digit decimal arithmetic.
+
+    For the series that cancel too deeply for double precision. The inputs
+    are doubles, so they convert to decimal exactly, and in Kummer's form
+    the exact parameter ``a + a_err`` is used, so no perturbation term is
+    needed. With u = 10^(1 - prec) / 2, term k carries a relative error
+    under 8 (k + 2) u and the recursive sums add under (n + 2) u times the
+    sum of magnitudes, so the rounding bound is (10 n + 20) u times that
+    sum (inflated by 1%); the remainder past n is bounded as in double
+    precision, with its ratio bound inflated by 1e-12 and doubled for the
+    rounding of the last term. Same early stop as the double sum.
+    """
+    import decimal
+
+    ctx = decimal.Context(prec=prec, Emax=10**9, Emin=-(10**9))
+    exact = ctx.create_decimal_from_float
+    ad = ctx.add(exact(a), exact(a_err))
+    bd, zd = exact(b), exact(z)
+    n = math.ceil(2.0 * max(abs(a), abs(b)) + 6.0 * abs(z) + 100.0)
+    one = ctx.create_decimal(1)
+    negligible = ctx.power(ctx.create_decimal(2), -70)
+    term = total = magnitude = largest = one
+    for k in range(n):
+        kd = ctx.create_decimal(k)
+        term = ctx.divide(
+            ctx.multiply(ctx.multiply(term, ctx.add(ad, kd)), zd),
+            ctx.multiply(ctx.add(bd, kd), ctx.add(kd, one)),
+        )
+        total = ctx.add(total, term)
+        size = abs(term)
+        magnitude = ctx.add(magnitude, size)
+        largest = max(largest, size)
+        stop = k + 1
+        if (
+            stop % _SERIES_BLOCK == 0
+            and stop < n
+            and stop > abs(b)
+            and (stop + abs(a)) * abs(z) <= 0.5 * (stop - abs(b)) * (stop + 1.0)
+            and size < ctx.multiply(largest, negligible)
+        ):
+            n = stop
+            break
+    u = ctx.power(ctx.create_decimal(10), 1 - prec) / 2
+    r = (n + abs(a) + abs(a_err)) * abs(z) / ((n - abs(b)) * (n + 1.0)) * (1.0 + 1e-12)
+    remainder = 2 * abs(term) * exact(r / (1.0 - r))
+    error = (10 * n + 20) * u * magnitude * ctx.create_decimal("1.01") + remainder
+    if abs(total) <= 2 * error:
+        return None
+    return (1.0 if total > 0 else -1.0), float(ctx.ln(abs(total) - error))
 
 
 def _certified_overflow(a: float, b: float, z: float) -> float:
@@ -455,7 +566,7 @@ def _certified_overflow(a: float, b: float, z: float) -> float:
     forms = [(a, b, z, 0.0, 0.0)]
     if z < 0:
         c, err = _two_diff(b, a)
-        forms.insert(0, (c, b, -z, z, abs(err)))
+        forms.insert(0, (c, b, -z, z, err))
     for p, q, w, shift, p_err in forms:
         certified = _certified_series(p, q, w, p_err)
         if certified is None:
@@ -751,21 +862,23 @@ def hyp1f1(
     from the series tail (past ``k = max(-a, -b)`` every term has one
     sign, so the tail is at least its largest term, less a bound on the
     terms before), or from the whole series summed with a certified sign
-    and error bound (term magnitudes in mantissa/exponent form, directly
-    or in Kummer's form e^z 1F1(b - a; b; -z) for ``z < 0``, whose rounded
-    ``b - a`` is accounted for), which needs at most 1e6 terms
-    (``2 max(abs(a), abs(b)) + 6 abs(z) + 100``); a terminating series that
-    scipy overflows is summed exactly. A value below the double range is a
-    signed 0.0. Otherwise the result is NaN with a ``RuntimeWarning``: on
-    150,000 random points (``abs(a)`` to 200, ``abs(b)`` to 1e4,
-    ``abs(z)`` to 1e6) that happened at 127 of 29,630 scipy overflows, all
-    beyond the 1e6-term cap (``abs(z)`` above 1.6e5; none in the band
-    between the certified lower bound and the sum itself), and it happens
-    at ``abs(z) >= 1e9`` when the expansion does not reach double
-    precision. scipy returns ``+inf`` for every overflow whatever its
-    sign. At ``z = +-inf`` the limit is returned. A certified sum near the
-    cap costs about 0.2 s per element (0.4 s at ``z < 0``, where both
-    forms may be tried).
+    and error bound (term magnitudes in mantissa/exponent form, streamed
+    through two compiled passes, directly or in Kummer's form
+    e^z 1F1(b - a; b; -z) for ``z < 0``, whose rounded ``b - a`` is
+    accounted for), which needs at most 1e7 terms
+    (``2 max(abs(a), abs(b)) + 6 abs(z) + 100``); a sum that cancels past
+    double precision is repeated in decimal arithmetic at the precision it
+    needs, within a budget of 2e8 digits times terms. A terminating series
+    that scipy overflows is summed exactly. A value below the double range
+    is a signed 0.0. Otherwise the result is NaN with a ``RuntimeWarning``:
+    past those limits, and at ``abs(z) >= 1e9`` when the expansion does not
+    reach double precision. With ``a`` and ``b`` uniform on [-m, m] for
+    m = 200, 500 and 1000 and ``abs(z)`` log-uniform on [1e2, 1e6] with a
+    random sign (three samples of 1,500 points each), every one of the
+    2,127, 2,367 and 2,443 scipy overflows was proven (v2.12.0 left 0, 15
+    and 92 of the first sample as NaN), in 0.1, 0.2 and 0.7 to 1.0 s per
+    1,500-point array. scipy returns ``+inf`` for every overflow whatever
+    its sign. At ``z = +-inf`` the limit is returned.
 
     Special cases:
     - 1F1(0; b; z) = 1
