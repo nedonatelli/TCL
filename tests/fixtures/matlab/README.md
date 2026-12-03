@@ -181,3 +181,16 @@ is checked against a 50-digit quadrature instead (see
 `test_q_singer_taylor_branch_matches_integral`). `q_coord_turn_polar` has no
 MATLAB counterpart (`QPolarCoordTurn2D` is a different model) and is checked
 against hand-computed literals.
+
+## cart2ellipse_fukushima.csv
+
+Produced by `scripts/matlab_capture/capture_cart2ellipse.m`, run in MATLAB
+R2026a against commit `a9acd8f` (`Cart2Ellipse` algorithm 2, Fukushima's
+method). Consumed by `TestFukushimaMatlabFixtures.test_matches_matlab` in
+`tests/validation/test_geodetic_oracle.py`.
+
+**Format:** one row per point, `f, x, y, z, lat, lon, alt` (`%.17g`;
+`a` is WGS84's). 135 rows each for WGS84 and `f = 1/50`: 81 points on a
+latitude by altitude grid (-6300 km to 36000 km) and 54 within `60 e2 a` of
+the center. Points with `z = 0` are left out: MATLAB can return
+`alt = -b` there, which the port deliberately does not reproduce.
