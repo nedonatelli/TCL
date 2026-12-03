@@ -62,17 +62,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   iteration, ported from MATLAB `Cart2Ellipse` and also available as
   `method='fukushima'`; the warning is gone. Forward residual in 40-digit
   arithmetic, over 309 directions at radii from 1e-300 m to `60 e2 a`: at
-  most 6.2e-9 m on WGS84, 8.3e-9 m at `f = 1/50`, 3.7e-9 m on a sphere.
+  most 2.6e-9 m on WGS84, 4.9e-9 m at `f = 1/50`, 3.6e-9 m on a sphere.
   Deep inside the Earth (-6300 km to -1000 km) `'iterative'` goes from
   6.1 m to 2.0e-8 m off. Every row outside those radii is bit-identical to
   v2.12.0. Two deliberate departures from MATLAB: it stops when `S`
   repeats exactly, which about 10% of surface points never do (they run
-  all 500 steps); the port stops within 4 ulp, 50x faster. And in the
+  all 500 steps); the port stops once a step moves `S` by at most 1e-12
+  relative, about 40x faster. And in the
   equatorial plane, where its step can divide 0 by 0, MATLAB returns
   `alt = -b` (2.1e4 m wrong on WGS84); the port returns the exact
   `lat = 0`, `alt = p - a`. Checked against 270 MATLAB rows
-  (`tests/fixtures/matlab/cart2ellipse_fukushima.csv`; 199 bit-identical,
-  the rest within 4.9e-15 rad and 5.6e-9 m). What to do: nothing; drop any
+  (`tests/fixtures/matlab/cart2ellipse_fukushima.csv`; 182 bit-identical,
+  the rest within 1.7e-15 rad and 1.5e-8 m, where MATLAB's altitude uses
+  the iterate from before its last step). What to do: nothing; drop any
   filter for the interior `RuntimeWarning`.
 - **`lambert_universal` lost accuracy near antipodal positions, rejected
   correct long-way transfers, and failed to converge on ordinary ones.**

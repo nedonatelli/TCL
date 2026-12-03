@@ -8,10 +8,10 @@ tolerances are 1.5x the 20000-point maxima below.
 Maximum error, latitude (rad) / altitude (m), 20000 points per band:
 
     band       direct            iterative         fukushima
-    surface    3.0e-16 / 3.2e-09  5.0e-14 / 2.8e-07  3.8e-16 / 4.4e-09
-    leo        3.0e-16 / 2.7e-09  2.4e-14 / 1.5e-07  3.6e-16 / 4.2e-09
+    surface    3.0e-16 / 3.2e-09  5.0e-14 / 2.8e-07  3.8e-16 / 2.7e-09
+    leo        3.0e-16 / 2.7e-09  2.4e-14 / 1.5e-07  3.6e-16 / 3.2e-09
     geo        2.9e-16 / 1.7e-08  2.6e-15 / 8.8e-08  3.2e-16 / 2.1e-08
-    interior   2.9e-16 / 5.3e-09  3.0e-14 / 2.0e-08  3.6e-16 / 5.3e-09
+    interior   2.9e-16 / 3.6e-09  3.0e-14 / 2.0e-08  3.6e-16 / 2.7e-09
 
 Near the Earth's center ``direct`` and ``iterative`` fail on their own
 (v2.12.0, forward residual over 309 directions: ``direct`` NaN or up to
@@ -24,8 +24,8 @@ interior band that takes ``iterative`` from 6.1 m to 2.0e-8 m.
 ``fukushima`` is a port of MATLAB ``Cart2Ellipse`` algorithm 2. Its forward
 residual (distance between the input and the point rebuilt from the result,
 mpmath at 40 digits) over the same 309 directions at 70 radii from
-1e-300 m to 60 e2 a: at most 6.2e-9 m on WGS84, 8.3e-9 m at f = 1/50 and
-3.7e-9 m on a sphere. MATLAB's own code returns ``alt = -b`` (2.1e4 m
+1e-300 m to 60 e2 a: at most 2.6e-9 m on WGS84, 4.9e-9 m at f = 1/50 and
+3.6e-9 m on a sphere. MATLAB's own code returns ``alt = -b`` (2.1e4 m
 wrong on WGS84) in the equatorial plane where its step divides 0 by 0;
 the port uses the exact ``lat = 0``, ``alt = p - a`` there.
 """
@@ -274,8 +274,8 @@ def _directions():
 )
 def test_fukushima_forward_residual_from_the_center_out(a, f):
     """Every radius from 1e-300 m to 60 e2 a (1.5 a on a sphere), in 66
-    directions: within 2e-8 m (measured over 309 directions: 6.2e-9 m on
-    WGS84, 8.3e-9 m at f = 1/50, 3.7e-9 m on the sphere)."""
+    directions: within 2e-8 m (measured over 309 directions: 2.6e-9 m on
+    WGS84, 4.9e-9 m at f = 1/50, 3.6e-9 m on the sphere)."""
     e2a = (2 * f - f * f) * a or a / 40
     radii = np.concatenate(
         [np.geomspace(1e-300, 1e-3, 6), np.geomspace(1e-3, 60 * e2a, 14)]
@@ -303,9 +303,10 @@ def test_fukushima_equatorial_plane_is_exact(point):
 
 class TestFukushimaMatlabFixtures:
     """REFERENCE: MATLAB Cart2Ellipse algorithm 2 at commit a9acd8f
-    (scripts/matlab_capture/capture_cart2ellipse.m). 199 of 270 rows are
-    bit-identical; the rest differ where MATLAB stops on an exact repeat of
-    S and the port within 4 ulp (measured: 4.9e-15 rad, 5.6e-9 m)."""
+    (scripts/matlab_capture/capture_cart2ellipse.m). 182 of 270 rows are
+    bit-identical. The rest differ where MATLAB stops on an exact repeat of
+    S and the port on a 1e-12 relative step, and where MATLAB's altitude
+    uses A from before its last step (measured: 1.7e-15 rad, 1.5e-8 m)."""
 
     FIXTURE = (
         Path(__file__).resolve().parents[1]
@@ -321,4 +322,13 @@ class TestFukushimaMatlabFixtures:
             lat, lon, h = ecef2geodetic(rows[:, 1:4].T, WGS84.a, f, method="fukushima")
             np.testing.assert_allclose(lat, rows[:, 4], rtol=0, atol=1e-14)
             np.testing.assert_allclose(lon, rows[:, 5], rtol=0, atol=4e-16)
-            np.testing.assert_allclose(h, rows[:, 6], rtol=0, atol=1.5e-8)
+            np.testing.assert_allclose(h, rows[:, 6], rtol=0, atol=3e-8)
+
+
+def test_fukushima_settles_inside_the_evolute():
+    """This point cycled 4 ulp wide under a 4-ulp stopping rule and ran all
+    500 steps on macOS (not on Linux, so CI's coverage never saw it). Its
+    root is the negative-S one, a valid solution inside the evolute."""
+    point = np.array([13652.03339893, 0.0, 10580.85886523])
+    got = ecef2geodetic(point, method="fukushima")
+    assert _residual(point, got) < 1e-8
