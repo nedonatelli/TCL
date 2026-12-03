@@ -30,6 +30,8 @@ with B = -grad V. See Chapman & Bartels, *Geomagnetism* (1940), or the WMM
 Technical Report section 2.
 """
 
+import importlib
+
 import numpy as np
 import pytest
 
@@ -286,54 +288,47 @@ class TestSuperpositionAndCaching:
             atol=ABSOLUTE_FLOOR_NT,
         )
 
-    # The cached path rounds its inputs before the lookup: latitude and
-    # longitude to 1e-6 rad (about 6.4 m at the surface), radius to 1e-3 km,
-    # decimal year to 0.01. So `use_cache` is not free -- it answers for the
-    # nearest grid point, not for the point asked about. The two tests below
-    # separate "the cache is broken" from "the cache quantizes as documented",
-    # which a single equality assertion cannot do.
     EARTH_LIKE = dict(g10=-29350.0, g11=-1410.0, h11=4545.0)
 
-    def test_caching_is_exact_for_an_input_already_on_the_quantization_grid(self):
-        """No rounding to do, so the two paths must agree bit for bit.
+    def test_caching_is_exact_off_any_grid(self):
+        """The cache keys on the exact inputs, so it must return exactly the
+        uncached value. Until v2.13 it rounded them first (year to 0.01, about
+        3.65 days) and answered for the rounded point: up to 0.85 nT off with
+        WMM2025."""
+        from pytcl.magnetism.wmm import WMM2025
 
-        This is the assertion that fails if the cache returns a stale entry or
-        is keyed on the wrong thing.
-        """
-        point = (round(0.9, 6), round(-0.002, 6), round(6371.2, 3), round(2025.0, 2))
+        rng = np.random.default_rng(3)
+        for _ in range(200):
+            point = (
+                np.arcsin(rng.uniform(-1, 1)),
+                rng.uniform(-np.pi, np.pi),
+                rng.uniform(REFERENCE_RADIUS_KM, REFERENCE_RADIUS_KM + 1000.0),
+                rng.uniform(2025.0, 2030.0),
+            )
+            cached = magnetic_field_spherical(*point, coeffs=WMM2025)
+            uncached = magnetic_field_spherical(*point, coeffs=WMM2025, use_cache=False)
+            assert cached == uncached
+
+    def test_opt_in_rounding_answers_for_the_rounded_point(self):
+        """``configure_magnetic_cache(precision=...)`` trades accuracy for
+        hits: the field is evaluated at the rounded inputs."""
+        from pytcl.magnetism import configure_magnetic_cache
+
+        point = (np.radians(51.5), np.radians(-0.1278), REFERENCE_RADIUS_KM, 2025.37)
+        rounded = (round(point[0], 2), round(point[1], 2), point[2], round(point[3], 1))
         coefficients = _coefficients(**self.EARTH_LIKE)
-
-        cached = magnetic_field_spherical(*point, coeffs=coefficients, use_cache=True)
-        uncached = magnetic_field_spherical(
+        try:
+            configure_magnetic_cache(precision={"lat": 2, "lon": 2, "year": 1})
+            cached = magnetic_field_spherical(*point, coeffs=coefficients)
+        finally:
+            configure_magnetic_cache(
+                precision={"lat": None, "lon": None, "r": None, "year": None}
+            )
+        assert cached == magnetic_field_spherical(
+            *rounded, coeffs=coefficients, use_cache=False
+        )
+        assert cached != magnetic_field_spherical(
             *point, coeffs=coefficients, use_cache=False
-        )
-        assert cached == uncached, (
-            f"on-grid input gave {cached} cached and {uncached} uncached; with "
-            f"no rounding to do these must be identical"
-        )
-
-    def test_caching_off_the_grid_stays_within_what_quantization_permits(self):
-        """Off-grid, the cached answer is for a point up to ~6.4 m away.
-
-        The horizontal gradient of the field is roughly 0.005 nT/m, so that
-        displacement is worth a few hundredths of a nT. Asserting a bound of
-        1 nT keeps the check meaningful while staying two orders of magnitude
-        under the ~150 nT accuracy the WMM itself claims -- a cache that
-        returned a genuinely wrong entry would miss by thousands.
-        """
-        point = (np.radians(51.5), np.radians(-0.1278), REFERENCE_RADIUS_KM, 2025.0)
-        coefficients = _coefficients(**self.EARTH_LIKE)
-
-        cached = np.array(
-            magnetic_field_spherical(*point, coeffs=coefficients, use_cache=True)
-        )
-        uncached = np.array(
-            magnetic_field_spherical(*point, coeffs=coefficients, use_cache=False)
-        )
-        largest = float(np.max(np.abs(cached - uncached)))
-        assert largest < 1.0, (
-            f"cached and uncached differ by {largest:.4f} nT, more than input "
-            f"quantization can account for"
         )
 
     def test_an_empty_model_produces_no_field(self):
@@ -370,3 +365,54 @@ def test_the_default_model_gives_a_plausible_earth_field():
             f"default model gives |B| = {strength:.1f} nT at "
             f"({lat_deg}, {lon_deg}), outside the range the real field occupies"
         )
+
+
+class TestGeocentricLatitudeNearThePole:
+    """Geodetic to geocentric latitude used ``arcsin(z / r)``, which maps
+    geodetic colatitudes below about 1e-8 rad onto the pole (and is off by
+    50% at 1e-8). ``arctan2(z, p)`` keeps them: near the pole at h = 0 the
+    geocentric colatitude is the geodetic one divided by 1 - e2. Reading a
+    colatitude back as ``pi / 2 - lat`` resolves no better than 2 ulp of
+    pi / 2 (4.5e-16), hence the absolute tolerance."""
+
+    E2 = 6.694379990141e-3
+
+    @pytest.mark.parametrize("colat", [1e-8, 1e-10, 1e-13])
+    def test_wmm_passes_the_right_geocentric_colatitude(self, colat, monkeypatch):
+        wmm_module = importlib.import_module("pytcl.magnetism.wmm")
+
+        seen = []
+        real = wmm_module.magnetic_field_spherical
+
+        def spy(lat_gc, *args, **kwargs):
+            seen.append(lat_gc)
+            return real(lat_gc, *args, **kwargs)
+
+        monkeypatch.setattr(wmm_module, "magnetic_field_spherical", spy)
+        wmm_module.wmm(np.pi / 2 - colat, 0.3, 0.0, 2026.0)
+        assert np.pi / 2 - seen[0] == pytest.approx(
+            colat / (1 - self.E2), rel=1e-6, abs=4.5e-16
+        )
+
+    @pytest.mark.parametrize("colat", [1e-8, 1e-10, 1e-13])
+    def test_emm_passes_the_right_geocentric_colatitude(self, colat, monkeypatch):
+        emm_module = importlib.import_module("pytcl.magnetism.emm")
+
+        seen = []
+
+        def spy(lat_gc, *args, **kwargs):
+            seen.append(lat_gc)
+            return 0.0, 0.0, 0.0
+
+        monkeypatch.setattr(emm_module, "_high_res_field_spherical", spy)
+        emm_module._emm_scalar(np.pi / 2 - colat, 0.3, 0.0, 2026.0, None, 12)
+        assert np.pi / 2 - seen[0] == pytest.approx(
+            colat / (1 - self.E2), rel=1e-6, abs=4.5e-16
+        )
+
+    def test_cartesian_to_spherical_keeps_the_polar_elevation(self):
+        """As MATLAB Cart2Sphere: atan2(z, hypot(x, y)), not asin(z / r)."""
+        from pytcl.magnetism.coordinates import _cart2sphere
+
+        _, _, el = _cart2sphere(np.array([1e-12, 0.0, 1.0]))
+        assert np.pi / 2 - el == pytest.approx(1e-12, rel=0, abs=4.5e-16)

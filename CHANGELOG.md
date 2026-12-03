@@ -39,6 +39,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`wmm`, `igrf`, `emm` and the heading conversions returned the field at
+  rounded inputs.** The magnetic-field cache rounded latitude and longitude
+  to 1e-6 rad, radius to 1e-3 km and the decimal year to 0.01 (3.65 days)
+  before the lookup and evaluated the model there: up to 0.85 nT off the
+  published WMM2025 at a random date (0.047 nT from position alone), and
+  never closer than 3.3e-7 rad to a pole. It now keys on the exact inputs,
+  so a cached result equals `use_cache=False`; `configure_magnetic_cache`
+  still accepts `precision` (default now `None` for every key) to opt back
+  into rounding. Separately, geodetic latitude was converted to geocentric
+  with `arcsin(z / r)`, 50% off at a colatitude of 1e-8 rad and mapping
+  anything below onto the pole; `wmm`, `emm` and the magnetic-coordinate
+  functions now use `arctan2`, as MATLAB `Cart2Sphere` does. What to do:
+  nothing; results change by up to 0.85 nT. If you set `precision`
+  expecting the old default, pass `{'lat': 6, 'lon': 6, 'r': 3, 'year': 2}`.
 - **`lambert_universal` lost accuracy near antipodal positions, rejected
   correct long-way transfers, and failed to converge on ordinary ones.**
   The transfer angle came from `arccos` of the rounded cosine, and the

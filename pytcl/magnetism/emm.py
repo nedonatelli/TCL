@@ -719,7 +719,7 @@ def _emm_scalar(
     p = (rc + h) * cos_lat
     z = (rc * (1.0 - e2) + h) * sin_lat
     r = np.sqrt(p * p + z * z)
-    lat_gc = np.arcsin(z / r)
+    lat_gc = np.arctan2(z, p)
 
     # Compute field in geocentric spherical coordinates
     B_r, B_theta, B_phi = _high_res_field_spherical(

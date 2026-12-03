@@ -87,14 +87,6 @@ names each would take:
   values wrong by up to 3.5e159 m within 4.28e4 m, and `'iterative'` is
   off by up to 4.25e4 m and by more than 1 mm out to 3.14e5 m; v2.12.0
   warns within 4.27e5 m (`'direct'`) and 1.28e6 m (`'iterative'`).
-- **Geomagnetic latitude quantizations near the poles.** The WMM/IGRF
-  field cache rounds latitude to 6 decimals by default
-  (`configure_magnetic_cache`), so public `wmm`, `igrf` and the heading
-  conversions never evaluate closer than 3.3e-7 rad to a pole; and
-  `emm`/`wmm` convert geodetic to geocentric latitude with
-  `arcsin(z / r)`, which maps geodetic colatitudes below about 1e-8 rad
-  onto the pole. `arctan2(z, p)` removes the second; the first needs a
-  cache key that keeps the polar colatitude.
 - **Vincenty cache input rounding.** `navigation.geodesy`'s inverse/direct
   caches round their inputs to 1e-10 rad (about 0.64 mm) before computing,
   the same rounding the great-circle caches no longer do; keying on the
