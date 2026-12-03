@@ -214,7 +214,8 @@ def _sphere2cart(z: NDArray[np.float64]) -> NDArray[np.float64]:
 
 def _cart2sphere(v: NDArray[np.float64]) -> NDArray[np.float64]:
     r = np.linalg.norm(v)
-    return np.array([r, np.arctan2(v[1], v[0]), np.arcsin(v[2] / r)])
+    # atan2, as MATLAB Cart2Sphere: asin(z / r) loses digits near the poles.
+    return np.array([r, np.arctan2(v[1], v[0]), np.arctan2(v[2], np.hypot(v[0], v[1]))])
 
 
 def spher_itrs2spher_cd(
@@ -427,7 +428,7 @@ def _b_cartesian(
 ) -> NDArray[np.float64]:
     """Magnetic flux density in ITRS Cartesian components (nT)."""
     r_m = np.linalg.norm(x_m)
-    lat_gc = np.arcsin(x_m[2] / r_m)
+    lat_gc = np.arctan2(x_m[2], np.hypot(x_m[0], x_m[1]))
     lon = np.arctan2(x_m[1], x_m[0])
     b_r, b_theta, b_phi = _compute_magnetic_field_spherical_impl(
         lat_gc, lon, r_m / 1000.0, year, coeffs
@@ -549,7 +550,7 @@ def _magnetic_potential(
 ) -> float:
     """Scalar potential V in T*m (B = -grad V)."""
     r_m = np.linalg.norm(x_m)
-    lat_gc = np.arcsin(x_m[2] / r_m)
+    lat_gc = np.arctan2(x_m[2], np.hypot(x_m[0], x_m[1]))
     lon = np.arctan2(x_m[1], x_m[0])
     from pytcl.magnetism._schmidt import _schmidt_legendre
 

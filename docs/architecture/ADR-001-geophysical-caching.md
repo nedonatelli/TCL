@@ -1,7 +1,7 @@
 # ADR-001: Geophysical Module Caching Strategy
 
 ## Status
-Accepted
+Accepted; amended in v2.13 for the magnetic-field cache (see Amendments).
 
 ## Context
 
@@ -112,6 +112,17 @@ def _associated_legendre_cached(
 2. Add Legendre caching (requires array->tuple conversion)
 3. Profile before/after to validate improvements
 4. Add logging to track cache hit rates
+
+## Amendments
+
+- **v2.13: the magnetic-field cache keys on exact inputs.** Its quantized key
+  (latitude and longitude to 1e-6 rad, radius to 1e-3 km, decimal year to
+  0.01) evaluated the field at the rounded point, not the caller's: up to
+  0.85 nT off with WMM2025, from the 3.65-day year rounding. A cache must
+  not change the answer, so it now hits only on exact repeats; rounding
+  stays available through `configure_magnetic_cache(precision=...)` for
+  callers who accept the trade. Other quantized caches above should be held
+  to the same rule when they are next touched.
 
 ## References
 
