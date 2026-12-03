@@ -465,15 +465,13 @@ def ecef_to_geodetic(
     Notes
     -----
     Calls :func:`pytcl.coordinate_systems.ecef2geodetic` with its default
-    ``method='iterative'`` (Bowring-style iteration). Deep inside the Earth
-    (altitudes of -6300 km to -1000 km) that method is off by up to 6 m;
-    ``ecef2geodetic(..., method='direct')`` stays within nanometers there.
-    Nearer the center, on WGS84, it is off by more than 1 mm within 3.14e5 m
-    and by up to 4.25e4 m, and a ``RuntimeWarning`` is emitted within
-    1.28e6 m (``30 e2 a``, with ``e2 a`` the first eccentricity squared
-    times the semi-major axis, so the radius scales with ``ellipsoid``). A
-    sphere never warns, and the exact ECEF origin returns ``(pi/2, 0, -b)``
-    without warning. See :func:`pytcl.coordinate_systems.ecef2geodetic`.
+    ``method='iterative'`` (Bowring-style iteration), which hands points
+    within ``30 e2 a`` of the Earth's center (1.28e6 m on WGS84, with
+    ``e2 a`` the first eccentricity squared times the semi-major axis) to
+    Fukushima's method. Measured against a 40-digit oracle it is within
+    2.8e-7 m in altitude from -10 km to 100 km and 2.0e-8 m from -6300 km
+    to -1000 km. The exact ECEF origin returns ``(pi/2, 0, -b)``. See
+    :func:`pytcl.coordinate_systems.ecef2geodetic`.
 
     References
     ----------
