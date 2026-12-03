@@ -112,9 +112,14 @@ def _fukushima(p, z, a, e2):
     Halley's method", J. Geodesy 79 (2006) 689-693), vectorized. As in
     MATLAB, ``C`` is renormalized to 1 after each step, and a point stops
     when ``S`` becomes non-finite (on the z axis) or after 500 steps.
-    MATLAB also stops when ``S`` repeats exactly; here it stops when ``S``
-    moves by at most 4 ulp, because about 10% of surface points cycle
-    between neighboring floats and never repeat, running all 500 steps. Returns latitude and altitude; on the z axis
+    MATLAB also stops when ``S`` repeats exactly; here it stops when a step
+    moves ``S`` by at most 1e-12 relative, because about 10% of surface
+    points cycle between neighboring floats and never repeat, running all
+    500 steps (inside the evolute some cycle 4 ulp wide). Halley's step
+    converges cubically, so the step that passes this test leaves ``S`` at
+    float accuracy. ``A`` is recomputed from the final ``S`` and ``C``
+    (MATLAB keeps the one from before the last step, which an exact repeat
+    makes equal). Returns latitude and altitude; on the z axis
     (including the origin, where ``sign(z) = 0``) latitude is
     ``sign(z) pi / 2`` and altitude ``|z| - b``.
     """
@@ -125,10 +130,11 @@ def _fukushima(p, z, a, e2):
     Z = (ec / a) * zp
     S = Z.copy()
     C = ec * P
-    A = np.hypot(S, C)
     active = np.ones(S.shape, dtype=bool)
+    steps = 0
     with np.errstate(divide="ignore", invalid="ignore"):
-        for _ in range(500):
+        while active.any() and steps < 500:
+            steps += 1
             Si, Ci, Pi, Zi = S[active], C[active], P[active], Z[active]
             Ai = np.sqrt(Si**2 + Ci**2)
             Bi = 1.5 * e2 * Si * Ci**2 * ((Pi * Si - Zi * Ci) * Ai - e2 * Si * Ci)
@@ -136,13 +142,11 @@ def _fukushima(p, z, a, e2):
             Di = Zi * Ai**3 + e2 * Si**3
             S_new = (Di * Fi - Bi * Si) / (Fi**2 - Bi * Ci)
             finite = np.isfinite(S_new)
-            A[active] = Ai
             S[active] = S_new
             C[active] = np.where(finite, 1.0, Ci)
-            settled = np.abs(S_new - Si) <= 4 * np.finfo(float).eps * np.abs(S_new)
+            settled = np.abs(S_new - Si) <= 1e-12 * np.abs(S_new)
             active[active] = finite & ~(settled & (Ci == 1.0))
-            if not active.any():
-                break
+        A = np.sqrt(S**2 + C**2)
         Cc = ec * C
         on_axis = ~np.isfinite(S)
         lat = np.where(on_axis, np.pi / 2, np.arctan(S / Cc)) * np.sign(z)
@@ -212,11 +216,12 @@ def ecef2geodetic(
         ``'direct'`` is more accurate in altitude than ``'iterative'`` by
         about 90x for altitudes of -10 km to 100 km, about 55x for 100 km to
         2000 km, and about 5x near GEO (35000 km to 36000 km). For altitudes
-        of -6300 km to -1000 km (deep inside the Earth) ``'direct'`` stays
-        within nanometers while ``'iterative'`` is off by meters (6 m worst
-        measured). On 2000 of those points per band ``'fukushima'`` is
-        within 1.8e-8 m of the oracle and ``'direct'`` within 1.5e-8 m.
-        Altitudes between 2000 km and 35000 km were not measured.
+        of -6300 km to -1000 km (deep inside the Earth) ``'direct'`` is
+        within 3.6e-9 m and ``'iterative'`` within 2.0e-8 m (its points near
+        the center are computed with ``'fukushima'``; see Notes).
+        ``'fukushima'`` is within 2.1e-8 m in every band, ``'direct'``
+        within 1.7e-8 m. Altitudes between 2000 km and 35000 km were not
+        measured.
 
     Returns
     -------
@@ -244,15 +249,17 @@ def ecef2geodetic(
     unchanged. Measured by the forward residual (the distance between the
     input and the point rebuilt from the result, in 40-digit arithmetic)
     over 309 directions at 70 radii from 1e-300 m to ``60 e2 a``,
-    ``'fukushima'`` stays within 6.2e-9 m on WGS84, 8.3e-9 m at
-    ``f = 1/50`` and 3.7e-9 m on a sphere. Inside ``e2 a`` the geodetic
+    ``'fukushima'`` stays within 2.6e-9 m on WGS84, 4.9e-9 m at
+    ``f = 1/50`` and 3.6e-9 m on a sphere. Inside ``e2 a`` the geodetic
     coordinates of a point are not unique (several ellipsoid normals pass
     through it); any of them gives a zero residual.
 
     ``'fukushima'`` departs from MATLAB in two places. MATLAB stops when
     ``S`` repeats exactly, which about 10% of surface points never do (they
     cycle between neighboring floats), so they run all 500 steps; here a
-    point stops when ``S`` moves by at most 4 ulp. And in the equatorial
+    point stops when a step moves ``S`` by at most 1e-12 relative, which
+    Halley's cubic convergence makes a float-accurate stop. And in the
+    equatorial
     plane (``z = 0``), where the step's denominator can be exactly zero
     (``p = e2 a`` along some directions, or ``p`` so small that it
     underflows), MATLAB treats the point as on the z axis and returns
