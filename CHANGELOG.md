@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **One squared-Mahalanobis body.** `MultiTargetTracker` (gate costs and
+  NIS diagnostics), `SingleTargetTracker` (gate), `MHTTracker` (likelihood
+  and score) and the West mixture reduction's ISE distance each formed
+  `d' inv(S) d` or `d' solve(S, d)` inline; they now share the Cholesky
+  body behind `compute_mahalanobis_distance`, which factors `S` once per
+  track row. `MHTTracker` no longer recomputes the squared distance the
+  gate had just returned. On a 60-scan, 4-target scenario with clutter the
+  tracker's tracks and states are bit-identical. What to do: nothing; a
+  non-positive-definite `S` now gives NaN with a `RuntimeWarning` instead
+  of a meaningless finite distance.
 - **`MultiTargetTracker` assigns confirmed tracks first.** It ran one
   global nearest-neighbor assignment over squared Mahalanobis distances,
   where a new track's wide initial covariance makes its cost to any nearby

@@ -428,12 +428,18 @@ def compute_innovation_likelihood(
     return float(likelihood)
 
 
-def _mahalanobis_distances(
+def _mahalanobis_squared(
     diffs: NDArray[np.floating],
     S: NDArray[np.floating],
     S_is_cholesky: bool = False,
 ) -> NDArray[np.floating]:
-    """Mahalanobis distance of each row of ``diffs``, factoring S once."""
+    """Squared Mahalanobis distance of each row of ``diffs``, factoring S once.
+
+    The one Cholesky-based body behind the trackers' gates and likelihoods
+    and :func:`compute_mahalanobis_distance`: ``||L^-1 d||^2`` with
+    ``S = L L'``. A non-positive-definite S gives NaN for every row and a
+    ``RuntimeWarning``.
+    """
     import scipy.linalg
 
     S = np.asarray(S, dtype=np.float64)
@@ -455,7 +461,16 @@ def _mahalanobis_distances(
             )
             return np.full(diffs.shape[0], np.nan)
     y = scipy.linalg.solve_triangular(L, diffs.T, lower=True)
-    return np.sqrt(np.sum(y**2, axis=0))
+    return np.sum(y**2, axis=0)
+
+
+def _mahalanobis_distances(
+    diffs: NDArray[np.floating],
+    S: NDArray[np.floating],
+    S_is_cholesky: bool = False,
+) -> NDArray[np.floating]:
+    """Mahalanobis distance of each row of ``diffs``, factoring S once."""
+    return np.sqrt(_mahalanobis_squared(diffs, S, S_is_cholesky))
 
 
 def compute_mahalanobis_distance(

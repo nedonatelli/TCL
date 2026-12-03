@@ -18,6 +18,8 @@ from typing import List, NamedTuple, Optional, Tuple
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from pytcl.dynamic_estimation.kalman.matrix_utils import _mahalanobis_squared
+
 
 class GaussianComponent(NamedTuple):
     """A single Gaussian component in a mixture.
@@ -425,7 +427,7 @@ def _west_ise_distance(mu1, P1, mu2, P2, jrr2):
     d = len(mu1)
     S = P1 + P2
     diff = mu1 - mu2
-    jhr = np.exp(-0.5 * diff @ np.linalg.solve(S, diff)) / np.sqrt(
+    jhr = np.exp(-0.5 * _mahalanobis_squared(diff[np.newaxis, :], S)[0]) / np.sqrt(
         (2 * np.pi) ** d * np.linalg.det(S)
     )
     return jrr2 - 2 * jhr

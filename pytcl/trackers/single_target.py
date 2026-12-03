@@ -10,6 +10,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from pytcl.core.exceptions import ConfigurationError
+from pytcl.dynamic_estimation.kalman.matrix_utils import _mahalanobis_squared
 from pytcl.trackers.configs import SingleTargetConfig
 
 
@@ -303,9 +304,8 @@ class SingleTargetTracker:
         innovation = z - z_pred
         S = self.H @ self._covariance @ self.H.T + R
 
-        # Mahalanobis distance
-        S_inv = np.linalg.inv(S)
-        d2 = float(innovation @ S_inv @ innovation)
+        # Squared Mahalanobis distance
+        d2 = float(_mahalanobis_squared(innovation[np.newaxis, :], S)[0])
 
         # Gating check
         if self.gate_threshold is not None and d2 > self.gate_threshold:
@@ -313,7 +313,7 @@ class SingleTargetTracker:
             return self._current_state(), d2
 
         # Kalman gain
-        K = self._covariance @ self.H.T @ S_inv
+        K = self._covariance @ self.H.T @ np.linalg.inv(S)
 
         # Update
         self._state = self._state + K @ innovation

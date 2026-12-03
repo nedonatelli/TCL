@@ -330,3 +330,28 @@ def test_multivariate_gaussian_non_pd_covariance_matches_v2111(old_distributions
     a = _outcome(old_distributions.MultivariateGaussian, [0.0, 0.0], S)
     b = _outcome(distributions.MultivariateGaussian, [0.0, 0.0], S)
     assert isinstance(a, Exception) and type(a) is type(b)
+
+
+def test_squared_core_matches_the_quadratic_form():
+    """v2.13: the trackers' and West's squared distances use one Cholesky
+    body; on seeded SPD inputs it agrees with d' solve(S, d)."""
+    rng = np.random.default_rng(13)
+    for _ in range(N_CASES):
+        m = int(rng.integers(1, 6))
+        A = rng.standard_normal((m, m))
+        S = A @ A.T + 0.1 * np.eye(m)
+        D = rng.standard_normal((4, m))
+        got = matrix_utils._mahalanobis_squared(D, S)
+        want = np.array([d @ np.linalg.solve(S, d) for d in D])
+        np.testing.assert_allclose(got, want, rtol=1e-11)
+        np.testing.assert_array_equal(
+            np.sqrt(got), matrix_utils._mahalanobis_distances(D, S)
+        )
+
+
+def test_squared_core_non_pd_is_nan_with_warning():
+    with pytest.warns(RuntimeWarning, match="not positive definite"):
+        out = matrix_utils._mahalanobis_squared(
+            np.ones((2, 2)), np.array([[1.0, 2.0], [2.0, 1.0]])
+        )
+    assert np.isnan(out).all()
