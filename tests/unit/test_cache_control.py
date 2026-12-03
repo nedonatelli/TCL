@@ -283,7 +283,7 @@ class TestMagneticCacheConfiguration:
             configure_magnetic_cache(precision={"lat": 2})
             assert _totals(get_magnetic_cache_info()).currsize == 0
         finally:
-            configure_magnetic_cache(precision={"lat": 6})
+            configure_magnetic_cache(precision={"lat": None})
 
     def test_hit_rate_is_reported_and_bounded(self):
         info = get_magnetic_cache_info()

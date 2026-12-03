@@ -31,13 +31,15 @@ from pytcl.magnetism._schmidt import (
 # Default cache size (number of unique location/time combinations to cache)
 _DEFAULT_CACHE_SIZE = 1024
 
-# Precision for rounding inputs (radians for lat/lon, km for radius, years for time)
-# These control how aggressively similar inputs are grouped
-_CACHE_PRECISION = {
-    "lat": 6,  # ~0.1 meter precision at Earth surface
-    "lon": 6,
-    "r": 3,  # 1 meter precision
-    "year": 2,  # ~4 day precision
+# Decimal places each input is rounded to before the cache lookup, or None
+# to key on the exact value. Rounding evaluates the field at the rounded
+# inputs, not the caller's: at 2 decimals of year (3.65 days) WMM2025 was
+# off by up to 0.85 nT, so the default is exact. See configure_magnetic_cache.
+_CACHE_PRECISION: dict[str, Optional[int]] = {
+    "lat": None,
+    "lon": None,
+    "r": None,
+    "year": None,
 }
 
 
@@ -385,13 +387,13 @@ WMM2025 = create_wmm2025_coefficients()
 def _quantize_inputs(
     lat: float, lon: float, r: float, year: float
 ) -> Tuple[float, float, float, float]:
-    """Round inputs to cache precision for consistent cache hits."""
-    return (
-        round(lat, _CACHE_PRECISION["lat"]),
-        round(lon, _CACHE_PRECISION["lon"]),
-        round(r, _CACHE_PRECISION["r"]),
-        round(year, _CACHE_PRECISION["year"]),
-    )
+    """Round each input to its configured cache precision (None: exact)."""
+    values = {"lat": lat, "lon": lon, "r": r, "year": year}
+    out = [
+        float(v) if _CACHE_PRECISION[k] is None else round(v, _CACHE_PRECISION[k])
+        for k, v in values.items()
+    ]
+    return out[0], out[1], out[2], out[3]
 
 
 def _coefficient_key(
@@ -639,9 +641,13 @@ def configure_magnetic_cache(
         Maximum number of entries in the cache. If None, keeps current.
         Set to 0 to disable caching.
     precision : dict, optional
-        Dictionary with keys 'lat', 'lon', 'r', 'year' specifying
-        decimal places for rounding. Higher values = more precision
-        but fewer cache hits.
+        Dictionary with keys 'lat', 'lon', 'r', 'year' (radians, radians,
+        km, decimal year) giving the decimal places each input is rounded
+        to before the cache lookup, or None to key on the exact value (the
+        default for every key). Rounding evaluates the field at the rounded
+        inputs, so results change: with WMM2025, rounding the year to 2
+        decimals (3.65 days) moved them by up to 0.85 nT, and latitude and
+        longitude to 6 decimals and radius to 3 by up to 0.047 nT.
 
     Notes
     -----
@@ -654,8 +660,10 @@ def configure_magnetic_cache(
     >>> configure_magnetic_cache(maxsize=4096)
     >>> # Reduce precision for more cache hits
     >>> configure_magnetic_cache(precision={'lat': 4, 'lon': 4, 'r': 2, 'year': 1})
-    >>> # Restore the default precision
-    >>> configure_magnetic_cache(precision={'lat': 6, 'lon': 6, 'r': 3, 'year': 2})
+    >>> # Restore the default: exact inputs
+    >>> configure_magnetic_cache(
+    ...     precision={'lat': None, 'lon': None, 'r': None, 'year': None}
+    ... )
     """
     global _magnetic_field_spherical_cached
 
@@ -745,9 +753,10 @@ def magnetic_field_spherical(
 
     Notes
     -----
-    Results are cached by default using LRU caching. Inputs are quantized
-    to a configurable precision before caching to improve hit rates for
-    nearby queries. Use `get_magnetic_cache_info()` to check cache
+    Results are cached by default using LRU caching, keyed on the exact
+    inputs, so a cached result equals ``use_cache=False``.
+    `configure_magnetic_cache` can round the inputs instead, trading
+    accuracy for hit rate. Use `get_magnetic_cache_info()` to check cache
     statistics and `clear_magnetic_cache()` to free memory.
 
     Examples
@@ -885,7 +894,7 @@ def _wmm_core(
     p = (rc + h) * cos_lat
     z = (rc * (1.0 - e2) + h) * sin_lat
     r = np.sqrt(p * p + z * z)
-    lat_gc = np.arcsin(z / r)
+    lat_gc = np.arctan2(z, p)
 
     # Compute field in geocentric spherical coordinates
     B_r, B_theta, B_phi = magnetic_field_spherical(lat_gc, lon, r, year, coeffs)
