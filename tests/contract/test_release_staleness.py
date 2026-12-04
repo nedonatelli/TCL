@@ -392,17 +392,6 @@ CLAIMED_ABSENT: list = [
             "pytcl.gravity.get_egm2008_terrain_coeffs",
         ],
     },
-    # The v2.13 ports, named as ROADMAP.md names them.
-    {
-        "file": "ROADMAP.md",
-        "text": "`reduce_mixture_runnalls` gains `gamma` and `k_max`.",
-        "parameters": {
-            "pytcl.clustering.gaussian_mixture.reduce_mixture_runnalls": [
-                "gamma",
-                "k_max",
-            ],
-        },
-    },
 ]
 
 

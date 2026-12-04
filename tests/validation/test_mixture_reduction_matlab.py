@@ -17,6 +17,7 @@ from pytcl.clustering.gaussian_mixture import (
     GaussianComponent,
     reduce_mixture_runnalls,
     reduce_mixture_west,
+    runnalls_merge_cost,
 )
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "matlab"
@@ -74,9 +75,63 @@ class TestRunnallsMatlab:
     @pytest.mark.parametrize("stem,k", RUNNALLS_CASES)
     def test_matches_matlab(self, stem, k):
         result = reduce_mixture_runnalls(_components(stem), k, weight_threshold=0.0)
-        # pytcl appends merged components; MATLAB keeps them in the first
-        # partner's slot, so compare order-independently.
-        _assert_same_mixture(result, f"{stem}_runnalls", ordered=False)
+        # The port mirrors RunnalsGaussMixRed's slot bookkeeping, so the
+        # surviving components come out in MATLAB's order.
+        _assert_same_mixture(result, f"{stem}_runnalls", ordered=True)
+
+
+# (input, fixture suffix, K, MATLAB gammaBound, KMax). pytcl's gamma is
+# gammaBound / 2: MATLAB's BDist omits the 1/2 of Runnalls' bound.
+RUNNALLS_BOUND_CASES = [
+    ("r1", "g50", 1, 0.05, None),  # RunnalsGaussMixRed example 2: 10 -> 7
+    ("r1", "g50_k4", 1, 0.05, 4),  # KMax below the gamma stop: 4
+    ("r1", "g50_k8", 1, 0.05, 8),  # KMax above it: no effect, 7
+    ("mv2", "g200", 1, 0.2, None),  # 8 -> 4
+    ("mv2", "g2000", 1, 2.0, None),  # 8 -> 1
+    ("mv3", "g300_k2", 1, 0.3, 2),  # 7 -> 2
+]
+
+
+class TestRunnallsBoundsMatlab:
+    @pytest.mark.parametrize("stem,suffix,k,gamma_bound,k_max", RUNNALLS_BOUND_CASES)
+    def test_matches_matlab(self, stem, suffix, k, gamma_bound, k_max):
+        result = reduce_mixture_runnalls(
+            _components(stem), k, 0.0, gamma=gamma_bound / 2, k_max=k_max
+        )
+        _assert_same_mixture(result, f"{stem}_runnalls_{suffix}", ordered=True)
+
+    @pytest.mark.parametrize("stem,suffix,k,gamma_bound,k_max", RUNNALLS_BOUND_CASES)
+    def test_every_surviving_pair_costs_more_than_gamma(
+        self, stem, suffix, k, gamma_bound, k_max
+    ):
+        """Independent of MATLAB: when gamma stopped the reduction, no
+        remaining pair is cheaper than gamma under the public
+        ``runnalls_merge_cost``."""
+        gamma = gamma_bound / 2
+        result = reduce_mixture_runnalls(
+            _components(stem), k, 0.0, gamma=gamma, k_max=k_max
+        )
+        comps = result.components
+        if len(comps) == k:
+            return
+        costs = [
+            runnalls_merge_cost(comps[i], comps[j])
+            for i in range(len(comps))
+            for j in range(i + 1, len(comps))
+        ]
+        # Renormalized weights scale every cost by the same factor.
+        scale = 1.0 / sum(c.weight for c in _components(stem))
+        assert min(costs) > gamma * scale * (1 - 1e-12)
+
+
+class TestRunnallsTiesMatlab:
+    """Equal weights and variances, equally spaced means: every adjacent
+    pair costs the same, so the result depends on the tie-break."""
+
+    @pytest.mark.parametrize("k,suffix", [(3, ""), (2, "_k2")])
+    def test_matches_matlab(self, k, suffix):
+        result = reduce_mixture_runnalls(_components("tie"), k, weight_threshold=0.0)
+        _assert_same_mixture(result, f"tie_runnalls{suffix}", ordered=True)
 
 
 class TestWestMatlab:

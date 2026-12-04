@@ -316,30 +316,97 @@ def prune_mixture(
     return surviving
 
 
+def _runnalls_bdist(w1, w2, mu1, mu2, P1, P2, w_logdet1, w_logdet2):
+    # MATLAB RunnalsGaussMixRed's BDist, including its closed-form 2-D and
+    # 3-D determinants and its non-finite -> 0 rule. BDist omits Runnalls'
+    # factor 1/2; the caller halves it.
+    w_sum = w1 + w2
+    w1m = w1 / w_sum
+    w2m = w2 / w_sum
+    d = mu1.shape[0]
+    if d == 1:
+        diff = mu1[0] - mu2[0]
+        Pm = w1m * P1[0, 0] + w2m * P2[0, 0] + w1m * w2m * (diff * diff)
+        val = w_sum * np.log(Pm) - w_logdet1 - w_logdet2
+    elif d == 2:
+        d1 = mu1[0] - mu2[0]
+        d2 = mu1[1] - mu2[1]
+        wp = w1m * w2m
+        det = (w1m * P1[0, 0] + w2m * P2[0, 0] + wp * (d1 * d1)) * (
+            w1m * P1[1, 1] + w2m * P2[1, 1] + wp * (d2 * d2)
+        ) - (w1m * P1[0, 1] + w2m * P2[0, 1] + wp * (d1 * d2)) ** 2
+        val = w_sum * np.log(det) - w_logdet1 - w_logdet2
+    elif d == 3:
+        diff = mu1 - mu2
+        Pm = w1m * P1 + w2m * P2 + w1m * w2m * np.outer(diff, diff)
+        det = (
+            -Pm[0, 2] * Pm[1, 1] * Pm[2, 0]
+            + Pm[0, 1] * Pm[1, 2] * Pm[2, 0]
+            + Pm[0, 2] * Pm[1, 0] * Pm[2, 1]
+            - Pm[0, 0] * Pm[1, 2] * Pm[2, 1]
+            - Pm[0, 1] * Pm[1, 0] * Pm[2, 2]
+            + Pm[0, 0] * Pm[1, 1] * Pm[2, 2]
+        )
+        val = w_sum * np.log(det) - w_logdet1 - w_logdet2
+    else:
+        diff = mu1 - mu2
+        Pm = w1m * P1 + w2m * P2 + w1m * w2m * np.outer(diff, diff)
+        val = w_sum * np.log(np.linalg.det(Pm)) - w_logdet1 - w_logdet2
+    return float(val) if np.isfinite(val) else 0.0
+
+
 def reduce_mixture_runnalls(
     components: List[GaussianComponent],
     max_components: int,
     weight_threshold: float = 1e-5,
+    *,
+    gamma: Optional[float] = None,
+    k_max: Optional[int] = None,
 ) -> ReductionResult:
     """
     Reduce mixture using Runnalls' greedy algorithm.
 
-    Iteratively merges the pair of components with the smallest
-    KL-divergence merge cost until the target number is reached.
+    Port of ``RunnalsGaussMixRed``: repeatedly merge the pair of components
+    with the smallest upper bound on the Kullback-Leibler discrimination
+    (Runnalls' Equation 21) until ``max_components`` remain, or until the
+    cheapest merge costs more than ``gamma``.
 
     Parameters
     ----------
     components : list of GaussianComponent
         Input mixture components.
     max_components : int
-        Maximum number of components in output.
+        Number of components to reduce to (``K`` in MATLAB). Reduction can
+        stop earlier when ``gamma`` is set.
     weight_threshold : float
-        Components below this weight are pruned first.
+        Components below this weight are pruned first (a pytcl addition;
+        pass 0 for MATLAB's behavior).
+    gamma : float, optional
+        Largest merge cost allowed. Once the cheapest pair costs more than
+        this and no more than ``k_max`` components remain, reduction stops
+        with possibly more than ``max_components``. In the units of
+        :func:`runnalls_merge_cost`, which is half of MATLAB's: MATLAB's
+        ``BDist`` omits the 1/2 of Runnalls' bound, so MATLAB
+        ``gammaBound = G`` is ``gamma = G / 2`` here. Default: no limit.
+    k_max : int, optional
+        The ``gamma`` stop is only honored once this many or fewer
+        components remain (MATLAB ``KMax``). Default: no limit.
 
     Returns
     -------
     result : ReductionResult
-        Reduced mixture with cost information.
+        Reduced mixture, components in MATLAB's surviving-slot order (a
+        merged component takes the lower-indexed slot of its pair);
+        weights renormalized to sum to 1. ``total_cost`` is the sum of the
+        costs of the merges performed, in :func:`runnalls_merge_cost`'s
+        units.
+
+    Notes
+    -----
+    Exact ties are broken as MATLAB's ``min(M(:))`` breaks them: the pair
+    whose higher slot is lowest, then whose lower slot is lowest. Costs are
+    updated only for the merged slot after each merge, so a reduction from
+    ``N`` components costs ``O(N^2)`` cost evaluations.
 
     References
     ----------
@@ -359,56 +426,98 @@ def reduce_mixture_runnalls(
     >>> result = reduce_mixture_runnalls(comps, max_components=2)
     >>> len(result.components)
     2
+
+    With ``max_components=1``, ``gamma`` stops at the two clusters, because
+    merging them would cost far more than merging within either:
+
+    >>> result = reduce_mixture_runnalls(comps, max_components=1, gamma=1.0)
+    >>> result.n_reduced
+    2
     """
     n_original = len(components)
-
     if n_original == 0:
         return ReductionResult([], 0, 0, 0.0)
 
-    # First, prune low-weight components
     working = prune_mixture(components, weight_threshold)
+    n = len(working)
+    if n <= max_components:
+        return ReductionResult(working, n_original, n, 0.0)
 
-    # If already at or below target, return
-    if len(working) <= max_components:
-        return ReductionResult(working, n_original, len(working), 0.0)
+    w = np.array([c.weight for c in working], dtype=np.float64)
+    mu = np.array([np.atleast_1d(c.mean) for c in working], dtype=np.float64)
+    P = np.array([np.atleast_2d(c.covariance) for c in working], dtype=np.float64)
+    gamma_bound = np.inf if gamma is None else 2.0 * gamma
+    k_lim = np.inf if k_max is None else k_max
 
+    w_logdet = np.array([w[k] * np.log(np.linalg.det(P[k])) for k in range(n)])
+    # M[i, j] for i < j only; MATLAB's min(M(:)) scans column-major, which
+    # is a row-major scan of M.T.
+    M = np.full((n, n), np.inf)
+    for i in range(n - 1):
+        for j in range(i + 1, n):
+            M[i, j] = _runnalls_bdist(
+                w[i], w[j], mu[i], mu[j], P[i], P[j], w_logdet[i], w_logdet[j]
+            )
+    present = np.ones(n, dtype=bool)
+    k_cur = n
     total_cost = 0.0
 
-    # Greedy merging
-    while len(working) > max_components:
-        n = len(working)
-        min_cost = np.inf
-        best_i, best_j = 0, 1
+    for _ in range(n - max_components):
+        flat = int(np.argmin(M.T))
+        col, row = divmod(flat, n)
+        min_val = M[row, col]
+        if min_val > gamma_bound and k_cur <= k_lim:
+            break
+        w_sum = w[row] + w[col]
+        w1 = w[row] / w_sum
+        w2 = w[col] / w_sum
+        mu_m = w1 * mu[row] + w2 * mu[col]
+        diff1 = mu[row] - mu_m
+        diff2 = mu[col] - mu_m
+        P[row] = w1 * (P[row] + np.outer(diff1, diff1)) + w2 * (
+            P[col] + np.outer(diff2, diff2)
+        )
+        w[row] = w_sum
+        mu[row] = mu_m
+        w_logdet[row] = w_sum * np.log(np.linalg.det(P[row]))
+        total_cost += 0.5 * min_val
 
-        # Find pair with minimum merge cost
-        for i in range(n):
-            for j in range(i + 1, n):
-                cost = runnalls_merge_cost(working[i], working[j])
-                if cost < min_cost:
-                    min_cost = cost
-                    best_i, best_j = i, j
+        present[col] = False
+        M[col, :] = np.inf
+        M[:, col] = np.inf
+        for i in range(row):
+            if present[i]:
+                M[i, row] = _runnalls_bdist(
+                    w[i],
+                    w[row],
+                    mu[i],
+                    mu[row],
+                    P[i],
+                    P[row],
+                    w_logdet[i],
+                    w_logdet[row],
+                )
+        for j in range(row + 1, n):
+            if present[j]:
+                M[row, j] = _runnalls_bdist(
+                    w[row],
+                    w[j],
+                    mu[row],
+                    mu[j],
+                    P[row],
+                    P[j],
+                    w_logdet[row],
+                    w_logdet[j],
+                )
+        k_cur -= 1
 
-        # Merge the best pair
-        merged = merge_gaussians(working[best_i], working[best_j])
-        total_cost += merged.cost
-
-        # Build new list: remove i and j, add merged
-        new_working = []
-        for k in range(n):
-            if k != best_i and k != best_j:
-                new_working.append(working[k])
-        new_working.append(merged.component)
-        working = new_working
-
-    # Renormalize final weights
-    total_weight = sum(c.weight for c in working)
-    if total_weight > 0:
-        working = [
-            GaussianComponent(c.weight / total_weight, c.mean, c.covariance)
-            for c in working
-        ]
-
-    return ReductionResult(working, n_original, len(working), total_cost)
+    keep = np.flatnonzero(present)
+    w_keep = w[keep] / np.sum(w[keep])
+    reduced = [
+        GaussianComponent(float(w_keep[k]), mu[i].copy(), P[i].copy())
+        for k, i in enumerate(keep)
+    ]
+    return ReductionResult(reduced, n_original, len(reduced), total_cost)
 
 
 def _west_kl_distance(mu1, P1, mu2, P2, det1, det2):

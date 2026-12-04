@@ -114,12 +114,19 @@ algorithm files hold the reduced mixture in the same layout.
 `_west_kl`, `_west_kl_enh` and `_west_ise` are `WestGaussReduction`
 with `(distMeas,algorithm)` = (0,0), (0,1), (1,0).
 
+`_runnalls_g<n>[_k<m>]` (r1, mv2, mv3; v2.13) are `RunnalsGaussMixRed`
+with `K = 1`, `gammaBound = n / 1000` and, where given, `KMax = m`; the
+test passes `gamma = gammaBound / 2`, because MATLAB's `BDist` omits the
+1/2 of Runnalls' bound. Case `tie` (six unit-variance 1-D components at
+0..5, equal weights) makes every adjacent pair cost the same, so
+`_runnalls` (`K = 3`) and `_runnalls_k2` (`K = 2`) pin MATLAB's tie-break.
+
 **`_west_ise_patched_*`** (mv3, mv4) come from `WestGaussReduction.m`
 with one line corrected -- `JrrCur(minIdxFull)=...` changed to
 `Jrr(minIdxFull)=...` so a merged component's ISE self-term is actually
 refreshed. Unmodified MATLAB keeps the stale value and picks different
 partners on these cases; pytcl deliberately implements the corrected
-behaviour (see the `reduce_mixture_west` docstring).
+behavior (see the `reduce_mixture_west` docstring).
 
 
 ## info_pred_\<case\>.csv
