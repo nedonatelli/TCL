@@ -475,13 +475,14 @@ Dynamic Estimation
    * - ``infoFilterUpdate``
      - ``pytcl.dynamic_estimation.kalman.linear.information_filter_update``
    * - ``multipleModelPred``
-     - ``pytcl.dynamic_estimation.imm.imm_predict`` (IMM only; mixes
-       *before* predicting, whereas MATLAB predicts unmixed and mixes
-       inside the update -- results differ, see the ``imm`` module
-       docstring; no GPB1/GPB2/AMM, equal state dimensions only)
+     - ``pytcl.dynamic_estimation.imm.multiple_model_pred`` (IMM, AMM,
+       GPB1, GPB2; unequal state dimensions). ``imm_predict`` is pytcl's
+       textbook-order IMM, which mixes *before* predicting -- results
+       differ, see the ``imm`` module docstring
    * - ``multipleModelUpdate``
-     - ``pytcl.dynamic_estimation.imm.imm_update`` (same ordering caveat
-       as ``imm_predict``)
+     - ``pytcl.dynamic_estimation.imm.multiple_model_update`` (the IMM
+       propagates the model probabilities on a missed detection, where
+       MATLAB keeps them; see its Notes)
    * - ``sqrtDiscKalPred``
      - ``pytcl.dynamic_estimation.kalman.square_root.srkf_predict``
    * - ``sqrtKalmanUpdate``

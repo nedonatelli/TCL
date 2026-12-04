@@ -63,9 +63,10 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        polar/spherical measurement updates, batch least-squares
        estimators, and the PCRLB/Riccati performance-prediction tools.
        **Missing:** progressive Gaussian update, pure-propagation
-       filter, reduced-state filters, and the GPB1/GPB2/AMM multiple-model
-       family (``multipleModelPred.m``,
-       ``multipleModelUpdate.m``; planned for v2.13). The Bernoulli
+       filter, and reduced-state filters. (The GPB1/GPB2/AMM multiple-model
+       family, ``multipleModelPred.m`` and ``multipleModelUpdate.m``, was
+       ported in v2.13 as ``multiple_model_pred`` and
+       ``multiple_model_update``.) The Bernoulli
        filter is ported in ``pytcl/trackers/bernoulli.py`` (v2.11.0). Also absent, and larger than that list
        suggests: the entire ``Measurement_Update/Update_Parts`` tree (30
        files, 27% of the area -- separate gain, measurement-prediction and

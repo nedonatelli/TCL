@@ -172,7 +172,7 @@ Counts are measured from the packages themselves rather than asserted;
        geometry, polynomials
    * - ``dynamic_estimation``
      - 24
-     - 130
+     - 133
      - Kalman variants, particle filters, smoothers, information filters
    * - ``assignment_algorithms``
      - 9
