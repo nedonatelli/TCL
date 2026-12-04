@@ -228,6 +228,27 @@ class TestAssociatedLegendre:
                     err_msg=f"n={n}, m={m}",
                 )
 
+    @pytest.mark.parametrize("x", [np.cos(1.0), np.cos(0.3), -np.cos(2.1)])
+    def test_x_used_exactly(self, x):
+        """x with more than 12 significant decimals. Until v2.13 the cache
+        key rounded x to 12 decimals, 1.4e-12 relative error at cos(1)."""
+        n_max = 12
+        P = associated_legendre(n_max, n_max, float(x))
+        ref = np.array(
+            [
+                [full_norm_legendre(n, m, x) if m <= n else 0.0 for m in range(13)]
+                for n in range(13)
+            ]
+        )
+        assert np.abs(P - ref).max() <= 4e-15 * np.abs(ref).max()
+
+    def test_near_pole_is_not_the_pole(self):
+        """x = 1 - 2e-13 rounded to 1 at 12 decimals, zeroing every m > 0."""
+        x = 1.0 - 2e-13
+        P = associated_legendre(4, 4, x)
+        assert P[1, 1] == pytest.approx(full_norm_legendre(1, 1, x), rel=1e-6)
+        assert P[1, 1] > 0
+
     @pytest.mark.parametrize("n", [2, 5, 10, 30])
     def test_addition_theorem(self, n):
         """sum_m P̄nm(x)^2 = 2n+1 for the geodesy full normalization."""
