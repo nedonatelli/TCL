@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`state_cart2ruv`** (`pytcl.coordinate_systems`), a port of MATLAB TCL
+  `stateCart2Ruv`: Cartesian position, velocity and (optionally)
+  acceleration to monostatic r-u-v states with their first and second
+  derivatives, the inverse of the shipped `state_ruv2cart`. Bit-identical
+  to five captured MATLAB states (`tests/fixtures/matlab/state_cart2ruv.csv`)
+  and within 5.6e-16 relative of the derivatives of
+  `r = |p(t)|, u = x/r, v = y/r` taken in 50-digit arithmetic.
 ### Changed
 
 - **One squared-Mahalanobis body.** `MultiTargetTracker` (gate costs and

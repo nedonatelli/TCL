@@ -413,14 +413,6 @@ CLAIMED_ABSENT: list = [
     },
     {
         "file": "ROADMAP.md",
-        "text": "pytcl `state_cart2ruv`, the inverse of the shipped `state_ruv2cart`.",
-        "symbols": [
-            "pytcl.coordinate_systems.conversions.uv.state_cart2ruv",
-            "pytcl.coordinate_systems.state_cart2ruv",
-        ],
-    },
-    {
-        "file": "ROADMAP.md",
         "text": "`reduce_mixture_runnalls` gains `gamma` and `k_max`.",
         "parameters": {
             "pytcl.clustering.gaussian_mixture.reduce_mixture_runnalls": [
@@ -428,14 +420,6 @@ CLAIMED_ABSENT: list = [
                 "k_max",
             ],
         },
-    },
-    {
-        "file": "docs/matlab_parity_inventory.rst",
-        "text": "``stateCart2Ruv`` (planned\n       for v2.13; pytcl has the inverse ``state_ruv2cart``)",
-        "symbols": [
-            "pytcl.coordinate_systems.conversions.uv.state_cart2ruv",
-            "pytcl.coordinate_systems.state_cart2ruv",
-        ],
     },
 ]
 

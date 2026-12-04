@@ -520,6 +520,112 @@ def state_ruv2cart(x: ArrayLike) -> NDArray[np.floating]:
     return cart
 
 
+def state_cart2ruv(x: ArrayLike) -> NDArray[np.floating]:
+    """
+    Convert a Cartesian state with derivatives to a monostatic r-u-v state.
+
+    The inverse of :func:`state_ruv2cart`: 6-element states
+    [x, y, z, xdot, ydot, zdot] become [r, u, v, rdot, udot, vdot], and
+    9-element states with accelerations appended also get the second
+    derivatives [rddot, uddot, vddot]. The range is one-way and the target
+    is assumed in front of the sensor (z > 0).
+
+    Parameters
+    ----------
+    x : array_like
+        (6, N) or (9, N) Cartesian states.
+
+    Returns
+    -------
+    ruv_states : ndarray
+        (6, N) or (9, N) r-u-v states.
+
+    Examples
+    --------
+    MATLAB ``stateCart2Ruv.m``'s example: the round trip through
+    :func:`state_ruv2cart` recovers the state.
+
+    >>> import numpy as np
+    >>> x = np.array([100.0, -60.0, 200.0, -3.0, 12.0, 160.0, 108.0, -116.0, 2.0])
+    >>> bool(np.allclose(state_ruv2cart(state_cart2ruv(x)).ravel(), x, rtol=0, atol=1e-11))
+    True
+
+    Notes
+    -----
+    Port of ``stateCart2Ruv.m`` (D. F. Crouse, "Basic linear Cartesian
+    dynamic models in local coordinates," NRL/MR/5344-19-9882, 2019). The
+    position is ``Cart2Ruv(x(1:3, :), true)`` (monostatic at the origin,
+    one-way range): ``r = |p|``, ``u = x / r``, ``v = y / r``. The local
+    basis vectors and coefficients follow the original verbatim.
+    """
+    x_arr = _as_columns(x, 6)
+    num_dim, n = x_arr.shape
+    ruv = np.zeros((num_dim, n))
+
+    r = np.sqrt(np.sum(x_arr[0:3, :] ** 2, axis=0))
+    u = x_arr[0, :] / r
+    v = x_arr[1, :] / r
+    ruv[0, :] = r
+    ruv[1, :] = u
+    ruv[2, :] = v
+
+    w2 = np.maximum(0.0, 1.0 - u**2 - v**2)
+    w = np.sqrt(w2)
+    diff_v2 = 1.0 - v**2
+    diff_v = np.sqrt(diff_v2)
+    diff_u2 = 1.0 - u**2
+    diff_u = np.sqrt(diff_u2)
+
+    u1 = np.vstack([u, v, w])
+    u2u = np.vstack([np.zeros(n), w / diff_u, -v / diff_u])
+    u2v = np.vstack([w / diff_v, np.zeros(n), -u / diff_v])
+    u3u = np.vstack([diff_u, -u * v / diff_u, -u * (w / diff_u)])
+    u3v = np.vstack([-u * v / diff_v, diff_v, -v * (w / diff_v)])
+
+    r_vel = x_arr[3:6, :]
+    r_dot = np.sum(r_vel * u1, axis=0)
+    c2u = np.sum(r_vel * u3u, axis=0) / r
+    c2v = np.sum(r_vel * u3v, axis=0) / r
+    u_dot = c2u * diff_u
+    v_dot = c2v * diff_v
+    ruv[3, :] = r_dot
+    ruv[4, :] = u_dot
+    ruv[5, :] = v_dot
+
+    if num_dim > 6:
+        r_acc = x_arr[6:9, :]
+        a1 = np.sum(r_acc * u1, axis=0)
+        a3u = np.sum(r_acc * u3u, axis=0)
+        a3v = np.sum(r_acc * u3v, axis=0)
+
+        c1u = np.sum(r_vel * u2u, axis=0) / r
+        c1v = np.sum(r_vel * u2v, axis=0) / r
+        c2v = v_dot / diff_v
+        c2u = u_dot / diff_u
+        c4v = (
+            v
+            * (-(u**2) * (1.0 / w) - w)
+            * (-u_dot * diff_v2 - u * v * v_dot)
+            / diff_v2**2
+        )
+        c4u = (
+            u
+            * (-(v**2) * (1.0 / w) - w)
+            * (-v_dot * diff_u2 - u * v * u_dot)
+            / diff_u2**2
+        )
+
+        d2v = 2.0 * r_dot * c2v + r * c1v * c4v
+        d2u = 2.0 * r_dot * c2u + r * c1u * c4u
+
+        ruv[6, :] = a1 + r * (
+            (u_dot**2 * diff_v2 + 2.0 * u * u_dot * v * v_dot + diff_u2 * v_dot**2) / w2
+        )
+        ruv[7, :] = (a3u - d2u) * diff_u / r - u * u_dot**2 / diff_u2
+        ruv[8, :] = (a3v - d2v) * diff_v / r - v * v_dot**2 / diff_v2
+    return ruv
+
+
 def camera_coords2uv(
     z_cam: ArrayLike,
     a: ArrayLike,
