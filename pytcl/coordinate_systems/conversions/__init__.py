@@ -49,6 +49,7 @@ from pytcl.coordinate_systems.conversions.uv import (
     ruv2cart_bistatic,
     ruv2ruv,
     spher_ang2uv,
+    state_cart2ruv,
     state_ruv2cart,
     uv2spher_ang,
 )
@@ -74,6 +75,7 @@ __all__ = [
     "ruv2cart_bistatic",
     "ruv2ruv",
     "spher_ang2uv",
+    "state_cart2ruv",
     "state_ruv2cart",
     "uv2spher_ang",
     # Geodetic

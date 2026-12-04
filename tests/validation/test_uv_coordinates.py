@@ -162,3 +162,60 @@ class TestCameraCoords2Uv:
         bad[2, 0] = 1.0
         with pytest.raises(ValueError, match="third row"):
             camera_coords2uv(self.Z_CAM, bad)
+
+
+class TestStateCart2Ruv:
+    """``state_cart2ruv``: port of MATLAB TCL ``stateCart2Ruv.m``."""
+
+    def test_matches_matlab(self):
+        """REFERENCE: scripts/matlab_capture/capture_state_cart2ruv.m
+        (a9acd8f), five 9-element states; bit-identical when captured."""
+        from pytcl.coordinate_systems.conversions.uv import state_cart2ruv
+
+        d = np.loadtxt(FIXTURE_DIR / "state_cart2ruv.csv", delimiter=",")
+        X, want = d[:9], d[9:]
+        np.testing.assert_allclose(state_cart2ruv(X), want, rtol=1e-14, atol=0)
+        np.testing.assert_allclose(state_cart2ruv(X[:6]), want[:6], rtol=1e-14, atol=0)
+
+    @pytest.mark.parametrize("k", range(5))
+    def test_derivatives_match_the_definition(self, k):
+        """REFERENCE: r = |p(t)|, u = x(t) / r, v = y(t) / r with
+        p(t) = p + v t + a t^2 / 2, differentiated at t = 0 in 50-digit
+        mpmath (measured agreement 5.6e-16 relative)."""
+        import mpmath as mp
+
+        from pytcl.coordinate_systems.conversions.uv import state_cart2ruv
+
+        rng = np.random.default_rng(k)
+        x = np.concatenate(
+            [rng.uniform(-100, 100, 2), rng.uniform(50, 300, 1), rng.normal(0, 30, 6)]
+        )
+        got = state_cart2ruv(x).ravel()
+        with mp.workdps(50):
+            p, vel, acc = (
+                mp.matrix([mp.mpf(float(c)) for c in x[i : i + 3]]) for i in (0, 3, 6)
+            )
+
+            def pos(t):
+                return p + vel * t + acc * t**2 / 2
+
+            fs = [
+                lambda t: mp.norm(pos(t)),
+                lambda t: pos(t)[0] / mp.norm(pos(t)),
+                lambda t: pos(t)[1] / mp.norm(pos(t)),
+            ]
+            ref = [float(f(0)) for f in fs]
+            ref += [float(mp.diff(f, 0, 1)) for f in fs]
+            ref += [float(mp.diff(f, 0, 2)) for f in fs]
+        np.testing.assert_allclose(got, ref, rtol=1e-13, atol=1e-13)
+
+    def test_inverts_state_ruv2cart(self):
+        from pytcl.coordinate_systems.conversions.uv import (
+            state_cart2ruv,
+            state_ruv2cart,
+        )
+
+        x = np.array([100.0, -60.0, 200.0, -3.0, 12.0, 160.0, 108.0, -116.0, 2.0])
+        np.testing.assert_allclose(
+            state_ruv2cart(state_cart2ruv(x)).ravel(), x, rtol=0, atol=1e-11
+        )
