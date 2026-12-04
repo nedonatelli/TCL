@@ -600,13 +600,12 @@ def _next_gray_code(
 
     Returns ``(code, n_card, is_last, j)`` with ``j`` the zero-based index
     of the flipped bit. Called with ``code=None`` and ``n_card = n`` it
-    starts the all-zero code of length n.
+    starts the all-zero code of length n. MATLAB's wrap-around past the last
+    code is left out: PERMAN stops at ``is_last``.
     """
     if code is None:
         return [0] * n_card, 0, False, None
     n = len(code)
-    if n_card == code[n - 1] and n_card != 0:
-        return None, n, False, None
     j = 0
     if n_card % 2 != 0:
         while True:
