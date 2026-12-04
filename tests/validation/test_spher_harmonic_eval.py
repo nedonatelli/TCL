@@ -237,6 +237,15 @@ class TestValidation:
         with pytest.raises(ValueError):
             norm_helmholtz(0.3, -1)
 
+    def test_helpers_at_degree_zero(self):
+        """Pbar_00 = Hbar_00 = 1, scaled; every derivative is 0."""
+        P, dP, d2P = na_legendre_cos_rat(0.7, 0, 1e-3)
+        assert P.tolist() == [[1e-3]]
+        assert dP.tolist() == d2P.tolist() == [[0.0]]
+        H, dH, d2H, d3H = norm_helmholtz(0.4, 0, 2.0)
+        assert H.tolist() == [[2.0]]
+        assert dH.tolist() == d2H.tolist() == d3H.tolist() == [[0.0]]
+
 
 class TestLegendreRatios:
     @pytest.mark.parametrize("theta", [0.2, 1.0, 2.5])
