@@ -206,3 +206,17 @@ information matrix, the branch `srif_predict` takes the QR route for. The
 state is undefined there and QR signs differ between LAPACK builds, so row 1
 is the predicted information vector `T'*ySqrt` and the remaining rows the
 predicted information matrix `T'*T`, `%.17g`.
+
+## perm.csv
+
+Produced by `scripts/matlab_capture/capture_perm.m` with MATLAB R2026a against
+commit `a9acd8f` (`perm`, the matrix permanent). Consumed by
+`TestMatrixPermanent.test_matches_matlab` in
+`tests/unit/test_combinatorics.py`. One row per case: `m`, `n`, a flag for
+skip lists passed (`perm` then takes Ryser's algorithm even when they are
+all false), the numbers of skipped rows and columns, the real and imaginary
+parts of the permanent, the skipped row and column indices (1-based), then
+the entries of `A` column-major, real parts then imaginary parts, `%.17g`, so
+the test rebuilds `A` exactly. 20 cases: real square 1x1 to 8x8 (PERMAN),
+real rectangular, complex, and skip lists including `perm.m`'s example 2
+(494938) in both orientations.

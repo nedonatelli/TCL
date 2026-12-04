@@ -12,6 +12,10 @@ Tests cover:
 - Derangements
 """
 
+import itertools
+from pathlib import Path
+
+import numpy as np
 import pytest
 
 from pytcl.mathematical_functions.combinatorics.combinatorics import (
@@ -21,6 +25,7 @@ from pytcl.mathematical_functions.combinatorics.combinatorics import (
     combinations_with_replacement,
     derangements_count,
     factorial,
+    matrix_permanent,
     multinomial_coefficient,
     n_choose_k,
     n_permute_k,
@@ -486,3 +491,75 @@ class TestCombinatoricsIntegration:
                 items = list(range(n))
                 count = len(list(combinations(items, k)))
                 assert count == n_choose_k(n, k)
+
+
+class TestMatrixPermanent:
+    """``matrix_permanent``: port of MATLAB TCL ``perm.m``."""
+
+    FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "matlab" / "perm.csv"
+
+    @staticmethod
+    def _cases():
+        for line in TestMatrixPermanent.FIXTURE.read_text().splitlines():
+            v = [float(x) for x in line.split(",")]
+            m, n, given, nr, nc = (int(x) for x in v[:5])
+            want = complex(v[5], v[6])
+            k = 7
+            rows = [int(x) - 1 for x in v[k : k + nr]]
+            k += nr
+            cols = [int(x) - 1 for x in v[k : k + nc]]
+            k += nc
+            re = np.array(v[k : k + m * n])
+            im = np.array(v[k + m * n : k + 2 * m * n])
+            A = (re + 1j * im).reshape((n, m)).T if im.any() else re.reshape((n, m)).T
+            skip = None
+            if given:
+                r = np.zeros(m, dtype=bool)
+                r[rows] = True
+                c = np.zeros(n, dtype=bool)
+                c[cols] = True
+                skip = (r, c)
+            yield A, skip, want
+
+    def test_matches_matlab(self):
+        """REFERENCE: scripts/matlab_capture/capture_perm.m (a9acd8f): square
+        (PERMAN) and rectangular (Ryser) real matrices up to 8x8, complex
+        ones, and skip lists including perm.m's own example 2 (494938)."""
+        count = 0
+        for A, skip, want in self._cases():
+            got = matrix_permanent(A) if skip is None else matrix_permanent(A, *skip)
+            assert abs(got - want) <= 1e-14 * max(1.0, abs(want))
+            count += 1
+        assert count == 20
+
+    @pytest.mark.parametrize(
+        "shape", [(2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (2, 5), (4, 6), (6, 3)]
+    )
+    def test_matches_the_definition(self, shape):
+        """REFERENCE: the sum over injections of rows into columns."""
+        A = np.random.default_rng(sum(shape)).standard_normal(shape)
+        B = A if shape[0] <= shape[1] else A.T
+        m, n = B.shape
+        want = sum(
+            np.prod([B[i, c[i]] for i in range(m)])
+            for c in itertools.permutations(range(n), m)
+        )
+        assert matrix_permanent(A) == pytest.approx(want, rel=1e-13, abs=1e-13)
+
+    def test_counts_assignments(self):
+        assert matrix_permanent(np.ones((6, 6))) == pytest.approx(720.0)
+        assert matrix_permanent(np.ones((3, 5))) == pytest.approx(60.0)
+
+    def test_empty_scalar_and_fully_skipped(self):
+        assert matrix_permanent(np.zeros((0, 0))) == 1.0
+        assert matrix_permanent([[2.5]]) == 2.5
+        A = np.ones((3, 3))
+        assert matrix_permanent(A, np.ones(3, dtype=bool), None) == 1.0
+
+    def test_skip_lists_select_the_submatrix(self):
+        A = np.random.default_rng(5).standard_normal((5, 6))
+        rows = np.array([False, True, False, False, True])
+        cols = np.array([True, False, False, True, False, False])
+        assert matrix_permanent(A, rows, cols) == pytest.approx(
+            matrix_permanent(A[~rows][:, ~cols]), rel=1e-13
+        )

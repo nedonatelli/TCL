@@ -10,6 +10,7 @@ import math
 from functools import lru_cache
 from typing import Any, Iterator, List, Optional, Tuple
 
+import numpy as np
 from numpy.typing import ArrayLike
 
 
@@ -592,6 +593,140 @@ def subfactorial(n: int) -> int:
     return derangements_count(n)
 
 
+def _next_gray_code(
+    code: Optional[List[int]], n_card: int
+) -> Tuple[Optional[List[int]], int, bool, Optional[int]]:
+    """One step of MATLAB ``getNextGrayCode.m`` (Nijenhuis and Wilf, NEXSUB).
+
+    Returns ``(code, n_card, is_last, j)`` with ``j`` the zero-based index
+    of the flipped bit. Called with ``code=None`` and ``n_card = n`` it
+    starts the all-zero code of length n. MATLAB's wrap-around past the last
+    code is left out: PERMAN stops at ``is_last``.
+    """
+    if code is None:
+        return [0] * n_card, 0, False, None
+    n = len(code)
+    j = 0
+    if n_card % 2 != 0:
+        while True:
+            j += 1
+            if code[j - 1] != 0:
+                break
+    code[j] = 1 - code[j]
+    n_card = n_card + 2 * code[j] - 1
+    return code, n_card, n_card == code[n - 1], j
+
+
+def _sigma_s(A: Any, r: int) -> Any:
+    """Sum over the (n - r)-column subsets of A of the product of row sums."""
+    n = A.shape[1]
+    return sum(
+        np.prod(A[:, list(cols)].sum(axis=1))
+        for cols in itertools.combinations(range(n), n - r)
+    )
+
+
+def _ryser(A: Any) -> Any:
+    """Ryser's rectangular permanent (Ryser 1963, Theorem 4.1), m <= n."""
+    m, n = A.shape
+    binom_term = 1.0
+    val = 0
+    for x in range(m):
+        val = val + _sigma_s(A, n - m + x) * binom_term
+        binom_term = binom_term * (1 - m + n + x) / (1 + x) * (-1)
+    return val
+
+
+def matrix_permanent(
+    A: ArrayLike,
+    rows_skip: Optional[ArrayLike] = None,
+    cols_skip: Optional[ArrayLike] = None,
+) -> Any:
+    """
+    Permanent of a matrix, optionally of the submatrix left after skipping
+    rows and columns.
+
+    The permanent is the determinant's sum over permutations with every
+    sign positive. For an m x n matrix with m <= n it sums over the
+    injections of rows into columns; for m > n the permanent of ``A.T`` is
+    returned. Port of MATLAB TCL ``perm.m``.
+
+    Parameters
+    ----------
+    A : array_like
+        An m x n real or complex matrix. An empty matrix has permanent 1.
+    rows_skip, cols_skip : array_like of bool, optional
+        Boolean masks of the rows and columns to leave out. When either is
+        given (even all False) Ryser's algorithm is used, as in MATLAB.
+
+    Returns
+    -------
+    value : float or complex
+        The permanent.
+
+    Notes
+    -----
+    A square matrix without skip lists uses PERMAN (Nijenhuis and Wilf,
+    *Combinatorial Algorithms*, 2nd ed., Ch. 23), a Gray-code walk over
+    2^(n-1) subsets; every other case uses Ryser's formula (H. J. Ryser,
+    *Combinatorial Mathematics*, 1963, Ch. 2, Theorem 4.1), a sum over column
+    subsets. Both take time exponential in n: computing the permanent is
+    #P-complete (Valiant 1979).
+
+    Examples
+    --------
+    Assignments of 5 targets to 5 measurements, all gating:
+
+    >>> matrix_permanent(np.ones((5, 5)))
+    120.0
+
+    With a missed-detection column per target (MATLAB ``perm.m``'s first
+    example):
+
+    >>> matrix_permanent(np.hstack([np.ones((5, 5)), np.eye(5)]))
+    1546.0
+    """
+    A = np.asarray(A)
+    if A.size == 0:
+        return 1.0
+    if A.size == 1:
+        return A.reshape(()).item()
+    m, n = A.shape
+    if rows_skip is not None or cols_skip is not None:
+        rows = (
+            np.zeros(m, dtype=bool)
+            if rows_skip is None
+            else np.asarray(rows_skip, dtype=bool).ravel()
+        )
+        cols = (
+            np.zeros(n, dtype=bool)
+            if cols_skip is None
+            else np.asarray(cols_skip, dtype=bool).ravel()
+        )
+        sub = A[~rows][:, ~cols]
+        if sub.size == 0:
+            return 1.0
+        if sub.shape[0] > sub.shape[1]:
+            sub = sub.T
+        return _ryser(sub)
+    if m != n:
+        return _ryser(A if m < n else A.T)
+    x = A[:, n - 1] - A.sum(axis=1) / 2
+    p = 0
+    sgn = -1
+    code: Optional[List[int]] = None
+    n_card = n - 1
+    while True:
+        sgn = -sgn
+        code, n_card, is_last, j = _next_gray_code(code, n_card)
+        if n_card != 0:
+            x = x + (2 * code[j] - 1) * A[:, j]
+        p = p + sgn * np.prod(x)
+        if is_last:
+            break
+    return 2 * (2 * (n % 2) - 1) * p
+
+
 __all__ = [
     "factorial",
     "n_choose_k",
@@ -610,4 +745,5 @@ __all__ = [
     "catalan_number",
     "derangements_count",
     "subfactorial",
+    "matrix_permanent",
 ]

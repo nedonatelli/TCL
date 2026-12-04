@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`matrix_permanent`** (`pytcl.mathematical_functions.combinatorics`), a
+  port of MATLAB TCL `perm`: the matrix permanent of a real or complex
+  m x n matrix (of `A.T` when m > n), optionally of the submatrix left after
+  boolean row and column skip lists, as used for target-measurement
+  association probabilities. PERMAN (Nijenhuis and Wilf) for a square matrix
+  without skip lists, Ryser's formula otherwise, as in MATLAB. Matches 20
+  captured MATLAB cases (`tests/fixtures/matlab/perm.csv`; real square up to
+  8x8, rectangular, complex, and skip lists including `perm.m`'s own
+  example) to 7.1e-16 relative, and the defining sum over injections.
+
 ### Changed
 
 - **One squared-Mahalanobis body.** `MultiTargetTracker` (gate costs and
