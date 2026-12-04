@@ -42,13 +42,6 @@ names each would take:
   `EGM2008.cof`); someone with that file must run it once before its oracle
   claims count.
 - **`simple_iri` checked against IRI-2020** (pending IRI permission).
-- **Coplanar-sensor range-only localization (beyond MATLAB, pending owner
-  sign-off).** MATLAB `rangeOnlyStaticLocEstNP.m` excludes coplanar
-  sensors, and since v2.12.0 `range_only_static_loc_est_np` raises
-  `LinAlgError` for them. The geometry still determines the target up to
-  its mirror image in the sensors' plane: a least-squares solve on
-  `[S_plane, -r]` recovers x, y and `abs(z)` exactly, so the extension
-  would return both mirror solutions.
 
 <!-- roadmap-next:end -->
 

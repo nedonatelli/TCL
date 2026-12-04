@@ -73,6 +73,26 @@ RCov=diag([9;25;4;1;16]);
 writematrix([xEst',reshape(PTaylor(:,:,1),1,9),reshape(PCRLB(:,:,1),1,9)],...
     fullfile(OUTPUT_DIR,'se_range_only_case4.csv'));
 
+%Coplanar sensors (all at z=0), outside the documented domain: MATLAB does
+%not check and returns its pseudo-inverse estimate, which pytcl returns
+%too, with a warning. One row per case: method, target z, then xEst,
+%%.17g (writematrix keeps only 15 digits).
+zRxP=[100;200;0];
+zTxP=zTx5;zTxP(3,:)=0;
+fid=fopen(fullfile(OUTPUT_DIR,'se_range_only_coplanar.csv'),'w');
+for tz=[0,3e3]
+    tP=[4e3;-2e3;tz];
+    rBP=zeros(5,1);
+    for k=1:5
+        rBP(k)=norm(tP-zTxP(:,k))+norm(tP-zRxP);
+    end
+    for method=[0,1]
+        out=rangeOnlyStaticLocEstNP(rBP,zTxP,zRxP,method);
+        fprintf(fid,'%.17g,%.17g,%.17g,%.17g,%.17g\n',method,tz,out);
+    end
+end
+fclose(fid);
+
 %% RROnlyStaticVelEst
 zTar=[0;40e3;40e3];
 vTar=[400;-200;100];

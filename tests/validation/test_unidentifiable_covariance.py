@@ -5,10 +5,11 @@ directions, the estimate is returned with ``inf`` variance on the
 unidentified parameters, NaN on their cross terms, the identified block
 intact, and a ``RuntimeWarning``. v2.11.1 returned a finite pseudo-inverse
 from ``mle_scoring`` and ``cramer_rao_bound`` (0.25 on every entry of the
-model below). Where no point estimate exists the function raises:
-``total_least_squares`` for an infeasible rank, and
-``range_only_static_loc_est_np`` for coplanar sensors, a geometry MATLAB's
-algorithm excludes.
+model below). Where no point estimate exists, ``total_least_squares``
+raises for an infeasible rank. ``range_only_static_loc_est_np`` with
+coplanar sensors, a geometry outside MATLAB's domain, returns MATLAB's
+in-plane estimate with a ``RuntimeWarning`` that it is not a valid
+location, and raises if covariances are requested.
 """
 
 import numpy as np
@@ -102,18 +103,32 @@ class TestCramerRaoBound:
         )
 
 
-class TestRangeOnlyCoplanarRaises:
+_COPLANAR_WARNING = "coplanar.*mirror image.*not a valid target location"
+
+
+class TestRangeOnlyCoplanar:
+    """MATLAB returns its in-plane pseudo-inverse estimate for coplanar
+    sensors; so does the port, with a warning saying what it is. v2.12
+    raised; v2.11.1 returned the same estimate silently."""
+
     @pytest.mark.parametrize("height", [0.0, 3e3], ids=["in_plane", "off_plane"])
-    @pytest.mark.parametrize("r_cov", [None, R_COV], ids=["no_r_cov", "r_cov"])
-    def test_coplanar_sensors_raise(self, height, r_cov):
+    @pytest.mark.parametrize("method", [0, 1])
+    def test_warns_and_returns_the_v2111_estimate(self, height, method):
+        old = shipped_module("pytcl/static_estimation/localization.py")
         target = np.array([4e3, -2e3, height])
         r = np.linalg.norm(target[:, None] - TX, axis=0) + np.linalg.norm(target - RX)
-        with pytest.raises(np.linalg.LinAlgError, match="sensors are coplanar"):
-            range_only_static_loc_est_np(r, TX, RX, 1, r_cov)
+        with pytest.warns(RuntimeWarning, match=_COPLANAR_WARNING):
+            new = range_only_static_loc_est_np(r, TX, RX, method)
+        ref = old.range_only_static_loc_est_np(r, TX, RX, method)
+        np.testing.assert_array_equal(new.x_est, ref.x_est)
+        assert new.x_est[2] == 0.0
 
-    def test_method_zero_raises(self):
-        with pytest.raises(np.linalg.LinAlgError, match="sensors are coplanar"):
-            range_only_static_loc_est_np(R_BI, TX, RX, 0)
+    @pytest.mark.parametrize("height", [0.0, 3e3], ids=["in_plane", "off_plane"])
+    def test_covariances_requested_raise(self, height):
+        target = np.array([4e3, -2e3, height])
+        r = np.linalg.norm(target[:, None] - TX, axis=0) + np.linalg.norm(target - RX)
+        with pytest.raises(np.linalg.LinAlgError, match="covariance is undefined"):
+            range_only_static_loc_est_np(r, TX, RX, 1, R_COV)
 
     @staticmethod
     def _ecef_scene(lift):
@@ -130,9 +145,9 @@ class TestRangeOnlyCoplanarRaises:
         r = np.linalg.norm(target[:, None] - tx, axis=0) + np.linalg.norm(target - rx)
         return r, tx, rx, target
 
-    def test_coplanar_sensors_at_ecef_scale_raise(self):
+    def test_coplanar_sensors_at_ecef_scale_warn(self):
         r, tx, rx, _ = self._ecef_scene(0.0)
-        with pytest.raises(np.linalg.LinAlgError, match="sensors are coplanar"):
+        with pytest.warns(RuntimeWarning, match=_COPLANAR_WARNING):
             range_only_static_loc_est_np(r, tx, rx, 1)
 
     def test_sensor_lifted_one_meter_at_ecef_scale_is_accepted(self):
