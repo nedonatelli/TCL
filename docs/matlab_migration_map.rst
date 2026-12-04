@@ -127,6 +127,8 @@ Clustering and Mixture Reduction
      - pytcl
    * - ``RunnalsGaussMixRed``
      - ``pytcl.clustering.gaussian_mixture.reduce_mixture_runnalls``
+       (``gamma`` = ``gammaBound / 2``, ``k_max`` = ``KMax``; MATLAB's
+       ``BDist`` omits the 1/2 of Runnalls' bound)
    * - ``WestGaussReduction``
      - ``pytcl.clustering.gaussian_mixture.reduce_mixture_west``
        (``distance="kl"|"ise"`` = ``distMeas``, ``enhanced`` =

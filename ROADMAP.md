@@ -49,11 +49,6 @@ names each would take:
   few digits and the iteration raises "did not converge" although a
   solution exists. Needs a formulation that keeps `y` accurate there (for
   example Izzo's, as a fallback).
-- **Runnalls `gammaBound` / `KMax`.** MATLAB
-  `Clustering_and_Mixture_Reduction/RunnalsGaussMixRed.m`; pytcl
-  `reduce_mixture_runnalls` gains `gamma` and `k_max`. MATLAB's `BDist`
-  omits the 1/2 of Runnalls' Equation 21, so its `gammaBound` is 2x
-  pytcl's cost.
 - **IMM GPB1 / GPB2 / AMM family.** MATLAB
   `Dynamic_Estimation/State_Propagation/multipleModelPred.m` and
   `Dynamic_Estimation/Measurement_Update/Complete_Measurement_Updates/multipleModelUpdate.m`;

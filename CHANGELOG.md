@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`reduce_mixture_runnalls` gains `gamma` and `k_max`**, MATLAB
+  `RunnalsGaussMixRed`'s `gammaBound` and `KMax`: reduction stops early
+  once the cheapest merge costs more than `gamma`, but only once no more
+  than `k_max` components remain. `gamma` is in `runnalls_merge_cost`'s
+  units, half of MATLAB's: `BDist` omits the 1/2 of Runnalls' bound, so
+  MATLAB `gammaBound = G` is `gamma = G / 2`. Matches 6 captured MATLAB
+  cases bit-for-bit or within 4.4e-16, including MATLAB's own example 2
+  (which reduces 10 components to 7, not the 6 its comment states).
+
 - **`spher_harmonic_eval`** (`pytcl.gravity`), a port of MATLAB TCL
   `spherHarmonicEval`: a spherical-harmonic potential with its gradient and
   Hessian, in Cartesian or spherical coordinates, for real or complex
@@ -42,6 +51,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   example) to 7.1e-16 relative, and the defining sum over injections.
 
 ### Changed
+
+- **`reduce_mixture_runnalls` follows MATLAB's slot order** (#254).
+  Components come out in `RunnalsGaussMixRed`'s surviving-slot order (a
+  merged component keeps the lower slot of its pair) instead of with
+  merged components appended. Exact ties now break as MATLAB's do, and
+  only the merged slot's costs are recomputed after a merge. On 6 fixture
+  inputs and 300 random mixtures the reduced set is unchanged; only the
+  order differs.
 
 - **One squared-Mahalanobis body.** `MultiTargetTracker` (gate costs and
   NIS diagnostics), `SingleTargetTracker` (gate), `MHTTracker` (likelihood
