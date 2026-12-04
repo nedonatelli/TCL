@@ -116,6 +116,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`lambert_universal` converges for the long way near 2 pi and for fast
+  hyperbolic transfers** (#258). Both raised "did not converge" although
+  a solution exists.
+  - **Long way near 2 pi between nearly equal radii.** As the universal
+    variable approached `4 pi^2`, `y` and `c2` cancelled. That failed 166
+    of 484 cases with `|r2| / |r1|` from 0.9 to 1.1, a wider region than
+    the ROADMAP recorded. Those roots are now found in
+    `u = pi - sqrt(psi) / 2`, where `y` is a sum of non-negative terms.
+  - **Fast hyperbolic transfers.** Their roots lie below the old fixed
+    bracket at `psi = -4 pi^2`, which is now widened until it contains the
+    root.
+  - **Accuracy.** Against 60-digit Kepler propagation, all 616 long-way
+    cases converge, missing by at most 1.2e-11. So does every
+    10-to-1000-s transfer whose chord / tof is below 200 km/s, missing by
+    at most 6.0e-11; the docstring records that limit.
+  - **Elsewhere.** Where v2.12 converged, `v1` moves by at most 1.3e-12,
+    and near-antipodal results are bit-identical.
+
 - **`gravity_acceleration` has an east component** (#252). It returned
   `g_lon = 0.0` for every field, and its north component used Legendre
   derivatives zeroed at the poles. It now projects `spher_harmonic_eval`'s

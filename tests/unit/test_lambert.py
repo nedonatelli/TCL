@@ -236,12 +236,42 @@ class TestLambertUniversal:
         r1 = np.array([7000.0, 0.0, 0.0])
         return r1, 1.3 * 7000.0 * np.array([np.cos(th), np.sin(th), 0.0])
 
-    def test_long_way_near_two_pi_between_equal_radii_raises(self):
-        """Its tof lies where psi -> 4 pi^2 and the iteration runs out of
-        digits: it must raise, not return (sin(dnu) = 1e-3, tof 5000 s)."""
+    def test_long_way_near_two_pi_between_equal_radii_converges(self):
+        """Its tof lies where psi -> 4 pi^2. Until v2.13 y cancelled there
+        and this raised "did not converge"; the root is now found in
+        u = pi - sqrt(psi) / 2 (sin(dnu) = 1e-3, tof 5000 s)."""
         r1, r2 = self._near_parallel(1e-3)
+        r2 = r2 / 1.3
+        solution = lambert_universal(r1, r2, 5000.0, low_path=False)
+        _assert_reaches_r2(solution, r1, r2, 5000.0)
+
+    @pytest.mark.parametrize("low_path", [True, False])
+    def test_iteration_limit_raises(self, low_path):
+        """Both the psi and the u iterations (the long way near 2 pi uses u)
+        report running out of iterations."""
+        r1, r2 = self._near_parallel(1e-3)
+        with pytest.raises(ValueError, match="did not converge after 3"):
+            lambert_universal(r1, r2 / 1.3, 5000.0, low_path=low_path, max_iter=3)
+
+    def test_tof_below_reach_of_the_widened_bracket_raises(self):
+        """A millisecond transfer between LEO radii lies where the time of
+        flight has cancelled to noise: widening stops there and the
+        bisection reports no convergence instead of returning noise."""
+        r1 = np.array([7000.0, 0.0, 0.0])
+        th = np.radians(60.0)
+        r2 = 8000.0 * np.array([np.cos(th), np.sin(th), 0.0])
         with pytest.raises(ValueError, match="did not converge"):
-            lambert_universal(r1, r2 / 1.3, 5000.0, low_path=False)
+            lambert_universal(r1, r2, 1e-3, low_path=False)
+
+    def test_fast_hyperbolic_transfer_converges(self):
+        """The root lies below psi = -4 pi^2, the bracket's old lower end;
+        until v2.13 this raised "did not converge" (60 deg, 500 s)."""
+        r1 = np.array([7000.0, 0.0, 0.0])
+        th = np.radians(60.0)
+        r2 = 15000.0 * np.array([np.cos(th), np.sin(th), 0.0])
+        for low_path in (True, False):
+            solution = lambert_universal(r1, r2, 500.0, low_path=low_path)
+            _assert_reaches_r2(solution, r1, r2, 500.0)
 
     def test_converges_where_an_absolute_tof_tolerance_could_not(self):
         """v2.12.0 stopped at |tof_calc - tof| < 1e-10 s, about 1e-15 of a
