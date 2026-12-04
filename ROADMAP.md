@@ -37,10 +37,13 @@ names each would take:
 
 - **EGM gravity disturbance / anomaly / deflection reference values.**
   `gravity_disturbance`, `gravity_anomaly` and `deflection_of_vertical` have no
-  value tests: they need authoritative EGM2008 reference values (NGA).
-  `tests/unit/test_egm_comprehensive.py` has never run anywhere (it needs
-  `EGM2008.cof`); someone with that file must run it once before its oracle
-  claims count.
+  value tests. Planned: compose them from MATLAB primitives
+  (`spherHarmonicEval`, `ellipsParam2Grav`) for fixtures, spot-check against
+  GeographicLib's `Gravity` tool, make `gravity_anomaly` a true free-air
+  anomaly and `deflection_of_vertical` analytic, and use exact normal
+  gravity (`normal_gravity_somigliana`'s series values are 2.4e-7 and
+  4.9e-7 m/s^2 off WGS84's at the equator and pole). The geoid height half
+  shipped in v2.13 (`geoid_height` ported from `getEGMGeoidHeight`).
 - **`simple_iri` checked against IRI-2020** (pending IRI permission).
 
 <!-- roadmap-next:end -->

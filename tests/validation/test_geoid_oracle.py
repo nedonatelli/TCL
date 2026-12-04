@@ -35,6 +35,7 @@ from pytcl.gravity.egm import (
     load_egm_coefficients,
 )
 from pytcl.gravity.models import WGS84, ellips_grav_coeffs, normal_gravity_somigliana
+from tests.validation._normal_field import geoid_from_disturbing_potential
 
 _data_skip = (FileNotFoundError, DependencyError)
 
@@ -113,7 +114,10 @@ def _independent_geoid_via_legendre_sum(lat, lon, coef):
     of every piece of pytcl gravity code -- not ``clenshaw_potential``/
     ``clenshaw_sum_order`` (a different, scipy-only summation), and not
     ``_subtract_reference_field`` either (a hand-coded reference field,
-    see :func:`_hand_coded_reference_zonals`). This is a REFERENCE-class
+    see :func:`_hand_coded_reference_zonals`). The disturbing potential is
+    turned into geoid_height's definition (zero-degree term, exact normal
+    gravity, ``W0 - U0``; zero zeta-to-N) by the closed forms of
+    ``tests/validation/_normal_field.py``. This is a REFERENCE-class
     oracle: an independent implementation of the actual synthesis, not a
     second call into any production code.
     """
@@ -136,8 +140,7 @@ def _independent_geoid_via_legendre_sum(lat, lon, coef):
                 * (C_dist[n, m] * np.cos(m * lon) + S_dist[n, m] * np.sin(m * lon))
             )
     T *= coef.GM / r
-    gamma = normal_gravity_somigliana(lat, WGS84)
-    return T / gamma
+    return geoid_from_disturbing_potential(T, lat, r, coef.GM)
 
 
 def _c20_plus_delta_for_egm(delta, n_max=2, model_name="TEST"):
@@ -199,7 +202,8 @@ def test_geoid_height_uses_geocentric_latitude_at_the_ellipsoid_radius(
     """
     lat, lon = np.radians(lat_deg), np.radians(lon_deg)
     coef = create_test_coefficients(n_max=10)
-    got = geoid_height(lat, lon, coefficients=coef)
+    zeros = (np.zeros_like(coef.C), np.zeros_like(coef.S))
+    got = geoid_height(lat, lon, coefficients=coef, zeta_to_n=zeros)
     expected = _independent_geoid_via_legendre_sum(lat, lon, coef)
     assert got == pytest.approx(expected, rel=0, abs=5e-7)
 
@@ -258,12 +262,11 @@ def test_clenshaw_geoid_matches_bruns_formula_at_the_true_point(lat_deg, lon_deg
 
 
 @pytest.mark.parametrize("lat_deg,lon_deg", [(0.0, 0.0), (45.0, 10.0), (-70.0, 45.0)])
-def test_clenshaw_geoid_agrees_with_egm_geoid_height(lat_deg, lon_deg):
-    """clenshaw_geoid matches geoid_height and stays within the physical range.
-
-    Real EGM96 (degree 360) puts the pre-fix ``clenshaw_geoid`` at
+def test_clenshaw_geoid_of_real_model_is_in_physical_range(lat_deg, lon_deg):
+    """Real EGM96 (degree 360) put the pre-v2.11.1 ``clenshaw_geoid`` at
     +3482.31 m, -1689.60 m and -5643.72 m at these three points -- 30x
-    outside the true geoid's ±110 m range.
+    outside the true geoid's +-110 m range. (It is Bruns' T / gamma, not
+    geoid_height's geoid, so the two are not compared.)
     """
     try:
         coef = load_egm_coefficients("EGM96")
@@ -272,9 +275,7 @@ def test_clenshaw_geoid_agrees_with_egm_geoid_height(lat_deg, lon_deg):
     lat, lon = np.radians(lat_deg), np.radians(lon_deg)
     gamma = normal_gravity_somigliana(lat, WGS84)
     got = clenshaw_geoid(lat, lon, coef.C, coef.S, coef.R, coef.GM, gamma)
-    expected = geoid_height(lat, lon, coefficients=coef)
     assert abs(got) < 110.0, "geoid undulation exceeds its physical range"
-    assert got == pytest.approx(expected, abs=0.05)
 
 
 def _independent_zonal_disturbing_potential(r, lat_gc, R, GM, delta, n=2):

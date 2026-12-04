@@ -31,11 +31,13 @@ import numpy as np
 import pytest
 
 from pytcl.atmosphere import refraction
+from pytcl.coordinate_systems import geodetic2ecef
 from pytcl.core.exceptions import DependencyError
 from pytcl.gravity import egm
 from pytcl.gravity.clenshaw import clenshaw_geoid
 from pytcl.gravity.models import WGS84, ellips_grav_coeffs, normal_gravity_somigliana
 from pytcl.magnetism import _schmidt
+from tests.validation._normal_field import geoid_from_disturbing_potential
 from tests.validation._v2111 import shipped_module
 
 emm = importlib.import_module("pytcl.magnetism.emm")
@@ -219,32 +221,12 @@ def test_reference_field_matches_closed_form_normal_potential(lat_deg, h):
     assert abs(float(series - truth)) < 1.0e-5
 
 
-def test_geoid_change_from_v2111_is_the_reference_field_change(old_egm):
-    """Measured: -0.191 mm at the equator to +0.384 mm at the poles, the
-    same for EGM96 and EGM2008 (shared GM and R), scalar and array."""
-    coef = egm.create_test_coefficients(n_max=36)
-    lats = np.radians(np.linspace(-90.0, 90.0, 181))
-    lons = np.full_like(lats, 0.3)
-    delta = egm.geoid_heights(lats, lons, coefficients=coef) - old_egm.geoid_heights(
-        lats, lons, coefficients=coef
-    )
-    assert delta.min() == pytest.approx(-0.191e-3, rel=0, abs=2e-6)
-    assert delta.max() == pytest.approx(0.384e-3, rel=0, abs=2e-6)
-    assert delta[90] == pytest.approx(delta.min(), rel=0, abs=1e-12)
-    assert delta[0] == pytest.approx(delta.max(), rel=0, abs=1e-12)
-    for i in (0, 45, 90, 150):
-        scalar = egm.geoid_height(lats[i], lons[i], coefficients=coef) - (
-            old_egm.geoid_height(lats[i], lons[i], coefficients=coef)
-        )
-        assert scalar == delta[i]
-
-
 def test_gravity_outputs_move_by_the_measured_amounts(old_egm):
     """At 45 deg, lon 0.3, h 0 the disturbance moves by -4.340e-10 (radial)
-    and +8.850e-10 m/s^2 (north), the anomaly by -4.340e-10 m/s^2 and the
-    north deflection by -1.860e-5 arcsec. Elsewhere (latitudes to
-    +-89.5 deg, heights 0 and 10 km; deflection to +-60 deg) the moves stay
-    under 1.8e-4 mGal and 1.9e-5 arcsec."""
+    and +8.850e-10 m/s^2 (north) and the anomaly by -4.340e-10 m/s^2.
+    Elsewhere (latitudes to +-89.5 deg, heights 0 and 10 km) the moves stay
+    under 1.8e-4 mGal. (The deflection, which v2.13 took through the new
+    geoid_height, is checked in test_gravity_audit.py.)"""
     coef = egm.create_test_coefficients(n_max=36)
     lat = np.radians(45.0)
     new = egm.gravity_disturbance(lat, 0.3, 0.0, coefficients=coef)
@@ -257,9 +239,6 @@ def test_gravity_outputs_move_by_the_measured_amounts(old_egm):
         lat, 0.3, 0.0, coefficients=coef
     ) - old_egm.gravity_anomaly(lat, 0.3, 0.0, coefficients=coef)
     assert anomaly_change == pytest.approx(-4.340e-10, rel=1e-3, abs=0)
-    xi_new, _ = egm.deflection_of_vertical(lat, 0.3, coefficients=coef)
-    xi_old, _ = old_egm.deflection_of_vertical(lat, 0.3, coefficients=coef)
-    assert xi_new - xi_old == pytest.approx(-1.860e-5, rel=1e-3, abs=0)
 
     for lat_deg in (-89.5, -60.0, -30.0, 0.0, 30.0, 60.0, 89.5):
         lat = np.radians(lat_deg)
@@ -273,35 +252,16 @@ def test_gravity_outputs_move_by_the_measured_amounts(old_egm):
                 lat, 0.3, h, coefficients=coef
             ) - old_egm.gravity_anomaly(lat, 0.3, h, coefficients=coef)
             assert abs(anomaly_change) < 2.0e-9
-    for lat_deg in (-60.0, -30.0, 0.0, 30.0, 60.0):
-        lat = np.radians(lat_deg)
-        new = egm.deflection_of_vertical(lat, 0.3, coefficients=coef)
-        old = old_egm.deflection_of_vertical(lat, 0.3, coefficients=coef)
-        assert np.max(np.abs(np.subtract(new, old))) < 2.0e-5
-
-
-def test_clenshaw_geoid_and_geoid_height_agree():
-    """One reference field: the two geoid routes give identical heights
-    (measured bitwise equal on these seeded points, n_max 10 and 36)."""
-    rng = np.random.default_rng(20261023)
-    for n_max in (10, 36):
-        coef = egm.create_test_coefficients(n_max=n_max)
-        for _ in range(12):
-            lat = rng.uniform(-np.pi / 2, np.pi / 2)
-            lon = rng.uniform(-np.pi, np.pi)
-            gamma = normal_gravity_somigliana(lat, WGS84)
-            got = clenshaw_geoid(lat, lon, coef.C, coef.S, coef.R, coef.GM, gamma)
-            want = egm.geoid_height(lat, lon, coefficients=coef)
-            assert got == pytest.approx(want, rel=0, abs=1e-12)
 
 
 def test_geoid_of_the_exact_normal_field_is_zero():
     """A field that is exactly the WGS84 normal field (40-digit zonals in
-    the EGM frame, central term 1) has zero geoid beyond degree 0. Both
-    routes give at most 3.5e-7 m (the q0 cancellation in
-    ``ellipsGravCoeffs``) over latitudes -90 to 90 deg every 5 deg;
-    v2.11.1 gave 0.38 mm (``geoid_height``) and 1.52 mm
-    (``clenshaw_geoid``)."""
+    the EGM frame, central term 1) has zero disturbing potential beyond
+    degree 0, so ``geoid_height`` (zero zeta-to-N) reduces to its
+    zero-degree term and ``clenshaw_geoid`` to 0. Both are within 3.5e-7 m
+    of that (the q0 cancellation in ``ellipsGravCoeffs``) over latitudes
+    -90 to 90 deg every 5 deg; v2.11.1 gave 0.38 mm (``geoid_height``) and
+    1.52 mm (``clenshaw_geoid``)."""
     n_max = 20
     C = np.zeros((n_max + 1, n_max + 1))
     S = np.zeros_like(C)
@@ -310,10 +270,14 @@ def test_geoid_of_the_exact_normal_field_is_zero():
     coef = egm.EGMCoefficients(
         C=C, S=S, GM=EGM_GM, R=EGM_R, n_max=n_max, model_name="TEST"
     )
+    zeros = (np.zeros_like(C), S)
     for lat in np.radians(np.linspace(-90.0, 90.0, 37)):
+        r = float(np.linalg.norm(geodetic2ecef(lat, 0.0, 0.0)))
+        zero_degree = geoid_from_disturbing_potential(0.0, lat, r, EGM_GM)
         for lon in (0.0, 1.0):
             gamma = normal_gravity_somigliana(lat, WGS84)
-            assert abs(egm.geoid_height(lat, lon, coefficients=coef)) < 5e-7
+            N = egm.geoid_height(lat, lon, coefficients=coef, zeta_to_n=zeros)
+            assert abs(N - zero_degree) < 5e-7
             assert abs(clenshaw_geoid(lat, lon, C, S, EGM_R, EGM_GM, gamma)) < 5e-7
 
 
@@ -332,19 +296,6 @@ def test_clenshaw_geoid_change_from_v2111():
     assert delta.min() == pytest.approx(-0.764e-3, rel=0, abs=2e-6)
     assert delta.max() == pytest.approx(1.524e-3, rel=0, abs=2e-6)
     assert delta[90] == pytest.approx(delta.min(), rel=0, abs=1e-12)
-
-
-@pytest.mark.parametrize("model", ["EGM96", "EGM2008"])
-def test_real_model_geoid_moves_sub_millimeter(model, old_egm):
-    try:
-        coef = egm.load_egm_coefficients(model, n_max=360)
-    except _data_skip as exc:
-        pytest.skip(f"{model} coefficients unavailable: {exc}")
-    for lat_deg, lon_deg in [(0.0, 0.0), (45.0, 10.0), (-70.0, 45.0), (89.5, 0.0)]:
-        lat, lon = np.radians(lat_deg), np.radians(lon_deg)
-        new = egm.geoid_height(lat, lon, coefficients=coef)
-        old = old_egm.geoid_height(lat, lon, coefficients=coef)
-        assert abs(new - old) < 0.4e-3
 
 
 # ---------------------------------------------------------------------------
