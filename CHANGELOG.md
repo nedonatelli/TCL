@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`multiple_model_pred` / `multiple_model_update`**
+  (`pytcl.dynamic_estimation`), ports of MATLAB TCL `multipleModelPred` /
+  `multipleModelUpdate`: the IMM in MATLAB's order (predict each model
+  unmixed, mix the predictions inside the update), plus the AMM, GPB1 and
+  GPB2 estimators that pytcl lacked. IMM, AMM and GPB2 handle models of
+  unequal state dimension, where only the leading `num_mix_dims` elements
+  of each state mix, with the unbiased mixing of Glass, Blair and
+  Bar-Shalom. Matches MATLAB within 2.7e-14 over a 15-step,
+  three-model (4/5/6-state) scenario with two missed detections. Also checked
+  independently: with one model every algorithm reduces to `kf_predict` and
+  `kf_update`, and the IMM equals pytcl's IMM primitives composed in
+  MATLAB's order. **Deliberate deviation** (#256): on a missed detection the
+  IMM returns the propagated model probabilities, as MATLAB's GPB1 and GPB2
+  do, where MATLAB's IMM keeps the prior ones. It is pinned against a
+  one-line-corrected MATLAB copy.
+
 - **`reduce_mixture_runnalls` gains `gamma` and `k_max`**, MATLAB
   `RunnalsGaussMixRed`'s `gammaBound` and `KMax`: reduction stops early
   once the cheapest merge costs more than `gamma`, but only once no more

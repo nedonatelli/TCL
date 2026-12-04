@@ -67,9 +67,12 @@ from pytcl.dynamic_estimation.imm import (
     IMMPrediction,
     IMMState,
     IMMUpdate,
+    MultipleModelUpdate,
     imm_predict,
     imm_predict_update,
     imm_update,
+    multiple_model_pred,
+    multiple_model_update,
 )
 from pytcl.dynamic_estimation.information_filter import (
     ESRIFPrediction,
@@ -313,6 +316,9 @@ __all__ = [
     "imm_update",
     "imm_predict_update",
     "IMMEstimator",
+    "MultipleModelUpdate",
+    "multiple_model_pred",
+    "multiple_model_update",
     # Particle filters
     # Gaussian Sum Filter
     "GaussianComponent",

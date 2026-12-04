@@ -253,3 +253,23 @@ system types, spherical and Cartesian derivatives, all three algorithms
 (points at 89.5 and -89.9 degrees and the pole exercise Pines' method), the
 terrain form, and the EGM2008 defaults at Earth-scale ranges. Each case was
 one MATLAB call, so the range/latitude reuse path ran.
+
+## multiple_model.csv, multiple_model_imm_patched.csv
+
+Produced by `scripts/matlab_capture/capture_multiple_model.m` with MATLAB
+R2026a against commit `a9acd8f` (`multipleModelPred`/`multipleModelUpdate`).
+Consumed by `tests/validation/test_multiple_model_matlab.py`. A 15-step
+deterministic scenario with missed detections at steps 6 and 11: IMM, AMM
+and GPB2 run three linear models of 4, 5 and 6 states (`numMixDims =
+[4;4;6]`, so the 5-state model's last element does not mix); GPB1 runs
+three 4-state models. One row per (algorithm, step): algorithm id (1 IMM,
+2 AMM, 3 GPB1, 4 GPB2), step, the model probabilities, the merged state and
+covariance, then every posterior state and covariance, column-major,
+NaN-padded for GPB1, `%.17g`.
+
+**`multiple_model_imm_patched.csv`** repeats the IMM run with one line of
+`multipleModelUpdate.m` corrected: on a missed detection the IMM branch
+returns `muPost=cBar/sum(cBar)` instead of `muPost=muPrev`. Unmodified
+MATLAB keeps the prior probabilities there although the states were mixed,
+while its own GPB1 and GPB2 branches propagate them; pytcl deliberately
+implements the corrected behavior (see the `multiple_model_update` Notes).

@@ -27,9 +27,10 @@ RMS error against truth. To reproduce MATLAB's sequence exactly, compose the
 primitives in its order: :func:`~pytcl.dynamic_estimation.kalman.linear.kf_predict`
 per mode, :func:`compute_mixing_probabilities` + :func:`mix_states`, then
 :func:`~pytcl.dynamic_estimation.kalman.linear.kf_update` per mode and
-:func:`combine_estimates` (verified to 1e-11 against MATLAB). This module
-also has no GPB1/GPB2/AMM variants and cannot mix modes of unequal state
-dimension.
+:func:`combine_estimates` (verified to 1e-11 against MATLAB), or use
+:func:`multiple_model_pred` / :func:`multiple_model_update`, the direct ports
+of the MATLAB pair. Those also provide the AMM, GPB1 and GPB2 estimators and
+mix models of unequal state dimension.
 """
 
 import warnings
@@ -842,6 +843,438 @@ class IMMEstimator:
         )
 
 
+_MM_ALGORITHMS = ("IMM", "AMM", "GPB1", "GPB2")
+
+
+class MultipleModelUpdate(NamedTuple):
+    """Result of :func:`multiple_model_update`.
+
+    Attributes
+    ----------
+    x_post : ndarray
+        Updated states, ``(x_dim_max, num_models)`` zero-padded columns;
+        for GPB1, the single merged state ``(x_dim,)``.
+    P_post : ndarray
+        Updated covariances, ``(x_dim_max, x_dim_max, num_models)``; for
+        GPB1, ``(x_dim, x_dim)``.
+    mu_post : ndarray
+        Updated model probabilities, ``(num_models,)``.
+    x_merged : ndarray
+        Merged estimate over the first ``min(num_mix_dims)`` state
+        elements, the output one would display.
+    P_merged : ndarray
+        Covariance of ``x_merged``.
+    """
+
+    x_post: NDArray[np.floating]
+    P_post: NDArray[np.floating]
+    mu_post: NDArray[np.floating]
+    x_merged: NDArray[np.floating]
+    P_merged: NDArray[np.floating]
+
+
+def _mm_dims(num_models, x_dim_max, num_state_dims, num_mix_dims):
+    if num_state_dims is None:
+        num_state_dims = [x_dim_max] * num_models
+    num_state_dims = [int(d) for d in np.ravel(num_state_dims)]
+    if num_mix_dims is None:
+        num_mix_dims = num_state_dims
+    num_mix_dims = [int(d) for d in np.ravel(num_mix_dims)]
+    return num_state_dims, num_mix_dims
+
+
+def _mm_algorithm(algorithm):
+    if algorithm not in _MM_ALGORITHMS:
+        raise ValueError(
+            f"Unknown algorithm {algorithm!r}; expected one of {_MM_ALGORITHMS}."
+        )
+
+
+def multiple_model_pred(
+    algorithm: str,
+    x_set: ArrayLike,
+    P_set: ArrayLike,
+    trans_funs: List[Any],
+    num_state_dims: Optional[ArrayLike] = None,
+    num_mix_dims: Optional[ArrayLike] = None,
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
+    """
+    Predict a multiple-model state set (IMM, AMM, GPB1 or GPB2).
+
+    Port of MATLAB TCL ``multipleModelPred``. Each model's state is
+    propagated by its own transition function; no mixing happens here --
+    the IMM mixes the *predicted* states inside
+    :func:`multiple_model_update`, as MATLAB does (see the module
+    docstring for how that differs from :func:`imm_predict`).
+
+    Parameters
+    ----------
+    algorithm : {"IMM", "AMM", "GPB1", "GPB2"}
+        The multiple-model algorithm; use the same one in the update.
+    x_set : array_like
+        ``(x_dim_max, num_models)`` states, models with fewer elements
+        zero-padded. For GPB1, the single merged state ``(x_dim,)``: all
+        GPB1 models share one state space.
+    P_set : array_like
+        ``(x_dim_max, x_dim_max, num_models)`` covariances, zero-padded;
+        for GPB1, ``(x_dim, x_dim)``.
+    trans_funs : list of callable
+        One per model, ``x_pred, P_pred = f(x, P)`` on that model's
+        unpadded state.
+    num_state_dims : array_like of int, optional
+        Elements in each model's state. Default: all ``x_dim_max``.
+    num_mix_dims : array_like of int, optional
+        Leading elements of each state that mix across models (GPB2 only
+        uses them here). Default: ``num_state_dims``.
+
+    Returns
+    -------
+    x_pred, P_pred : ndarray
+        ``(x_dim_max, num_models)`` and ``(x_dim_max, x_dim_max,
+        num_models)``; for GPB2, every transition hypothesis,
+        ``(x_dim_max, num_models, num_models)`` and ``(x_dim_max, x_dim_max,
+        num_models, num_models)`` indexed ``[..., from_model, to_model]``.
+
+    Notes
+    -----
+    GPB2 predicts each prior model's state through each model's dynamics.
+    When model ``j`` has state elements that model ``i`` lacks (or does not
+    mix), they are filled from model ``j``'s own state, with zero cross
+    covariance, the unbiased-mixing device of Glass, Blair and
+    Bar-Shalom (2013).
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> F = np.array([[1.0, 1.0], [0.0, 1.0]])
+    >>> f = lambda x, P: (F @ x, F @ P @ F.T + 0.01 * np.eye(2))
+    >>> x, P = multiple_model_pred(
+    ...     "IMM", np.zeros((2, 2)), np.stack([np.eye(2)] * 2, axis=2), [f, f])
+    >>> x.shape, P.shape
+    ((2, 2), (2, 2, 2))
+    """
+    _mm_algorithm(algorithm)
+    num_models = len(trans_funs)
+    x_set = np.array(x_set, dtype=np.float64)
+    P_set = np.array(P_set, dtype=np.float64)
+
+    if algorithm == "GPB1":
+        x_dim = x_set.shape[0]
+        x_pred = np.zeros((x_dim, num_models))
+        P_pred = np.zeros((x_dim, x_dim, num_models))
+        for k, f in enumerate(trans_funs):
+            xk, Pk = f(x_set.copy(), P_set.copy())
+            x_pred[:, k] = xk
+            P_pred[:, :, k] = Pk
+        return x_pred, P_pred
+
+    nsd, nmd = _mm_dims(num_models, x_set.shape[0], num_state_dims, num_mix_dims)
+
+    if algorithm in ("IMM", "AMM"):
+        for k, f in enumerate(trans_funs):
+            d = nsd[k]
+            xk, Pk = f(x_set[:d, k].copy(), P_set[:d, :d, k].copy())
+            x_set[:d, k] = xk
+            P_set[:d, :d, k] = Pk
+        return x_set, P_set
+
+    x_dim_max = x_set.shape[0]
+    x_pred = np.zeros((x_dim_max, num_models, num_models))
+    P_pred = np.zeros((x_dim_max, x_dim_max, num_models, num_models))
+    for out in range(num_models):
+        d_out = nsd[out]
+        x_out = x_set[:, out]
+        P_out = P_set[:, :, out]
+        f = trans_funs[out]
+        for inp in range(num_models):
+            if inp == out:
+                x2 = x_out[:d_out].copy()
+                P2 = P_out[:d_out, :d_out].copy()
+            else:
+                m = min(nmd[inp], nmd[out])
+                x2 = np.concatenate([x_set[:m, inp], x_out[m:d_out]])
+                P2 = np.zeros((d_out, d_out))
+                P2[:m, :m] = P_set[:m, :m, inp]
+                P2[m:, m:] = P_out[m:d_out, m:d_out]
+            xk, Pk = f(x2, P2)
+            x_pred[:d_out, inp, out] = xk
+            P_pred[:d_out, :d_out, inp, out] = Pk
+    return x_pred, P_pred
+
+
+def _mm_likelihood(innov, S):
+    from pytcl.dynamic_estimation.kalman.matrix_utils import _mahalanobis_squared
+
+    innov = np.atleast_1d(np.asarray(innov, dtype=np.float64))
+    S = np.atleast_2d(np.asarray(S, dtype=np.float64))
+    quad = _mahalanobis_squared(innov[np.newaxis, :], S)[0]
+    return np.linalg.det(2 * np.pi * S) ** -0.5 * np.exp(-0.5 * quad)
+
+
+def _mm_update_models(x_set, P_set, funs, z, R, nsd):
+    num_models = x_set.shape[1]
+    lik = np.zeros(num_models)
+    for k in range(num_models):
+        d = nsd[k]
+        xk, Pk, innov, S = funs[k](x_set[:d, k].copy(), P_set[:d, :d, k].copy(), z, R)
+        x_set[:d, k] = xk
+        P_set[:d, :d, k] = Pk
+        lik[k] = _mm_likelihood(innov, S)
+    return x_set, P_set, lik
+
+
+def _mm_moments(x, w, P, num_merge_dims):
+    # MATLAB calcMixtureMoments with numMergeDims.
+    w = np.ravel(w) / np.sum(w)
+    xs = x[:num_merge_dims, :]
+    mu = np.sum(xs * w, axis=1)
+    diff = xs - mu[:, np.newaxis]
+    Pm = np.zeros((num_merge_dims, num_merge_dims))
+    for k in range(xs.shape[1]):
+        Pm = Pm + w[k] * (
+            P[:num_merge_dims, :num_merge_dims, k] + np.outer(diff[:, k], diff[:, k])
+        )
+    return mu, Pm
+
+
+def _mm_uniform_if_nonfinite(mu):
+    if not np.all(np.isfinite(mu)):
+        return np.full(mu.shape, 1.0 / mu.size)
+    return mu
+
+
+def _imm_mixing(mu_merge, x_set, P_set, nsd, nmd):
+    num_models = x_set.shape[1]
+    x_dim_max = x_set.shape[0]
+    x_out = np.zeros((x_dim_max, num_models))
+    P_out = np.zeros((x_dim_max, x_dim_max, num_models))
+
+    for out in range(num_models):
+        x_cur = x_set[:, out]
+        d_out, m_out = nsd[out], nmd[out]
+        x_out[m_out:d_out, out] = x_cur[m_out:d_out]
+        for inp in range(num_models):
+            m = min(m_out, nmd[inp])
+            x_out[:m_out, out] = x_out[:m_out, out] + mu_merge[
+                inp, out
+            ] * np.concatenate([x_set[:m, inp], x_cur[m:m_out]])
+
+    for out in range(num_models):
+        x_cur = x_set[:, out]
+        P_cur = P_set[:, :, out]
+        d_out, m_out = nsd[out], nmd[out]
+        P_out[m_out:d_out, m_out:d_out, out] = P_cur[m_out:d_out, m_out:d_out]
+        # Cross terms scaled by the stay-probability keep P_out positive
+        # definite (MATLAB's comment; [1] of multipleModelUpdate).
+        P_out[:m_out, m_out:d_out, out] = (
+            P_cur[:m_out, m_out:d_out] * mu_merge[out, out]
+        )
+        P_out[m_out:d_out, :m_out, out] = (
+            P_cur[m_out:d_out, :m_out] * mu_merge[out, out]
+        )
+        x_mix = x_out[:m_out, out].copy()
+        for inp in range(num_models):
+            m = min(m_out, nmd[inp])
+            P_mix = np.zeros((m_out, m_out))
+            P_mix[:m, :m] = P_set[:m, :m, inp]
+            P_mix[m:, m:] = P_cur[m:m_out, m:m_out]
+            diff = np.concatenate([x_set[:m, inp], x_cur[m:m_out]]) - x_mix
+            P_out[:m_out, :m_out, out] = P_out[:m_out, :m_out, out] + mu_merge[
+                inp, out
+            ] * (P_mix + np.outer(diff, diff))
+    return x_out, P_out
+
+
+def multiple_model_update(
+    algorithm: str,
+    x_pred: ArrayLike,
+    P_pred: ArrayLike,
+    z: Optional[ArrayLike],
+    R: Optional[ArrayLike],
+    meas_update_funs: Any,
+    mu_prev: ArrayLike,
+    transition_matrix: Optional[ArrayLike] = None,
+    num_state_dims: Optional[ArrayLike] = None,
+    num_mix_dims: Optional[ArrayLike] = None,
+) -> MultipleModelUpdate:
+    """
+    Update a multiple-model state set (IMM, AMM, GPB1 or GPB2).
+
+    Port of MATLAB TCL ``multipleModelUpdate``, the counterpart of
+    :func:`multiple_model_pred`. Supports models of unequal state
+    dimension for IMM, AMM and GPB2: only the leading ``num_mix_dims``
+    elements of each state mix, with the unbiased mixing of Glass, Blair
+    and Bar-Shalom (2013), Yuan et al. (2012) and Granstroem, Willett and
+    Bar-Shalom (2015).
+
+    Parameters
+    ----------
+    algorithm : {"IMM", "AMM", "GPB1", "GPB2"}
+        IMM (Bar-Shalom, Li and Kirubarajan 11.6.6), AMM (the static
+        multiple-model estimator, 11.6.2; no model transitions), GPB1
+        (11.6.4; all models share one state space) or GPB2 (11.6.5).
+    x_pred, P_pred : array_like
+        The prediction from :func:`multiple_model_pred` with the same
+        ``algorithm``.
+    z : array_like or None
+        Measurement. ``None`` for a missed detection: the models are mixed
+        (IMM, GPB1, GPB2) but not updated.
+    R : array_like or None
+        Measurement covariance, passed to the update functions.
+    meas_update_funs : callable or list of callable
+        ``x, P, innov, S = h(x, P, z, R)`` on a model's unpadded state; one
+        for all models or one per model. The innovation and its covariance
+        give the Gaussian likelihood.
+    mu_prev : array_like
+        ``(num_models,)`` prior model probabilities.
+    transition_matrix : array_like, optional
+        ``(num_models, num_models)`` Markov matrix, ``[i, j]`` the
+        probability of switching from model ``i`` to ``j``. Unused by AMM.
+    num_state_dims, num_mix_dims : array_like of int, optional
+        As in :func:`multiple_model_pred`. Omit both for GPB1.
+
+    Returns
+    -------
+    MultipleModelUpdate
+        Posterior states, covariances and model probabilities, and the
+        merged estimate over the first ``min(num_mix_dims)`` elements.
+
+    Notes
+    -----
+    Model probabilities that underflow to a non-finite value are reset to
+    uniform, as in MATLAB.
+
+    **Deliberate deviation from MATLAB (IMM missed detection).** With
+    ``z=None`` MATLAB's IMM mixes the states through the transition matrix
+    but returns ``mu_prev`` unchanged, so every missed detection drops one
+    Markov transition from the model probabilities while the states take
+    it. This port returns the predicted probabilities
+    ``c_bar = transition_matrix.T @ mu_prev`` (normalized), which is what
+    MATLAB's own GPB1 and GPB2 branches return with no measurement and the
+    textbook posterior when the likelihoods are uninformative. The fixture
+    tests pin this against a MATLAB run with that one assignment corrected.
+
+    Examples
+    --------
+    Two identical linear models: the probabilities stay put and the merged
+    estimate is the Kalman update.
+
+    >>> import numpy as np
+    >>> H = np.array([[1.0, 0.0]])
+    >>> def h(x, P, z, R):
+    ...     S = H @ P @ H.T + R
+    ...     K = P @ H.T @ np.linalg.inv(S)
+    ...     innov = z - H @ x
+    ...     return x + K @ innov, P - K @ S @ K.T, innov, S
+    >>> res = multiple_model_update(
+    ...     "IMM", np.zeros((2, 2)), np.stack([np.eye(2)] * 2, axis=2),
+    ...     np.array([1.0]), np.eye(1), h, [0.5, 0.5],
+    ...     np.array([[0.9, 0.1], [0.1, 0.9]]))
+    >>> res.mu_post.tolist(), res.x_merged.tolist()
+    ([0.5, 0.5], [0.5, 0.0])
+    """
+    _mm_algorithm(algorithm)
+    x_pred = np.array(x_pred, dtype=np.float64)
+    P_pred = np.array(P_pred, dtype=np.float64)
+    mu_prev = np.ravel(np.asarray(mu_prev, dtype=np.float64))
+    num_models = x_pred.shape[1]
+    nsd, nmd = _mm_dims(num_models, x_pred.shape[0], num_state_dims, num_mix_dims)
+    num_merge_dims = min(nmd)
+    funs = (
+        list(meas_update_funs)
+        if isinstance(meas_update_funs, (list, tuple))
+        else [meas_update_funs] * num_models
+    )
+    Lam = None if transition_matrix is None else np.asarray(transition_matrix, float)
+
+    if algorithm == "AMM":
+        if z is None:
+            x_post, P_post, mu_post = x_pred, P_pred, mu_prev.copy()
+        else:
+            x_post, P_post, lik = _mm_update_models(x_pred, P_pred, funs, z, R, nsd)
+            mu_post = mu_prev * lik
+            with np.errstate(invalid="ignore", divide="ignore"):
+                mu_post = mu_post / np.sum(mu_post)
+            mu_post = _mm_uniform_if_nonfinite(mu_post)
+        x_m, P_m = _mm_moments(x_post, mu_post, P_post, num_merge_dims)
+        return MultipleModelUpdate(x_post, P_post, mu_post, x_m, P_m)
+
+    if Lam is None:
+        raise ValueError(f"{algorithm} needs transition_matrix.")
+
+    if algorithm == "GPB1":
+        if z is None:
+            x_post, P_post, lik = x_pred, P_pred, np.ones(num_models)
+        else:
+            x_post, P_post, lik = _mm_update_models(x_pred, P_pred, funs, z, R, nsd)
+        mu_post = np.array([lik[k] * (Lam[:, k] @ mu_prev) for k in range(num_models)])
+        with np.errstate(invalid="ignore", divide="ignore"):
+            mu_post = mu_post / np.sum(mu_post)
+        mu_post = _mm_uniform_if_nonfinite(mu_post)
+        x_m, P_m = _mm_moments(x_post, mu_post, P_post, num_merge_dims)
+        return MultipleModelUpdate(x_m, P_m, mu_post, x_m, P_m)
+
+    if algorithm == "IMM":
+        mu_merge = Lam * mu_prev[:, np.newaxis]
+        c_bar = np.sum(mu_merge, axis=0)
+        mu_merge = mu_merge / c_bar
+        x_mixed, P_mixed = _imm_mixing(mu_merge, x_pred, P_pred, nsd, nmd)
+        if z is None:
+            # Deliberate deviation: MATLAB returns muPrev here. See Notes.
+            x_post, P_post, mu_post = x_mixed, P_mixed, c_bar / np.sum(c_bar)
+        else:
+            x_post, P_post, lik = _mm_update_models(x_mixed, P_mixed, funs, z, R, nsd)
+            mu_post = c_bar * lik
+            with np.errstate(invalid="ignore", divide="ignore"):
+                mu_post = mu_post / np.sum(mu_post)
+            mu_post = _mm_uniform_if_nonfinite(mu_post)
+        x_m, P_m = _mm_moments(x_post, mu_post, P_post, num_merge_dims)
+        return MultipleModelUpdate(x_post, P_post, mu_post, x_m, P_m)
+
+    # GPB2
+    if z is None:
+        x_hyp, P_hyp, lik = x_pred, P_pred, np.ones((num_models, num_models))
+    else:
+        x_hyp, P_hyp = x_pred, P_pred
+        lik = np.zeros((num_models, num_models))
+        for i in range(num_models):
+            for j in range(num_models):
+                d = nsd[j]
+                xk, Pk, innov, S = funs[j](
+                    x_hyp[:d, i, j].copy(), P_hyp[:d, :d, i, j].copy(), z, R
+                )
+                x_hyp[:d, i, j] = xk
+                P_hyp[:d, :d, i, j] = Pk
+                lik[i, j] = _mm_likelihood(innov, S)
+    mu_merge = lik * Lam * mu_prev[:, np.newaxis]
+    c_bar = np.zeros(num_models)
+    for j in range(num_models):
+        c_bar[j] = np.sum(mu_merge[:, j])
+        with np.errstate(invalid="ignore", divide="ignore"):
+            mu_merge[:, j] = mu_merge[:, j] / c_bar[j]
+        if not np.all(np.isfinite(mu_merge[:, j])):
+            c_bar[j] = 1.0 / num_models
+            mu_merge[:, j] = c_bar[j]
+    x_dim_max = x_hyp.shape[0]
+    x_post = np.zeros((x_dim_max, num_models))
+    P_post = np.zeros((x_dim_max, x_dim_max, num_models))
+    for j in range(num_models):
+        d = nsd[j]
+        x_post[:d, j] = np.sum(mu_merge[:, j] * x_hyp[:d, :, j], axis=1)
+    for j in range(num_models):
+        d = nsd[j]
+        for i in range(num_models):
+            diff = x_hyp[:d, i, j] - x_post[:d, j]
+            P_post[:d, :d, j] = P_post[:d, :d, j] + mu_merge[i, j] * (
+                P_hyp[:d, :d, i, j] + np.outer(diff, diff)
+            )
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mu_post = c_bar / np.sum(c_bar)
+    mu_post = _mm_uniform_if_nonfinite(mu_post)
+    x_m, P_m = _mm_moments(x_post, mu_post, P_post, num_merge_dims)
+    return MultipleModelUpdate(x_post, P_post, mu_post, x_m, P_m)
+
+
 __all__ = [
     "IMMState",
     "IMMPrediction",
@@ -853,4 +1286,7 @@ __all__ = [
     "imm_update",
     "imm_predict_update",
     "IMMEstimator",
+    "MultipleModelUpdate",
+    "multiple_model_pred",
+    "multiple_model_update",
 ]

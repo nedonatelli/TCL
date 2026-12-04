@@ -49,11 +49,6 @@ names each would take:
   few digits and the iteration raises "did not converge" although a
   solution exists. Needs a formulation that keeps `y` accurate there (for
   example Izzo's, as a fallback).
-- **IMM GPB1 / GPB2 / AMM family.** MATLAB
-  `Dynamic_Estimation/State_Propagation/multipleModelPred.m` and
-  `Dynamic_Estimation/Measurement_Update/Complete_Measurement_Updates/multipleModelUpdate.m`;
-  pytcl `pytcl.dynamic_estimation.imm` gains the `GPB1`, `GPB2` and `AMM`
-  algorithms.
 - **Coplanar-sensor range-only localization (beyond MATLAB, pending owner
   sign-off).** MATLAB `rangeOnlyStaticLocEstNP.m` excludes coplanar
   sensors, and since v2.12.0 `range_only_static_loc_est_np` raises
