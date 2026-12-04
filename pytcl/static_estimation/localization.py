@@ -19,6 +19,7 @@ References
    Magazine, vol. 29, no. 8, Part II, pp. 4-53, Aug. 2014.
 """
 
+import warnings
 from typing import NamedTuple, Optional, Sequence, Union
 
 import numpy as np
@@ -204,18 +205,25 @@ def range_only_static_loc_est_np(
         Location estimate and, when ``r_cov`` was supplied, the two
         covariance estimates.
 
-    Raises
-    ------
-    numpy.linalg.LinAlgError
+    Warns
+    -----
+    RuntimeWarning
         If the sensors are coplanar: the smallest singular value of the
         sensor offsets from ``z_loc2`` is at or below ``8 * eps * C *
         sqrt(3 * num_meas)``, ``C`` the largest absolute input coordinate.
         That is 4x the rounding the offsets of exactly coplanar sensors can
         carry, so exactly coplanar sensors are caught at any coordinate
-        scale, ECEF included. Nearly coplanar sensors above it are accepted
-        and degrade as described below (exact ranges, one transmitter of a
-        10 km array lifted 1e-6 m: 3 km error; lifted 1 m: 3 mm). MATLAB's
-        algorithm excludes coplanar geometry.
+        scale, ECEF included. The estimate MATLAB computes is returned, but
+        it is not a valid location (see Notes). Nearly coplanar sensors
+        above the threshold are accepted without a warning and degrade as
+        described below (exact ranges, one transmitter of a 10 km array
+        lifted 1e-6 m: 3 km error; lifted 1 m: 3 mm).
+
+    Raises
+    ------
+    numpy.linalg.LinAlgError
+        If the sensors are coplanar and ``r_cov`` is given: the covariance
+        of a coordinate the geometry does not identify is undefined.
     ValueError
         If fewer than three measurements are given, ``r_cov`` is given
         with method 0, method 0 is used with three measurements, or
@@ -276,15 +284,18 @@ def range_only_static_loc_est_np(
       same way, though its ``PTaylor`` is right.
 
     Coplanar sensors are outside the original's domain
-    (``rangeOnlyStaticLocEstNP.m`` requires non-coplanar sensors). There
-    the pseudo-inverse confines the estimate to the sensors' plane and
-    the ``Rt = abs(x)`` constraint then biases the in-plane coordinates
-    too, by 422 m for a target 3 km above a five-sensor ground array, so
-    this port raises ``LinAlgError`` with or without ``r_cov``. Versions
-    up to 2.11.1 raised only when ``r_cov`` was given and otherwise
-    returned that estimate. The geometry determines the target up to its
-    mirror image in the plane; returning both mirror solutions is a
-    planned extension beyond MATLAB.
+    (``rangeOnlyStaticLocEstNP.m`` documents that they "cannot all be
+    coplanar" but does not check). Such a geometry determines the target
+    only up to its mirror image in the sensors' plane. The pseudo-inverse
+    confines MATLAB's estimate to that plane. For a target 3 km above the
+    five-sensor ground array of the MATLAB fixture, with exact ranges,
+    method 0 returns its projection onto the plane, and method 1's
+    ``Rt = abs(x)`` constraint also moves the in-plane coordinates by
+    266 m. Both match MATLAB to 9e-13. As a port, this function
+    returns that same estimate, with a ``RuntimeWarning`` saying it is not
+    a valid location; v2.12 raised ``LinAlgError`` instead. With ``r_cov``
+    it raises, because the port's covariances (see above) have no value
+    for an unidentified coordinate.
     """
     r_bi = np.asarray(r_bi, dtype=np.float64).ravel()
     z_loc1 = np.asarray(z_loc1, dtype=np.float64)
@@ -307,9 +318,22 @@ def range_only_static_loc_est_np(
     rank_tol = 8.0 * _EPS * coord_scale * np.sqrt(3 * meas_dim)
     rank = np.linalg.matrix_rank(S, tol=rank_tol)
     if rank < 3:
-        raise np.linalg.LinAlgError(
-            f"The sensors are coplanar (sensor offsets have rank {rank} < 3); "
-            "MATLAB's rangeOnlyStaticLocEstNP algorithm excludes this geometry."
+        if r_cov is not None:
+            raise np.linalg.LinAlgError(
+                f"The sensors are coplanar (sensor offsets have rank {rank} < 3): "
+                "the target's distance from their plane is not identified, so "
+                "its covariance is undefined."
+            )
+        warnings.warn(
+            f"range_only_static_loc_est_np: the sensors are coplanar (sensor "
+            f"offsets have rank {rank} < 3), a geometry MATLAB's "
+            "rangeOnlyStaticLocEstNP does not support. Coplanar sensors "
+            "determine the target only up to its mirror image in their plane. "
+            "The returned estimate is MATLAB's pseudo-inverse solution: it "
+            "lies in that plane and its in-plane coordinates are biased too, "
+            "so it is not a valid target location.",
+            RuntimeWarning,
+            stacklevel=2,
         )
     s_star = np.linalg.pinv(S)
 

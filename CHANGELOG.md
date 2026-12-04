@@ -68,6 +68,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`range_only_static_loc_est_np` with coplanar sensors warns and
+  returns MATLAB's estimate** (#260). MATLAB's `rangeOnlyStaticLocEstNP`
+  documents coplanar sensors as unsupported but does not check, and returns
+  its pseudo-inverse estimate; v2.12.0 raised `LinAlgError` instead. The
+  port now returns the same estimate, matching MATLAB to 9e-13 in 4 new
+  captured cases, with a `RuntimeWarning`. The warning says that coplanar
+  sensors determine the target only up to its mirror image in their plane
+  and that the estimate, which lies in that plane, is not a valid location.
+  Requesting covariances (`r_cov`) still raises. The planned extension
+  beyond MATLAB that would have returned both mirror solutions is dropped:
+  pytcl stays a direct port.
+
 - **`reduce_mixture_runnalls` follows MATLAB's slot order** (#254).
   Components come out in `RunnalsGaussMixRed`'s surviving-slot order (a
   merged component keeps the lower slot of its pair) instead of with

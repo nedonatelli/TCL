@@ -48,8 +48,10 @@ We follow these conventions:
   `mle_scoring`). In `static_estimation` MLE/CRB code, and in new code,
   never return a finite pseudo-inverse.
   Raise only when no point estimate exists: `total_least_squares` for an
-  infeasible rank, `range_only_static_loc_est_np` for coplanar sensors (a
-  geometry MATLAB's algorithm excludes). Zero information is infinite
+  infeasible rank. `range_only_static_loc_est_np` with coplanar sensors (a
+  geometry outside MATLAB's domain) returns MATLAB's estimate with a
+  `RuntimeWarning` that it is not a valid location, and raises only when
+  covariances are requested. Zero information is infinite
   variance, so `inf` is the true value, and it propagates as non-finite
   into any gate or fusion step where a `pinv` value would be silently
   wrong. Use

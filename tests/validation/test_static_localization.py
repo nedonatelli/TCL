@@ -199,6 +199,20 @@ class TestRangeOnlyStaticLocEstNP:
             rtol=1e-9,
         )
 
+    @pytest.mark.parametrize("row", range(4))
+    def test_coplanar_estimate_matches_matlab(self, row):
+        """Outside MATLAB's documented domain, but MATLAB does not check:
+        the port returns the same in-plane estimate, with a warning."""
+        method, tz, *x_ref = _load("se_range_only_coplanar.csv")[row]
+        rx = np.array([100.0, 200.0, 0.0])
+        tx = Z_TX5.copy()
+        tx[2, :] = 0.0
+        target = np.array([4e3, -2e3, tz])
+        r = np.linalg.norm(target[:, None] - tx, axis=0) + np.linalg.norm(target - rx)
+        with pytest.warns(RuntimeWarning, match="coplanar"):
+            result = range_only_static_loc_est_np(r, tx, rx, int(method))
+        np.testing.assert_allclose(result.x_est, x_ref, rtol=0, atol=2e-12)
+
     def test_matlab_covariances_diverge_by_the_documented_factors(self):
         # The fixture's PTaylor (ref[3:12]) and PCRLB (ref[12:21]) carry the
         # upstream defects. Pin the ratios quoted in the docstring/CHANGELOG
