@@ -128,10 +128,10 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        validation).
        **Missing:** the calendar/timezone utilities of the time suite, the
        Jacobians of the ellipsoidal azimuthal-equidistant projection, other
-       exotic projections (bipolar, gnomonic), ``stateCart2Ruv`` (planned
-       for v2.13; pytcl has the inverse ``state_ruv2cart``),
+       exotic projections (bipolar, gnomonic),
        ellipsoidal-harmonic coordinates, RF transform-parameter
-       estimation.
+       estimation. (``stateCart2Ruv`` was ported in v2.13 as
+       ``state_cart2ruv``.)
    * - Mathematical_Functions
      - 1,440
      - Selective

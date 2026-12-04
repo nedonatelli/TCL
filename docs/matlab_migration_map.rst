@@ -259,6 +259,8 @@ Coordinate Systems
      - ``pytcl.coordinate_systems.conversions.uv.spher_ang2uv``
    * - ``stateRuv2Cart``
      - ``pytcl.coordinate_systems.conversions.uv.state_ruv2cart``
+   * - ``stateCart2Ruv``
+     - ``pytcl.coordinate_systems.conversions.uv.state_cart2ruv``
    * - ``cameraCoords2UVCoords``
      - ``pytcl.coordinate_systems.conversions.uv.camera_coords2uv``
 

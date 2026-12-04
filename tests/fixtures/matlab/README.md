@@ -207,6 +207,15 @@ state is undefined there and QR signs differ between LAPACK builds, so row 1
 is the predicted information vector `T'*ySqrt` and the remaining rows the
 predicted information matrix `T'*T`, `%.17g`.
 
+## state_cart2ruv.csv
+
+Produced by `scripts/matlab_capture/capture_state_cart2ruv.m` with MATLAB
+R2026a against commit `a9acd8f` (`stateCart2Ruv`). Consumed by
+`TestStateCart2Ruv.test_matches_matlab` in
+`tests/validation/test_uv_coordinates.py`. Rows 1-9 are five 9-element
+Cartesian states (one per column), rows 10-18 the r-u-v states MATLAB
+returned, `%.17g`; the 6-element case is the first six rows of each.
+
 ## perm.csv
 
 Produced by `scripts/matlab_capture/capture_perm.m` with MATLAB R2026a against

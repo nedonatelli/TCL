@@ -49,9 +49,6 @@ names each would take:
   few digits and the iteration raises "did not converge" although a
   solution exists. Needs a formulation that keeps `y` accurate there (for
   example Izzo's, as a fallback).
-- **`stateCart2Ruv`.** MATLAB
-  `Coordinate_Systems/State_Coordinate_System_Conversion/stateCart2Ruv.m`;
-  pytcl `state_cart2ruv`, the inverse of the shipped `state_ruv2cart`.
 - **Spherical-harmonic dV/dlon and Hessian.** MATLAB
   `Mathematical_Functions/Spherical_Harmonics/spherHarmonicEval.m`; pytcl
   `spherical_harmonic_sum` gains the longitude derivative and Hessian.
