@@ -49,8 +49,6 @@ names each would take:
   few digits and the iteration raises "did not converge" although a
   solution exists. Needs a formulation that keeps `y` accurate there (for
   example Izzo's, as a fallback).
-- **Matrix permanent.** MATLAB `Mathematical_Functions/Combinatorics/perm.m`
-  (Ryser's formula); pytcl `matrix_permanent`.
 - **Spherical-harmonic dV/dlon and Hessian.** MATLAB
   `Mathematical_Functions/Spherical_Harmonics/spherHarmonicEval.m`; pytcl
   `spherical_harmonic_sum` gains the longitude derivative and Hessian.

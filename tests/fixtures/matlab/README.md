@@ -215,3 +215,17 @@ R2026a against commit `a9acd8f` (`stateCart2Ruv`). Consumed by
 `tests/validation/test_uv_coordinates.py`. Rows 1-9 are five 9-element
 Cartesian states (one per column), rows 10-18 the r-u-v states MATLAB
 returned, `%.17g`; the 6-element case is the first six rows of each.
+
+## perm.csv
+
+Produced by `scripts/matlab_capture/capture_perm.m` with MATLAB R2026a against
+commit `a9acd8f` (`perm`, the matrix permanent). Consumed by
+`TestMatrixPermanent.test_matches_matlab` in
+`tests/unit/test_combinatorics.py`. One row per case: `m`, `n`, a flag for
+skip lists passed (`perm` then takes Ryser's algorithm even when they are
+all false), the numbers of skipped rows and columns, the real and imaginary
+parts of the permanent, the skipped row and column indices (1-based), then
+the entries of `A` column-major, real parts then imaginary parts, `%.17g`, so
+the test rebuilds `A` exactly. 20 cases: real square 1x1 to 8x8 (PERMAN),
+real rectangular, complex, and skip lists including `perm.m`'s example 2
+(494938) in both orientations.

@@ -15,6 +15,7 @@ from pytcl.mathematical_functions.combinatorics.combinatorics import (  # noqa: 
     combinations_with_replacement,
     derangements_count,
     factorial,
+    matrix_permanent,
     multinomial_coefficient,
     n_choose_k,
     n_permute_k,
@@ -46,4 +47,5 @@ __all__ = [
     "catalan_number",
     "derangements_count",
     "subfactorial",
+    "matrix_permanent",
 ]
