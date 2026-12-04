@@ -69,6 +69,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`associated_legendre` uses `x` exactly.** Its cache keyed on `x`
+  rounded to 12 decimals and returned the table for the rounded value:
+  1.4e-12 relative error at `x = cos(1)` against `scipy.special.lpmv`, and
+  any `x` within 5e-13 of +-1 evaluated at the pole, where every `m > 0`
+  term is zero. `spherical_harmonic_sum`, `associated_legendre_derivative`
+  and their callers inherited it. Keys now use `x` unrounded; results agree
+  with scipy to 4e-15 of the largest entry on the new tests. The existing
+  scipy comparison passed because its `x = 0.37` survives the rounding.
+
 - **`hyp1f1` proves the overflows v2.12.0 left as NaN, faster.** Proving
   that a scipy overflow is a true overflow summed the series in a
   Python-level loop over numpy blocks, stored every term, and gave up past
