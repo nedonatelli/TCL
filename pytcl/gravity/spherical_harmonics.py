@@ -22,23 +22,17 @@ from numpy.typing import NDArray
 # Module logger
 _logger = logging.getLogger("pytcl.gravity.spherical_harmonics")
 
-# Cache configuration for Legendre polynomials.
-# Quantization must be fine enough that the induced error (~n^2 * 0.5*10^-d
-# in relative terms) stays negligible at high degree.
-_LEGENDRE_CACHE_DECIMALS = 12  # Precision for x quantization
-_LEGENDRE_CACHE_MAXSIZE = 64  # Max cached (n_max, m_max, x) combinations
-
-
-def _quantize_x(x: float) -> float:
-    """Quantize x value for cache key compatibility."""
-    return round(x, _LEGENDRE_CACHE_DECIMALS)
+# Max cached (n_max, m_max, x) combinations. Keys use x exactly: rounding
+# it (12 decimals before v2.13) cost up to ~1e-12 relative everywhere and
+# snapped x within 5e-13 of +-1 onto the pole.
+_LEGENDRE_CACHE_MAXSIZE = 64
 
 
 @lru_cache(maxsize=_LEGENDRE_CACHE_MAXSIZE)
 def _associated_legendre_cached(
     n_max: int,
     m_max: int,
-    x_quantized: float,
+    x: float,
     normalized: bool,
 ) -> tuple[tuple[np.ndarray[Any, Any], ...], ...]:
     """Cached Legendre polynomial computation (internal).
@@ -46,7 +40,7 @@ def _associated_legendre_cached(
     Returns tuple of tuples for hashability.
     """
     P = np.zeros((n_max + 1, m_max + 1))
-    u = np.sqrt(1 - x_quantized * x_quantized)
+    u = np.sqrt(1 - x * x)
 
     P[0, 0] = 1.0
 
@@ -63,19 +57,19 @@ def _associated_legendre_cached(
     for m in range(m_max):
         if m + 1 <= n_max:
             if normalized:
-                P[m + 1, m] = x_quantized * np.sqrt(2 * m + 3) * P[m, m]
+                P[m + 1, m] = x * np.sqrt(2 * m + 3) * P[m, m]
             else:
-                P[m + 1, m] = x_quantized * (2 * m + 1) * P[m, m]
+                P[m + 1, m] = x * (2 * m + 1) * P[m, m]
 
     for m in range(m_max + 1):
         for n in range(m + 2, n_max + 1):
             if normalized:
                 a_nm = np.sqrt((4 * n * n - 1) / (n * n - m * m))
                 b_nm = np.sqrt(((n - 1) ** 2 - m * m) / (4 * (n - 1) ** 2 - 1))
-                P[n, m] = a_nm * (x_quantized * P[n - 1, m] - b_nm * P[n - 2, m])
+                P[n, m] = a_nm * (x * P[n - 1, m] - b_nm * P[n - 2, m])
             else:
                 P[n, m] = (
-                    (2 * n - 1) * x_quantized * P[n - 1, m] - (n + m - 1) * P[n - 2, m]
+                    (2 * n - 1) * x * P[n - 1, m] - (n + m - 1) * P[n - 2, m]
                 ) / (n - m)
 
     # Convert to tuple of tuples for hashability
@@ -120,8 +114,8 @@ def associated_legendre(
 
         \\int_{-1}^{1} [\\bar{P}_n^m(x)]^2 dx = 2(2 - \\delta_{0m})
 
-    Results are cached for repeated queries with the same parameters.
-    Cache key quantizes x to 12 decimal places (~1e-12 precision).
+    Results are cached for repeated queries with the same parameters;
+    the cache key uses ``x`` exactly.
 
     Examples
     --------
@@ -134,9 +128,7 @@ def associated_legendre(
     if not -1 <= x <= 1:
         raise ValueError("x must be in [-1, 1]")
 
-    # Use cached computation
-    x_q = _quantize_x(x)
-    cached = _associated_legendre_cached(n_max, m_max, x_q, normalized)
+    cached = _associated_legendre_cached(n_max, m_max, float(x), normalized)
     return np.array(cached)
 
 
