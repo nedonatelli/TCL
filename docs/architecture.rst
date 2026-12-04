@@ -209,7 +209,7 @@ Counts are measured from the packages themselves rather than asserted;
        map projections
    * - ``gravity``
      - 5
-     - 60
+     - 63
      - Spherical-harmonic gravity, EGM, solid Earth tides
    * - ``navigation``
      - 5

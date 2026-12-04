@@ -574,6 +574,8 @@ Mathematical Functions
      - ``pytcl.clustering.gaussian_mixture.GaussianMixture``
    * - ``MarcumQ``
      - ``pytcl.mathematical_functions.special_functions.marcum_q.marcum_q``
+   * - ``NALegendreCosRat``
+     - ``pytcl.gravity.spherical_harmonics.na_legendre_cos_rat``
    * - ``PoissonD``
      - ``pytcl.mathematical_functions.statistics.distributions.Poisson``
    * - ``StudentTD``
@@ -598,6 +600,8 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.special_functions.hypergeometric.falling_factorial``
    * - ``getNextPermutation``
      - ``pytcl.mathematical_functions.combinatorics.next_permutation``
+   * - ``normHelmholtz``
+     - ``pytcl.gravity.spherical_harmonics.norm_helmholtz``
    * - ``nullspace``
      - ``pytcl.mathematical_functions.basic_matrix.decompositions.null_space``
    * - ``perm``
@@ -609,7 +613,9 @@ Mathematical Functions
    * - ``polygamma``
      - ``pytcl.mathematical_functions.special_functions.gamma_functions.polygamma``
    * - ``spherHarmonicEval``
-     - ``pytcl.gravity.spherical_harmonics.spherical_harmonic_sum``
+     - ``pytcl.gravity.spherical_harmonics.spher_harmonic_eval`` (potential,
+       gradient and Hessian, Legendre's and Pines' methods;
+       ``spherical_harmonic_sum`` is pytcl's own potential-only form)
    * - ``subfactorial``
      - ``pytcl.mathematical_functions.combinatorics.combinatorics.subfactorial``
    * - ``totalLeastSquares``

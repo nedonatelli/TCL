@@ -49,10 +49,6 @@ names each would take:
   few digits and the iteration raises "did not converge" although a
   solution exists. Needs a formulation that keeps `y` accurate there (for
   example Izzo's, as a fallback).
-- **Spherical-harmonic dV/dlon and Hessian.** MATLAB
-  `Mathematical_Functions/Spherical_Harmonics/spherHarmonicEval.m`; pytcl
-  `spherical_harmonic_sum` gains the longitude derivative and Hessian.
-  `gravity_acceleration`'s east component is hard-coded to 0 until then.
 - **Runnalls `gammaBound` / `KMax`.** MATLAB
   `Clustering_and_Mixture_Reduction/RunnalsGaussMixRed.m`; pytcl
   `reduce_mixture_runnalls` gains `gamma` and `k_max`. MATLAB's `BDist`

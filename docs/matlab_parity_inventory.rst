@@ -213,9 +213,9 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        ``ellips_grav_coeffs``). **Missing:** lunar gravity coefficients,
        polar-motion/drift coefficient adjustments, and
        ``ellipsParam2Grav`` (needs the ellipsoidal-harmonic coordinate
-       conversions as prerequisites), and the longitude derivative and
-       Hessian of ``spherHarmonicEval.m`` (planned for v2.13;
-       ``gravity_acceleration``'s east component is hard-coded to 0).
+       conversions as prerequisites). ``spherHarmonicEval.m``, with its
+       gradient, Hessian and Pines' polar method, was ported in v2.13 as
+       ``spher_harmonic_eval``.
    * - Magnetism
      - 12
      - Split

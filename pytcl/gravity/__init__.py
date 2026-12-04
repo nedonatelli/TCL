@@ -65,6 +65,9 @@ from pytcl.gravity.spherical_harmonics import (
     get_legendre_cache_info,
     gravity_acceleration,
     legendre_scaling_factors,
+    na_legendre_cos_rat,
+    norm_helmholtz,
+    spher_harmonic_eval,
     spherical_harmonic_sum,
 )
 from pytcl.gravity.tides import (
@@ -105,6 +108,9 @@ __all__ = [
     "gravity_acceleration",
     "legendre_scaling_factors",
     "associated_legendre_scaled",
+    "na_legendre_cos_rat",
+    "norm_helmholtz",
+    "spher_harmonic_eval",
     # Constants and types
     "GravityConstants",
     "GravityResult",
