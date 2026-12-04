@@ -42,13 +42,6 @@ names each would take:
   `EGM2008.cof`); someone with that file must run it once before its oracle
   claims count.
 - **`simple_iri` checked against IRI-2020** (pending IRI permission).
-- **`lambert_universal` long way near 2 pi between nearly equal radii.**
-  With `|r2| / |r1|` within about 5% of 1 and `sin(dnu)` up to about 0.13,
-  the long-way time of flight lies where the universal variable approaches
-  `4 pi^2`; `y = |r1| + |r2| + A (psi c3 - 1) / sqrt(c2)` then cancels to a
-  few digits and the iteration raises "did not converge" although a
-  solution exists. Needs a formulation that keeps `y` accurate there (for
-  example Izzo's, as a fallback).
 - **Coplanar-sensor range-only localization (beyond MATLAB, pending owner
   sign-off).** MATLAB `rangeOnlyStaticLocEstNP.m` excludes coplanar
   sensors, and since v2.12.0 `range_only_static_loc_est_np` raises

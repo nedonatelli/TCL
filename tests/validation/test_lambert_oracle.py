@@ -156,3 +156,48 @@ class TestLambertUniversalAgainstKeplerEquation:
         r2 = _at_angle(sin_dnu, ratio, near_pi=False)
         sol = lambert_universal(R1, r2, tof, low_path=low_path)
         assert _kepler_miss(R1, sol.v1, r2, tof) < 1e-10
+
+
+class TestLongWayNearTwoPiEqualRadii:
+    """REFERENCE: long-way transfers near 2 pi between nearly equal radii,
+    where v2.12's psi iteration lost every digit of y and raised "did not
+    converge" (166 of 484 such cases with |r2| / |r1| from 0.9 to 1.1).
+    The worst miss measured over |r2| / |r1| of 0.8 to 2, sin(dnu) of 1e-12
+    to 0.3 and tof of 1500 to 8000 s is 1.2e-11."""
+
+    @pytest.mark.parametrize("sin_dnu", [1e-12, 1e-6, 1e-3, 0.05, 0.13])
+    @pytest.mark.parametrize("ratio", [0.95, 0.999, 1.0, 1.001, 1.05])
+    @pytest.mark.parametrize("tof", [3000.0, 8000.0])
+    def test_reaches_r2(self, sin_dnu, ratio, tof):
+        r2 = _at_angle(sin_dnu, ratio, near_pi=False)
+        sol = lambert_universal(R1, r2, tof, low_path=False)
+        assert _kepler_miss(R1, sol.v1, r2, tof) < 4e-11
+
+
+def _fast_hyperbolic_cases():
+    cases = []
+    for angle_deg in (30.0, 60.0, 120.0):
+        th = np.radians(angle_deg)
+        for radius in (8000.0, 15000.0, 40000.0):
+            r2 = radius * np.array([np.cos(th), np.sin(th), 0.0])
+            for tof in (60.0, 300.0, 600.0):
+                # Within the documented 200 km/s chord speed.
+                if np.linalg.norm(r2 - R1) / tof <= 200.0:
+                    cases.append((r2, tof))
+    return cases
+
+
+_FAST_HYPERBOLIC_CASES = _fast_hyperbolic_cases()
+
+
+class TestFastHyperbolicTransfers:
+    """REFERENCE: transfers whose root lies below psi = -4 pi^2, which
+    v2.12 never searched (15 of 1500 random LEO transfers with tof of 300 to
+    20000 s). Over 600 random transfers with tof of 10 to 1000 s, all with
+    chord / tof below 200 km/s converge, the worst missing by 6.0e-11."""
+
+    @pytest.mark.parametrize(("r2", "tof"), _FAST_HYPERBOLIC_CASES)
+    @pytest.mark.parametrize("low_path", [True, False])
+    def test_reaches_r2(self, r2, tof, low_path):
+        sol = lambert_universal(R1, r2, tof, low_path=low_path)
+        assert _kepler_miss(R1, sol.v1, r2, tof) < 2e-10
