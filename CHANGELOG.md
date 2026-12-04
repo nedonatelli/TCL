@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`spher_harmonic_eval`** (`pytcl.gravity`), a port of MATLAB TCL
+  `spherHarmonicEval`: a spherical-harmonic potential with its gradient and
+  Hessian, in Cartesian or spherical coordinates, for real or complex
+  coefficients and for the terrain-height form. Legendre's method with
+  Horner summation (Holmes and Featherstone 2002) away from the poles and
+  Pines' singularity-free method within 2 degrees of them, as in MATLAB.
+  It reuses the per-order sums along a longitude sweep. Within 1.2e-14 of 26
+  captured MATLAB cases (225 points;
+  `tests/fixtures/matlab/spher_harmonic_eval.csv`). The two methods agree
+  with each other to 5e-15 away from the poles, and the derivatives match
+  finite differences. Its helpers are also ported: `na_legendre_cos_rat`
+  (`NALegendreCosRat`) and `norm_helmholtz` (`normHelmholtz`), checked
+  against `scipy.special.lpmv`.
+
 - **`state_cart2ruv`** (`pytcl.coordinate_systems`), a port of MATLAB TCL
   `stateCart2Ruv`: Cartesian position, velocity and (optionally)
   acceleration to monostatic r-u-v states with their first and second
@@ -68,6 +82,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `dry_run`. What to do: nothing.
 
 ### Fixed
+
+- **`gravity_acceleration` has an east component** (#252). It returned
+  `g_lon = 0.0` for every field, and its north component used Legendre
+  derivatives zeroed at the poles. It now projects `spher_harmonic_eval`'s
+  Cartesian gradient onto up, north and east, using Pines' method near the
+  poles. East agrees with `clenshaw_gravity` to 1.6e-15 absolute and with
+  a degree-1 closed form at the poles. `g_r` and `g_lat` move by up to
+  4.4e-14 relative away from the poles.
 
 - **`hyp1f1` proves the overflows v2.12.0 left as NaN, faster.** Proving
   that a scipy overflow is a true overflow summed the series in a

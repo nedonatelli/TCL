@@ -229,3 +229,20 @@ the entries of `A` column-major, real parts then imaginary parts, `%.17g`, so
 the test rebuilds `A` exactly. 20 cases: real square 1x1 to 8x8 (PERMAN),
 real rectangular, complex, and skip lists including `perm.m`'s example 2
 (494938) in both orientations.
+
+## spher_harmonic_eval.csv, spher_harmonic_eval_coeffs.csv
+
+Produced by `scripts/matlab_capture/capture_spher_harmonic_eval.m` with
+MATLAB R2026a against commit `a9acd8f` (`spherHarmonicEval`, the `.m` file:
+no MEX was on the path). Consumed by `TestMatchesMatlab` in
+`tests/validation/test_spher_harmonic_eval.py`. The coefficients file has one
+row per degree-8 coefficient: set (1 real, 2 complex), `n`, `m`, real and
+imaginary parts of `C` and `S`. The results file has one row per point: case,
+coefficient set, point rows (3, or 2 for the terrain form), whether `a` and
+`c` were passed, `a`, `c`, `systemType`, `spherDerivs`, `algorithm`, the
+point, then `V`, the gradient and the column-major Hessian, real parts then
+imaginary parts, `%.17g`. 26 cases (225 points): both coefficient sets, both
+system types, spherical and Cartesian derivatives, all three algorithms
+(points at 89.5 and -89.9 degrees and the pole exercise Pines' method), the
+terrain form, and the EGM2008 defaults at Earth-scale ranges. Each case was
+one MATLAB call, so the range/latitude reuse path ran.
