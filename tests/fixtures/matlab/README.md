@@ -273,3 +273,32 @@ returns `muPost=cBar/sum(cBar)` instead of `muPost=muPrev`. Unmodified
 MATLAB keeps the prior probabilities there although the states were mixed,
 while its own GPB1 and GPB2 branches propagate them; pytcl deliberately
 implements the corrected behavior (see the `multiple_model_update` Notes).
+
+## egm_geoid.csv, egm_ellips_param_to_grav.csv, egm_ellips_harmon.csv, egm_wgs84_t_coeffs.csv
+
+Produced by `scripts/matlab_capture/capture_egm_geoid.m` with MATLAB R2026a
+against commit `a9acd8f`, with `spherHarmonicEval` compiled from the in-tree
+C++ (the `.m` takes minutes per point at degree 2190; the script checks the
+MEX against the `.m` at degree 8 first). Consumed by
+`tests/validation/test_egm_geoid_matlab.py`.
+
+- `egm_geoid.csv`: `getEGMGeoidHeight` at 15 points (the 8 GeographicLib
+  points of `tests/unit/test_egm_comprehensive.py`, both poles, Everest, the
+  Andes, the Dead Sea, (0, 0) and the South Pacific). EGM2008 in all three
+  tide systems with and without NGA's approximation, and EGM96 tide free.
+  Columns: model (0 EGM2008, 1 EGM96), tideSys, useNGAApprox, patched,
+  latitude (deg), longitude (deg), geoid height (m). The `patched=1` rows
+  repeat the mean-tide runs with `9.9-26.9` corrected to `9.9-29.6` in a
+  temporary copy of `getEGMGeoidHeight.m`; pytcl implements the corrected
+  conversion. These need the coefficient files in the data directory.
+- `egm_ellips_param_to_grav.csv`: `ellipsParam2Grav` at 6 points (x, y, z,
+  U, g), then U0 of WGS84 and W0 of the EGM2008 geoid ellipsoid.
+- `egm_ellips_harmon.csv`: `Cart2EllipsHarmon` and `getEllipsHarmAxes` at
+  the same 6 points.
+- `egm_wgs84_t_coeffs.csv`: `getEGMWGS84TCoeffs` at degree 10 for both
+  models, with and without NGA's approximation, next to its input
+  `getEGMGravCoeffs(10)`.
+
+The script can also write the coefficient sets as NGA-format text
+(`EGM2008.cof`, `EGM96.cof`, `Zeta-to-N_to2160_egm2008`, `corrcoef`) into a
+data directory, `%.17g` so each double round-trips.

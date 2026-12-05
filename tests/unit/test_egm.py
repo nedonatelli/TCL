@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 
+from pytcl.coordinate_systems import geodetic2ecef
 from pytcl.gravity import (  # Clenshaw summation; EGM functions; Scaling factors; Existing functions for comparison
     EGMCoefficients,
     GravityDisturbance,
@@ -29,6 +30,12 @@ from pytcl.gravity import (  # Clenshaw summation; EGM functions; Scaling factor
     legendre_scaling_factors,
     spherical_harmonic_sum,
 )
+
+
+def _no_zeta(coef):
+    """Zero zeta-to-N coefficients: geoid_height then gives the height
+    anomaly, all these structural checks need."""
+    return np.zeros_like(coef.C), np.zeros_like(coef.S)
 
 
 class TestClenshawSumOrder:
@@ -312,7 +319,13 @@ class TestGeoidHeight:
         """geoid_height returns a float."""
         # Use test coefficients
         coef = create_test_coefficients(n_max=10)
-        N = geoid_height(np.radians(45), np.radians(0), coefficients=coef, n_max=10)
+        N = geoid_height(
+            np.radians(45),
+            np.radians(0),
+            coefficients=coef,
+            zeta_to_n=_no_zeta(coef),
+            n_max=10,
+        )
         assert isinstance(N, float)
         assert not np.isnan(N)
 
@@ -324,7 +337,11 @@ class TestGeoidHeight:
         for lat in [0, 45, -45, 90]:
             for lon in [0, 90, -90, 180]:
                 N = geoid_height(
-                    np.radians(lat), np.radians(lon), coefficients=coef, n_max=36
+                    np.radians(lat),
+                    np.radians(lon),
+                    coefficients=coef,
+                    zeta_to_n=_no_zeta(coef),
+                    n_max=36,
                 )
                 assert not np.isnan(N)
                 assert not np.isinf(N)
@@ -339,7 +356,9 @@ class TestGeoidHeights:
         lats = np.radians([0, 30, 45, 60, 90])
         lons = np.radians([0, 0, 0, 0, 0])
 
-        N = geoid_heights(lats, lons, coefficients=coef, n_max=10)
+        N = geoid_heights(
+            lats, lons, coefficients=coef, zeta_to_n=_no_zeta(coef), n_max=10
+        )
 
         assert isinstance(N, np.ndarray)
         assert N.shape == (5,)
@@ -350,9 +369,15 @@ class TestGeoidHeights:
         lat = np.radians(45)
         lon = np.radians(-75)
 
-        N_single = geoid_height(lat, lon, coefficients=coef, n_max=10)
+        N_single = geoid_height(
+            lat, lon, coefficients=coef, zeta_to_n=_no_zeta(coef), n_max=10
+        )
         N_batch = geoid_heights(
-            np.array([lat]), np.array([lon]), coefficients=coef, n_max=10
+            np.array([lat]),
+            np.array([lon]),
+            coefficients=coef,
+            zeta_to_n=_no_zeta(coef),
+            n_max=10,
         )
 
         assert_allclose(N_batch[0], N_single)
@@ -488,7 +513,13 @@ class TestNumericalStability:
         """Degree 100 computation doesn't overflow."""
         coef = create_test_coefficients(n_max=100)
 
-        N = geoid_height(np.radians(45), np.radians(0), coefficients=coef, n_max=100)
+        N = geoid_height(
+            np.radians(45),
+            np.radians(0),
+            coefficients=coef,
+            zeta_to_n=_no_zeta(coef),
+            n_max=100,
+        )
 
         assert not np.isnan(N)
         assert not np.isinf(N)
@@ -497,7 +528,13 @@ class TestNumericalStability:
         """Degree 200 computation doesn't overflow."""
         coef = create_test_coefficients(n_max=200)
 
-        N = geoid_height(np.radians(45), np.radians(0), coefficients=coef, n_max=200)
+        N = geoid_height(
+            np.radians(45),
+            np.radians(0),
+            coefficients=coef,
+            zeta_to_n=_no_zeta(coef),
+            n_max=200,
+        )
 
         assert not np.isnan(N)
         assert not np.isinf(N)
@@ -507,7 +544,13 @@ class TestNumericalStability:
         """Degree 360 (EGM96 full) computation doesn't overflow."""
         coef = create_test_coefficients(n_max=360)
 
-        N = geoid_height(np.radians(45), np.radians(0), coefficients=coef, n_max=360)
+        N = geoid_height(
+            np.radians(45),
+            np.radians(0),
+            coefficients=coef,
+            zeta_to_n=_no_zeta(coef),
+            n_max=360,
+        )
 
         assert not np.isnan(N)
         assert not np.isinf(N)
@@ -547,7 +590,9 @@ class TestEdgeCases:
         """Computation at north pole succeeds."""
         coef = create_test_coefficients(n_max=20)
 
-        N = geoid_height(np.radians(90), 0, coefficients=coef, n_max=20)
+        N = geoid_height(
+            np.radians(90), 0, coefficients=coef, zeta_to_n=_no_zeta(coef), n_max=20
+        )
 
         assert not np.isnan(N)
         assert not np.isinf(N)
@@ -556,7 +601,9 @@ class TestEdgeCases:
         """Computation at south pole succeeds."""
         coef = create_test_coefficients(n_max=20)
 
-        N = geoid_height(np.radians(-90), 0, coefficients=coef, n_max=20)
+        N = geoid_height(
+            np.radians(-90), 0, coefficients=coef, zeta_to_n=_no_zeta(coef), n_max=20
+        )
 
         assert not np.isnan(N)
         assert not np.isinf(N)
@@ -565,7 +612,7 @@ class TestEdgeCases:
         """Computation at (0, 0) succeeds."""
         coef = create_test_coefficients(n_max=20)
 
-        N = geoid_height(0, 0, coefficients=coef, n_max=20)
+        N = geoid_height(0, 0, coefficients=coef, zeta_to_n=_no_zeta(coef), n_max=20)
 
         assert not np.isnan(N)
 
@@ -573,7 +620,9 @@ class TestEdgeCases:
         """Computation at date line (lon=180) succeeds."""
         coef = create_test_coefficients(n_max=20)
 
-        N = geoid_height(np.radians(45), np.pi, coefficients=coef, n_max=20)
+        N = geoid_height(
+            np.radians(45), np.pi, coefficients=coef, zeta_to_n=_no_zeta(coef), n_max=20
+        )
 
         assert not np.isnan(N)
 
@@ -582,11 +631,141 @@ class TestEdgeCases:
         coef = create_test_coefficients(n_max=20)
 
         N_pos = geoid_height(
-            np.radians(45), np.radians(90), coefficients=coef, n_max=20
+            np.radians(45),
+            np.radians(90),
+            coefficients=coef,
+            zeta_to_n=_no_zeta(coef),
+            n_max=20,
         )
         N_neg = geoid_height(
-            np.radians(45), np.radians(-270), coefficients=coef, n_max=20
+            np.radians(45),
+            np.radians(-270),
+            coefficients=coef,
+            zeta_to_n=_no_zeta(coef),
+            n_max=20,
         )
 
         # 90° and -270° are the same longitude
         assert_allclose(N_pos, N_neg, rtol=1e-10)
+
+
+class TestZetaToNLoading:
+    """The zeta-to-N loader and geoid_height's argument checks, on a small
+    file in a temporary data directory (no NGA download needed)."""
+
+    @pytest.fixture
+    def data_dir(self, tmp_path, monkeypatch):
+        from pytcl.gravity import egm
+
+        monkeypatch.setenv("PYTCL_DATA_DIR", str(tmp_path))
+        egm._load_zeta_cached.cache_clear()
+        yield tmp_path
+        egm._load_zeta_cached.cache_clear()
+
+    def test_reads_ngas_format(self, data_dir):
+        from pytcl.gravity.egm import load_egm_zeta_to_n_coefficients
+
+        (data_dir / "corrcoef").write_text(
+            "0 0 1.5D+00 0.0\n\n1 0 -2.0 0.0\n1 1 0.25 -0.5\n2 0 9.0 0.0\n"
+        )
+        C, S = load_egm_zeta_to_n_coefficients("EGM96", n_max=1)
+        np.testing.assert_array_equal(C, [[1.5, 0.0], [-2.0, 0.25]])
+        np.testing.assert_array_equal(S, [[0.0, 0.0], [0.0, -0.5]])
+
+    def test_missing_file_raises(self, data_dir):
+        from pytcl.gravity.egm import load_egm_zeta_to_n_coefficients
+
+        with pytest.raises(FileNotFoundError, match="Zeta-to-N_to2160_egm2008"):
+            load_egm_zeta_to_n_coefficients("EGM2008")
+
+    def test_unknown_model_raises(self, data_dir):
+        from pytcl.gravity.egm import load_egm_zeta_to_n_coefficients
+
+        with pytest.raises(ValueError, match="Unknown model"):
+            load_egm_zeta_to_n_coefficients("EGM84")
+
+    def test_custom_coefficients_need_zeta_to_n(self):
+        coef = create_test_coefficients(n_max=6)
+        with pytest.raises(ValueError, match="pass zeta_to_n"):
+            geoid_height(0.3, 0.2, coefficients=coef)
+
+    def test_tide_system_checked(self):
+        coef = create_test_coefficients(n_max=6)
+        with pytest.raises(ValueError, match="tide_system"):
+            geoid_height(
+                0.3, 0.2, coefficients=coef, zeta_to_n=_no_zeta(coef), tide_system=3
+            )
+
+    @pytest.mark.parametrize("tide_system", [1, 2])
+    def test_tide_conversions(self, tide_system):
+        """(1 + k) or k times (9.9 - 29.6 sin^2(lat)) cm, k = 0.3."""
+        coef = create_test_coefficients(n_max=6)
+        lat = np.radians(40.0)
+        zeros = _no_zeta(coef)
+        free = geoid_height(lat, 0.2, coefficients=coef, zeta_to_n=zeros)
+        other = geoid_height(
+            lat, 0.2, coefficients=coef, zeta_to_n=zeros, tide_system=tide_system
+        )
+        k = 0.3 + (1.0 if tide_system == 1 else 0.0)
+        expected = k * (9.9 - 29.6 * np.sin(lat) ** 2) * 1e-2
+        assert other - free == pytest.approx(expected, rel=0, abs=1e-12)
+
+    def test_truncation_matches_truncated_coefficients(self):
+        coef = create_test_coefficients(n_max=10)
+        small = create_test_coefficients(n_max=6)
+        zeros = (np.zeros((7, 7)), np.zeros((7, 7)))
+        a = geoid_height(0.4, 1.1, coefficients=coef, n_max=6, zeta_to_n=zeros)
+        b = geoid_height(0.4, 1.1, coefficients=small, zeta_to_n=zeros)
+        assert a == b
+
+    def test_model_from_file_needs_coefficients_file(self, data_dir):
+        with pytest.raises(FileNotFoundError):
+            geoid_height(0.4, 1.1, model="EGM2008")
+
+    def test_file_model_coefficients_load_zeta_to_n(self, data_dir):
+        """Coefficients named EGM2008 load the zeta-to-N file by default."""
+        test = create_test_coefficients(n_max=6)
+        coef = EGMCoefficients(test.C, test.S, test.GM, test.R, 6, "EGM2008")
+        with pytest.raises(FileNotFoundError, match="Zeta-to-N"):
+            geoid_height(0.4, 1.1, coefficients=coef)
+
+    def test_nga_approx_swaps_the_zero_degree_term(self):
+        """NGA's -0.41 m against the W0-derived term; the difference is
+        closed-form (tests/validation/_normal_field.py)."""
+        from tests.validation._normal_field import (
+            GEOID_A,
+            GEOID_F,
+            WGS84_GM,
+            normal_gravity,
+            surface_potential,
+        )
+
+        coef = create_test_coefficients(n_max=6)
+        zeros = _no_zeta(coef)
+        lat = np.radians(35.0)
+        default = geoid_height(lat, 0.7, coefficients=coef, zeta_to_n=zeros)
+        nga = geoid_height(
+            lat, 0.7, coefficients=coef, zeta_to_n=zeros, use_nga_approx=True
+        )
+        r = float(np.linalg.norm(geodetic2ecef(lat, 0.7, 0.0)))
+        gamma = float(normal_gravity(lat))
+        c00 = 1.0 - WGS84_GM / coef.GM
+        w0_u0 = float(surface_potential(GEOID_A, GEOID_F) - surface_potential())
+        # NGA mode drops the synthesized C00 term and adds -0.41 m; the
+        # default keeps C00 and subtracts (W0 - U0) / gamma.
+        expected = -0.41 - c00 * coef.GM / (gamma * r) + w0_u0 / gamma
+        # Measured 5.6e-9 m: float rounding of 1 - GM_e / GM and of W0 - U0
+        # (a difference of two 6.3e7 m^2/s^2 potentials).
+        assert nga - default == pytest.approx(expected, rel=0, abs=2e-8)
+
+    def test_egm96_zeta_to_n_is_in_centimeters(self):
+        test = create_test_coefficients(n_max=6)
+        coef96 = EGMCoefficients(test.C, test.S, test.GM, test.R, 6, "EGM96_TEST")
+        coef08 = EGMCoefficients(test.C, test.S, test.GM, test.R, 6, "EGM2008_TEST")
+        zeros = _no_zeta(test)
+        one = (np.zeros((7, 7)), np.zeros((7, 7)))
+        one[0][0, 0] = 1.0
+        for coef, scale in ((coef96, 0.01), (coef08, 1.0)):
+            base = geoid_height(0.4, 1.1, coefficients=coef, zeta_to_n=zeros)
+            plus = geoid_height(0.4, 1.1, coefficients=coef, zeta_to_n=one)
+            assert plus - base == pytest.approx(scale, rel=1e-12)

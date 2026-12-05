@@ -12,10 +12,10 @@ References
 """
 
 from functools import lru_cache
-from typing import NamedTuple
+from typing import NamedTuple, Optional, Tuple, Union
 
 import numpy as np
-from numpy.typing import NDArray
+from numpy.typing import ArrayLike, NDArray
 
 from pytcl.coordinate_systems import geodetic2ecef
 from pytcl.core.array_utils import make_readonly
@@ -726,6 +726,133 @@ def _reference_zonals(n_max: int, GM: float, R: float) -> NDArray[np.floating]:
     return zonals
 
 
+def ellips_param_to_grav(
+    cart_points: Optional[ArrayLike] = None,
+    omega: float = WGS84.omega,
+    a: float = WGS84.a,
+    f: float = WGS84.f,
+    gm: float = WGS84.GM,
+) -> Tuple[Union[float, NDArray[np.floating]], Optional[NDArray[np.floating]]]:
+    """
+    Normal potential and normal gravity vector of a reference ellipsoid.
+
+    Port of MATLAB TCL ``ellipsParam2Grav``: the closed-form potential ``U``
+    (gravitational plus centrifugal) of the level ellipsoid with semi-major
+    axis ``a``, flattening ``f``, rotation rate ``omega`` and gravitational
+    parameter ``gm``, and its gradient, at points outside the ellipsoid, in
+    ellipsoidal harmonic coordinates (Hofmann-Wellenhof and Moritz,
+    *Physical Geodesy*, 2nd ed., Equations 2-126 and 2-151 to 2-153).
+
+    Parameters
+    ----------
+    cart_points : array_like, optional
+        ``(3, N)`` Cartesian (ECEF) points in meters, or one ``(3,)`` point.
+        Omitted, the function returns the potential on the ellipsoid
+        surface, ``U0 = gm / E * atan(E / b) + omega^2 a^2 / 3``.
+    omega, a, f, gm : float, optional
+        Rotation rate (rad/s), semi-major axis (m), flattening and
+        gravitational parameter (m^3/s^2). Default: WGS84, ``gm`` including
+        the atmosphere.
+
+    Returns
+    -------
+    U : float or ndarray
+        Normal potential (m^2/s^2), ``(N,)`` for ``(3, N)`` input, a float
+        for one point or none.
+    g : ndarray or None
+        Normal gravity vector in ECEF (m/s^2), ``(3, N)`` or ``(3,)``;
+        ``None`` when no point was given.
+
+    Notes
+    -----
+    Where the ``q`` functions overflow (very far from the ellipsoid) the
+    radial component uses their asymptotic form, as in MATLAB. The
+    longitude component of normal gravity is zero.
+
+    Examples
+    --------
+    On the WGS84 equator normal gravity is 9.7803253359 m/s^2:
+
+    >>> import numpy as np
+    >>> U, g = ellips_param_to_grav(np.array([6378137.0, 0.0, 0.0]))
+    >>> round(float(np.linalg.norm(g)), 10)
+    9.7803253359
+    """
+    from pytcl.coordinate_systems.conversions.geodetic import (
+        cart2ellips_harmon,
+        get_ellips_harm_axes,
+    )
+
+    b = a * (1 - f)
+    E = np.sqrt(a**2 - b**2)
+    if cart_points is None:
+        return float(gm / E * np.arctan(E / b) + (1 / 3) * omega**2 * a**2), None
+
+    pts = np.asarray(cart_points, dtype=np.float64)
+    single = pts.ndim == 1
+    pts = pts.reshape(3, -1)
+    harmon = cart2ellips_harmon(pts, E)
+    beta = harmon[0]
+    u = harmon[2]
+    w = np.sqrt((u**2 + E**2 * np.sin(beta) ** 2) / (u**2 + E**2))
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        qp = 3 * (1 + u**2 / E**2) * (1 - u / E * np.arctan(E / u)) - 1
+        q0 = 0.5 * ((1 + 3 * b**2 / E**2) * np.arctan(E / b) - 3 * b / E)
+        q = 0.5 * ((1 + 3 * u**2 / E**2) * np.arctan(E / u) - 3 * u / E)
+        U = (
+            (gm / E) * np.arctan(E / u)
+            + 0.5 * omega**2 * a**2 * (q / q0) * (np.sin(beta) ** 2 - 1 / 3)
+            + 0.5 * omega**2 * (u**2 + E**2) * np.cos(beta) ** 2
+        )
+        q_rat = q / q0
+        qp_rat = qp / q0
+    # MATLAB's asymptotic branch: q is non-finite only for u = inf, which
+    # finite coordinates reach only when their squares overflow, in a batch
+    # that also holds finite points (all-non-finite u is reset to 0 above).
+    if not (
+        np.all(np.isfinite(q_rat)) and np.all(np.isfinite(qp_rat))
+    ):  # pragma: no cover
+        q_rat = b**3 / u**3
+        gamma_u = (
+            -(
+                gm / u**2
+                + (omega**2 * a**2 * 3 * b**3 / u**4)
+                * (0.5 * np.sin(beta) ** 2 - 1 / 6)
+                - omega**2 * u * np.cos(beta) ** 2
+            )
+            / w
+        )
+    else:
+        gamma_u = (
+            -(
+                gm / (u**2 + E**2)
+                + (omega**2 * a**2 * E / (u**2 + E**2))
+                * qp_rat
+                * (0.5 * np.sin(beta) ** 2 - 1 / 6)
+                - omega**2 * u * np.cos(beta) ** 2
+            )
+            / w
+        )
+    gamma_beta = (
+        -(
+            (
+                -(omega**2) * a**2 / np.sqrt(u**2 + E**2) * q_rat
+                + omega**2 * np.sqrt(u**2 + E**2)
+            )
+            * np.sin(beta)
+            * np.cos(beta)
+        )
+        / w
+    )
+    g = np.zeros((3, pts.shape[1]))
+    for k in range(pts.shape[1]):
+        axes, _ = get_ellips_harm_axes(harmon[:, k], E)
+        g[:, k] = axes[:, 0] * gamma_beta[k] + axes[:, 2] * gamma_u[k]
+    if single:
+        return float(U[0]), g[:, 0]
+    return U, g
+
+
 def _subtract_reference_field(
     C: NDArray[np.floating], n_max: int, GM: float, R: float
 ) -> None:
@@ -756,4 +883,5 @@ __all__ = [
     "bouguer_anomaly",
     "alt_ellips_param_to_flattening",
     "ellips_grav_coeffs",
+    "ellips_param_to_grav",
 ]

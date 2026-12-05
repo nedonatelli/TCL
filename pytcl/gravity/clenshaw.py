@@ -372,14 +372,17 @@ def clenshaw_geoid(
     gamma: float,
     n_max: Optional[int] = None,
 ) -> float:
-    """Compute geoid height using Clenshaw summation.
+    """Bruns' height anomaly T / gamma by Clenshaw summation.
 
-    The geoid height N is the height of the geoid above the reference
-    ellipsoid, computed from the disturbing potential T:
+    The disturbing potential T of the field relative to the WGS84 normal
+    field, divided by the caller's normal gravity:
 
         N = T / gamma
 
-    where gamma is the normal gravity on the ellipsoid.
+    This is not the geoid height of :func:`pytcl.gravity.egm.geoid_height`
+    (MATLAB ``getEGMGeoidHeight``), which adds the zero-degree term
+    (about -0.41 m for EGM2008) and NGA's zeta-to-N correction (meters
+    under high terrain).
 
     Parameters
     ----------

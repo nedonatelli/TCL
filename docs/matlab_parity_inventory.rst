@@ -129,10 +129,11 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        validation).
        **Missing:** the calendar/timezone utilities of the time suite, the
        Jacobians of the ellipsoidal azimuthal-equidistant projection, other
-       exotic projections (bipolar, gnomonic),
-       ellipsoidal-harmonic coordinates, RF transform-parameter
+       exotic projections (bipolar, gnomonic), RF transform-parameter
        estimation. (``stateCart2Ruv`` was ported in v2.13 as
-       ``state_cart2ruv``.)
+       ``state_cart2ruv``, and the ellipsoidal-harmonic coordinates
+       ``Cart2EllipsHarmon`` and ``getEllipsHarmAxes`` as
+       ``cart2ellips_harmon`` and ``get_ellips_harm_axes``.)
    * - Mathematical_Functions
      - 1,440
      - Selective
@@ -211,12 +212,13 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
      - EGM coefficient loading, geoid height, normal gravity, tide offsets
        (solid/pole/ocean) ported; v2.11.0 added the ellipsoidal parameter
        conversions (``alt_ellips_param_to_flattening``,
-       ``ellips_grav_coeffs``). **Missing:** lunar gravity coefficients,
-       polar-motion/drift coefficient adjustments, and
-       ``ellipsParam2Grav`` (needs the ellipsoidal-harmonic coordinate
-       conversions as prerequisites). ``spherHarmonicEval.m``, with its
-       gradient, Hessian and Pines' polar method, was ported in v2.13 as
-       ``spher_harmonic_eval``.
+       ``ellips_grav_coeffs``). **Missing:** lunar gravity coefficients
+       and polar-motion/drift coefficient adjustments. v2.13 ported
+       ``spherHarmonicEval.m`` (with its gradient, Hessian and Pines' polar
+       method) as ``spher_harmonic_eval``, ``ellipsParam2Grav`` as
+       ``ellips_param_to_grav``, and rebuilt ``geoid_height`` as a port of
+       ``getEGMGeoidHeight`` with ``getEGMWGS84TCoeffs`` and
+       ``getEGMZeta2NCoeffs``.
    * - Magnetism
      - 12
      - Split

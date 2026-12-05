@@ -71,6 +71,7 @@ from pytcl.gravity.tides import (
     tidal_gravity_correction,
     total_tidal_displacement,
 )
+from tests.validation._normal_field import geoid_from_disturbing_potential
 
 
 def full_norm_legendre(n: int, m: int, x: float) -> float:
@@ -468,7 +469,8 @@ class TestEGMParsing:
 
 class TestGeoidHeightEGM:
     def test_c20_only_analytic(self):
-        """With C20 = C20_ref + delta, N follows Bruns' formula for delta."""
+        """With C20 = C20_ref + delta, N follows Bruns' formula for delta,
+        plus geoid_height's zero-degree term (``_normal_field``)."""
         n_max = 4
         C = np.zeros((n_max + 1, n_max + 1))
         S = np.zeros((n_max + 1, n_max + 1))
@@ -482,18 +484,18 @@ class TestGeoidHeightEGM:
         coef = EGMCoefficients(
             C=C, S=S, GM=3.986004415e14, R=6378136.3, n_max=n_max, model_name="TEST"
         )
+        zeros = (np.zeros_like(C), np.zeros_like(S))
         for lat_deg in [0.0, 30.0, -60.0]:
             lat = np.radians(lat_deg)
-            N = geoid_height(lat, 0.0, coefficients=coef)
-            gamma = normal_gravity_somigliana(lat, WGS84)
+            N = geoid_height(lat, 0.0, coefficients=coef, zeta_to_n=zeros)
             lat_gc, r = _geocentric(lat, 0.0)
             # Higher even zonal reference terms (J4...) remain in the
             # disturbing field; include them in the expectation.
             # After internal subtraction: C_dist[2,0] = delta and
             # C_dist[4,0] = ref[4,0] (the negated J4 reference term)
-            expected = (
+            T = (
                 coef.GM
-                / (r * gamma)
+                / r
                 * sum(
                     (coef.R / r) ** n
                     * (delta if n == 2 else ref[n, 0])
@@ -501,7 +503,8 @@ class TestGeoidHeightEGM:
                     for n in (2, 4)
                 )
             )
-            assert_allclose(N, expected, rtol=1e-6, err_msg=f"lat={lat_deg}")
+            expected = geoid_from_disturbing_potential(T, lat, r, coef.GM)
+            assert_allclose(N, expected, rtol=0, atol=1e-6, err_msg=f"lat={lat_deg}")
 
     def test_low_degree_egm2008_vs_independent_sum(self):
         """geoid_height matches an independent fully normalized sum."""
@@ -525,26 +528,31 @@ class TestGeoidHeightEGM:
                         * (Cd[n, m] * np.cos(m * lon) + Sd[n, m] * np.sin(m * lon))
                     )
             T *= coef.GM / r
-            expected = T / normal_gravity_somigliana(lat, WGS84)
-            N = geoid_height(lat, lon, coefficients=coef)
-            assert_allclose(N, expected, rtol=1e-6)
+            expected = geoid_from_disturbing_potential(T, lat, r, coef.GM)
+            zeros = (np.zeros_like(coef.C), np.zeros_like(coef.S))
+            N = geoid_height(lat, lon, coefficients=coef, zeta_to_n=zeros)
+            assert_allclose(N, expected, rtol=0, atol=1e-6)
 
     def test_low_degree_geoid_in_physical_range(self):
         """With the normal field removed, low-degree geoid is within ±110 m."""
         coef = create_test_coefficients(n_max=6)
         lats = np.radians(np.linspace(-85, 85, 9))
         lons = np.radians(np.linspace(-180, 160, 9))
-        heights = geoid_heights(lats, lons, coefficients=coef)
+        zeros = (np.zeros_like(coef.C), np.zeros_like(coef.S))
+        heights = geoid_heights(lats, lons, coefficients=coef, zeta_to_n=zeros)
         assert np.all(np.abs(heights) < 110.0)
 
     def test_geoid_heights_matches_scalar(self):
         coef = create_test_coefficients(n_max=6)
         lats = np.radians(np.array([10.0, -45.0]))
         lons = np.radians(np.array([20.0, 100.0]))
-        hs = geoid_heights(lats, lons, coefficients=coef)
+        zeros = (np.zeros_like(coef.C), np.zeros_like(coef.S))
+        hs = geoid_heights(lats, lons, coefficients=coef, zeta_to_n=zeros)
         for i in range(2):
             assert_allclose(
-                hs[i], geoid_height(lats[i], lons[i], coefficients=coef), rtol=1e-12
+                hs[i],
+                geoid_height(lats[i], lons[i], coefficients=coef, zeta_to_n=zeros),
+                rtol=1e-12,
             )
 
 

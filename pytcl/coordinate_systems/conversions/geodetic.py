@@ -1160,6 +1160,150 @@ def meridional_radius(
     return _meridional_radius_e2(np.asarray(lat, dtype=np.float64), a, 2 * f - f**2)
 
 
+def _linear_eccentricity(E: Optional[float]) -> float:
+    if E is not None:
+        return float(E)
+    b = WGS84.a * (1.0 - WGS84.f)
+    return float(np.sqrt(WGS84.a**2 - b**2))
+
+
+def cart2ellips_harmon(
+    cart_points: ArrayLike, E: Optional[float] = None
+) -> NDArray[np.floating]:
+    """
+    Cartesian points to ellipsoidal harmonic coordinates.
+
+    Port of MATLAB TCL ``Cart2EllipsHarmon``. Ellipsoidal harmonic
+    coordinates ``(beta, lambda, u)`` are the reduced latitude, the
+    longitude and the semi-minor axis of the confocal ellipsoid through the
+    point (Hofmann-Wellenhof and Moritz, *Physical Geodesy*, 2nd ed.,
+    Section 1.15). They are the natural coordinates of the normal gravity
+    field, see :func:`pytcl.gravity.models.ellips_param_to_grav`.
+
+    Parameters
+    ----------
+    cart_points : array_like
+        ``(3, N)`` Cartesian points, or a single ``(3,)`` point.
+    E : float, optional
+        Linear eccentricity ``sqrt(a^2 - b^2)`` of the reference ellipsoid.
+        Default: that of WGS84.
+
+    Returns
+    -------
+    ndarray
+        ``(3, N)`` (or ``(3,)``) ``[beta; lambda; u]``, angles in radians.
+
+    Notes
+    -----
+    Inside the focal disk (``x^2 + y^2 + z^2 <= E^2``) ``u`` is taken from
+    ``z / cos(phi)``, as in MATLAB. MATLAB clamps a rounded ``|z / u| > 1``
+    with ``sign(z)`` of the whole point set, which errors for more than one
+    point; this port clamps with the point's own sign.
+
+    Examples
+    --------
+    On the ellipsoid itself ``u`` is the semi-minor axis:
+
+    >>> import numpy as np
+    >>> from pytcl.coordinate_systems import geodetic2ecef
+    >>> x = geodetic2ecef(0.7, 0.2, 0.0)
+    >>> beta, lam, u = cart2ellips_harmon(x)
+    >>> round(float(u), 3)
+    6356752.314
+    """
+    E_val = _linear_eccentricity(E)
+    pts = np.asarray(cart_points, dtype=np.float64)
+    single = pts.ndim == 1
+    pts = pts.reshape(3, -1)
+    x, y, z = pts
+    t = x**2 + y**2 + z**2 - E_val**2
+    with np.errstate(divide="ignore", invalid="ignore"):
+        u_possible = np.sqrt(
+            (np.abs(t) / 2) * (1 + np.sqrt(1 + 4 * E_val**2 * z**2 / t**2))
+        )
+    if not np.any(np.isfinite(u_possible)):
+        u_possible = np.zeros_like(u_possible)
+    lam = np.arctan2(y, x)
+    u = np.zeros(pts.shape[1])
+    phi = np.zeros(pts.shape[1])
+    for k in range(pts.shape[1]):
+        if t[k] > 0:
+            u[k] = u_possible[k]
+            rat = z[k] / u[k]
+            if abs(rat) > 1.0:
+                rat = np.sign(z[k])
+            phi[k] = np.arccos(rat)
+        else:
+            phi[k] = np.arccos(np.sign(z[k]) * u_possible[k] / E_val)
+            u[k] = z[k] / np.cos(phi[k])
+    out = np.vstack([np.pi / 2 - phi, lam, u])
+    return out[:, 0] if single else out
+
+
+def get_ellips_harm_axes(
+    point_harmon: ArrayLike, E: Optional[float] = None
+) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+    """
+    Local unit axes of ellipsoidal harmonic coordinates.
+
+    Port of MATLAB TCL ``getEllipsHarmAxes``: the unit vectors in the
+    directions of increasing ``beta``, ``lambda`` and ``u`` at a point
+    given as ``[beta, lambda, u]`` (see :func:`cart2ellips_harmon`), and
+    the magnitudes of the unnormalized coordinate derivatives.
+
+    Parameters
+    ----------
+    point_harmon : array_like
+        ``(3,)`` point ``[beta, lambda, u]``.
+    E : float, optional
+        Linear eccentricity of the reference ellipsoid. Default: WGS84's.
+
+    Returns
+    -------
+    axes : ndarray
+        ``(3, 3)`` matrix whose columns are the ``beta``, ``lambda`` and
+        ``u`` unit vectors. As in MATLAB, the ``lambda`` axis is the cross
+        product of the ``beta`` and ``u`` axes.
+    c : ndarray
+        ``(3,)`` norms of ``d(x)/d(beta)``, ``d(x)/d(lambda)`` and
+        ``d(x)/d(u)``.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> axes, c = get_ellips_harm_axes([0.3, 1.1, 6.4e6])
+    >>> bool(np.allclose(axes.T @ axes, np.eye(3)))
+    True
+    """
+    E_val = _linear_eccentricity(E)
+    beta, lam, u = (float(v) for v in np.asarray(point_harmon, dtype=np.float64))
+    root = np.sqrt(E_val**2 + u**2)
+    d_beta = np.array(
+        [
+            -root * np.sin(beta) * np.cos(lam),
+            -root * np.sin(beta) * np.sin(lam),
+            u * np.cos(beta),
+        ]
+    )
+    c1 = np.linalg.norm(d_beta)
+    d_beta = d_beta / c1
+    d_u = np.array(
+        [
+            u * np.cos(beta) * np.cos(lam) / root,
+            u * np.cos(beta) * np.sin(lam) / root,
+            np.sin(beta),
+        ]
+    )
+    c3 = np.linalg.norm(d_u)
+    d_u = d_u / c3
+    d_lambda = np.array(
+        [-root * np.cos(beta) * np.sin(lam), root * np.cos(beta) * np.cos(lam), 0.0]
+    )
+    c2 = np.linalg.norm(d_lambda)
+    d_lambda = np.cross(d_beta, d_u)
+    return np.column_stack([d_beta, d_lambda, d_u]), np.array([c1, c2, c3])
+
+
 __all__ = [
     "geodetic2ecef",
     "ecef2geodetic",
@@ -1177,4 +1321,6 @@ __all__ = [
     "geocentric_radius",
     "prime_vertical_radius",
     "meridional_radius",
+    "cart2ellips_harmon",
+    "get_ellips_harm_axes",
 ]

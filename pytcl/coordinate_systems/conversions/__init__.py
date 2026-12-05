@@ -16,6 +16,7 @@ from pytcl.coordinate_systems.conversions.covariance_conversions import (
     uv2spher_ang_cubature,
 )
 from pytcl.coordinate_systems.conversions.geodetic import (
+    cart2ellips_harmon,
     ecef2enu,
     ecef2geodetic,
     ecef2ned,
@@ -26,6 +27,7 @@ from pytcl.coordinate_systems.conversions.geodetic import (
     geodetic2ecef,
     geodetic2enu,
     geodetic2sez,
+    get_ellips_harm_axes,
     meridional_radius,
     ned2ecef,
     ned2enu,
@@ -98,4 +100,6 @@ __all__ = [
     "geocentric_radius",
     "prime_vertical_radius",
     "meridional_radius",
+    "cart2ellips_harmon",
+    "get_ellips_harm_axes",
 ]
