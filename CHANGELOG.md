@@ -184,7 +184,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **`assign3d_lagrangian` (and `assign3d`'s default method) no longer
-  certifies suboptimal answers on non-cubic tensors** (#ISSUE-C1). When the
+  certifies suboptimal answers on non-cubic tensors** (#267). When the
   dimensions differed, the third-axis "each index at most once" constraint
   was dualized as an equality with unconstrained multipliers, so the
   "lower bound" could exceed the optimum: 38 of 150 random rectangular
@@ -198,7 +198,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`relaxation_assignment_nd` (and `assignment_nd(method="auto")`)
   returns feasible assignments and a valid bound on non-cubic tensors**
-  (#ISSUE-C2). When a relaxed axis was shorter than the number of tuples,
+  (#267). When a relaxed axis was shorter than the number of tuples,
   the feasibility recovery let unmatched tuples keep their argmin index, so
   an index was reused (shape (3, 3, 1) gave `[[0,0,0],[1,2,0],[2,1,0]]`),
   and longer relaxed axes were dualized as equalities, so the "lower bound"
@@ -207,7 +207,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Against brute-force enumeration over 120 random 3-D/4-D tensors with
   1-3 indices per axis: 27 infeasible and 2 invalid bounds before, 0 after.
 
-- **N-D heuristics no longer claim a zero optimality gap** (#ISSUE-C8).
+- **N-D heuristics no longer claim a zero optimality gap** (#267).
   `greedy_assignment_nd`, `greedy_assignment_nd_sparse` and
   `auction_assignment_nd` returned `converged=True, gap=0.0`, which reads
   as a certificate of optimality; on 13 of the same 120 tensors the
@@ -219,7 +219,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`min_cost_flow_successive_shortest_paths` (and
   `min_cost_assignment_via_flow(use_simplex=False)`) is optimal with
-  negative costs** (#ISSUE-C3). Potentials started at zero (the comment
+  negative costs** (#267). Potentials started at zero (the comment
   claimed a Bellman-Ford pass that never ran), so Dijkstra ran on negative
   reduced costs and returned `OPTIMAL` with wrong flows: `[[-1, -1],
   [7, -3]]` gave one pair at cost -3 where scipy's optimum is -4. Potentials
@@ -228,7 +228,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `scipy.optimize.linear_sum_assignment` on 200 random mixed-sign matrices
   (1-6 rows and columns, costs in [-5, 10]): 21 wrong before, 0 after.
 
-- **`auction` never returns a partial assignment** (#ISSUE-C4). When
+- **`auction` never returns a partial assignment** (#267). When
   `max_iter` ran out it silently returned the rows assigned so far:
   `C = zeros((5, 5)); C[:, -1] = 1000` gave 4 rows at cost 0 against an
   optimum of 1000. It now raises `ConvergenceError` instead, and the
@@ -238,7 +238,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are 30005, 110010 and 420020, and all three now return the optimum.
 
 - **`assign2d(..., cost_of_non_assignment=c, maximize=True)` reports the
-  cost it optimized** (#ISSUE-C5). The optimization charged each
+  cost it optimized** (#267). The optimization charged each
   non-assignment `-c`, but `.cost` added `+c`: `[[10, 1], [1, -50]]` with
   `c = 3` reported 16 for an assignment worth 10 - 3 - 3 = 4 (`murty`
   with `k=1` reports 4). The assignment itself was already right. All 216
@@ -246,7 +246,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   brute-force enumeration after.
 
 - **`gnn_association` and `gated_gnn_association` leave a track with no
-  gated measurement unassigned** (#ISSUE-C6). With the default
+  gated measurement unassigned** (#267). With the default
   `cost_of_non_assignment=None`, any track (or measurement) whose every
   pairing was gated out raised `ValueError('cost matrix is infeasible')`,
   although the docstring promised that all assignable tracks are
@@ -256,7 +256,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   those assignments. Against brute-force enumeration over 60 random
   matrices (1-4 tracks and measurements): 0 differences.
 
-- **`mot_metrics` implements CLEAR MOT as published** (#ISSUE-C7)
+- **`mot_metrics` implements CLEAR MOT as published** (#267)
   (Bernardin and Stiefelhagen, 2008). It ran the Hungarian algorithm on
   unthresholded distances and applied the threshold afterwards, so a
   valid matching could be traded for an invalid one (a two-object frame
@@ -270,13 +270,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   wherever either situation occurs.
 
 - **`kmeans` and `kmeans_plusplus_init` name the cause when there are
-  fewer distinct points than clusters** (#ISSUE-C9). k-means++ divided by
+  fewer distinct points than clusters** (#267). k-means++ divided by
   a zero distance sum and numpy raised `ValueError('Probabilities contain
   NaN')` (5 x `[0, 0]` + 5 x `[1, 1]`, `n_clusters=3`). It now raises a
   `ValueError` stating how many distinct points `X` has. Only the error
   message changes.
 
-- **`ospa` docstring example shows the right value** (#ISSUE-C10). It
+- **`ospa` docstring example shows the right value** (#267). It
   showed 1.118 under `+SKIP`; the distance is exactly 1.0, and the
   example now runs as a doctest.
 
