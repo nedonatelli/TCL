@@ -194,7 +194,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pywavelets 1.9.0 (the first with wheels for 3.11-3.14, the core floors'
   rule), asdf 4.0.0 (the first that reads arrays into memory) and pyais
   3.1.0 (at 2.5.0, 4 of the 30 AIS tests failed because `encode_dict`
-  had no `sentence_type` argument until 3.1.0). The
+  had no `sentence_type` argument until 3.1.0). The core `h5py` floor
+  moves from 3.15.0 to 3.16.0: on Linux, h5py 3.15.0's wheels bundle a
+  `libhdf5_hl` under the same hashed soname as netCDF4's (1.7.2's abi3
+  wheel, which Python 3.14 installs, through 1.7.4), so once h5py was
+  imported netCDF4 bound to the wrong HDF5 and every netCDF read or write
+  failed ("NetCDF: HDF error"; all GEBCO loader tests failed at the floors
+  on 3.14). h5py 3.16.0 bundles HDF5 2.0 under distinct names. The
   `floors` job now resolves with `uv pip compile --extra all --resolution
   lowest-direct` per Python instead of a universal `uv lock`, whose
   dev-group forks moved the core `rich` floor to 14.2.0 on Python 3.14

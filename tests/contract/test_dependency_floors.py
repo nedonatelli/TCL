@@ -33,7 +33,7 @@ def test_declared_floors_are_decision_4():
         "numpy": "2.3.2",
         "scipy": "1.16.1",
         "numba": "0.63.0",
-        "h5py": "3.15.0",
+        "h5py": "3.16.0",
         "msgspec": "0.20.0",
         "loguru": "0.7",
         "rich": "13",

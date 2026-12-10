@@ -2176,7 +2176,7 @@ requires-dist = [
     { name = "astropy", marker = "extra == 'astronomy'", specifier = ">=7.1.1" },
     { name = "cupy-cuda12x", marker = "extra == 'gpu'", specifier = ">=14.0.0" },
     { name = "geographiclib", marker = "extra == 'geodesy'", specifier = ">=2.0" },
-    { name = "h5py", specifier = ">=3.15.0" },
+    { name = "h5py", specifier = ">=3.16.0" },
     { name = "jplephem", marker = "extra == 'astronomy'", specifier = ">=2.18" },
     { name = "loguru", specifier = ">=0.7" },
     { name = "mlx", marker = "extra == 'gpu-apple'", specifier = ">=0.16.0" },

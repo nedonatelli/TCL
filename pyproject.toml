@@ -44,12 +44,16 @@ requires-python = ">=3.11"
 # Oldest releases with wheels for every CI Python (3.11-3.14), tested by
 # ci.yml's `floors` job. numpy 2.2 / scipy 1.15 (SPEC 0) have no cp314
 # wheels; numba 0.63.0 is the first with cp314 wheels and numpy 2.3 support,
-# and implies llvmlite 0.46.
+# and implies llvmlite 0.46. h5py 3.15.0's Linux wheels bundle a libhdf5_hl
+# with the same hashed soname as netCDF4's (1.7.2 abi3 through 1.7.4), so
+# with h5py imported first netCDF4 binds the wrong HDF5 and every netCDF
+# read fails ("NetCDF: HDF error") on Python 3.14; 3.16.0 bundles HDF5 2.0
+# under distinct names.
 dependencies = [
     "numpy>=2.3.2",
     "scipy>=1.16.1",
     "numba>=0.63.0",
-    "h5py>=3.15.0",
+    "h5py>=3.16.0",
     "loguru>=0.7",
     "msgspec>=0.20.0",
     "rich>=13",
