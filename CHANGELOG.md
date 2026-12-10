@@ -256,6 +256,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   those assignments. Against brute-force enumeration over 60 random
   matrices (1-4 tracks and measurements): 0 differences.
 
+- **`mot_metrics` implements CLEAR MOT as published** (#ISSUE-C7)
+  (Bernardin and Stiefelhagen, 2008). It ran the Hungarian algorithm on
+  unthresholded distances and applied the threshold afterwards, so a
+  valid matching could be traded for an invalid one (a two-object frame
+  scored MOTA 0 instead of 1), and it re-solved every frame from scratch,
+  so objects passing near each other counted spurious identity switches
+  (4 switches and MOTA 0.33 instead of 0 and 1.0 on a three-frame
+  crossing). Each frame now first keeps every last known correspondence
+  that is still within the threshold, then matches the rest with pairs
+  beyond the threshold forbidden. The docstring states that identity is
+  the position in each frame's list. MOTA, MOTP and switch counts move
+  wherever either situation occurs.
+
+- **`ospa` docstring example shows the right value** (#ISSUE-C10). It
+  showed 1.118 under `+SKIP`; the distance is exactly 1.0, and the
+  example now runs as a doctest.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now

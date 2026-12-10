@@ -220,6 +220,66 @@ class TestMOTMetrics:
         ):
             mot_metrics(gt, est, threshold=1.0)
 
+    def test_threshold_forbids_pairs_before_assignment(self):
+        """Hand-worked CLEAR MOT case (threshold 1). Distances: gt0-est0
+        0.9, gt1-est1 0.9 (both valid); gt0-est1 0.0, gt1-est0 1.5. The
+        unthresholded Hungarian took the 0.0 + 1.5 pairing and discarded
+        the invalid half, giving MOTA 0; CLEAR MOT forbids 1.5 first and
+        matches both pairs."""
+        th = 2 * np.arcsin(1.5 / 1.8)
+        gt = [[np.array([0.0, 0.0]), np.array([0.9, 0.0])]]
+        est = [[np.array([0.9 * np.cos(th), 0.9 * np.sin(th)]), np.array([0.0, 0.0])]]
+        result = mot_metrics(gt, est, threshold=1.0)
+        assert result.mota == 1.0
+        assert result.num_misses == 0
+        assert result.num_false_positives == 0
+        assert result.motp == pytest.approx(0.9)
+
+    def test_valid_prior_correspondences_are_kept(self):
+        """Hand-worked: two objects pass within 0.4 of the other's track in
+        frame 1, but each previous correspondence is still within the
+        threshold (1.2 <= 10), so CLEAR MOT keeps it. The old code
+        re-solved each frame from scratch and counted 4 switches (MOTA
+        0.33)."""
+        gt = [
+            [np.array([0.0, 1.0]), np.array([0.0, -1.0])],
+            [np.array([5.0, 1.0]), np.array([5.0, -1.0])],
+            [np.array([10.0, 1.0]), np.array([10.0, -1.0])],
+        ]
+        est = [
+            [np.array([0.0, 1.0]), np.array([0.0, -1.0])],
+            [np.array([5.0, -0.2]), np.array([5.0, 0.2])],
+            [np.array([10.0, 1.0]), np.array([10.0, -1.0])],
+        ]
+        result = mot_metrics(gt, est, threshold=10.0)
+        assert result.num_switches == 0
+        assert result.mota == 1.0
+        # Frame 1 kept pairs are 1.2 apart; frames 0 and 2 are exact.
+        assert result.motp == pytest.approx(2 * 1.2 / 6)
+
+    def test_switch_counted_when_correspondence_breaks(self):
+        """Track 0 follows object 0, then drifts beyond the threshold while
+        track 1 lands on object 0: one switch, and object 0's old track is
+        a false positive in that frame."""
+        gt = [[np.array([0.0, 0.0])], [np.array([0.0, 0.0])]]
+        est = [
+            [np.array([0.0, 0.0])],
+            [np.array([50.0, 0.0]), np.array([0.5, 0.0])],
+        ]
+        result = mot_metrics(gt, est, threshold=1.0)
+        assert result.num_switches == 1
+        assert result.num_false_positives == 1
+        assert result.num_misses == 0
+        assert result.mota == pytest.approx(1.0 - 2 / 2)
+
+    def test_fragmentation_across_empty_frame(self):
+        gt = [[np.array([0.0, 0.0])]] * 3
+        est = [[np.array([0.0, 0.0])], [], [np.array([0.0, 0.0])]]
+        result = mot_metrics(gt, est, threshold=1.0)
+        assert result.num_fragmentations == 1
+        assert result.num_misses == 1
+        assert result.num_switches == 0
+
 
 class TestRMSE:
     """Tests for RMSE metric."""
