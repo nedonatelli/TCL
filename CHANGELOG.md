@@ -183,6 +183,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Constrained EKF projection with several inequality rows**
+  (`ConstrainedEKF.update`, `constrained_ekf_update`): every violated
+  inequality row was projected as an equality, one after another, so a row
+  violated by the EKF estimate but slack at the optimum still moved the
+  state, the answer depended on constraint order, and the covariance
+  collapsed along rows that do not bind. The projection now solves the
+  covariance-weighted quadratic program over all rows at once with an
+  active-set (Lawson-Hanson NNLS least-distance) method, iterated on the
+  linearized constraints, and projects the covariance onto the active set
+  only (equality rows and inequality rows with a positive multiplier).
+  Prior (3, 1), P = I, constraints 0.5 x0 - x1 <= 0 and x0 <= 1: was
+  (1, 1.4) or (1, 1) depending on order, and (1, 0.5) with P ~ 3e-16 I when
+  both rows sat in one `ConstraintFunction`; now (1, 1) with P = diag(~0, 1)
+  in every form, matching scipy SLSQP. Matches brute-force active-set
+  enumeration within 1e-8 over 200 random linear problems (n = 2..5,
+  2..6 rows). A constraint set whose linearization has no feasible point
+  now raises `ValueError` instead of returning an infeasible state; the
+  singular-`G P Gᵀ` pinv warnings are gone (the active-set covariance
+  uses a pseudo-inverse of the normalized Gram matrix) (#ISSUE-B1).
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now
