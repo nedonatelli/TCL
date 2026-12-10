@@ -17,9 +17,12 @@ from pytcl.core.constants import PI, TWO_PI
 
 def wrap_to_pi(angle: ArrayLike) -> NDArray[np.floating[Any]]:
     """
-    Wrap angles to the interval [-π, π).
+    Wrap angles to the interval [-π, π].
 
-    This is equivalent to MATLAB's wrapToPi function.
+    A port of MATLAB's ``wrapToPi`` (Mapping Toolbox): angles already in
+    [-π, π] are returned unchanged, and every other angle is reduced by a
+    multiple of 2π, with positive odd multiples of π mapping to π and
+    negative odd multiples to -π.
 
     Parameters
     ----------
@@ -29,26 +32,41 @@ def wrap_to_pi(angle: ArrayLike) -> NDArray[np.floating[Any]]:
     Returns
     -------
     NDArray
-        Angle(s) wrapped to [-π, π).
+        Angle(s) wrapped to [-π, π]. Both endpoints occur: π maps to π and
+        -π to -π. Use ``wrap_to_range(angle, -np.pi, np.pi)`` for the
+        half-open [-π, π), which names each direction exactly once.
 
     Examples
     --------
     >>> wrap_to_pi(3 * np.pi)
+    3.141592653589793
+
+    >>> wrap_to_pi(-3 * np.pi)
     -3.141592653589793
 
     >>> wrap_to_pi([-4, -3, -2, -1, 0, 1, 2, 3, 4])
     array([ 2.28318531, -3.        , -2.        , -1.        ,  0.        ,
             1.        ,  2.        ,  3.        , -2.28318531])
+
+    Notes
+    -----
+    Before v2.13.0 this computed ``mod(angle + π, 2π) - π``, which maps π
+    (and every positive odd multiple of π) to -π, contradicting the
+    ``wrapToPi`` behavior it claimed, and which could move an in-range angle
+    one ulp below π to -π through the rounding of ``angle + π``.
     """
     angle = np.asarray(angle, dtype=np.float64)
-    return np.mod(angle + PI, TWO_PI) - PI
+    outside = (angle < -PI) | (angle > PI)
+    return np.where(outside, wrap_to_2pi(angle + PI) - PI, angle)[()]
 
 
 def wrap_to_2pi(angle: ArrayLike) -> NDArray[np.floating[Any]]:
     """
-    Wrap angles to the interval [0, 2π).
+    Wrap angles to the interval [0, 2π].
 
-    This is equivalent to MATLAB's wrapTo2Pi function.
+    A port of MATLAB's ``wrapTo2Pi`` (Mapping Toolbox): ``mod(angle, 2π)``,
+    except that positive multiples of 2π map to 2π rather than 0. Zero and
+    negative multiples of 2π map to 0.
 
     Parameters
     ----------
@@ -58,7 +76,11 @@ def wrap_to_2pi(angle: ArrayLike) -> NDArray[np.floating[Any]]:
     Returns
     -------
     NDArray
-        Angle(s) wrapped to [0, 2π).
+        Angle(s) wrapped to [0, 2π]. A negative angle smaller in magnitude
+        than half an ulp of 2π (about 4.4e-16), such as -1e-17, returns 2π:
+        the exact result 2π - 1e-17 rounds to 2π, as it does in MATLAB.
+        Use ``wrap_to_range(angle, 0, 2 * np.pi)`` for the half-open
+        [0, 2π).
 
     Examples
     --------
@@ -67,9 +89,20 @@ def wrap_to_2pi(angle: ArrayLike) -> NDArray[np.floating[Any]]:
 
     >>> wrap_to_2pi(3 * np.pi)
     3.141592653589793
+
+    >>> wrap_to_2pi(2 * np.pi)
+    6.283185307179586
+
+    Notes
+    -----
+    Before v2.13.0 this returned ``mod(angle, 2π)`` and documented [0, 2π)
+    while claiming ``wrapTo2Pi`` equivalence; it mapped 2π to 0, where
+    ``wrapTo2Pi`` returns 2π, and still returned 2π for tiny negative
+    angles, outside its documented range.
     """
     angle = np.asarray(angle, dtype=np.float64)
-    return np.mod(angle, TWO_PI)
+    wrapped = np.mod(angle, TWO_PI)
+    return np.where((wrapped == 0) & (angle > 0), TWO_PI, wrapped)[()]
 
 
 def wrap_to_range(
@@ -79,6 +112,10 @@ def wrap_to_range(
 ) -> NDArray[np.floating[Any]]:
     """
     Wrap values to a specified interval [low, high).
+
+    A port of MATLAB TCL's ``wrapRange`` with ``mirrorWrap=false``: values
+    already in [low, high) are returned unchanged, and every other value is
+    reduced by a multiple of ``high - low``.
 
     Parameters
     ----------
@@ -92,7 +129,8 @@ def wrap_to_range(
     Returns
     -------
     NDArray
-        Value(s) wrapped to [low, high).
+        Value(s) wrapped to [low, high). Every result satisfies
+        ``low <= result < high``.
 
     Examples
     --------
@@ -101,10 +139,25 @@ def wrap_to_range(
 
     >>> wrap_to_range(-10, 0, 360)
     350.0
+
+    >>> wrap_to_range(-1e-14, 0, 360)
+    0.0
+
+    Notes
+    -----
+    Deliberate deviation from MATLAB: for a value just below `low`, such as
+    -1e-14 with ``[0, 360)``, the exact result ``360 - 1e-14`` rounds to
+    `high`, and ``wrapRange`` returns `high` -- outside the interval its own
+    documentation promises. pytcl returns `low` there, the in-range value
+    congruent to `high`. Before v2.13.0 pytcl also lacked ``wrapRange``'s
+    pass-through of in-range values, so one ulp below `high` (for example
+    ``np.nextafter(np.pi, 0)`` in ``[-np.pi, np.pi)``) wrapped to `low`.
     """
     value = np.asarray(value, dtype=np.float64)
-    range_width = high - low
-    return np.mod(value - low, range_width) + low
+    wrapped = np.mod(value - low, high - low) + low
+    wrapped = np.where(wrapped >= high, low, wrapped)
+    in_range = (value >= low) & (value < high)
+    return np.where(in_range, value, wrapped)[()]
 
 
 def wrap_to_pm180(angle: ArrayLike) -> NDArray[np.floating[Any]]:

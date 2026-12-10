@@ -273,20 +273,100 @@ class TestArrayUtilsGroundTruth:
         rng = np.random.default_rng(0)
         x = rng.uniform(-50, 50, 1000)
         w = wrap_to_pi(x)
-        assert np.all(w >= -np.pi) and np.all(w < np.pi)
+        assert np.all(w >= -np.pi) and np.all(w <= np.pi)
         # Wrapped value differs from input by an integer multiple of 2*pi
         k = (x - w) / (2 * np.pi)
         assert np.allclose(k, np.round(k), atol=1e-9)
-        assert wrap_to_pi(np.pi) == pytest.approx(-np.pi)  # documented [-pi, pi)
         assert wrap_to_pi(0.0) == 0.0
 
     def test_wrap_to_2pi_interval_and_equivalence(self):
         rng = np.random.default_rng(1)
         x = rng.uniform(-50, 50, 1000)
         w = wrap_to_2pi(x)
-        assert np.all(w >= 0) and np.all(w < 2 * np.pi)
+        assert np.all(w >= 0) and np.all(w <= 2 * np.pi)
         k = (x - w) / (2 * np.pi)
         assert np.allclose(k, np.round(k), atol=1e-9)
+
+    @pytest.mark.parametrize(
+        "x, expected",
+        [
+            # MATLAB wrapToPi: inputs in [-pi, pi] pass through unchanged;
+            # positive odd multiples of pi map to pi, negative ones to -pi.
+            (np.pi, np.pi),
+            (-np.pi, -np.pi),
+            (3 * np.pi, np.pi),
+            (-3 * np.pi, -np.pi),
+            (5 * np.pi, np.pi),
+            (-1e-17, -1e-17),
+            (-1e-300, -1e-300),
+            (np.nextafter(np.pi, 0), np.nextafter(np.pi, 0)),
+            (np.nextafter(-np.pi, 0), np.nextafter(-np.pi, 0)),
+            (0.0, 0.0),
+        ],
+    )
+    def test_wrap_to_pi_matches_matlab_wrap_to_pi(self, x, expected):
+        assert wrap_to_pi(x) == expected
+
+    @pytest.mark.parametrize(
+        "x, expected",
+        [
+            # MATLAB wrapTo2Pi: mod(x, 2pi), positive multiples of 2pi -> 2pi.
+            (2 * np.pi, 2 * np.pi),
+            (4 * np.pi, 2 * np.pi),
+            (-2 * np.pi, 0.0),
+            (0.0, 0.0),
+            (np.nextafter(2 * np.pi, 0), np.nextafter(2 * np.pi, 0)),
+            # Exact 2pi - 1e-17 rounds to 2pi (MATLAB returns the same).
+            (-1e-17, 2 * np.pi),
+            (-np.pi / 2, 3 * np.pi / 2),
+        ],
+    )
+    def test_wrap_to_2pi_matches_matlab_wrap_to_2pi(self, x, expected):
+        assert wrap_to_2pi(x) == expected
+
+    def test_wrapping_matches_exact_rational_reduction(self):
+        """Exact oracle: r = x - floor(x / P) * P in rationals, P the double
+        nearest the period, rounded once to double; MATLAB's endpoint rules
+        applied on top. Agreement is to one rounding of the final value."""
+        from fractions import Fraction
+
+        def exact_mod(x, period):
+            q = Fraction(x) / Fraction(period)
+            r = Fraction(x) - math.floor(q) * Fraction(period)
+            return float(r)
+
+        rng = np.random.default_rng(13)
+        xs = np.concatenate(
+            [
+                rng.uniform(-1e3, 1e3, 300),
+                rng.uniform(-1e-12, 1e-12, 50),
+                -(10.0 ** rng.uniform(-300, -15, 50)),
+            ]
+        )
+        for x in xs:
+            x = float(x)
+            P = 2 * np.pi
+            r = exact_mod(x, P)
+            exp_2pi = P if (r == 0.0 and x > 0) else r
+            assert wrap_to_2pi(x) == exp_2pi
+            r360 = exact_mod(x, 360.0)
+            assert wrap_to_360(x) == (0.0 if r360 >= 360.0 else r360)
+            assert 0.0 <= wrap_to_360(x) < 360.0
+            assert -180.0 <= wrap_to_pm180(x) < 180.0
+
+    @pytest.mark.parametrize(
+        "x, low, high, expected",
+        [
+            (-1e-14, 0.0, 360.0, 0.0),
+            (np.nextafter(-180.0, -np.inf), -180.0, 180.0, -180.0),
+            (np.nextafter(180.0, 0), -180.0, 180.0, np.nextafter(180.0, 0)),
+            (np.nextafter(np.pi, 0), -np.pi, np.pi, np.nextafter(np.pi, 0)),
+            (180.0, -180.0, 180.0, -180.0),
+            (360.0, 0.0, 360.0, 0.0),
+        ],
+    )
+    def test_wrap_to_range_is_half_open(self, x, low, high, expected):
+        assert wrap_to_range(x, low, high) == expected
 
     def test_wrap_to_range_and_degree_wrappers(self):
         assert wrap_to_range(370, 0, 360) == pytest.approx(10.0)

@@ -79,6 +79,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`wrap_to_pi` and `wrap_to_2pi` follow MATLAB `wrapToPi` / `wrapTo2Pi`,
+  which they claimed to match** (#ISSUE-F9). `wrap_to_pi` mapped +pi (and
+  every positive odd multiple of pi) to -pi; it now returns pi there, passes
+  angles in [-pi, pi] through unchanged, and so returns -1e-17 for -1e-17
+  (it returned 0.0) and pi - 1 ulp unchanged (it returned -pi). Its range
+  is the closed [-pi, pi]. `wrap_to_2pi` now maps positive multiples of 2 pi
+  to 2 pi (it returned 0) and documents its MATLAB range [0, 2 pi]: its
+  result for -1e-17 stays 2 pi, the correctly rounded exact answer that
+  MATLAB also returns. Callers needing one canonical value per direction
+  use `wrap_to_range`; the projection module's longitude-difference helper
+  now does, so +180 and -180 degrees still project identically.
+
 - **`gravity_disturbance`, `gravity_anomaly` and `deflection_of_vertical`
   have defined, tested values** (#265). None had value tests, and all three
   were approximations: the anomaly returned the radial disturbance, and the
@@ -182,6 +194,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `dry_run`. What to do: nothing.
 
 ### Fixed
+
+- **`wrap_to_range`, `wrap_to_360` and `wrap_to_pm180` stay inside their
+  half-open interval** (#ISSUE-F9). `wrap_to_360(-1e-14)` returned 360 and
+  `wrap_to_pm180` one ulp below -180 returned 180, because the exact result
+  rounds to the excluded upper bound; one ulp below the upper bound (for
+  example `nextafter(180, 0)`) wrapped to the lower bound. In-range values
+  now pass through unchanged, as MATLAB TCL's `wrapRange` does, and a result
+  that rounds to `high` returns `low`. **Deliberate deviation** from
+  `wrapRange`, which returns `maxBound` in that case despite documenting
+  `minBound <= wrapVals < maxBound`. Checked against exact rational
+  reduction on 400 values from -1e3 to 1e3 and tiny negatives down to
+  -1e-300.
 
 - **`is_positive_definite` / `is_positive_semidefinite` judge symmetry
   relative to the matrix's scale** (#ISSUE-F3). The symmetry check carried
