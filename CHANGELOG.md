@@ -206,6 +206,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   80N. They now return NaN for both coordinates, GeographicLib's convention
   (MATLAB returns a latitude beyond 90 degrees).
 
+- **`nutation_angles_iau80` evaluates the full 106-term IAU 1980 series**
+  (#ISSUE-D3). It kept 4 of the 106 terms: 0.32 arcsec off `erfa.nut80` in
+  `dpsi` over 1950-2050, a 25 m error at geostationary radius through
+  `gcrf_to_itrf`. It now matches `erfa.nut80` to 2.1e-19 rad over 1950-2050
+  (coefficients from the Explanatory Supplement 1992, Table 3.222.1).
+  `equation_of_equinoxes` and `gast_iau82` also gain the IAU 1994
+  complementary terms (up to 2.8 mas; 0.57 m at geostationary radius),
+  matching `erfa.eqeq94` to 1.6e-19 rad. The GCRF/ITRF chain now matches
+  ERFA's IAU 76/80 chain (`pnm80`, `gmst82` + `eqeq94`, `pom00`) to 8 mm at
+  geostationary radius. Everything built on them moves: `nutation_matrix`,
+  `true_obliquity`, `gcrf_to_itrf` / `itrf_to_gcrf`, the TOD/MOD/PEF/TEME
+  conversions, and the Jacchia local sidereal time.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now

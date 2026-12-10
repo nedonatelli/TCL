@@ -224,8 +224,9 @@ class TestSiderealTime:
             t = astropy_time.Time(dstr, scale="ut1")
             ref = t.sidereal_time("apparent", "greenwich", model="IAU1994").rad
             got = rf.gast_iau82(t.jd, t.tt.jd)
-            # Truncated 4-term nutation series: allow 0.3 arcsec
-            assert abs(_angdiff(got, ref)) < 0.3 * ARCSEC
+            # measured 1.5e-4 arcsec: astropy (SOFA gst94) evaluates the
+            # equation of the equinoxes at UT1, pytcl at TT
+            assert abs(_angdiff(got, ref)) < 0.001 * ARCSEC
 
 
 # =============================================================================
@@ -241,14 +242,46 @@ class TestPrecessionNutation:
             assert np.allclose(P, erfa.pmat76(jd, 0.0), atol=5e-11)
 
     def test_nutation_angles_vs_erfa(self):
-        """Regression for wrong term arguments: errors were ~2.2 arcsec."""
+        """Full 106-term series vs erfa.nut80 over 1950-2050. The 4-term
+        series shipped through v2.12 was 0.32 arcsec off in dpsi."""
         erfa = pytest.importorskip("erfa")
-        for jd in [2451545.0, 2453101.5, 2460000.5, 2440000.5, 2466000.5]:
+        worst = 0.0
+        for jd in np.linspace(2433282.5, 2469807.5, 20000):
             dpsi, deps = rf.nutation_angles_iau80(jd)
             rdpsi, rdeps = erfa.nut80(jd, 0.0)
-            # 4 largest of 106 terms: residual must stay below 0.25 arcsec
-            assert abs(dpsi - rdpsi) < 0.25 * ARCSEC
-            assert abs(deps - rdeps) < 0.1 * ARCSEC
+            worst = max(worst, abs(dpsi - rdpsi), abs(deps - rdeps))
+        # measured 2.1e-19 rad
+        assert worst < 1e-18
+
+    def test_equation_of_equinoxes_vs_erfa(self):
+        erfa = pytest.importorskip("erfa")
+        worst = 0.0
+        for jd in np.linspace(2433282.5, 2469807.5, 2000):
+            worst = max(worst, abs(rf.equation_of_equinoxes(jd) - erfa.eqeq94(jd, 0.0)))
+        # measured 1.6e-19 rad
+        assert worst < 1e-18
+
+    def test_gcrf_itrf_chain_vs_erfa_iau76_80(self):
+        """GCRF -> ITRF against erfa's IAU 76/80 chain: pnm80, GMST82 plus
+        eqeq94 (at TT), pom00. A GEO-radius point moved 25 m with the 4-term
+        nutation series."""
+        erfa = pytest.importorskip("erfa")
+        r = np.array([42164.0 * np.cos(0.3), 42164.0 * np.sin(0.3), 10.0])
+        xp, yp = 1.2e-6, -0.8e-6
+        worst = 0.0
+        for jd_tt in np.linspace(2433282.5, 2469807.5, 400):
+            jd_ut1 = jd_tt - 65.0 / 86400.0
+            gst = erfa.gmst82(jd_ut1, 0.0) + erfa.eqeq94(jd_tt, 0.0)
+            m = (
+                erfa.pom00(xp, yp, 0.0)
+                @ erfa.rz(gst, np.eye(3))
+                @ erfa.pnm80(jd_tt, 0.0)
+            )
+            got = rf.gcrf_to_itrf(r, jd_ut1, jd_tt, xp, yp)
+            back = rf.itrf_to_gcrf(m @ r, jd_ut1, jd_tt, xp, yp)
+            worst = max(worst, np.linalg.norm(got - m @ r), np.linalg.norm(back - r))
+        # measured 8.1e-6 km (8 mm), from GMST82's 3.9e-5 arcsec residual
+        assert worst < 2e-5
 
     def test_mean_obliquity_vs_erfa(self):
         erfa = pytest.importorskip("erfa")
@@ -283,14 +316,11 @@ class TestPrecessionNutation:
             assert np.allclose(M @ M.T, np.eye(3), atol=1e-12)
             assert np.linalg.det(M) == pytest.approx(1.0, abs=1e-12)
 
-    def test_true_obliquity_and_eq_equinoxes(self):
-        jd = 2453101.5
-        dpsi, deps = rf.nutation_angles_iau80(jd)
-        eps0 = rf.mean_obliquity_iau80(jd)
-        assert rf.true_obliquity(jd) == pytest.approx(eps0 + deps, abs=1e-15)
-        assert rf.equation_of_equinoxes(jd) == pytest.approx(
-            dpsi * np.cos(eps0), abs=1e-15
-        )
+    def test_true_obliquity_vs_erfa(self):
+        erfa = pytest.importorskip("erfa")
+        for jd in [2433282.5, 2453101.5, 2469807.5]:
+            ref = erfa.obl80(jd, 0.0) + erfa.nut80(jd, 0.0)[1]
+            assert rf.true_obliquity(jd) == pytest.approx(ref, abs=1e-15)
 
 
 class TestFrameTransforms:
@@ -314,8 +344,9 @@ class TestFrameTransforms:
         g = coords.GCRS(coords.CartesianRepresentation(r * u.km), obstime=t)
         r_ref = g.transform_to(coords.ITRS(obstime=t)).cartesian.xyz.to_value(u.km)
         r_got = rf.gcrf_to_itrf(r, t.ut1.jd, t.tt.jd)
-        # Documented model difference (IAU76/80, truncated nutation, no EOP)
-        assert np.linalg.norm(r_got - r_ref) < 0.05  # 50 m
+        # Model difference (IAU 76/80 without dpsi/deps EOP corrections vs
+        # IAU 2006/2000A): measured 15.6 m
+        assert np.linalg.norm(r_got - r_ref) < 0.025  # 25 m
 
     def test_tod_mod_chain_consistency(self):
         r = np.array([-3000.0, 5500.0, 4100.0])
