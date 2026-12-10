@@ -610,26 +610,26 @@ class TestScaleRelativeTolerances:
     @pytest.mark.parametrize("s", SCALES)
     def test_distances_at_scale(self, s):
         assert point_to_line_distance([0, s], [0, 0], [s, 0]) == pytest.approx(
-            s, rel=1e-15
+            s, rel=1e-15, abs=0
         )
         assert point_to_line_segment_distance(
             [s / 2, s], [0, 0], [s, 0]
-        ) == pytest.approx(s, rel=1e-15)
+        ) == pytest.approx(s, rel=1e-15, abs=0)
 
     @pytest.mark.parametrize("s", SCALES)
     def test_equilateral_triangle_circumcircle(self, s):
         ang = np.array([0.0, 2 * np.pi / 3, 4 * np.pi / 3])
         pts = s * np.column_stack([np.cos(ang), np.sin(ang)])
         center, radius = minimum_bounding_circle(pts, rng=0)
-        assert radius == pytest.approx(s, rel=1e-14)
+        assert radius == pytest.approx(s, rel=1e-14, abs=0)
         np.testing.assert_allclose(center, 0.0, atol=1e-14 * s)
 
     @pytest.mark.parametrize("s", SCALES)
     def test_right_triangle_and_square(self, s):
         # Right triangle: the hypotenuse is a diameter. Square: half diagonal.
         _, r_tri = minimum_bounding_circle(s * np.array([[0, 0], [3, 0], [0, 4]]))
-        assert r_tri == pytest.approx(2.5 * s, rel=1e-14)
+        assert r_tri == pytest.approx(2.5 * s, rel=1e-14, abs=0)
         sq = s * np.array([[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]])
         center, r_sq = minimum_bounding_circle(sq, rng=1)
-        assert r_sq == pytest.approx(s / np.sqrt(2), rel=1e-14)
+        assert r_sq == pytest.approx(s / np.sqrt(2), rel=1e-14, abs=0)
         np.testing.assert_allclose(center, [s / 2, s / 2], rtol=1e-14)

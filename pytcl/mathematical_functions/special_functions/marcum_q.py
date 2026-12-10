@@ -61,7 +61,13 @@ def marcum_q(
     ``exp`` of the log-domain evaluation :func:`log_marcum_q` uses there: a
     quadrature of the Marcum integrand where ``(m-1)^2 <= 4ab``, otherwise
     the Poisson-mixture series. Everywhere else it is
-    ``scipy.stats.ncx2.sf``. Before v2.12.0 every element went through
+    ``scipy.stats.ncx2.sf``, except that a finite ``ncx2.sf`` value below
+    1e-10 is replaced by ``exp`` of :func:`log_marcum_q`'s series:
+    ``ncx2.sf`` was 3.0e-2 off at ``Q_1(2, 39) = 2.53e-299``, 9.4e-5 at
+    ``Q_10(5, 41)`` and 1.1e-6 at ``Q_1(5, 40)``. Against the Poisson
+    mixture of regularized gammas in mpmath (40 digits) on ``a`` in
+    {0.5, 2, 5}, ``m`` in {1, 3, 10}, ``b - a`` from 4 to 43, ``Q`` down to
+    1e-307, the relative error is below 6.5e-14. Before v2.12.0 every element went through
     ``ncx2.sf``, which at large arguments returned 4.7e-3 for ``Q = 0.5``
     (``a = 1e7``) and 8.6e-179 for 2.8e-89 (``a = 1e8``, ``m = 2``,
     ``b - a = 20``), with Boost "Series did not converge" warnings.
@@ -128,6 +134,12 @@ def marcum_q(
         from scipy.stats import ncx2
 
         result[general] = ncx2.sf(b[general] ** 2, 2 * m, a[general] ** 2)
+        # ncx2.sf loses relative accuracy in the deep tail (3.0e-2 at
+        # Q_1(2, 39) = 2.5e-299); below 1e-10 the log-domain series that
+        # log_marcum_q uses there is exponentiated instead.
+        tail = general & np.isfinite(a) & np.isfinite(b) & (result < 1e-10)
+        for idx in map(tuple, np.argwhere(tail)):
+            result[idx] = np.exp(_log_marcum_q_tail(a[idx], b[idx], m))
 
     return result
 
