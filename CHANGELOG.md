@@ -195,6 +195,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`SQLStorage` and `HDF5Storage` agree on what round-trips, and refuse
+  the rest at write time** (#ISSUE-F5, #ISSUE-F6). `SQLStorage` wrote
+  structured arrays under a dtype string `np.dtype` cannot parse and object
+  arrays as raw element pointers, so both stored without error and raised
+  on retrieval; `store_scalar` raised `TypeError` for numpy scalars
+  (`np.int64(5)`, `np.float32(0.1)`). `HDF5Storage` refused unicode,
+  `datetime64` and `timedelta64` arrays that `SQLStorage` accepted, and
+  returned object arrays of `str` as `bytes`. Now both backends read back
+  the exact dtype, shape and bytes of bool, integer, float, complex, bytes,
+  unicode, `datetime64`, `timedelta64` and numeric structured arrays
+  (HDF5 stores the unicode and time types as h5py opaque data), return
+  object arrays of `str` as object arrays of `str`, store numpy scalars as
+  the equivalent Python value, and raise `TypeError` before writing for
+  any other object array or a structured dtype with an object field.
+
 - **`wrap_to_range`, `wrap_to_360` and `wrap_to_pm180` stay inside their
   half-open interval** (#ISSUE-F9). `wrap_to_360(-1e-14)` returned 360 and
   `wrap_to_pm180` one ulp below -180 returned 180, because the exact result

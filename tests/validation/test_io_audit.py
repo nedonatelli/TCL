@@ -427,6 +427,106 @@ class TestSQLStorageContract:
 
 
 # =============================================================================
+# Both StorageBackends: what round-trips, and what is refused
+# =============================================================================
+
+_SHARED_DTYPE_CASES = {
+    "unicode": np.array(["a", "é中", "x\"y'z\n"]),
+    "unicode_2d_wide": np.array([["a", "bb"], ["", "ccc"]], dtype="<U10"),
+    "datetime64": np.array(
+        ["2020-01-01T00:00", "2021-06-01T12:30"], dtype="datetime64[s]"
+    ),
+    "datetime64_0d": np.array(np.datetime64("2020-01-01", "D")),
+    "timedelta64": np.array([1, -2, 3], dtype="timedelta64[ms]"),
+    "bytes": np.array([b"ab", b"c\x00d"]),
+    "structured": np.array([(1, 2.5), (3, 4.5)], dtype=[("i", "<i4"), ("f", "<f8")]),
+    "structured_2d": np.zeros((2, 3), dtype=[("x", "<f4"), ("n", "<u2")]),
+    "bigendian": np.arange(4, dtype=">f8"),
+}
+
+
+def _open_backend(cls, tmp_path, mode):
+    store = cls()
+    store.open(str(tmp_path / ("s.h5" if cls is HDF5Storage else "s.db")), mode)
+    return store
+
+
+@pytest.mark.parametrize("cls", [HDF5Storage, SQLStorage])
+class TestStorageBackendsAgree:
+    """Storage round trips are the evidence here: each backend must return
+    exactly what it was given, and both must accept and refuse the same
+    inputs. HDF5 refused unicode and datetime64 while SQL accepted them; SQL
+    accepted structured and object arrays it could not read back; SQL
+    raised on numpy scalars; HDF5 returned object str arrays as bytes."""
+
+    @pytest.mark.parametrize("key", sorted(_SHARED_DTYPE_CASES))
+    def test_array_round_trips_across_reopen(self, cls, tmp_path, key):
+        arr = _SHARED_DTYPE_CASES[key]
+        with _open_backend(cls, tmp_path, "w") as store:
+            store.store_array("g/x", arr)
+        with _open_backend(cls, tmp_path, "r") as store:
+            out = store.retrieve_array("g/x")
+        assert out.dtype == arr.dtype
+        assert out.shape == arr.shape
+        assert out.tobytes() == arr.tobytes()
+
+    @pytest.mark.parametrize(
+        "arr",
+        [
+            np.array(["a", "bb", "é中"], dtype=object),
+            np.array([["a", ""], ["c", "dd"]], dtype=object),
+            np.empty((0, 2), dtype=object),
+        ],
+        ids=["1d", "2d", "empty"],
+    )
+    def test_object_str_array_reads_back_as_str(self, cls, tmp_path, arr):
+        with _open_backend(cls, tmp_path, "w") as store:
+            store.store_array("o", arr)
+        with _open_backend(cls, tmp_path, "r") as store:
+            out = store.retrieve_array("o")
+        assert out.dtype == object
+        assert out.shape == arr.shape
+        assert all(type(v) is str for v in out.flat)
+        assert out.tolist() == arr.tolist()
+
+    @pytest.mark.parametrize(
+        "arr",
+        [
+            np.array([1, "a"], dtype=object),
+            np.array([b"a", b"b"], dtype=object),
+            np.array([None], dtype=object),
+            np.array([(1, "a")], dtype=[("i", "<i4"), ("o", "O")]),
+        ],
+        ids=["mixed", "bytes_objects", "none", "structured_object_field"],
+    )
+    def test_unreadable_arrays_are_refused_at_write(self, cls, tmp_path, arr):
+        with _open_backend(cls, tmp_path, "w") as store:
+            with pytest.raises(TypeError):
+                store.store_array("bad", arr)
+            with pytest.raises(KeyError):
+                store.retrieve_array("bad")
+
+    @pytest.mark.parametrize(
+        "value, expected",
+        [
+            (np.int64(5), 5),
+            (np.float32(0.1), float(np.float32(0.1))),
+            (np.float64(-2.5), -2.5),
+            (np.bool_(True), True),
+            (np.str_("hé"), "hé"),
+        ],
+        ids=["int64", "float32", "float64", "bool_", "str_"],
+    )
+    def test_numpy_scalars_store_as_python_values(self, cls, tmp_path, value, expected):
+        with _open_backend(cls, tmp_path, "w") as store:
+            store.store_scalar("s", value)
+        with _open_backend(cls, tmp_path, "r") as store:
+            out = store.retrieve_scalar("s")
+        assert out == expected
+        assert type(out) is type(expected)
+
+
+# =============================================================================
 # TrackDatabaseManager
 # =============================================================================
 
