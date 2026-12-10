@@ -229,6 +229,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `[[4, 1, 0], [0, 9, 2], [1, 0, 1]]`; it now stops on a relative change
   of 1e-12 and returns the last iterate (residual 1.8e-15).
 
+- **`marcum_q` deep tail below `a*b = 2e4`** (#ISSUE-A7). Values came from
+  `scipy.stats.ncx2.sf`, which loses relative accuracy far out:
+  `Q_1(2, 39)` was 3.0e-2 off (2.608e-299 for 2.533e-299), `Q_10(5, 41)`
+  9.4e-5 and `Q_1(5, 40)` 1.1e-6. A finite `ncx2.sf` value below 1e-10, the
+  threshold `log_marcum_q` already uses, is now replaced by `exp` of the
+  log-domain series: within 6.5e-14 of an mpmath Poisson-mixture oracle for
+  `a` in {0.5, 2, 5}, `m` in {1, 3, 10}, `Q` down to 1e-307. Values above
+  1e-10 are unchanged.
+
+- **`weighted_var` with 1-D weights along an axis of 2-D data**
+  (#ISSUE-A10). With `ddof != 0` it summed the weights along `axis` and
+  raised `AxisError` (`weighted_var(x, w, ddof=1, axis=1)`), although
+  `weighted_mean` accepts the same call. It now matches `np.cov(...,
+  aweights=w, ddof=ddof)` slice by slice to 1e-13.
+
+- **`partition_count` and `stirling_second` no longer recurse**
+  (#ISSUE-A10). Memoized recursions of depth about `n` raised
+  `RecursionError` (`partition_count(1200)`, `partition_count(1200, 5)`,
+  `stirling_second(1500, 3)`). Both are now exact-integer dynamic programs;
+  `partition_count` matches Euler's pentagonal recurrence at `n = 1200` and
+  brute-force enumeration for `n <= 15`, and `stirling_second` the explicit
+  alternating-sum formula for `n <= 24` and at (1500, 3) and (2000, 40).
+
 - **`hyp1f1_regularized` past the range of `Gamma(b)`** (#ISSUE-A4). It
   divided `1F1` by `Gamma(b)`, which overflows from `b = 171.6` on, so
   representable values came back 0.0 or NaN: `(200, 200, 600)` gave 0.0

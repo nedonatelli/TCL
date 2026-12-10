@@ -317,7 +317,7 @@ class TestDetectionProbability:
         # 'go', 'so' and 'os' used to plug their threshold into the CA
         # formula: 3.09e-6, 1.46e-9 and 1.53e-6 here.
         pd = detection_probability(0.0, 1e-6, 16, method=method)
-        assert pd == pytest.approx(1e-6, rel=1e-10)
+        assert pd == pytest.approx(1e-6, rel=1e-10, abs=0)
 
     @pytest.mark.parametrize("method", ["ca", "go", "so", "os"])
     @pytest.mark.parametrize("snr", [1.0, 5.0, 20.0])
@@ -1037,6 +1037,20 @@ class TestEstimators:
         w = np.array([2.0, 3.0, 1.0])
         expanded = np.repeat(x, [2, 3, 1])
         assert weighted_var(x, w) == pytest.approx(np.var(expanded))
+
+    @pytest.mark.parametrize("ddof", [0, 1])
+    @pytest.mark.parametrize("axis", [0, 1])
+    def test_weighted_var_1d_weights_along_axis(self, axis, ddof):
+        # 1-D weights along an axis of 2-D x (as weighted_mean accepts) raised
+        # AxisError with ddof != 0. Oracle: np.cov with reliability weights
+        # (aweights) on each slice, whose normalization is V1 - ddof V2 / V1.
+        rng = np.random.default_rng(22)
+        x = rng.standard_normal((4, 6))
+        w = rng.uniform(0.5, 2.0, x.shape[axis])
+        got = weighted_var(x, w, ddof=ddof, axis=axis)
+        slices = x.T if axis == 0 else x
+        want = [np.cov(row, aweights=w, ddof=ddof) for row in slices]
+        assert_allclose(got, want, rtol=1e-13)
 
     def test_weighted_cov_equal_weights(self):
         rng = np.random.default_rng(21)
