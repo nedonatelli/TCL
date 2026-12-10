@@ -13,6 +13,7 @@ import subprocess
 import sys
 from importlib import metadata
 
+import yaml
 from packaging.version import Version
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -81,3 +82,40 @@ def test_constraints_file_pins_every_floor(tmp_path):
     assert out.read_text(encoding="utf-8").splitlines() == [
         f"{name}=={floor}" for name, floor in declared_floors(PYPROJECT).items()
     ]
+
+
+def test_extra_floors_follow_self_references():
+    floors = declared_floors(PYPROJECT, ("all",))
+    assert floors["numpy"] == "2.3.2"
+    assert {
+        "astropy",
+        "jplephem",
+        "sgp4",
+        "pyproj",
+        "geographiclib",
+        "plotly",
+        "netCDF4",
+        "pywavelets",
+        "pyais",
+        "asdf",
+        "polars",
+    } <= floors.keys()
+    # gpu / gpu-apple need hardware and are not part of `all`.
+    assert "cupy-cuda12x" not in floors and "mlx" not in floors
+
+
+def test_floors_job_installs_and_checks_the_all_extra():
+    """Extra floors nobody installed were guesses: astropy 5.0 cannot build
+    against the numpy 2.3.2 floor, pywavelets 1.4 / netCDF4 1.6 wheels fail
+    to import under numpy 2, and asdf 3.0 segfaulted load_tracks_asdf."""
+    ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text())
+    lines = [
+        line
+        for step in ci["jobs"]["floors"]["steps"]
+        for line in step.get("run", "").splitlines()
+    ]
+    assert any(
+        "--resolution lowest-direct" in line and "--extra all" in line for line in lines
+    )
+    checker = [line for line in lines if "check_dependency_floors.py" in line]
+    assert len(checker) == 2 and all("--extra all" in line for line in checker)

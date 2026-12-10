@@ -13,6 +13,12 @@ Real-world recordings also serve as references: a vendored ADS-B
 air-traffic capture (aircraft broadcast their own ground speed, which the
 filter never sees).
 
+`satkit`, `statsmodels` and `scikit-learn` come from the `validation`
+dependency group (`uv sync --group validation`, then
+`satkit.utils.update_datafiles()` once). Their tests skip without them,
+except under `PYTCL_REQUIRE_ORACLES=1`, which makes their absence an error;
+the CI coverage cell sets it.
+
 This is where the audit suites live. They exist because structural tests passed
 while WMM magnetism was roughly 180 degrees wrong -- line coverage is not the
 bar, independent agreement is. See the validation classes in CONTRIBUTING.md.

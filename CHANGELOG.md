@@ -180,6 +180,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   publishing, so a retired runner or broken action shows up before release
   day. It publishes only for a published release or a dispatch without
   `dry_run`. What to do: nothing.
+- **Optional-dependency floors raised to versions that install and work
+  with the core floors, and CI now tests them** (#ISSUE-G3). The `floors`
+  job resolved only the core dependencies, so no extra's floor had ever
+  been installed. At the old floors with numpy 2.3.2: `astropy>=5.0`
+  failed to build (and 5.x/6.0 wheels require numpy < 2),
+  `pywavelets>=1.4.0` and `netCDF4>=1.6.0` wheels raised "numpy.dtype size
+  changed" on import, `pyproj>=3.4.0` has no wheels for Python 3.13/3.14,
+  and under asdf 3.0.0 `load_tracks_asdf` crashed the interpreter
+  (segfault): asdf 3.x memory-maps arrays and the loader reads them after
+  closing the file (3.1-3.5 memory-map too and passed by luck). New
+  floors: astropy 7.1.1, sgp4 2.25, pyproj 3.7.2, netCDF4 1.7.2,
+  pywavelets 1.9.0 (the first with wheels for 3.11-3.14, the core floors'
+  rule), asdf 4.0.0 (the first that reads arrays into memory) and pyais
+  3.1.0 (at 2.5.0, 4 of the 30 AIS tests failed because `encode_dict`
+  had no `sentence_type` argument until 3.1.0). The
+  `floors` job now resolves with `uv pip compile --extra all --resolution
+  lowest-direct` per Python instead of a universal `uv lock`, whose
+  dev-group forks moved the core `rich` floor to 14.2.0 on Python 3.14
+  once the extras joined the resolution, and checks the result with
+  `check_dependency_floors.py --extra all`. The `gpu`
+  extra's `cupy-cuda12x>=12.0.0` could not install alongside numpy 2.3.2
+  (cupy-cuda12x < 13.5 requires numpy < 2.3); it is now `>=14.0.0`, the
+  first with Python 3.14 wheels. `gpu` and `gpu-apple` stay outside the
+  floors job, which has no GPU. What to do: upgrade any of these packages
+  that sit below the new floors.
+- **The validation-group oracles run on CI** (#ISSUE-G1). The
+  scikit-learn (k-means, DBSCAN), statsmodels (tau scale, RLM) and satkit
+  (SGP4, TEME frames) comparisons `importorskip` their oracle, and no CI
+  job installed them, so all 28 skipped on every runner. scikit-learn
+  joins satkit and statsmodels in the `validation` dependency group; the
+  coverage cell installs the group, downloads satkit's data in a named
+  step, and sets the new `PYTCL_REQUIRE_ORACLES=1`, which aborts the run
+  if any oracle or satkit's data is missing (the `PYTCL_REQUIRE_MLX`
+  pattern). A contract test keeps the gate's module list equal to the
+  group and pins the CI wiring. What to do: nothing; `uv sync --group
+  validation` to run them locally.
+- **`test_kf_cycle_with_sql_storage`'s mean SLO recalibrated from CI
+  history** (#ISSUE-G2). The 1.425 ms ceiling came from a local median
+  times a CI/local ratio and failed Benchmark (Full) on a 1.951 ms runner
+  measurement (2026-12-04). It is now 1.673 ms: the mean of the 30 most
+  recent recorded GitHub-hosted runs (1.115 ms, range 0.871-1.774 ms,
+  2026-11-28 to 12-10) times 1.5, the rule the other CI-observed
+  recalibrations use. The failure band moves from 1.853 ms to 2.175 ms.
+  No other SLO changed. What to do: nothing.
 
 ### Fixed
 
