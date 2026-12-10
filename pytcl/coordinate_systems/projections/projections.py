@@ -31,7 +31,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pytcl.coordinate_systems.conversions.geodetic import _meridional_radius_e2
-from pytcl.core.array_utils import wrap_to_pi
+from pytcl.core.array_utils import wrap_to_pi, wrap_to_range
 
 # WGS84 ellipsoid parameters
 WGS84_A = 6378137.0  # Semi-major axis (m)
@@ -111,8 +111,11 @@ def _wrap_longitude_difference(
     tuple returns a ``np.float64`` scalar (a ``float`` subclass) without
     forcing array input through ``float()``, which raises for anything but
     a 0-d array. An array `lon` therefore still comes back as an array.
+
+    Half-open, not `wrap_to_pi`'s closed [-pi, pi]: +180 and -180 degrees
+    must map to one canonical difference so both name the same meridian.
     """
-    return wrap_to_pi(lon - lon0)[()]
+    return wrap_to_range(lon - lon0, -np.pi, np.pi)[()]
 
 
 def mercator(

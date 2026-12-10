@@ -79,6 +79,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`wrap_to_pi` and `wrap_to_2pi` follow MATLAB `wrapToPi` / `wrapTo2Pi`,
+  which they claimed to match** (#275). `wrap_to_pi` mapped +pi (and
+  every positive odd multiple of pi) to -pi; it now returns pi there, passes
+  angles in [-pi, pi] through unchanged, and so returns -1e-17 for -1e-17
+  (it returned 0.0) and pi - 1 ulp unchanged (it returned -pi). Its range
+  is the closed [-pi, pi]. `wrap_to_2pi` now maps positive multiples of 2 pi
+  to 2 pi (it returned 0) and documents its MATLAB range [0, 2 pi]: its
+  result for -1e-17 stays 2 pi, the correctly rounded exact answer that
+  MATLAB also returns. Callers needing one canonical value per direction
+  use `wrap_to_range`; the projection module's longitude-difference helper
+  now does, so +180 and -180 degrees still project identically.
+
 - **`gravity_disturbance`, `gravity_anomaly` and `deflection_of_vertical`
   have defined, tested values** (#265). None had value tests, and all three
   were approximations: the anomaly returned the radial disturbance, and the
@@ -182,6 +194,102 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `dry_run`. What to do: nothing.
 
 ### Fixed
+
+- **`get_compute_backend` rejects an unknown `prefer`** (#275). Its
+  documented values are `'cupy'` and `'mlx'`, but any other string (a typo
+  such as `'cuda'`, or `'MLX'`) fell through to auto-selection silently. It
+  now raises `ValueError` naming the valid values.
+
+- **`encode_states` refuses states `decode_states` cannot read**
+  (#275). An `(n, 1)` column state (also a row vector, a 0-d state,
+  or a covariance not `(n, n)`) encoded without error and then failed on
+  decode with a msgspec `ValidationError`. `encode_states` now raises
+  `ValueError` for anything but the documented `x` of shape `(n,)` and `P`
+  of shape `(n, n)`.
+
+- **`parse_tle` reads blank ephemeris-type columns and Alpha-5 catalog
+  numbers** (#275). The SGP4-VER test case (catalog 11801, blank
+  column 63) and every Alpha-5 id (`A0001`, space-track's catalog numbers
+  100000 to 339999) raised `ValueError` from `int()`, while the `sgp4`
+  package parses both. A blank ephemeris type now reads as 0 and an
+  Alpha-5 letter as 10 to 33 (A to Z without I and O); catalog number,
+  ephemeris type, element set and revolution numbers, classification,
+  designator, elements and epoch match `sgp4.api.Satrec.twoline2rv` on
+  11801 and the documented Alpha-5 examples A0001, E8493, J2931, P4018
+  and Z9999.
+
+- **`SQLStorage` and `HDF5Storage` agree on what round-trips, and refuse
+  the rest at write time** (#275). `SQLStorage` wrote
+  structured arrays under a dtype string `np.dtype` cannot parse and object
+  arrays as raw element pointers, so both stored without error and raised
+  on retrieval; `store_scalar` raised `TypeError` for numpy scalars
+  (`np.int64(5)`, `np.float32(0.1)`). `HDF5Storage` refused unicode,
+  `datetime64` and `timedelta64` arrays that `SQLStorage` accepted, and
+  returned object arrays of `str` as `bytes`. Now both backends read back
+  the exact dtype, shape and bytes of bool, integer, float, complex, bytes,
+  unicode, `datetime64`, `timedelta64` and numeric structured arrays
+  (HDF5 stores the unicode and time types as h5py opaque data), return
+  object arrays of `str` as object arrays of `str`, store numpy scalars as
+  the equivalent Python value, and raise `TypeError` before writing for
+  any other object array or a structured dtype with an object field.
+
+- **`wrap_to_range`, `wrap_to_360` and `wrap_to_pm180` stay inside their
+  half-open interval** (#275). `wrap_to_360(-1e-14)` returned 360 and
+  `wrap_to_pm180` one ulp below -180 returned 180, because the exact result
+  rounds to the excluded upper bound; one ulp below the upper bound (for
+  example `nextafter(180, 0)`) wrapped to the lower bound. In-range values
+  now pass through unchanged, as MATLAB TCL's `wrapRange` does, and a result
+  that rounds to `high` returns `low`. **Deliberate deviation** from
+  `wrapRange`, which returns `maxBound` in that case despite documenting
+  `minBound <= wrapVals < maxBound`. Checked against exact rational
+  reduction on 400 values from -1e3 to 1e3 and tiny negatives down to
+  -1e-300.
+
+- **`is_positive_definite` / `is_positive_semidefinite` judge symmetry
+  relative to the matrix's scale** (#275). The symmetry check carried
+  an absolute `tol`, so any matrix with entries below about 1e-10 passed
+  it: `1e-12 * [[1, 50], [0, 1]]`, whose symmetric part has eigenvalues
+  -2.4e-11 and 2.6e-11, was reported positive definite. Symmetry is now
+  `max|A - A.T| <= tol * max|A|`; the verdict matches an eigenvalue oracle
+  on symmetric matrices at every scale from 1e-12 to 1e12.
+
+- **`nearest_positive_definite` returns a positive definite matrix**
+  (#275). It returned Higham's semidefinite projection with a one-shot
+  shift applied only when the smallest computed eigenvalue was negative, so
+  `[[1, 1], [1, 1]]` came back with smallest eigenvalue 5.6e-17 and
+  `np.linalg.cholesky` failed on it. It now shifts the diagonal until a
+  Cholesky factorization succeeds (the standard `nearestPD` completion).
+  Over 3882 random singular, rank-deficient, indefinite and nonsymmetric
+  matrices of size 1 to 30 scaled 1e-12 to 1e12, Cholesky succeeded on
+  every result and the Frobenius distance from Higham's projection stayed
+  within 29 eps ||A||_F.
+
+- **`TrackDatabaseManager.get_track_history` reads every row at its own
+  state dimension** (#275). It decoded the whole window at the first
+  row's dimension with a `[:dim]` slice of each raw buffer, so after a
+  state resize or a merge of tracks of different dimensions a 4-state
+  `[10, 20, 30, 40]` read back as `[10, 20]` with covariance
+  `[[0, 5], [10, 15]]` (the first four raw elements, not even the top-left
+  block), while `get_track_state` returned the full row. Every row now
+  reads back bit-identical to what was written; when a window mixes state
+  dimensions, `states` and `covariances` are lists of per-row arrays, and
+  when stored residuals differ in length, `residuals` is a per-row list
+  (it used to raise a broadcast error, or silently broadcast a length-1
+  residual).
+
+- **`TrackHDF5Storage.get_state_at_time(..., interpolate=True)` after an
+  out-of-order append** (#275). It bracketed the query in storage
+  order, so with rows at t = [0, 10, 5] the state at 7.5 came back as
+  `[5, 5]` instead of the hand-computed `[7.5, 7.5]`. The series is now
+  sorted by timestamp before interpolating and clamping.
+
+- **`TrackHDF5Storage.store_track` with an empty track, and re-storing an
+  id** (#275). An N = 0 track raised h5py's "chunk dimensions must be
+  positive"; it now stores, reads back with shape `(0, n)`, and grows with
+  `append_track_state`. Storing a track or detection id that already
+  existed raised h5py's undocumented "name already exists"; it now
+  replaces the old one, the replace-on-collision contract `HDF5Storage`
+  and `SQLStorage` already follow.
 
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and

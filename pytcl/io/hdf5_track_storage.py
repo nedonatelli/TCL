@@ -198,6 +198,14 @@ class TrackHDF5Storage:
         UserWarning
             If an integer input has a value beyond ``2**53`` in magnitude,
             which a float64 cast cannot represent exactly.
+
+        Notes
+        -----
+        Storing under a track id that already exists replaces that track
+        (its history, residuals and metadata), the same replace-on-collision
+        contract ``HDF5Storage`` and ``SQLStorage`` follow. A track with no
+        states (N = 0) is stored and reads back empty; it can be grown with
+        `append_track_state`.
         """
         self._check_open()
         s = _cast_checked(states, self._dtype, "states")
@@ -205,6 +213,8 @@ class TrackHDF5Storage:
         t = _cast_checked(timestamps, np.dtype(np.float64), "timestamps")
 
         group_path = self._resolve_track_group(track_id, scenario_id)
+        if group_path in self._file:
+            del self._file[group_path]
         grp = self._ensure_group(group_path)
 
         self._create_chunked_dataset(grp, "state_history", s)
@@ -376,9 +386,16 @@ class TrackHDF5Storage:
             Additional metadata.
         scenario_id : str, optional
             Scenario identifier.
+
+        Notes
+        -----
+        Storing under a detection id that already exists replaces that
+        detection, as `store_track` does for tracks.
         """
         self._check_open()
         group_path = self._resolve_detection_group(detection_id, scenario_id)
+        if group_path in self._file:
+            del self._file[group_path]
         grp = self._ensure_group(group_path)
 
         grp.create_dataset(
@@ -533,8 +550,10 @@ class TrackHDF5Storage:
         time : float
             Query time.
         interpolate : bool
-            If True, linearly interpolate between nearest states.
-            If False, return nearest state. Default is False.
+            If True, linearly interpolate between the states bracketing
+            `time` in chronological order (rows appended out of order are
+            sorted by timestamp first). If False, return nearest state.
+            Default is False.
         scenario_id : str, optional
             Scenario identifier.
 
@@ -561,29 +580,32 @@ class TrackHDF5Storage:
                 "timestamp": float(timestamps[idx]),
             }
 
-        # Linear interpolation
+        # Rows are in append order, which append_track_state does not keep
+        # chronological; interpolate over the time-sorted series.
+        order = np.argsort(timestamps, kind="stable")
+        timestamps = timestamps[order]
+        states = np.array(grp["state_history"])[order]
+        covariances = np.array(grp["covariance_history"])[order]
+
         if time <= timestamps[0]:
             return {
-                "state": np.array(grp["state_history"][0]),
-                "covariance": np.array(grp["covariance_history"][0]),
+                "state": states[0],
+                "covariance": covariances[0],
                 "timestamp": float(timestamps[0]),
             }
         if time >= timestamps[-1]:
             return {
-                "state": np.array(grp["state_history"][-1]),
-                "covariance": np.array(grp["covariance_history"][-1]),
+                "state": states[-1],
+                "covariance": covariances[-1],
                 "timestamp": float(timestamps[-1]),
             }
 
-        # Find bracketing indices
         idx = int(np.searchsorted(timestamps, time))
         t0, t1 = timestamps[idx - 1], timestamps[idx]
         alpha = (time - t0) / (t1 - t0)
 
-        s0 = np.array(grp["state_history"][idx - 1])
-        s1 = np.array(grp["state_history"][idx])
-        c0 = np.array(grp["covariance_history"][idx - 1])
-        c1 = np.array(grp["covariance_history"][idx])
+        s0, s1 = states[idx - 1], states[idx]
+        c0, c1 = covariances[idx - 1], covariances[idx]
 
         return {
             "state": (1 - alpha) * s0 + alpha * s1,
@@ -1041,7 +1063,9 @@ class TrackHDF5Storage:
         # Calculate chunk shape
         shape = data.shape
         chunks = list(shape)
-        chunks[0] = min(shape[0], self._chunk_size)
+        # HDF5 rejects a zero chunk extent; an empty track still needs a
+        # resizable dataset that append_track_state can grow.
+        chunks[0] = max(1, min(shape[0], self._chunk_size))
         chunk_tuple = tuple(chunks)
 
         # Maxshape allows resizing along first axis

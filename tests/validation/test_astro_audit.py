@@ -739,6 +739,65 @@ class TestTLEParsing:
             sat.jdsatepoch + sat.jdsatepochF, abs=1e-9
         )
 
+    @pytest.mark.parametrize(
+        "line1, line2",
+        [
+            # SGP4-VER catalog 11801: blank ephemeris-type column.
+            (
+                "1 11801U          80230.29629788  .01431103  00000-0  14311-1      1",
+                "2 11801  46.7916 230.4354 7318036  47.4722  10.4117  2.28537848    1",
+            ),
+            # Alpha-5 catalog numbers, space-track's documented examples.
+            (
+                "1 A0001U 23001A   23001.00000000  .00000000  00000-0  00000-0 0  999",
+                "2 A0001  51.6400 247.4627 0006703 130.5360 325.0288 15.49815350479000",
+            ),
+            (
+                "1 E8493U 23001A   23001.00000000  .00000000  00000-0  00000-0 0  999",
+                "2 E8493  51.6400 247.4627 0006703 130.5360 325.0288 15.49815350479000",
+            ),
+            (
+                "1 J2931U 23001A   23001.00000000  .00000000  00000-0  00000-0 0  999",
+                "2 J2931  51.6400 247.4627 0006703 130.5360 325.0288 15.49815350479000",
+            ),
+            (
+                "1 P4018U 23001A   23001.00000000  .00000000  00000-0  00000-0 0  999",
+                "2 P4018  51.6400 247.4627 0006703 130.5360 325.0288 15.49815350479000",
+            ),
+            (
+                "1 Z9999U 23001A   23001.00000000  .00000000  00000-0  00000-0 0  999",
+                "2 Z9999  51.6400 247.4627 0006703 130.5360 325.0288 15.49815350479000",
+            ),
+        ],
+        ids=["11801_blank_ephtype", "A0001", "E8493", "J2931", "P4018", "Z9999"],
+    )
+    def test_fields_match_sgp4_package(self, line1, line2):
+        sgp4_api = pytest.importorskip("sgp4.api")
+        line1 = _fix_checksum(line1.ljust(68) + "0")
+        line2 = _fix_checksum(line2.ljust(68) + "0")
+        sat = sgp4_api.Satrec.twoline2rv(line1, line2)
+        tle = parse_tle(line1, line2)
+        assert tle.catalog_number == sat.satnum
+        assert tle.ephemeris_type == sat.ephtype
+        assert tle.element_set_number == sat.elnum
+        assert tle.revolution_number == sat.revnum
+        assert tle.classification == sat.classification
+        assert tle.int_designator == sat.intldesg
+        assert tle.inclination == pytest.approx(sat.inclo, abs=1e-12)
+        assert tle.eccentricity == pytest.approx(sat.ecco, abs=1e-12)
+        assert tle.mean_motion == pytest.approx(sat.no_kozai, abs=1e-14)
+        assert tle.bstar == pytest.approx(sat.bstar, abs=1e-15)
+        assert tle_epoch_to_jd(tle) == pytest.approx(
+            sat.jdsatepoch + sat.jdsatepochF, abs=1e-9
+        )
+
+    @pytest.mark.parametrize("field", ["I0001", "O0001", "a0001", "AB001"])
+    def test_invalid_alpha5_catalog_number_rejected(self, field):
+        line1 = _fix_checksum(f"1 {field}" + ISS_L1[7:])
+        line2 = _fix_checksum(f"2 {field}" + ISS_L2[7:])
+        with pytest.raises(ValueError):
+            parse_tle(line1, line2)
+
     def test_checksum_rejected(self):
         bad = ISS_L1[:68] + "0"
         with pytest.raises(ValueError):
