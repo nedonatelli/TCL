@@ -231,6 +231,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and |M| from 1e-12 to 1e8 the relative error is below 3.8e-16. The
   unused `tol` and `max_iter` parameters are removed.
 
+- **`rotmat2euler(..., "ZXZ")` and `quat2euler(..., "ZXZ")` resolve small
+  beta** (#ISSUE-D5). The gimbal-lock test was on `cos(beta)`
+  (`|R[2, 2]| < 1 - 1e-6`), so every beta below 1.4e-3 rad (and within
+  1.4e-3 of pi) was zeroed: (0.4, 1.4e-3, -0.3) came back as
+  (0.0999997, 0, 0), a 1.4e-3 rad error. Beta is now `atan2(sin, cos)`, the
+  gimbal branch applies only at `sin(beta) = 0`, and alpha and gamma are
+  corrected to reproduce the well-conditioned `alpha +- gamma`. Against
+  scipy over beta from 1e-12 to 1e-2 rad and the same distances from pi:
+  reconstruction error below 1.4e-15 rad, angles within 8.9e-16 rad.
+
+- **`rotmat2axisangle` and `rotmat2rodrigues` are accurate near 0 and pi**
+  (#ISSUE-D8). Within 1e-6 of pi the eigenvector branch picked the axis
+  sign arbitrarily (1.98e-6 rad error at pi - 9.9e-7), and below about
+  2e-8 rad `arccos` returned zero rotation. Both now go through the
+  quaternion (Shepperd's method) with `angle = 2 atan2(|v|, w)`; against
+  scipy over angles 1e-12..1e-3 rad and pi - (1e-12..1e-3) rad the
+  reconstruction error is below 9.6e-16 rad.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now
