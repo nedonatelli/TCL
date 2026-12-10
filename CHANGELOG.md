@@ -181,7 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   day. It publishes only for a published release or a dispatch without
   `dry_run`. What to do: nothing.
 - **Optional-dependency floors raised to versions that install and work
-  with the core floors, and CI now tests them** (#ISSUE-G3). The `floors`
+  with the core floors, and CI now tests them** (#277). The `floors`
   job resolved only the core dependencies, so no extra's floor had ever
   been installed. At the old floors with numpy 2.3.2: `astropy>=5.0`
   failed to build (and 5.x/6.0 wheels require numpy < 2),
@@ -205,7 +205,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   first with Python 3.14 wheels. `gpu` and `gpu-apple` stay outside the
   floors job, which has no GPU. What to do: upgrade any of these packages
   that sit below the new floors.
-- **The validation-group oracles run on CI** (#ISSUE-G1). The
+- **The validation-group oracles run on CI** (#277). The
   scikit-learn (k-means, DBSCAN), statsmodels (tau scale, RLM) and satkit
   (SGP4, TEME frames) comparisons `importorskip` their oracle, and no CI
   job installed them, so all 28 skipped on every runner. scikit-learn
@@ -217,7 +217,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   group and pins the CI wiring. What to do: nothing; `uv sync --group
   validation` to run them locally.
 - **`test_kf_cycle_with_sql_storage`'s mean SLO recalibrated from CI
-  history** (#ISSUE-G2). The 1.425 ms ceiling came from a local median
+  history** (#277). The 1.425 ms ceiling came from a local median
   times a CI/local ratio and failed Benchmark (Full) on a 1.951 ms runner
   measurement (2026-12-04). It is now 1.673 ms: the mean of the 30 most
   recent recorded GitHub-hosted runs (1.115 ms, range 0.871-1.774 ms,
