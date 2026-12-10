@@ -183,6 +183,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`enkf_update(filter_type=2)` left the measurement noise out of the
+  innovation covariance**: the perturbations entered only the innovations,
+  so `pzz` was the sample covariance of h(x) alone and the gain treated the
+  measurement as noiseless. `pzz` now adds the perturbations' sample
+  covariance R_e = W Wᵀ/(N-1), the perturbed-observation gain of Evensen
+  (2003). x = (1, 0.5), P = [[2, .3], [.3, 1]], H = [1 0], R = 4,
+  N = 2e5: gain was 1.0, now 0.3343 (Kalman 0.3333). Deliberate deviation
+  from MATLAB: `EnKFUpdate.m` has the same omission; types 0 and 1 are
+  unchanged (#ISSUE-B2).
+
 - **Constrained EKF projection with several inequality rows**
   (`ConstrainedEKF.update`, `constrained_ekf_update`): every violated
   inequality row was projected as an equality, one after another, so a row
