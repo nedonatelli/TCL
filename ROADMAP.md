@@ -31,9 +31,8 @@ and git history.
 <!-- docs/roadmap.rst includes everything from here to the end marker. -->
 <!-- roadmap-next:start -->
 
-The audit's Tier 4 ports, moved out of v2.12 so that release stays
-correctness-only, plus follow-ups from v2.12. Names are the pytcl
-names each would take:
+The one item still open for v2.13.0; the rest of the release's work is
+in the CHANGELOG's `[Unreleased]` section:
 
 - **`simple_iri` checked against IRI-2020** (pending IRI permission).
 
