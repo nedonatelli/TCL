@@ -499,6 +499,9 @@ class TestAnomalyConversions:
                 worst = max(worst, float(abs(H - ref) / abs(ref)))
         # measured 3.8e-16
         assert worst < 2e-15
+        # M = 0 has the exact root H = 0 (periapsis) for every e > 1.
+        for e in [1 + 1e-9, 1.2, 50.0]:
+            assert mean_to_hyperbolic_anomaly(0.0, e) == 0.0
 
     def test_curtis_example_3_2(self):
         """Curtis Ex. 3.2: M = 3.6029 rad, e = 0.37255 -> E = 3.47942 rad."""
