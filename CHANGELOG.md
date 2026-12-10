@@ -183,6 +183,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`assign3d_lagrangian` (and `assign3d`'s default method) no longer
+  certifies suboptimal answers on non-cubic tensors** (#ISSUE-C1). When the
+  dimensions differed, the third-axis "each index at most once" constraint
+  was dualized as an equality with unconstrained multipliers, so the
+  "lower bound" could exceed the optimum: 38 of 150 random rectangular
+  tensors (shapes 1-4 per axis) returned `converged=True` with a
+  suboptimal assignment, e.g. shape (2, 2, 1) gave cost 6 with gap -7
+  where the optimum is 4. The axes are now ordered `n1 <= n2 <= n3` as
+  in MATLAB's `assign3D`, and the multipliers are sign-constrained and
+  projected after each step, as MATLAB clips them. Against brute-force
+  enumeration: 0 of 150 wrong, and 0 false certificates in 1,000
+  instances over shapes (2,2,1), (2,3,3), (3,3,2), (4,4,3), (3,3,4).
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now
