@@ -918,3 +918,62 @@ class TestCertifiedSumParts:
 
         assert _inverse_distance_sum(-3.0, 10) == math.inf
         assert _inverse_distance_sum(0.5, 3) == pytest.approx(2 + 2 / 3 + 2 / 5)
+
+
+class TestRegularizedBeyondGammaRange:
+    """1F1(a; b; z) / Gamma(b) where Gamma(b) or 1F1 leaves the double range.
+
+    Gamma(b) overflows from b = 171.6 on, so the quotient was 0 or inf/inf =
+    NaN for representable values: (200, 200, 600) gave 0.0 for 9.57e-113 and
+    (400, 180, 800) NaN for 6.93e155. Oracle: mpmath at 50 digits.
+    """
+
+    @staticmethod
+    def _ref(a, b, z):
+        with mpmath.workdps(50):
+            f = mpmath.hyp1f1(a, b, z, maxprec=200000, maxterms=10**6)
+            return f / mpmath.gamma(b)
+
+    @pytest.mark.parametrize(
+        "a,b,z",
+        [
+            (200.0, 200.0, 600.0),
+            (1.0, 180.0, 700.0),
+            (400.0, 180.0, 800.0),
+            (200.0, 175.0, 900.0),
+            (1.0, -200.5, 1.0),
+            (3.0, -180.25, -2.0),
+        ],
+    )
+    def test_audit_cases(self, a, b, z):
+        assert hyp1f1_regularized(a, b, z) == pytest.approx(
+            float(self._ref(a, b, z)), rel=1e-12, abs=0
+        )
+
+    @pytest.mark.parametrize("b", [172.0, 500.0, 3000.0, 1e4])
+    @pytest.mark.parametrize("log_value", [-600.0, 0.0, 600.0])
+    def test_closed_forms_up_to_b_1e4(self, b, log_value):
+        # 1F1(b; b; z) = e^z, and 1F1(1; b; z) / Gamma(b) =
+        # e^z z^(1-b) P(b-1, z) (DLMF 13.6.5 with 8.2.4). z is chosen so the
+        # value is exp(log_value), inside the double range. The value's
+        # condition number is about |z| + b log(b) (Gamma(b) and e^z), so
+        # one ulp of the inputs moves it by eps times that: the tolerance is
+        # twice it (measured: at most 0.48 times it).
+        from scipy.optimize import brentq
+
+        def tol(z):
+            return 2 * np.finfo(float).eps * (abs(z) + b * np.log(b))
+
+        with mpmath.workdps(50):
+            z = float(mpmath.loggamma(b)) + log_value
+            want = mpmath.exp(z - mpmath.loggamma(b))
+            assert hyp1f1_regularized(b, b, z) == pytest.approx(
+                float(want), rel=tol(z), abs=0
+            )
+            z = brentq(lambda t: t - (b - 1) * np.log(t) - log_value, b, 50 * b)
+            want = mpmath.exp(z + (1 - b) * mpmath.log(z)) * mpmath.gammainc(
+                b - 1, 0, z, regularized=True
+            )
+            assert hyp1f1_regularized(1.0, b, z) == pytest.approx(
+                float(want), rel=tol(z), abs=0
+            )

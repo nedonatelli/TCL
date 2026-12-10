@@ -229,6 +229,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `[[4, 1, 0], [0, 9, 2], [1, 0, 1]]`; it now stops on a relative change
   of 1e-12 and returns the last iterate (residual 1.8e-15).
 
+- **`hyp1f1_regularized` past the range of `Gamma(b)`** (#ISSUE-A4). It
+  divided `1F1` by `Gamma(b)`, which overflows from `b = 171.6` on, so
+  representable values came back 0.0 or NaN: `(200, 200, 600)` gave 0.0
+  for 9.57e-113, `(1, 180, 700)` 0.0 for 5.41e-206, `(400, 180, 800)` NaN
+  for 6.93e155, `(200, 175, 900)` NaN for 1.87e94. The quotient is now
+  formed from logarithms (an overflowed `1F1` with positive series terms is
+  summed in scaled form). The four cases match mpmath to 1e-12; on closed
+  forms for `b` from 172 to 1e4 and values from e^-600 to e^600 the error
+  is below 0.5 eps times the value's condition number `abs(z) + b log b`.
+  Results change only where the old value was 0, inf or NaN.
+
 - **`detection_probability` for GO, SO and OS-CFAR** (#ISSUE-A6). It
   accepted `method='go' | 'so' | 'os'` but put that threshold factor into
   the CA-CFAR formula: at `snr = 0`, where Pd must equal `Pfa = 1e-6`, with
