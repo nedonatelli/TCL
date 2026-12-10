@@ -415,10 +415,50 @@ class TestRBPFConvenience:
         F = np.eye(2)
         Qx = np.eye(2) * 0.001
 
-        new_particles = rbpf_predict(particles, g, Qy, f, F, Qx)
+        new_particles = rbpf_predict(
+            particles, g, Qy, f, F, Qx, rng=np.random.default_rng(5)
+        )
 
-        assert len(new_particles) == len(particles)
-        assert np.isclose(sum(p.w for p in new_particles), 1.0)
+        # Oracle: g(y) plus the Qy draws replayed from an identically
+        # seeded generator; the linear part is x -> x, P -> P + Qx.
+        replay = np.random.default_rng(5)
+        for p_old, p_new in zip(particles, new_particles, strict=True):
+            noise = replay.multivariate_normal(np.zeros(2), Qy)
+            np.testing.assert_allclose(p_new.y, 0.9 * p_old.y + noise, rtol=1e-15)
+            np.testing.assert_allclose(p_new.x, p_old.x)
+            np.testing.assert_allclose(p_new.P, p_old.P + Qx)
+            assert p_new.w == p_old.w
+
+    def test_rbpf_predict_linear_part_sees_current_y(self):
+        """x[k+1] = f(x[k], y[k]): f must get y before g moves it.
+
+        Schon, Gustafsson and Nordlund (2005) condition the linear dynamics
+        on the current nonlinear state. With y = 5, g(y) = y + 100 and
+        f(x, y) = x + y, x must become 5; it used to become 105.
+        """
+        seen = []
+
+        def f(x, y):
+            seen.append(y.copy())
+            return x + y
+
+        p = [RBPFParticle(y=np.array([5.0]), x=np.array([0.0]), P=np.eye(1), w=1.0)]
+        out = rbpf_predict(
+            p, lambda y: y + 100.0, np.eye(1) * 1e-30, f, np.eye(1), np.eye(1)
+        )
+        np.testing.assert_allclose(seen[0], [5.0])
+        np.testing.assert_allclose(out[0].x, [5.0])
+        np.testing.assert_allclose(out[0].y, [105.0])
+
+    def test_rbpf_predict_uses_given_generator(self):
+        """Same seed, same draws -- independent of the global numpy state."""
+        p = [RBPFParticle(y=np.zeros(1), x=np.zeros(1), P=np.eye(1), w=1.0)]
+        args = (lambda y: y, np.eye(1), lambda x, y: x, np.eye(1), np.eye(1))
+        np.random.seed(1)
+        a = rbpf_predict(p, *args, rng=np.random.default_rng(9))
+        np.random.seed(2)
+        b = rbpf_predict(p, *args, rng=np.random.default_rng(9))
+        np.testing.assert_array_equal(a[0].y, b[0].y)
 
     def test_rbpf_update_function(self):
         """Test rbpf_update convenience function."""
@@ -441,8 +481,37 @@ class TestRBPFConvenience:
 
         updated = rbpf_update(particles, z, h, H, R)
 
-        assert len(updated) == len(particles)
-        assert np.isclose(sum(p.w for p in updated), 1.0)
+        # Oracle: each particle's weight is proportional to its Kalman
+        # predictive density N(z; H x_i, H P Hᵀ + R) = N(0.5; i, 1.1), and
+        # its linear state is the closed-form Kalman update.
+        from scipy.stats import norm
+
+        lik = norm(np.arange(10.0), np.sqrt(1.1)).pdf(0.5)
+        np.testing.assert_allclose([p.w for p in updated], lik / lik.sum(), rtol=1e-12)
+        for i, p in enumerate(updated):
+            K = np.array([1.0, 0.0]) / 1.1
+            np.testing.assert_allclose(p.x, [i + K[0] * (0.5 - i), 0.0], rtol=1e-12)
+            np.testing.assert_allclose(
+                p.P, np.eye(2) - np.outer(K, [1.0, 0.0]), rtol=1e-12
+            )
+
+    def test_rbpf_update_survives_likelihood_underflow(self):
+        """z = -60 from particles at 0 and 10 (S = 2): both linear
+        likelihoods underflow; the weights used to reset to uniform.
+        Oracle: scipy logsumexp of the exact log-likelihoods."""
+        from scipy.special import logsumexp
+
+        particles = [
+            RBPFParticle(y=np.zeros(1), x=np.array([m]), P=np.eye(1), w=0.5)
+            for m in (0.0, 10.0)
+        ]
+        updated = rbpf_update(
+            particles, np.array([-60.0]), lambda x, y: x, np.eye(1), np.eye(1)
+        )
+        lw = np.array([-(60.0**2), -(70.0**2)]) / 4.0
+        np.testing.assert_allclose(
+            [p.w for p in updated], np.exp(lw - logsumexp(lw)), rtol=1e-12
+        )
 
 
 class TestRBPFIntegration:

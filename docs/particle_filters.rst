@@ -137,7 +137,11 @@ travel together in a ``ParticleState`` named tuple.
 When you need finer control (e.g. multiple measurements per scan, custom
 likelihoods), use the individual building blocks. ``bootstrap_pf_update``
 takes any likelihood function ``likelihood_func(z, x) -> float``;
-``gaussian_likelihood`` covers the common Gaussian-measurement case.
+``gaussian_likelihood`` covers the common Gaussian-measurement case. For
+measurements far from every particle, pass a log-likelihood
+(``gaussian_log_likelihood``) with ``log_domain=True``: the weights are
+normalized in the log domain, so they keep their ratios where every linear
+likelihood underflows to 0 (``bootstrap_pf_step`` does this internally).
 
 .. code-block:: python
 

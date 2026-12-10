@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`gaussian_log_likelihood`** (`pytcl.dynamic_estimation`,
+  `pytcl.dynamic_estimation.particle_filters`): log N(z; z_pred, R), finite
+  where `gaussian_likelihood` underflows; matches scipy
+  `multivariate_normal.logpdf` to 1e-13 relative. `bootstrap_pf_update`
+  gains `log_domain=False`; `rbpf_predict` gains `rng=None` (it drew from
+  the global `numpy.random` state) (#ISSUE-B3, #ISSUE-B7).
+
 - **EGM geoid building blocks**, ports of MATLAB TCL:
   `ellips_param_to_grav` (`ellipsParam2Grav`: the closed-form normal
   potential and gravity vector of a level ellipsoid);
@@ -182,6 +189,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `dry_run`. What to do: nothing.
 
 ### Fixed
+
+- **Particle, Gaussian-sum and Rao-Blackwellized filters reset to uniform
+  weights when every likelihood underflowed** (`bootstrap_pf_update`,
+  `bootstrap_pf_step`, `GaussianSumFilter.update`,
+  `gaussian_sum_filter_update`, `RBPFFilter.update`, `rbpf_update`), with no
+  warning. Weights are now normalized in the log domain (logsumexp): the
+  Gaussian-sum and RBPF updates use the exact log predictive density from
+  each Kalman update, `bootstrap_pf_step` uses the new
+  `gaussian_log_likelihood`, and `bootstrap_pf_update` takes
+  `log_domain=True` for a log-likelihood function. Particles 0..9, R = 1,
+  z = -60: weights were uniform 0.1, now (1, 5.3e-27, 1.0e-53, ...) as
+  scipy `logsumexp` gives; Gaussian-sum components at 0 and 10, z = -60:
+  were (0.5, 0.5), now (1, 7.1e-142) as scipy `multivariate_normal.logpdf`
+  gives (rtol 1e-10). If every prior-weighted likelihood is exactly zero,
+  a `RuntimeWarning` is raised and the prior weights are kept (previously
+  silently uniform) (#ISSUE-B3).
+
+- **RBPF linear dynamics received the propagated nonlinear state**
+  (`rbpf_predict`, `RBPFFilter.predict`): `f` was called with y[k+1] =
+  g(y[k]) + noise, although the docstrings, `docs/getting_started.rst` and
+  the cited model (Schon, Gustafsson and Nordlund 2005) give
+  x[k+1] = f(x[k], y[k]). `f` now receives the current y[k]. With y = 5,
+  g(y) = y + 100, f(x, y) = x + y: x_pred was 105, now 5 (#ISSUE-B7).
 
 - **`enkf_update(filter_type=2)` left the measurement noise out of the
   innovation covariance**: the perturbations entered only the innovations,

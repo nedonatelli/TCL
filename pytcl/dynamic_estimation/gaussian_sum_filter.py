@@ -28,6 +28,10 @@ from numpy.typing import ArrayLike, NDArray
 from pytcl.core.exceptions import ConfigurationError
 from pytcl.dynamic_estimation.configs import GaussianSumConfig
 from pytcl.dynamic_estimation.kalman.extended import ekf_predict, ekf_update
+from pytcl.dynamic_estimation.particle_filters.bootstrap import (
+    _normalize_log_weights,
+    gaussian_log_likelihood,
+)
 
 
 class GaussianComponent(NamedTuple):
@@ -208,39 +212,9 @@ class GaussianSumFilter:
         H = np.asarray(H, dtype=np.float64)
         R = np.asarray(R, dtype=np.float64)
 
-        # Update each component and compute likelihoods
-        likelihoods = []
-        updated_components = []
-
-        for comp in self.components:
-            # EKF update for component
-            upd = ekf_update(comp.x, comp.P, z, h, H, R)
-
-            # Likelihood from this measurement
-            likelihood = upd.likelihood
-
-            updated_components.append(GaussianComponent(x=upd.x, P=upd.P, w=comp.w))
-            likelihoods.append(likelihood)
-
-        # Adapt weights based on measurement likelihood
-        likelihoods = np.array(likelihoods)
-        weights = np.array([c.w for c in updated_components])
-
-        # Normalize weights by likelihood (Bayesian update)
-        weights = weights * likelihoods
-        weight_sum = np.sum(weights)
-
-        if weight_sum > 0:
-            weights = weights / weight_sum
-        else:
-            # Fallback: equal weights if all likelihoods zero
-            weights = np.ones(len(updated_components)) / len(updated_components)
-
-        # Update components with new weights
-        self.components = [
-            GaussianComponent(x=c.x, P=c.P, w=w)
-            for c, w in zip(updated_components, weights, strict=True)
-        ]
+        self.components = _update_components(
+            self.components, z, h, H, R, "GaussianSumFilter.update"
+        )
 
         # Manage components (prune, merge)
         self._prune_components()
@@ -506,29 +480,30 @@ def gaussian_sum_filter_update(
     H = np.asarray(H, dtype=np.float64)
     R = np.asarray(R, dtype=np.float64)
 
-    likelihoods = []
-    updated_components = []
+    return _update_components(components, z, h, H, R, "gaussian_sum_filter_update")
 
-    for comp in components:
-        upd = ekf_update(comp.x, comp.P, z, h, H, R)
-        likelihood = upd.likelihood
 
-        updated_components.append(GaussianComponent(x=upd.x, P=upd.P, w=comp.w))
-        likelihoods.append(likelihood)
+def _update_components(
+    components: list[GaussianComponent],
+    z: NDArray[np.floating],
+    h: Callable[[NDArray[np.floating]], NDArray[np.floating]],
+    H: NDArray[np.floating],
+    R: NDArray[np.floating],
+    caller: str,
+) -> list[GaussianComponent]:
+    """EKF-update every component and Bayes-update the weights.
 
-    # Adapt weights
-    likelihoods = np.array(likelihoods)
-    weights = np.array([c.w for c in updated_components])
-
-    weights = weights * likelihoods
-    weight_sum = np.sum(weights)
-
-    if weight_sum > 0:
-        weights = weights / weight_sum
-    else:
-        weights = np.ones(len(updated_components)) / len(updated_components)
-
+    Weights are normalized in the log domain, so they keep their ratios
+    when every component's linear likelihood underflows to 0.
+    """
+    updated = [ekf_update(c.x, c.P, z, h, H, R) for c in components]
+    log_lik = np.array(
+        [gaussian_log_likelihood(u.y, np.zeros_like(u.y), u.S) for u in updated]
+    )
+    weights, _ = _normalize_log_weights(
+        np.array([c.w for c in components]), log_lik, caller
+    )
     return [
-        GaussianComponent(x=c.x, P=c.P, w=w)
-        for c, w in zip(updated_components, weights, strict=True)
+        GaussianComponent(x=u.x, P=u.P, w=float(w))
+        for u, w in zip(updated, weights, strict=True)
     ]
