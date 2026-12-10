@@ -49,7 +49,8 @@ from pytcl.gravity import (
     spherical_harmonic_sum,
 )
 from pytcl.gravity.clenshaw import clenshaw_geoid
-from pytcl.gravity.egm import EGMCoefficients, _subtract_reference_field, parse_egm_file
+from pytcl.gravity.egm import EGMCoefficients, parse_egm_file
+from pytcl.gravity.models import _subtract_reference_field
 from pytcl.gravity.spherical_harmonics import (
     associated_legendre_derivative,
     spherical_harmonic_sum_high_degree,
@@ -79,6 +80,12 @@ def full_norm_legendre(n: int, m: int, x: float) -> float:
     p = lpmv(m, n, x) * (-1.0) ** m
     norm = np.sqrt((2 - (m == 0)) * (2 * n + 1) * factorial(n - m) / factorial(n + m))
     return norm * p
+
+
+def _geocentric_at(lat, lon, h):
+    ecef = geodetic2ecef(lat, lon, h)
+    r = float(np.linalg.norm(ecef))
+    return float(np.arctan2(ecef[2], np.hypot(ecef[0], ecef[1]))), r
 
 
 def _geocentric(lat, lon):
@@ -557,39 +564,47 @@ class TestGeoidHeightEGM:
 
 
 class TestGravityDisturbanceEGM:
-    def test_magnitude_physical(self):
-        """Low-degree gravity disturbance is well below 1e-3 m/s^2."""
+    def test_scalar_and_vector_physical(self):
+        """Low-degree disturbance is well below 1e-3 m/s^2, and at h = 0,
+        where normal gravity points straight down, the scalar disturbance
+        is exactly |gamma + delta| - |gamma| with delta in east/north/up."""
         coef = create_test_coefficients(n_max=6)
-        d = gravity_disturbance(np.radians(45), np.radians(10), coefficients=coef)
-        assert 0 < d.magnitude < 1e-3
-        assert_allclose(
-            d.magnitude,
-            np.sqrt(d.delta_g_r**2 + d.delta_g_lat**2 + d.delta_g_lon**2),
-            rtol=1e-12,
+        lat, lon = np.radians(45), np.radians(10)
+        d = gravity_disturbance(lat, lon, coefficients=coef)
+        assert 0 < np.hypot(np.hypot(d.delta_g_east, d.delta_g_north), d.delta_g_up)
+        assert abs(d.delta_g) < 1e-3
+        gamma = normal_gravity_somigliana(lat, WGS84)
+        expected = (
+            np.sqrt(
+                (gamma - d.delta_g_up) ** 2 + d.delta_g_north**2 + d.delta_g_east**2
+            )
+            - gamma
         )
+        assert_allclose(d.delta_g, expected, rtol=0, atol=1e-13)
 
-    def test_radial_component_vs_potential_derivative(self):
-        """delta_g_r equals the radial derivative of the disturbing
-        potential, taken at the true geocentric latitude/radius --
-        gravity_disturbance no longer evaluates at (R, geodetic lat)."""
+    def test_up_component_is_dT_dh(self):
+        """delta_g_up equals the derivative of the disturbing potential
+        along the ellipsoid normal, by central difference of an
+        independent Clenshaw synthesis of T at the true geocentric
+        latitude/radius."""
         coef = create_test_coefficients(n_max=6)
         lat, lon = np.radians(20.0), np.radians(-70.0)
         Cd = coef.C.copy()
         Sd = coef.S.copy()
-        Cd[0, 0] = 0.0
+        Cd[0, 0] = 1.0 - WGS84.GM / coef.GM  # T's degree-0 term.
         Cd[1, :] = 0.0
         Sd[1, :] = 0.0
         _subtract_reference_field(Cd, coef.n_max, coef.GM, coef.R)
-        lat_gc, r = _geocentric(lat, lon)
+
+        def T(h):
+            lat_gc, r = _geocentric_at(lat, lon, h)
+            return clenshaw_potential(
+                lat_gc, lon, r, Cd, Sd, coef.R, coef.GM, coef.n_max
+            )
+
         eps = 1.0
-        Tp = clenshaw_potential(
-            lat_gc, lon, r + eps, Cd, Sd, coef.R, coef.GM, coef.n_max
-        )
-        Tm = clenshaw_potential(
-            lat_gc, lon, r - eps, Cd, Sd, coef.R, coef.GM, coef.n_max
-        )
         d = gravity_disturbance(lat, lon, h=0.0, coefficients=coef)
-        assert_allclose(d.delta_g_r, (Tp - Tm) / (2 * eps), rtol=1e-5)
+        assert_allclose(d.delta_g_up, (T(eps) - T(-eps)) / (2 * eps), rtol=1e-6)
 
 
 class TestDeflectionOfVertical:

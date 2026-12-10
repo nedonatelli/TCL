@@ -387,45 +387,39 @@ class TestGravityDisturbance:
     """Tests for gravity disturbance computation."""
 
     def test_returns_gravity_disturbance(self):
-        """gravity_disturbance returns GravityDisturbance."""
         coef = create_test_coefficients(n_max=10)
-
         result = gravity_disturbance(
             np.radians(45), np.radians(-75), h=0.0, coefficients=coef, n_max=10
         )
-
         assert isinstance(result, GravityDisturbance)
-        assert hasattr(result, "delta_g_r")
-        assert hasattr(result, "delta_g_lat")
-        assert hasattr(result, "delta_g_lon")
-        assert hasattr(result, "magnitude")
+        assert result._fields == (
+            "delta_g_east",
+            "delta_g_north",
+            "delta_g_up",
+            "delta_g",
+        )
 
-    def test_magnitude_formula(self):
-        """Magnitude equals sqrt(sum of squares)."""
+    def test_scalar_is_minus_up_to_first_order(self):
+        """|g| - |gamma| = -delta_up plus the horizontal components'
+        second-order term."""
         coef = create_test_coefficients(n_max=10)
-
-        result = gravity_disturbance(
-            np.radians(30), np.radians(60), h=0.0, coefficients=coef, n_max=10
-        )
-
-        expected_mag = np.sqrt(
-            result.delta_g_r**2 + result.delta_g_lat**2 + result.delta_g_lon**2
-        )
-        assert_allclose(result.magnitude, expected_mag)
+        r = gravity_disturbance(np.radians(30), np.radians(60), coefficients=coef)
+        horizontal = np.hypot(r.delta_g_east, r.delta_g_north)
+        assert abs(r.delta_g + r.delta_g_up) <= horizontal**2 / 9.0
 
     def test_disturbance_decreases_with_altitude(self):
-        """Gravity disturbance decreases with altitude."""
         coef = create_test_coefficients(n_max=20)
         lat = np.radians(45)
         lon = np.radians(0)
+
+        def size(d):
+            return np.linalg.norm(d[:3])
 
         result_0 = gravity_disturbance(lat, lon, h=0.0, coefficients=coef, n_max=20)
         result_10km = gravity_disturbance(
             lat, lon, h=10000.0, coefficients=coef, n_max=20
         )
-
-        # Disturbance magnitude should decrease with altitude
-        assert result_10km.magnitude < result_0.magnitude
+        assert size(result_10km) < size(result_0)
 
 
 class TestGravityAnomaly:
@@ -725,6 +719,13 @@ class TestZetaToNLoading:
     def test_model_from_file_needs_coefficients_file(self, data_dir):
         with pytest.raises(FileNotFoundError):
             geoid_height(0.4, 1.1, model="EGM2008")
+
+    @pytest.mark.parametrize(
+        "func", [gravity_disturbance, gravity_anomaly, deflection_of_vertical]
+    )
+    def test_gravity_functions_load_the_model_file(self, data_dir, func):
+        with pytest.raises(FileNotFoundError):
+            func(0.4, 1.1, model="EGM2008")
 
     def test_file_model_coefficients_load_zeta_to_n(self, data_dir):
         """Coefficients named EGM2008 load the zeta-to-N file by default."""
