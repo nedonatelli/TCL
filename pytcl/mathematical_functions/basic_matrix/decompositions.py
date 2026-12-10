@@ -304,9 +304,12 @@ def matrix_sqrt(
     Raises
     ------
     numpy.linalg.LinAlgError
-        If ``A`` is symmetric with a negative eigenvalue: it has no real
-        square root, and earlier versions returned a ``S`` with
-        ``S @ S != A`` (error 4.0 for ``diag(-4, 9)``).
+        If ``A`` has a negative real eigenvalue: its principal square root
+        is not real. Earlier versions returned the real part of the complex
+        root, with ``S @ S != A`` (error 4.0 for ``diag(-4, 9)``; for the
+        non-symmetric ``[[-4, 1], [0, 9]]``, 4.0 with ``'schur'`` and
+        ``'eigenvalue'`` and 7.57 with ``'denman_beavers'``, until v2.13.0).
+        Use ``scipy.linalg.sqrtm`` for the complex root.
 
     Warns
     -----
@@ -333,14 +336,25 @@ def matrix_sqrt(
     if A.ndim != 2 or A.shape[0] != A.shape[1]:
         raise ValueError(f"Expected square matrix, got shape {A.shape}")
 
+    eps = np.finfo(float).eps
     if np.allclose(A, A.T):
-        eig_sym = np.linalg.eigvalsh(0.5 * (A + A.T))
-        scale = np.max(np.abs(eig_sym)) if eig_sym.size else 0.0
-        if np.min(eig_sym, initial=0.0) < -A.shape[0] * np.finfo(float).eps * scale:
-            raise np.linalg.LinAlgError(
-                "Matrix has a negative eigenvalue "
-                f"({np.min(eig_sym):.6g}); no real square root exists"
-            )
+        eigs = np.linalg.eigvalsh(0.5 * (A + A.T)).astype(complex)
+        imag_tol = 0.0
+    else:
+        eigs = la.eigvals(A)
+        # A negative eigenvalue of a nontrivial Jordan block comes back from
+        # LAPACK as a conjugate pair split by about sqrt(eps).
+        imag_tol = np.sqrt(eps)
+    scale = np.max(np.abs(eigs)) if eigs.size else 0.0
+    negative = (eigs.real < -A.shape[0] * eps * scale) & (
+        np.abs(eigs.imag) <= imag_tol * scale
+    )
+    if np.any(negative):
+        raise np.linalg.LinAlgError(
+            "Matrix has a negative real eigenvalue "
+            f"({eigs[negative].real.min():.6g}); no real principal square "
+            "root exists"
+        )
 
     if method == "schur":
         return la.sqrtm(A).real
@@ -361,10 +375,10 @@ def matrix_sqrt(
             Y_new = 0.5 * (Y + la.inv(Z))
             Z_new = 0.5 * (Z + la.inv(Y))
 
-            if np.allclose(Y, Y_new, rtol=1e-12):
-                break
-
+            converged = np.allclose(Y, Y_new, rtol=1e-12, atol=0.0)
             Y, Z = Y_new, Z_new
+            if converged:
+                break
         else:
             warnings.warn(
                 "matrix_sqrt: Denman-Beavers iteration did not converge in 50 "

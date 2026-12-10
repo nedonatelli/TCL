@@ -203,6 +203,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   same scales now map to frequencies 3.1x (`gaussian1`) and 2.2x
   (`gaussian2`) lower.
 
+- **`matrix_sqrt` raises for any matrix with a negative real eigenvalue**
+  (#ISSUE-A3). Only symmetric input was checked; a non-symmetric matrix
+  with a negative eigenvalue got the real part of its complex principal
+  root, silently: `[[-4, 1], [0, 9]]` returned `S` with `|S @ S - A|` of
+  4.0 (`'schur'`, `'eigenvalue'`) and 7.57 (`'denman_beavers'`). It now
+  raises `LinAlgError`, as the symmetric branch already did. Also, the
+  Denman-Beavers stopping test used `np.allclose`'s default `atol=1e-8`
+  and returned the previous iterate, leaving residuals of 8.9e-9 on
+  `[[4, 1, 0], [0, 9, 2], [1, 0, 1]]`; it now stops on a relative change
+  of 1e-12 and returns the last iterate (residual 1.8e-15).
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now
