@@ -247,7 +247,7 @@ Counts are measured from the packages themselves rather than asserted;
      - Least squares, robust estimation, model selection, localization
    * - ``terrain``
      - 3
-     - 30
+     - 32
      - DEM handling, line of sight, horizon and viewshed
    * - ``performance_evaluation``
      - 3
