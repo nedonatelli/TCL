@@ -764,7 +764,7 @@ def nearest_positive_definite(A: ArrayLike) -> NDArray[np.floating[Any]]:
     """
     Find a positive definite matrix nearest to `A`.
 
-    Computes Higham's (1988) nearest symmetric positive *semi*definite matrix
+    Computes Higham's [1]_ nearest symmetric positive semidefinite matrix
     in the Frobenius norm, then, while a Cholesky factorization of it fails,
     shifts its diagonal up by the most negative eigenvalue plus a growing
     multiple of ``eps * ||H||_2`` -- the standard ``nearestPD`` completion.
