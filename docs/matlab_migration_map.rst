@@ -165,6 +165,8 @@ Coordinate Systems
      - ``pytcl.astronomical.time_scales.besselian_epoch2tdb``
    * - ``Cal2UTC``
      - ``pytcl.astronomical.time_systems.cal_to_jd``
+   * - ``Cart2EllipsHarmon``
+     - ``pytcl.coordinate_systems.conversions.cart2ellips_harmon``
    * - ``Cart2Ellipse``
      - ``pytcl.coordinate_systems.conversions.ecef2geodetic``
    * - ``Cart2Pol``
@@ -241,6 +243,8 @@ Coordinate Systems
      - ``pytcl.coordinate_systems.conversions.geodetic2ecef``
    * - ``findUTMZone``
      - ``pytcl.coordinate_systems.projections.utm_central_meridian``
+   * - ``getEllipsHarmAxes``
+     - ``pytcl.coordinate_systems.conversions.get_ellips_harm_axes``
    * - ``pol2Cart``
      - ``pytcl.coordinate_systems.conversions.spherical.pol2cart``
    * - ``quat2RotMat``
@@ -529,8 +533,15 @@ Gravity
 
    * - MATLAB
      - pytcl
+   * - ``ellipsParam2Grav``
+     - ``pytcl.gravity.models.ellips_param_to_grav``
    * - ``getEGMGeoidHeight``
-     - ``pytcl.gravity.egm.geoid_height``
+     - ``pytcl.gravity.egm.geoid_height`` / ``geoid_heights`` (the mean-tide
+       conversion uses 29.6 where MATLAB has 26.9; see its Notes)
+   * - ``getEGMWGS84TCoeffs``
+     - ``pytcl.gravity.egm.egm_wgs84_t_coeffs``
+   * - ``getEGMZeta2NCoeffs``
+     - ``pytcl.gravity.egm.load_egm_zeta_to_n_coefficients``
    * - ``gravSolidTideOffset``
      - ``pytcl.gravity.tides.solid_earth_tide_displacement``
 

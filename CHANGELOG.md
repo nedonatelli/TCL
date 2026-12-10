@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **EGM geoid building blocks**, ports of MATLAB TCL:
+  `ellips_param_to_grav` (`ellipsParam2Grav`: the closed-form normal
+  potential and gravity vector of a level ellipsoid);
+  `cart2ellips_harmon` / `get_ellips_harm_axes` (`Cart2EllipsHarmon` /
+  `getEllipsHarmAxes`); `egm_wgs84_t_coeffs` (`getEGMWGS84TCoeffs`); and
+  `load_egm_zeta_to_n_coefficients` (`getEGMZeta2NCoeffs`, NGA's
+  `Zeta-to-N_to2160_egm2008` / `corrcoef` files). Each matches MATLAB
+  fixtures that run without coefficient files.
+  `ellips_param_to_grav` reproduces WGS84's published normal gravity to
+  1e-10 m/s^2.
+
 - **`multiple_model_pred` / `multiple_model_update`**
   (`pytcl.dynamic_estimation`), ports of MATLAB TCL `multipleModelPred` /
   `multipleModelUpdate`: the IMM in MATLAB's order (predict each model
@@ -67,6 +78,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   example) to 7.1e-16 relative, and the defining sum over injections.
 
 ### Changed
+
+- **`geoid_height` is a port of MATLAB `getEGMGeoidHeight`** (#262). It
+  returned the height anomaly `T / gamma` without the zero-degree term
+  (about -0.41 m) or NGA's zeta-to-N correction (meters under high
+  terrain), with series-approximated normal gravity. It now adds both,
+  uses the exact normal gravity, and takes `tide_system` and
+  `use_nga_approx`.
+  - **Against NGA**: in NGA mode it matches GeographicLib's NGA-gridded
+    EGM2008 heights to under 5e-5 m at 8 points, land and Antarctic ice
+    included. The default mode computes the zero-degree term from `W0` and
+    is 2 to 4 mm lower.
+  - **Against MATLAB**: within 1.4e-13 m (NGA mode) and 6.6e-7 m (default)
+    at 15 points, for both models and all tide systems.
+  - **Deliberate deviation** (#263): the mean-tide conversion uses 29.6
+    where MATLAB has 26.9. That is a transposition, so mean-tide heights
+    differ from MATLAB's by up to 3.5 cm at the poles.
+  - **What callers need**: the zeta-to-N coefficient file in the data
+    directory, or, for custom coefficient sets, `zeta_to_n` passed
+    explicitly (zeros give the height anomaly).
+  - **Unchanged**: `clenshaw_geoid` keeps computing Bruns' `T / gamma`;
+    its docstring now says so. `deflection_of_vertical` still
+    differentiates the height anomaly, pending its rework.
 
 - **`range_only_static_loc_est_np` with coplanar sensors warns and
   returns MATLAB's estimate** (#260). MATLAB's `rangeOnlyStaticLocEstNP`
@@ -127,6 +160,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `dry_run`. What to do: nothing.
 
 ### Fixed
+
+- **`spher_harmonic_eval` with `algorithm=1` at a pole.** The Legendre
+  derivative ratios divide by `sin(colatitude)`; at exactly 0 the numba
+  kernel raised `ZeroDivisionError`. It now returns the potential with
+  NaN derivatives, as MATLAB does, with or without the JIT.
 
 - **`lambert_universal` converges for the long way near 2 pi and for fast
   hyperbolic transfers** (#258). Both raised "did not converge" although

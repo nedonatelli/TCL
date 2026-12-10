@@ -54,6 +54,7 @@ These are too large for the repo. Tests skip gracefully when files are absent (v
 | GEBCO 2025 | `GEBCO_2025.nc` (~7 GB) | `pip install nrl-tracker[terrain]` |
 | Earth2014 | `Earth2014.SUR2014.1min.geod.bin` etc (~445 MB each) | `pip install nrl-tracker[terrain]` |
 | WMMHR2025 | `WMMHR2025.COF` (~521 KB) | N/A (no extra dep) |
+| EGM2008 / EGM96 | `EGM2008.cof` (~130 MB) + `Zeta-to-N_to2160_egm2008` (~130 MB); `EGM96.cof` + `corrcoef` | N/A (no extra dep); `geoid_height` needs both files of a model |
 
 ## Optional Dependency Extras
 

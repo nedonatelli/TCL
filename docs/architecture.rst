@@ -204,12 +204,12 @@ Counts are measured from the packages themselves rather than asserted;
      - Track and measurement persistence, including HDF5
    * - ``coordinate_systems``
      - 12
-     - 122
+     - 124
      - Frame conversions, u-v direction cosines, rotations, Jacobians,
        map projections
    * - ``gravity``
      - 5
-     - 63
+     - 66
      - Spherical-harmonic gravity, EGM, solid Earth tides
    * - ``navigation``
      - 5

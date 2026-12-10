@@ -24,21 +24,20 @@ References
 import logging
 from functools import lru_cache
 from pathlib import Path
-from typing import Dict, NamedTuple, Optional, Tuple
+from typing import Any, Dict, NamedTuple, Optional, Tuple
 
 import numpy as np
-from numpy.typing import NDArray
+from numpy.typing import ArrayLike, NDArray
 
 from pytcl.coordinate_systems import geodetic2ecef
 from pytcl.core.array_utils import make_readonly
 from pytcl.core.paths import get_data_dir
 from pytcl.diagnostics import logger as _diag_logger
 
-from .clenshaw import clenshaw_gravity, clenshaw_potential
+from .clenshaw import clenshaw_gravity
 from .models import (
     WGS84,
     _subtract_reference_field,
-    normal_gravity_somigliana,
 )
 
 # Module logger
@@ -405,103 +404,329 @@ def load_egm_coefficients(
     return _load_coefficients_cached(model, n_max)
 
 
+# The EGM2008 geoid's defining ellipsoid (NGA, egm08_wgs84): the geoid is
+# the level surface with this ellipsoid's normal potential W0.
+_EGM2008_GEOID_A = 6378136.58
+_EGM2008_GEOID_F = 1 / 298.257686
+
+# Zeta-to-N coefficient files, as named by NGA and MATLAB TCL.
+_ZETA_FILES = {
+    "EGM2008": ("Zeta-to-N_to2160_egm2008", 2160),
+    "EGM96": ("corrcoef", 360),
+}
+
+# NGA's constant zero-degree term (m) used with use_nga_approx.
+_NGA_ZERO_DEGREE = {"EGM2008": -0.41, "EGM96": -0.53}
+
+
+def _base_model(coefficients: EGMCoefficients) -> str:
+    return "EGM96" if coefficients.model_name.startswith("EGM96") else "EGM2008"
+
+
+def egm_wgs84_t_coeffs(
+    coefficients: EGMCoefficients, use_nga_approx: bool = True
+) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+    """
+    Disturbing-potential coefficients of an EGM model relative to WGS84.
+
+    Port of MATLAB TCL ``getEGMWGS84TCoeffs``: the model's coefficients
+    minus the WGS84 normal field (:func:`~pytcl.gravity.models.ellips_grav_coeffs`),
+    rescaled to the model's ``GM`` and ``R``, so that a synthesis with the
+    model's ``GM`` and ``R`` gives the disturbing potential ``T``.
+
+    Parameters
+    ----------
+    coefficients : EGMCoefficients
+        Model coefficients (fully normalized, ``C[0, 0] = 1``).
+    use_nga_approx : bool, optional
+        For EGM96, ignore the GM and semi-major-axis differences and remove
+        the normal field only through degree 10, as NGA's code does. Has no
+        effect for EGM2008, as in MATLAB. Default True (MATLAB's default).
+
+    Returns
+    -------
+    C, S : ndarray
+        Disturbing-potential coefficients, the shape of ``coefficients.C``.
+
+    Examples
+    --------
+    >>> coef = create_test_coefficients(n_max=6)
+    >>> C, S = egm_wgs84_t_coeffs(coef)
+    >>> abs(C[2, 0]) < 1e-8  # the normal field's C20 is removed
+    True
+    """
+    from .models import ellips_grav_coeffs
+
+    M = coefficients.n_max
+    if use_nga_approx and _base_model(coefficients) == "EGM96":
+        gm_rat, a_rat, m_ell = 1.0, 1.0, min(10, M)
+    else:
+        gm_rat = WGS84.GM / coefficients.GM
+        a_rat = WGS84.a / coefficients.R
+        m_ell = M
+    C_ell = ellips_grav_coeffs(m_ell, True, WGS84.omega, WGS84.a, WGS84.f, WGS84.GM)[0]
+    C = np.array(coefficients.C, dtype=np.float64)
+    a_recur = 1.0
+    for n in range(m_ell + 1):
+        C[n, : n + 1] = C[n, : n + 1] - gm_rat * a_recur * C_ell[n, : n + 1]
+        a_recur *= a_rat
+    return C, np.array(coefficients.S, dtype=np.float64)
+
+
+def _parse_zeta_file(filepath: Path, n_max: int) -> Tuple[NDArray[Any], NDArray[Any]]:
+    C = np.zeros((n_max + 1, n_max + 1))
+    S = np.zeros((n_max + 1, n_max + 1))
+    with open(filepath, "r") as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) < 4:
+                continue
+            n, m = int(parts[0]), int(parts[1])
+            if n > n_max:
+                break
+            C[n, m] = _parse_coefficient(parts[2])
+            S[n, m] = _parse_coefficient(parts[3])
+    return C, S
+
+
+@lru_cache(maxsize=2)
+def _load_zeta_cached(
+    model: str, n_max: Optional[int]
+) -> Tuple[NDArray[Any], NDArray[Any]]:
+    if model not in _ZETA_FILES:
+        raise ValueError(f"Unknown model: {model}. Use 'EGM96' or 'EGM2008'.")
+    name, full = _ZETA_FILES[model]
+    filepath = get_data_dir() / name
+    if not filepath.exists():
+        raise FileNotFoundError(
+            f"Zeta-to-N coefficient file not found: {filepath}\n"
+            f"Download {name} with the {model} distribution from "
+            "https://earth-info.nga.mil/ and save it there."
+        )
+    C, S = _parse_zeta_file(filepath, full if n_max is None else min(n_max, full))
+    make_readonly(C, S)
+    return C, S
+
+
+def load_egm_zeta_to_n_coefficients(
+    model: str = "EGM2008", n_max: Optional[int] = None
+) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+    """
+    Load the coefficients converting height anomaly to geoid height.
+
+    Port of MATLAB TCL ``getEGMZeta2NCoeffs``: NGA's spherical-harmonic
+    expansion of ``N - zeta`` (Rapp 1997, Equation 4), synthesized in the
+    2-D (terrain) form of :func:`~pytcl.gravity.spherical_harmonics.spher_harmonic_eval`.
+    Read from ``Zeta-to-N_to2160_egm2008`` (EGM2008, meters) or
+    ``corrcoef`` (EGM96, centimeters) in the data directory, NGA's text
+    format ``n m C S``.
+
+    Parameters
+    ----------
+    model : {"EGM2008", "EGM96"}
+        Model.
+    n_max : int, optional
+        Maximum degree to load. Default: the whole file (2160 or 360).
+
+    Returns
+    -------
+    C, S : ndarray
+        ``(n_max + 1, n_max + 1)`` coefficients.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the file is not in the data directory.
+
+    Examples
+    --------
+    >>> C, S = load_egm_zeta_to_n_coefficients("EGM2008")  # doctest: +SKIP
+    >>> C.shape  # doctest: +SKIP
+    (2161, 2161)
+    """
+    return _load_zeta_cached(model, n_max)
+
+
+def _truncate(coefficients: EGMCoefficients, n_max: Optional[int]) -> EGMCoefficients:
+    if n_max is None or n_max >= coefficients.n_max:
+        return coefficients
+    return EGMCoefficients(
+        C=coefficients.C[: n_max + 1, : n_max + 1].copy(),
+        S=coefficients.S[: n_max + 1, : n_max + 1].copy(),
+        GM=coefficients.GM,
+        R=coefficients.R,
+        n_max=n_max,
+        model_name=coefficients.model_name,
+    )
+
+
+def _geoid_heights(
+    lats: NDArray[np.floating],
+    lons: NDArray[np.floating],
+    model: str,
+    n_max: Optional[int],
+    coefficients: Optional[EGMCoefficients],
+    zeta_to_n: Optional[Tuple[ArrayLike, ArrayLike]],
+    tide_system: int,
+    use_nga_approx: bool,
+) -> NDArray[np.floating]:
+    from pytcl.coordinate_systems.conversions.geodetic import geodetic2ecef
+    from pytcl.gravity.spherical_harmonics import spher_harmonic_eval
+
+    from .models import ellips_param_to_grav
+
+    if tide_system not in (0, 1, 2):
+        raise ValueError("tide_system must be 0 (tide free), 1 (mean) or 2 (zero).")
+    if coefficients is None:
+        coefficients = load_egm_coefficients(model, n_max)
+    coefficients = _truncate(coefficients, n_max)
+    base = _base_model(coefficients)
+    if zeta_to_n is None:
+        if coefficients.model_name not in _ZETA_FILES:
+            raise ValueError(
+                f"Coefficients {coefficients.model_name!r} are not a model loaded "
+                "from file; pass zeta_to_n (zeros give the height anomaly)."
+            )
+        zeta_to_n = load_egm_zeta_to_n_coefficients(base, n_max)
+    Cz, Sz = (np.asarray(c, dtype=np.float64) for c in zeta_to_n)
+
+    lats = np.asarray(lats, dtype=np.float64).ravel()
+    lons = np.asarray(lons, dtype=np.float64).ravel()
+    cart = np.atleast_2d(geodetic2ecef(lats, lons, np.zeros_like(lats)))
+    cart = cart.reshape(3, -1)
+    r = np.sqrt(np.sum(cart * cart, axis=0))
+    # MATLAB ellipsLat2SpherLat: geocentric latitude of the surface point.
+    e2 = 2 * WGS84.f - WGS84.f**2
+    lat_gc = np.arctan((1 - e2) * np.tan(lats))
+
+    Ct, St = egm_wgs84_t_coeffs(coefficients, use_nga_approx)
+    # Legendre's method throughout, as MATLAB uses when only V is requested.
+    T = spher_harmonic_eval(
+        Ct,
+        St,
+        np.vstack([r, lons, lat_gc]),
+        coefficients.R,
+        coefficients.GM,
+        algorithm=1,
+    )[0]
+    U0, g = ellips_param_to_grav(cart, WGS84.omega, WGS84.a, WGS84.f, WGS84.GM)
+    gamma = np.sqrt(np.sum(g * g, axis=0))
+    if use_nga_approx:
+        zeta = (
+            T / gamma
+            - Ct[0, 0] * coefficients.GM / (gamma * r)
+            + _NGA_ZERO_DEGREE[base]
+        )
+    else:
+        W0, _ = ellips_param_to_grav(
+            None, WGS84.omega, _EGM2008_GEOID_A, _EGM2008_GEOID_F, WGS84.GM
+        )
+        zeta = T / gamma - (W0 - U0) / gamma
+    zeta_to_n_val = spher_harmonic_eval(Cz, Sz, np.vstack([lons, lat_gc]), algorithm=1)[
+        0
+    ]
+    N = zeta + (zeta_to_n_val if base == "EGM2008" else zeta_to_n_val / 100)
+
+    k = 0.3  # Love number.
+    if tide_system == 1:
+        # Deliberate deviation: MATLAB has 26.9 here. See geoid_height Notes.
+        N = N + (1 + k) * (9.9 - 29.6 * np.sin(lats) ** 2) * 1e-2
+    elif tide_system == 2:
+        N = N + k * (9.9 - 29.6 * np.sin(lats) ** 2) * 1e-2
+    return N
+
+
 def geoid_height(
     lat: float,
     lon: float,
     model: str = "EGM2008",
     n_max: Optional[int] = None,
     coefficients: Optional[EGMCoefficients] = None,
+    *,
+    zeta_to_n: Optional[Tuple[ArrayLike, ArrayLike]] = None,
+    tide_system: int = 0,
+    use_nga_approx: bool = False,
 ) -> float:
-    """Compute geoid height above WGS84 ellipsoid.
+    """Geoid height above the WGS84 ellipsoid from EGM2008 or EGM96.
 
-    The geoid is the equipotential surface of the Earth's gravity field
-    that best fits mean sea level. This function computes the height
-    of the geoid above the WGS84 reference ellipsoid.
+    Port of MATLAB TCL ``getEGMGeoidHeight``. The height anomaly ``zeta``
+    on the ellipsoid comes from the disturbing potential ``T`` of the
+    model relative to WGS84 (:func:`egm_wgs84_t_coeffs`), Bruns' formula
+    with the exact normal gravity (:func:`~pytcl.gravity.models.ellips_param_to_grav`)
+    and the zero-degree term; NGA's ``zeta``-to-``N`` expansion
+    (:func:`load_egm_zeta_to_n_coefficients`) then converts it to the
+    geoid height ``N`` (Rapp 1997).
 
     Parameters
     ----------
     lat : float
-        Geodetic latitude in radians.
+        Geodetic (WGS84) latitude in radians.
     lon : float
         Longitude in radians.
-    model : str
-        Model name ("EGM96" or "EGM2008").
+    model : {"EGM2008", "EGM96"}
+        Model to load when ``coefficients`` is not given.
     n_max : int, optional
-        Maximum degree to use. Default uses full model.
+        Maximum degree of both expansions. Default: the full models.
     coefficients : EGMCoefficients, optional
-        Pre-loaded coefficients. If None, loads from file.
+        Pre-loaded model coefficients. If None, loads from file.
+    zeta_to_n : tuple of array_like, optional
+        ``(C, S)`` zeta-to-N coefficients. If None, loaded from the data
+        directory for ``"EGM2008"`` or ``"EGM96"`` coefficients; any other
+        coefficient set (``create_test_coefficients``, a custom model) must
+        pass them. Zeros give the height anomaly.
+    tide_system : {0, 1, 2}, optional
+        0 tide free (default; the system of the EGM2008 coefficients),
+        1 mean tide, 2 zero tide.
+    use_nga_approx : bool, optional
+        Use NGA's constant zero-degree term (-0.41 m for EGM2008, -0.53 m
+        for EGM96) instead of computing it from the geoid potential ``W0``;
+        this reproduces NGA's Fortran to the millimeters it prints. Default
+        False, as in MATLAB.
 
     Returns
     -------
     float
         Geoid height in meters.
 
-    Examples
-    --------
-    >>> # Geoid height at equator, prime meridian
-    >>> N = geoid_height(0, 0)  # Should be approximately 17 m  # doctest: +SKIP
+    Raises
+    ------
+    FileNotFoundError
+        If coefficients or zeta-to-N coefficients are needed from the data
+        directory and are absent.
+    ValueError
+        If ``tide_system`` is not 0, 1 or 2, or custom ``coefficients`` are
+        given without ``zeta_to_n``.
 
     Notes
     -----
-    Evaluated at the true ellipsoid radius under the point (not iterated
-    to the exact geoid surface), using the geocentric latitude and radius
-    derived from the geodetic input via :func:`pytcl.coordinate_systems.\
-geodetic2ecef` -- the spherical-harmonic synthesis is defined in those
-    terms, not the geodetic latitude and mean reference radius ``R``. The
-    zero-degree term is omitted (gh-25), a roughly -0.5 m constant offset.
+    The geoid is the level surface whose potential equals the normal
+    potential ``W0`` of the ellipsoid with ``a = 6378136.58`` m and
+    ``f = 1/298.257686`` (NGA, EGM2008 for WGS84), with WGS84's ``GM`` and
+    rotation rate; the zero-degree term is ``-(W0 - U0) / gamma``.
 
+    **Deliberate deviation from MATLAB (mean tide).** MATLAB converts to the
+    mean-tide system with ``(1 + k)(9.9 - 26.9 sin^2(lat))`` cm. Its own
+    zero-tide conversion, and the form of the term,
+    ``29.6 (1/3 - sin^2(lat))`` (``29.6 / 3 = 9.87``), use 29.6; this port
+    uses 29.6 for both. The mean-tide results differ from MATLAB's by
+    ``1.3 * 2.7 sin^2(lat)`` cm, up to 3.5 cm at the poles.
+
+    Examples
+    --------
+    >>> N = geoid_height(0.0, 0.0)  # doctest: +SKIP
     """
-    if coefficients is None:
-        coefficients = load_egm_coefficients(model, n_max)
-    elif n_max is not None and n_max < coefficients.n_max:
-        # Use subset of provided coefficients
-        C = coefficients.C[: n_max + 1, : n_max + 1].copy()
-        S = coefficients.S[: n_max + 1, : n_max + 1].copy()
-        coefficients = EGMCoefficients(
-            C=C,
-            S=S,
-            GM=coefficients.GM,
-            R=coefficients.R,
-            n_max=n_max,
-            model_name=coefficients.model_name,
-        )
-
-    # The synthesis below is defined in geocentric latitude at the true
-    # radius under the point, not geodetic latitude at r = R.
-    ecef = geodetic2ecef(lat, lon, 0.0)
-    r = float(np.linalg.norm(ecef))
-    lat_gc = float(np.arctan2(ecef[2], np.hypot(ecef[0], ecef[1])))
-
-    # Compute disturbing potential using Clenshaw summation
-    # Exclude n=0,1 terms and the normal field (reference field)
-    C_dist = coefficients.C.copy()
-    S_dist = coefficients.S.copy()
-    C_dist[0, 0] = 0.0  # Remove central term
-    if coefficients.n_max >= 1:
-        C_dist[1, :] = 0.0
-        S_dist[1, :] = 0.0
-    _subtract_reference_field(
-        C_dist, coefficients.n_max, coefficients.GM, coefficients.R
+    return float(
+        _geoid_heights(
+            np.array([lat]),
+            np.array([lon]),
+            model,
+            n_max,
+            coefficients,
+            zeta_to_n,
+            tide_system,
+            use_nga_approx,
+        )[0]
     )
-
-    T = clenshaw_potential(
-        lat_gc,
-        lon,
-        r,
-        C_dist,
-        S_dist,
-        coefficients.R,
-        coefficients.GM,
-        coefficients.n_max,
-    )
-
-    # Normal gravity at the point (on ellipsoid surface)
-    gamma = normal_gravity_somigliana(lat, WGS84)
-
-    # Bruns' formula: N = T / gamma
-    N = T / gamma
-
-    return N
 
 
 def geoid_heights(
@@ -510,21 +735,22 @@ def geoid_heights(
     model: str = "EGM2008",
     n_max: Optional[int] = None,
     coefficients: Optional[EGMCoefficients] = None,
+    *,
+    zeta_to_n: Optional[Tuple[ArrayLike, ArrayLike]] = None,
+    tide_system: int = 0,
+    use_nga_approx: bool = False,
 ) -> NDArray[np.floating]:
-    """Compute geoid heights for multiple points.
+    """Geoid heights at many points; see :func:`geoid_height`.
+
+    The points go to the synthesis in one batch, so points sharing a
+    latitude (a grid row) reuse the per-order sums.
 
     Parameters
     ----------
-    lats : ndarray
-        Geodetic latitudes in radians.
-    lons : ndarray
-        Longitudes in radians.
-    model : str
-        Model name.
-    n_max : int, optional
-        Maximum degree.
-    coefficients : EGMCoefficients, optional
-        Pre-loaded coefficients. If None, loads from file.
+    lats, lons : ndarray
+        Geodetic latitudes and longitudes in radians.
+    model, n_max, coefficients, zeta_to_n, tide_system, use_nga_approx
+        As in :func:`geoid_height`.
 
     Returns
     -------
@@ -535,24 +761,16 @@ def geoid_heights(
     --------
     >>> import numpy as np
     >>> coef = create_test_coefficients(n_max=10)
-    >>> lats = np.array([0.0, np.pi/4])  # Equator and 45°N
-    >>> lons = np.array([0.0, np.pi/2])  # Prime meridian and 90°E
-    >>> heights = geoid_heights(lats, lons, coefficients=coef)
+    >>> zeros = (np.zeros((11, 11)), np.zeros((11, 11)))
+    >>> heights = geoid_heights(np.array([0.0, np.pi / 4]),
+    ...                         np.array([0.0, np.pi / 2]),
+    ...                         coefficients=coef, zeta_to_n=zeros)
     >>> len(heights)
     2
     """
-    # Load coefficients once
-    if coefficients is None:
-        coefficients = load_egm_coefficients(model, n_max)
-
-    # Compute for each point
-    heights = np.zeros(len(lats))
-    for i in range(len(lats)):
-        heights[i] = geoid_height(
-            lats[i], lons[i], model, n_max, coefficients=coefficients
-        )
-
-    return heights
+    return _geoid_heights(
+        lats, lons, model, n_max, coefficients, zeta_to_n, tide_system, use_nga_approx
+    )
 
 
 def gravity_disturbance(
@@ -756,9 +974,18 @@ def deflection_of_vertical(
     # Use finite differences
     delta = 1e-6  # Small angle in radians (~0.2 arcsec)
 
-    N_center = geoid_height(lat, lon, coefficients=coefficients)
-    N_north = geoid_height(lat + delta, lon, coefficients=coefficients)
-    N_east = geoid_height(lat, lon + delta, coefficients=coefficients)
+    # The height anomaly: the zeta-to-N term is left out, as before v2.13.
+    no_zeta = (
+        np.zeros((coefficients.n_max + 1,) * 2),
+        np.zeros((coefficients.n_max + 1,) * 2),
+    )
+    N_center = geoid_height(lat, lon, coefficients=coefficients, zeta_to_n=no_zeta)
+    N_north = geoid_height(
+        lat + delta, lon, coefficients=coefficients, zeta_to_n=no_zeta
+    )
+    N_east = geoid_height(
+        lat, lon + delta, coefficients=coefficients, zeta_to_n=no_zeta
+    )
 
     # Geoid height gradient
     # dN/dlat (meters per radian)
@@ -793,6 +1020,8 @@ __all__ = [
     "parse_egm_file",
     "create_test_coefficients",
     "load_egm_coefficients",
+    "load_egm_zeta_to_n_coefficients",
+    "egm_wgs84_t_coeffs",
     "geoid_height",
     "geoid_heights",
     "gravity_disturbance",

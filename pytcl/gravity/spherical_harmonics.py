@@ -773,12 +773,14 @@ def get_legendre_cache_info() -> Any:
     return _associated_legendre_cached.cache_info()
 
 
-@njit(cache=True)
+@njit(cache=True, error_model="numpy")
 def _na_legendre_cos_rat_kernel(
     theta: float, M: int, scal: float
 ) -> Tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
-    u = math.sin(theta)
-    t = math.cos(theta)
+    # NumPy scalars: at theta = 0 or pi the derivative ratios divide by
+    # u = 0 and become inf/NaN, as in MATLAB, with or without the JIT.
+    u = np.float64(math.sin(theta))
+    t = np.float64(math.cos(theta))
     P = np.zeros((M + 1, M + 1))
     dP = np.zeros((M + 1, M + 1))
     d2P = np.zeros((M + 1, M + 1))
@@ -871,7 +873,7 @@ def na_legendre_cos_rat(
     return _na_legendre_cos_rat_kernel(float(theta), int(M), float(scal_factor))
 
 
-@njit(cache=True)
+@njit(cache=True, error_model="numpy")
 def _norm_helmholtz_kernel(
     u: float, M: int, scal: float
 ) -> Tuple[
@@ -978,7 +980,7 @@ def norm_helmholtz(
     return _norm_helmholtz_kernel(float(u), int(M), float(scal_factor))
 
 
-@njit(cache=True)
+@njit(cache=True, error_model="numpy")
 def _sin_cos_terms(
     lam: float, M: int
 ) -> Tuple[NDArray[np.float64], NDArray[np.float64]]:
@@ -995,7 +997,7 @@ def _sin_cos_terms(
     return sin_vec, cos_vec
 
 
-@njit(cache=True)
+@njit(cache=True, error_model="numpy")
 def _legendre_lumps(nc, C, S, P, dP, d2P, M):  # type: ignore[no-untyped-def]
     # Rows: A, B, Ar, Br, ATheta, BTheta, Arr, Brr, AThetar, BThetar,
     # AThetaTheta, BThetaTheta (Fantino and Casotto 2009, Tables 4 and 5
@@ -1020,7 +1022,7 @@ def _legendre_lumps(nc, C, S, P, dP, d2P, M):  # type: ignore[no-untyped-def]
     return L
 
 
-@njit(cache=True)
+@njit(cache=True, error_model="numpy")
 def _legendre_horner(L, u, sin_vec, cos_vec, M):  # type: ignore[no-untyped-def]
     # Rows: V, dVdr, dVdLambda, dVdTheta, d2VdLambdadLambda,
     # d2VdLambdadTheta, d2VdrdLambda, d2VdThetadTheta, d2VdrdTheta,
@@ -1044,7 +1046,7 @@ def _legendre_horner(L, u, sin_vec, cos_vec, M):  # type: ignore[no-untyped-def]
     return h
 
 
-@njit(cache=True)
+@njit(cache=True, error_model="numpy")
 def _pines_sums(s, t, u, nc, C, S, H, dH, d2H, M):  # type: ignore[no-untyped-def]
     # Returns [V, a1, a2, a3, a4, a11, a12, a13, a14, a23, a24, a33, a34,
     # a44] before the 1/r and 1/r^2 factors (Fantino and Casotto 2009,
@@ -1268,93 +1270,108 @@ def spher_harmonic_eval(
     pines_theta: Optional[float] = None
     pines_H: Any = None
 
-    for k in range(num_points):
-        r = float(pts[0, k])
-        lam = float(pts[1, k])
-        el = float(pts[2, k])
-        if system_type == 2:
-            el = np.pi / 2 - el
-        sph = np.array([r, lam, el])
+    # Legendre's derivative ratios are inf/NaN at the poles (u = 0), as in
+    # MATLAB; the potential there is unaffected.
+    with np.errstate(divide="ignore", invalid="ignore"):
+        for k in range(num_points):
+            r = float(pts[0, k])
+            lam = float(pts[1, k])
+            el = float(pts[2, k])
+            if system_type == 2:
+                el = np.pi / 2 - el
+            sph = np.array([r, lam, el])
 
-        if r != r_prev:
-            cr_scal = (c_val / r) / scal_factor
-            nc[0] = 1.0
-            for n in range(1, M + 1):
-                nc[n] = nc[n - 1] * (a_val / r)
-            r_prev = r
+            if r != r_prev:
+                cr_scal = (c_val / r) / scal_factor
+                nc[0] = 1.0
+                for n in range(1, M + 1):
+                    nc[n] = nc[n - 1] * (a_val / r)
+                r_prev = r
 
-        use_legendre = algorithm == 1 or (
-            algorithm == 0 and abs(el) < 88 * (np.pi / 180)
-        )
-
-        if use_legendre:
-            theta = np.pi / 2 - el
-            u = math.sin(theta)
-            if legendre_key != (r, el):
-                P, dP, d2P = _na_legendre_cos_rat_kernel(theta, M, scal_factor)
-                legendre_lumps = _legendre_lumps(nc, C_arr, S_arr, P, dP, d2P, M)
-                legendre_key = (r, el)
-            sin_vec, cos_vec = _sin_cos_terms(lam, M)
-            h = _legendre_horner(legendre_lumps, u, sin_vec, cos_vec, M)
-
-            V[k] = cr_scal * h[0]
-            g_s = np.array([cr_scal * h[1] / r, cr_scal * h[2], -cr_scal * h[3]])
-            d2rr = cr_scal * h[9] / r**2
-            d2ll = cr_scal * h[4]
-            d2tt = cr_scal * h[7]
-            d2rl = cr_scal * h[6] / r
-            d2rt = -cr_scal * h[8] / r
-            d2lt = cr_scal * h[5]
-            H_s = np.array([[d2rr, d2rl, d2rt], [d2rl, d2ll, d2lt], [d2rt, d2lt, d2tt]])
-
-            if spher_derivs:
-                grad[:, k] = g_s
-                hess[:, :, k] = H_s
-            else:
-                J = calc_spher_conv_jacob(sph)
-                Hj = calc_spher_conv_hessian(sph)
-                grad[:, k] = J.T @ g_s
-                hess[:, :, k] = J.T @ H_s @ J + np.tensordot(Hj, g_s, axes=([2], [0]))
-        else:
-            s = (r * (math.cos(lam) * math.cos(el))) / r
-            t = (r * (math.sin(lam) * math.cos(el))) / r
-            u = (r * math.sin(el)) / r
-            if pines_theta != el:
-                pines_H = _norm_helmholtz_kernel(u, M, scal_factor)
-                pines_theta = el
-            Hb, dHb, d2Hb, _ = pines_H
-            o = _pines_sums(s, t, u, nc, C_arr, S_arr, Hb, dHb, d2Hb, M)
-
-            V[k] = cr_scal * o[0]
-            a1, a2, a3, a4 = o[1] / r, o[2] / r, o[3] / r, o[4] / r
-            r2 = r**2
-            a11, a12, a13, a14 = o[5] / r2, o[6] / r2, o[7] / r2, o[8] / r2
-            a23, a24, a33, a34, a44 = (
-                o[9] / r2,
-                o[10] / r2,
-                o[11] / r2,
-                o[12] / r2,
-                o[13] / r2,
+            use_legendre = algorithm == 1 or (
+                algorithm == 0 and abs(el) < 88 * (np.pi / 180)
             )
-            a22 = -a11
 
-            g_c = cr_scal * np.array([a1 + s * a4, a2 + t * a4, a3 + u * a4])
-            dxx = cr_scal * (a11 + 2 * s * a14 + a4 / r + s**2 * a44 - s**2 * a4 / r)
-            dyy = cr_scal * (a22 + 2 * t * a24 + a4 / r + t**2 * a44 - t**2 * a4 / r)
-            dzz = cr_scal * (a33 + 2 * u * a34 + a4 / r + u**2 * a44 - u**2 * a4 / r)
-            dxy = cr_scal * (a12 + s * t * a44 + s * a24 + t * a14 - s * t * a4 / r)
-            dxz = cr_scal * (a13 + s * u * a44 + s * a34 + u * a14 - s * u * a4 / r)
-            dyz = cr_scal * (a23 + t * u * a44 + t * a34 + u * a24 - t * u * a4 / r)
-            H_c = np.array([[dxx, dxy, dxz], [dxy, dyy, dyz], [dxz, dyz, dzz]])
+            if use_legendre:
+                theta = np.pi / 2 - el
+                u = math.sin(theta)
+                if legendre_key != (r, el):
+                    P, dP, d2P = _na_legendre_cos_rat_kernel(theta, M, scal_factor)
+                    legendre_lumps = _legendre_lumps(nc, C_arr, S_arr, P, dP, d2P, M)
+                    legendre_key = (r, el)
+                sin_vec, cos_vec = _sin_cos_terms(lam, M)
+                h = _legendre_horner(legendre_lumps, u, sin_vec, cos_vec, M)
 
-            if spher_derivs:
-                Ji = calc_spher_inv_jacob(sph)
-                Hi = calc_spher_inv_hessian(sph)
-                grad[:, k] = Ji.T @ g_c
-                hess[:, :, k] = Ji.T @ H_c @ Ji + np.tensordot(Hi, g_c, axes=([2], [0]))
+                V[k] = cr_scal * h[0]
+                g_s = np.array([cr_scal * h[1] / r, cr_scal * h[2], -cr_scal * h[3]])
+                d2rr = cr_scal * h[9] / r**2
+                d2ll = cr_scal * h[4]
+                d2tt = cr_scal * h[7]
+                d2rl = cr_scal * h[6] / r
+                d2rt = -cr_scal * h[8] / r
+                d2lt = cr_scal * h[5]
+                H_s = np.array(
+                    [[d2rr, d2rl, d2rt], [d2rl, d2ll, d2lt], [d2rt, d2lt, d2tt]]
+                )
+
+                if spher_derivs:
+                    grad[:, k] = g_s
+                    hess[:, :, k] = H_s
+                else:
+                    J = calc_spher_conv_jacob(sph)
+                    Hj = calc_spher_conv_hessian(sph)
+                    grad[:, k] = J.T @ g_s
+                    hess[:, :, k] = J.T @ H_s @ J + np.tensordot(
+                        Hj, g_s, axes=([2], [0])
+                    )
             else:
-                grad[:, k] = g_c
-                hess[:, :, k] = H_c
+                s = (r * (math.cos(lam) * math.cos(el))) / r
+                t = (r * (math.sin(lam) * math.cos(el))) / r
+                u = (r * math.sin(el)) / r
+                if pines_theta != el:
+                    pines_H = _norm_helmholtz_kernel(u, M, scal_factor)
+                    pines_theta = el
+                Hb, dHb, d2Hb, _ = pines_H
+                o = _pines_sums(s, t, u, nc, C_arr, S_arr, Hb, dHb, d2Hb, M)
+
+                V[k] = cr_scal * o[0]
+                a1, a2, a3, a4 = o[1] / r, o[2] / r, o[3] / r, o[4] / r
+                r2 = r**2
+                a11, a12, a13, a14 = o[5] / r2, o[6] / r2, o[7] / r2, o[8] / r2
+                a23, a24, a33, a34, a44 = (
+                    o[9] / r2,
+                    o[10] / r2,
+                    o[11] / r2,
+                    o[12] / r2,
+                    o[13] / r2,
+                )
+                a22 = -a11
+
+                g_c = cr_scal * np.array([a1 + s * a4, a2 + t * a4, a3 + u * a4])
+                dxx = cr_scal * (
+                    a11 + 2 * s * a14 + a4 / r + s**2 * a44 - s**2 * a4 / r
+                )
+                dyy = cr_scal * (
+                    a22 + 2 * t * a24 + a4 / r + t**2 * a44 - t**2 * a4 / r
+                )
+                dzz = cr_scal * (
+                    a33 + 2 * u * a34 + a4 / r + u**2 * a44 - u**2 * a4 / r
+                )
+                dxy = cr_scal * (a12 + s * t * a44 + s * a24 + t * a14 - s * t * a4 / r)
+                dxz = cr_scal * (a13 + s * u * a44 + s * a34 + u * a14 - s * u * a4 / r)
+                dyz = cr_scal * (a23 + t * u * a44 + t * a34 + u * a24 - t * u * a4 / r)
+                H_c = np.array([[dxx, dxy, dxz], [dxy, dyy, dyz], [dxz, dyz, dzz]])
+
+                if spher_derivs:
+                    Ji = calc_spher_inv_jacob(sph)
+                    Hi = calc_spher_inv_hessian(sph)
+                    grad[:, k] = Ji.T @ g_c
+                    hess[:, :, k] = Ji.T @ H_c @ Ji + np.tensordot(
+                        Hi, g_c, axes=([2], [0])
+                    )
+                else:
+                    grad[:, k] = g_c
+                    hess[:, :, k] = H_c
 
     if spher_derivs and system_type == 2:
         grad[2, :] = -grad[2, :]
