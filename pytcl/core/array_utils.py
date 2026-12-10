@@ -804,6 +804,12 @@ def nearest_positive_definite(A: ArrayLike) -> NDArray[np.floating[Any]]:
     negative, so ``[[1, 1], [1, 1]]`` came back with smallest eigenvalue
     ``5.6e-17`` and ``np.linalg.cholesky`` failed on it.
 
+    The result is positive definite in the Cholesky sense, which keeps it
+    within rounding of Higham's projection. :func:`is_positive_definite`
+    demands a margin of ``tol * max|lambda|`` (default 1e-10) and returns
+    False for this function's output on singular input such as
+    ``[[1, 1], [1, 1]]``; ``is_positive_definite(..., tol=0)`` returns True.
+
     References
     ----------
     .. [1] N. J. Higham, "Computing a nearest symmetric positive semidefinite
