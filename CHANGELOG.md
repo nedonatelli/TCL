@@ -193,6 +193,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mpmath at 60 digits for `pfa` 1e-10, 1e-6 and 1e-2, `n` 1 to 200 and
   `snr` 1e-3 to 100.
 
+- **CWT center frequencies for `gaussian1` and `gaussian2`** (#ISSUE-A2).
+  `scales_to_frequencies`, `frequencies_to_scales` and `cwt(...).frequencies`
+  used a hard-coded 0.5; the wavelets' Fourier magnitudes peak at 1/(2 pi)
+  = 0.159 and sqrt(2)/(2 pi) = 0.225 cycles per unit of `t/scale`. A 2 Hz
+  tone at `fs = 100` was reported at 6.33 and 4.42 Hz; for tones of 1 to
+  11 Hz the power ridge is now within 0.5% of the true frequency for every
+  built-in wavelet. Results move for every caller of these wavelets: the
+  same scales now map to frequencies 3.1x (`gaussian1`) and 2.2x
+  (`gaussian2`) lower.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now

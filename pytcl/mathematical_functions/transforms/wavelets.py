@@ -432,6 +432,21 @@ def cwt(
     )
 
 
+# Peak of |Fourier transform| of each built-in wavelet, in cycles per unit of
+# its argument t/scale: Morlet exp(5ix) peaks at omega = 5; the first
+# Gaussian derivative x exp(-x^2/2) has |FT| ~ omega exp(-omega^2/2), peaking
+# at omega = 1; Ricker and the second derivative (x^2 - 1) exp(-x^2/2) have
+# |FT| ~ omega^2 exp(-omega^2/2), peaking at omega = sqrt(2). The CWT divides
+# each unit-energy wavelet by sqrt(scale), an L1 normalization, so a tone's
+# response peaks at the scale that puts the wavelet's spectral peak on it.
+_CENTER_FREQUENCIES = {
+    "morlet": 5.0 / (2 * np.pi),
+    "ricker": np.sqrt(2) / (2 * np.pi),
+    "gaussian1": 1.0 / (2 * np.pi),
+    "gaussian2": np.sqrt(2) / (2 * np.pi),
+}
+
+
 def scales_to_frequencies(
     scales: ArrayLike,
     wavelet: str = "morlet",
@@ -454,6 +469,17 @@ def scales_to_frequencies(
     frequencies : ndarray
         Approximate frequencies in Hz.
 
+    Notes
+    -----
+    ``f = c * fs / scale``, where ``c`` is the frequency, in cycles per unit
+    of ``t/scale``, at which the wavelet's Fourier magnitude peaks: 5/(2 pi)
+    for Morlet, sqrt(2)/(2 pi) for Ricker and ``gaussian2``, 1/(2 pi) for
+    ``gaussian1``, and 1 for other names. A pure tone at ``fs = 100`` Hz of
+    1, 2, 5 or 11 Hz has its ``cwt`` power ridge within 0.5% of the tone's
+    frequency for all four wavelets. Before v2.13.0 ``gaussian1`` and
+    ``gaussian2`` used ``c = 0.5`` and reported a 2 Hz tone at 6.33 and
+    4.42 Hz.
+
     Examples
     --------
     >>> scales = np.array([1, 2, 4, 8, 16])
@@ -465,19 +491,7 @@ def scales_to_frequencies(
     """
     scales = np.asarray(scales, dtype=np.float64)
 
-    # Center frequency depends on wavelet
-    if wavelet == "morlet":
-        # For Morlet with w=5.0
-        center_freq = 5.0 / (2 * np.pi)
-    elif wavelet == "ricker":
-        center_freq = 1.0 / (np.sqrt(2) * np.pi)
-    elif wavelet == "gaussian1":
-        center_freq = 0.5
-    elif wavelet == "gaussian2":
-        center_freq = 0.5
-    else:
-        center_freq = 1.0
-
+    center_freq = _CENTER_FREQUENCIES.get(wavelet, 1.0)
     frequencies = center_freq * fs / scales
 
     return frequencies
@@ -507,17 +521,7 @@ def frequencies_to_scales(
     """
     frequencies = np.asarray(frequencies, dtype=np.float64)
 
-    if wavelet == "morlet":
-        center_freq = 5.0 / (2 * np.pi)
-    elif wavelet == "ricker":
-        center_freq = 1.0 / (np.sqrt(2) * np.pi)
-    elif wavelet == "gaussian1":
-        center_freq = 0.5
-    elif wavelet == "gaussian2":
-        center_freq = 0.5
-    else:
-        center_freq = 1.0
-
+    center_freq = _CENTER_FREQUENCIES.get(wavelet, 1.0)
     scales = center_freq * fs / frequencies
 
     return scales
