@@ -241,6 +241,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in `threshold_factor`. GO/SO/OS results change for every caller; CA is
   unchanged.
 
+- **Geometry tolerances are relative to the input scale** (#ISSUE-A8).
+  `line_intersection` called segments parallel when `abs(cross) < 1e-12`,
+  so perpendicular segments of length 1e-7 returned None (expected
+  `[5e-8, 0]`); `minimum_bounding_circle` tested collinearity with an
+  absolute 1e-12 and containment with an absolute `+1e-10`, so an
+  equilateral triangle of circumradius 1e-9 got radius 8.66e-10 (13% small);
+  `point_to_line_distance` and `point_to_line_segment_distance` treated
+  lines shorter than 1e-12 (squared length below 1e-12 for segments) as
+  points, and `line_plane_intersection` used an absolute 1e-12 too.
+  Parallelism and collinearity now compare the sine of the angle with
+  1e-12, containment allows `1e-10` of the radius plus coordinate rounding,
+  and only exactly zero-length lines are points. Closed forms (crossing
+  point, equilateral, right-triangle and square circles, distances) hold to
+  1e-14 at scales 1e-12 to 1e6.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now
