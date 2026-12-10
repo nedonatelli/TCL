@@ -195,6 +195,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`parse_tle` reads blank ephemeris-type columns and Alpha-5 catalog
+  numbers** (#ISSUE-F8). The SGP4-VER test case (catalog 11801, blank
+  column 63) and every Alpha-5 id (`A0001`, space-track's catalog numbers
+  100000 to 339999) raised `ValueError` from `int()`, while the `sgp4`
+  package parses both. A blank ephemeris type now reads as 0 and an
+  Alpha-5 letter as 10 to 33 (A to Z without I and O); catalog number,
+  ephemeris type, element set and revolution numbers, classification,
+  designator, elements and epoch match `sgp4.api.Satrec.twoline2rv` on
+  11801 and the documented Alpha-5 examples A0001, E8493, J2931, P4018
+  and Z9999.
+
 - **`SQLStorage` and `HDF5Storage` agree on what round-trips, and refuse
   the rest at write time** (#ISSUE-F5, #ISSUE-F6). `SQLStorage` wrote
   structured arrays under a dtype string `np.dtype` cannot parse and object
