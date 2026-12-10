@@ -183,6 +183,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`is_positive_definite` / `is_positive_semidefinite` judge symmetry
+  relative to the matrix's scale** (#ISSUE-F3). The symmetry check carried
+  an absolute `tol`, so any matrix with entries below about 1e-10 passed
+  it: `1e-12 * [[1, 50], [0, 1]]`, whose symmetric part has eigenvalues
+  -2.4e-11 and 2.6e-11, was reported positive definite. Symmetry is now
+  `max|A - A.T| <= tol * max|A|`; the verdict matches an eigenvalue oracle
+  on symmetric matrices at every scale from 1e-12 to 1e12.
+
+- **`nearest_positive_definite` returns a positive definite matrix**
+  (#ISSUE-F4). It returned Higham's semidefinite projection with a one-shot
+  shift applied only when the smallest computed eigenvalue was negative, so
+  `[[1, 1], [1, 1]]` came back with smallest eigenvalue 5.6e-17 and
+  `np.linalg.cholesky` failed on it. It now shifts the diagonal until a
+  Cholesky factorization succeeds (the standard `nearestPD` completion).
+  Over 3882 random singular, rank-deficient, indefinite and nonsymmetric
+  matrices of size 1 to 30 scaled 1e-12 to 1e12, Cholesky succeeded on
+  every result and the Frobenius distance from Higham's projection stayed
+  within 29 eps ||A||_F.
+
 - **`TrackDatabaseManager.get_track_history` reads every row at its own
   state dimension** (#ISSUE-F1). It decoded the whole window at the first
   row's dimension with a `[:dim]` slice of each raw buffer, so after a

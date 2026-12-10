@@ -418,6 +418,68 @@ class TestArrayUtilsGroundTruth:
                 cand = Q @ Q.T  # random PSD
                 assert d_opt <= np.linalg.norm(A - cand) + 1e-8
 
+    @pytest.mark.parametrize("scale", [1e-12, 1e-6, 1.0, 1e6, 1e12])
+    def test_definiteness_checks_are_scale_invariant(self, scale):
+        """Eigenvalue oracle on symmetric matrices; asymmetry judged relatively.
+
+        The symmetry tolerance was absolute, so at scale 1e-12 the matrix
+        [[1, 50], [0, 1]] -- whose symmetric part has eigenvalues -24 and 26
+        -- passed as symmetric and was reported positive definite.
+        """
+        rng = np.random.default_rng(12)
+        for _ in range(40):
+            M = rng.normal(size=(4, 4))
+            A = scale * (M + M.T)
+            lam = np.linalg.eigvalsh(A)
+            expect_pd = bool(np.all(lam > 1e-10 * np.max(np.abs(lam))))
+            assert is_positive_definite(A) == expect_pd
+            P = scale * (M @ M.T + 0.1 * np.eye(4))
+            assert is_positive_definite(P)
+            assert is_positive_semidefinite(P)
+        asym = scale * np.array([[1.0, 50.0], [0.0, 1.0]])
+        assert not is_positive_definite(asym)
+        assert not is_positive_semidefinite(asym)
+
+    @pytest.mark.parametrize(
+        "A",
+        [
+            [[1.0, 1.0], [1.0, 1.0]],
+            [[2.0, 2.0, 0.0], [2.0, 2.0, 0.0], [0.0, 0.0, 1.0]],
+            [[1.0, 1e8], [1e8, 1.0]],
+            [[1.0, -2.0], [-2.0, 1.0]],
+            np.zeros((3, 3)),
+            [[-1.0]],
+        ],
+    )
+    def test_nearest_positive_definite_is_definite(self, A):
+        """Cholesky succeeds on the output, which stays within the measured
+        29 eps ||A||_F of Higham's projection (eigenvalue clipping)."""
+        A = np.asarray(A, dtype=float)
+        X = nearest_positive_definite(A)
+        np.linalg.cholesky(X)
+        np.testing.assert_array_equal(X, X.T)
+        lam, V = np.linalg.eigh((A + A.T) / 2)
+        reference = V @ np.diag(np.maximum(lam, 0)) @ V.T
+        bound = 32 * np.finfo(float).eps * max(np.linalg.norm(A), 1e-300)
+        assert np.linalg.norm(X - reference) <= bound
+
+    def test_nearest_positive_definite_random_singular_and_indefinite(self):
+        eps = np.finfo(float).eps
+        rng = np.random.default_rng(5)
+        for trial in range(200):
+            n = int(rng.integers(1, 12))
+            if trial % 2:
+                M = rng.normal(size=(n, int(rng.integers(0, n))))
+                A = M @ M.T
+            else:
+                A = rng.normal(size=(n, n))
+            A *= 10.0 ** rng.uniform(-12, 12)
+            X = nearest_positive_definite(A)
+            np.linalg.cholesky(X)
+            lam, V = np.linalg.eigh((A + A.T) / 2)
+            reference = V @ np.diag(np.maximum(lam, 0)) @ V.T
+            assert np.linalg.norm(X - reference) <= 32 * eps * np.linalg.norm(A)
+
     def test_nearest_positive_definite_identity_on_pd_input(self):
         A = np.array([[4.0, 1.0], [1.0, 3.0]])
         np.testing.assert_allclose(nearest_positive_definite(A), A, atol=1e-10)
