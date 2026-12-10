@@ -568,13 +568,17 @@ class TestLoadGebcoSyntheticFile:
 
         dem = self._load(3, 6, 2, 5)
 
-        expected = [[_gebco_elevation(i, j) for j in range(2, 6)] for i in range(3, 7)]
-        assert dem.data.shape == (4, 4)
+        # The grid covers the requested box: the bounds sit half a cell
+        # outside nodes 3..6 / 2..5, so the enclosing nodes 2..7 / 1..6 come
+        # back and a query anywhere in the box interpolates.
+        expected = [[_gebco_elevation(i, j) for j in range(1, 7)] for i in range(2, 8)]
+        assert dem.data.shape == (6, 6)
         assert_allclose(dem.data, expected, rtol=0, atol=0)
-        assert dem.lat_min == pytest.approx(np.radians(10.3), rel=1e-12, abs=0)
-        assert dem.lat_max == pytest.approx(np.radians(10.6), rel=1e-12, abs=0)
-        assert dem.lon_min == pytest.approx(np.radians(20.2), rel=1e-12, abs=0)
-        assert dem.lon_max == pytest.approx(np.radians(20.5), rel=1e-12, abs=0)
+        assert dem.lat_min == pytest.approx(np.radians(10.2), rel=1e-12, abs=0)
+        assert dem.lat_max == pytest.approx(np.radians(10.7), rel=1e-12, abs=0)
+        assert dem.lon_min == pytest.approx(np.radians(20.1), rel=1e-12, abs=0)
+        assert dem.lon_max == pytest.approx(np.radians(20.6), rel=1e-12, abs=0)
+        assert dem.get_elevation(np.radians(10.26), np.radians(20.16)).valid
         assert dem.name == "GEBCO2025"
 
     def test_every_grid_node_is_returned_exactly(self, synthetic_data_dir):
@@ -635,7 +639,7 @@ class TestLoadGebcoSyntheticFile:
     def test_region_outside_the_file_is_rejected(self, synthetic_data_dir):
         _write_gebco(synthetic_data_dir / "GEBCO2025.nc", 10.0, 20.0)
 
-        with pytest.raises(ValueError, match="outside GEBCO coverage"):
+        with pytest.raises(ValueError, match="outside the grid's coverage"):
             load_gebco(
                 lat_min=np.radians(50.0),
                 lat_max=np.radians(51.0),
@@ -810,6 +814,103 @@ class TestParseGebcoNetCDFFillValue:
 
         beside_the_hole = grid.get_elevation(np.radians(0.1), np.radians(0.1))
         assert not beside_the_hole.valid
+
+
+class TestGlobalEdgesAgainstRawFiles:
+    """Antimeridian boxes, longitude wrap and the polar half cells, checked
+    against values read straight from the data files (netCDF4 for GEBCO, a
+    big-endian int16 memmap for Earth2014). Before the fix an antimeridian
+    box raised "negative dimensions", ``lon_max = 181 deg`` was cut to
+    179.99 deg, and Earth2014 returned ``valid=False`` within half a cell
+    of +-180 deg and of the poles."""
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def earth2014(cls):
+        try:
+            from pytcl.terrain.loaders import _find_earth2014_file
+
+            path = _find_earth2014_file("SUR")
+        except _data_skip as exc:
+            pytest.skip(f"Earth2014 unavailable: {exc}")
+        raw = np.memmap(path, dtype=">i2", mode="r", shape=(10800, 21600))
+        # (raw, first lat center, first lon center, step), degrees
+        return raw, -90.0 + 1.0 / 120.0, -180.0 + 1.0 / 120.0, 1.0 / 60.0
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def gebco(cls):
+        if not _HAS_NETCDF4:
+            pytest.skip("netCDF4 not installed")
+        import netCDF4 as nc
+
+        try:
+            from pytcl.terrain.loaders import _find_gebco_file
+
+            path = _find_gebco_file("GEBCO2025")
+        except _data_skip as exc:
+            pytest.skip(f"GEBCO unavailable: {exc}")
+        ds = nc.Dataset(path)
+        lats, lons = ds["lat"][:], ds["lon"][:]
+        n = len(lons)
+        step = (float(lons[-1]) - float(lons[0])) / (n - 1)
+        yield ds["elevation"], float(lats[0]), float(lons[0]), step
+        ds.close()
+
+    @pytest.mark.parametrize("source", ["earth2014", "gebco"])
+    def test_antimeridian_box_bilinear_across_the_seam(self, source, request):
+        """Halfway between the last column and the first (wrapped) one the
+        bilinear value is their mean, at a row center."""
+        raw, lat0, lon0, step = request.getfixturevalue(source)
+        loader = load_earth2014 if source == "earth2014" else load_gebco
+        n_lon = round(360.0 / step)
+        i = round((-17.0 - lat0) / step)
+        lat = lat0 + i * step
+        dem = loader(
+            np.radians(lat - 0.2),
+            np.radians(lat + 0.2),
+            np.radians(178.0),
+            np.radians(-178.0),
+        )
+        expected = 0.5 * (float(raw[i, n_lon - 1]) + float(raw[i, 0]))
+        for lon in (180.0, -180.0):
+            point = dem.get_elevation(np.radians(lat), np.radians(lon))
+            assert point.valid
+            assert point.elevation == pytest.approx(expected, abs=1e-6)
+
+    @pytest.mark.parametrize("source", ["earth2014", "gebco"])
+    @pytest.mark.parametrize("lon_deg", [179.5, -179.5, -179.9])
+    def test_lon_max_past_180_wraps(self, source, lon_deg, request):
+        raw, lat0, lon0, step = request.getfixturevalue(source)
+        loader = load_earth2014 if source == "earth2014" else load_gebco
+        i = round((10.5 - lat0) / step)
+        j = round((lon_deg - lon0) / step)
+        dem = loader(
+            np.radians(10.0), np.radians(11.0), np.radians(170.0), np.radians(181.0)
+        )
+        point = dem.get_elevation(
+            np.radians(lat0 + i * step), np.radians(lon0 + j * step), "nearest"
+        )
+        assert point.valid
+        assert point.elevation == float(raw[i, j])
+
+    @pytest.mark.parametrize("lat_deg", [89.995, -89.995])
+    def test_earth2014_polar_half_cell_holds_the_outermost_row(
+        self, earth2014, lat_deg
+    ):
+        raw, lat0, lon0, step = earth2014
+        i = 0 if lat_deg < 0 else raw.shape[0] - 1
+        j = round((10.0 - lon0) / step)
+        lon = lon0 + j * step
+        dem = load_earth2014(
+            np.radians(lat_deg - 0.1),
+            np.radians(lat_deg + 0.1),
+            np.radians(lon - 0.1),
+            np.radians(lon + 0.1),
+        )
+        point = dem.get_elevation(np.radians(lat_deg), np.radians(lon))
+        assert point.valid
+        assert point.elevation == pytest.approx(float(raw[i, j]), abs=1e-9)
 
 
 if __name__ == "__main__":

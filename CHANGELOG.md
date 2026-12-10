@@ -242,6 +242,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mechanization and its F-matrix gravity gradients) moves by the amounts
   above; INS moves the most.
 
+- **Terrain loaders wrap longitude and cover their edges** (#ISSUE-E8).
+  `load_earth2014(lat, lat, 178 deg, -178 deg)` (a box across the
+  antimeridian) raised "negative dimensions"; `lon_max = 181 deg` was cut
+  to 179.99 deg; Earth2014 returned `valid=False` within half a cell of
+  +-180 deg and of the poles (lon 179.995, lat +-89.995 deg) where GEBCO
+  returned values. Both loaders now select the grid nodes enclosing the
+  request on a periodic longitude axis: antimeridian boxes and bounds past
+  +-180 deg work, the returned grid's longitudes run continuously past
+  +-180 deg, `DEMGrid` takes query longitudes modulo 2 pi, and near a pole
+  the outermost row is repeated one spacing beyond so the last half cell
+  holds that row's value. Checked against values read directly from the
+  GEBCO 2025 netCDF and the Earth2014 binary: bilinear across the seam
+  equals the mean of the two raw edge columns, and nodes past 180 deg and
+  in the polar half cell equal the raw values exactly. GEBCO boxes whose
+  bounds fall between nodes now include the enclosing nodes (one more row
+  or column per such edge, as Earth2014 already did), so a query anywhere
+  in the requested box is inside the grid; values at existing nodes do not
+  change. The out-of-coverage error now reads "outside the grid's
+  coverage".
+
 - **`us_standard_atmosphere_1976` documents its clamping** (#ISSUE-E7).
   The parameter docs and warning texts said out-of-range altitudes were
   extrapolated; the code clamps (200 km returns the 84852 m geopotential
