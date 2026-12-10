@@ -79,7 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **`ecef2geodetic` documents its accuracy above 2000 km** (#ISSUE-D9). The
+- **`ecef2geodetic` documents its accuracy above 2000 km** (#269). The
   docstring said altitudes between 2000 km and 35000 km were not measured.
   By the 40-digit forward residual, the default `'iterative'` method is
   within 1.07 mm up to 35000 km, 5.6 mm up to 4e5 km and 0.28 m at 1e8 km,
@@ -191,7 +191,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Rhumb lines use the exact meridian arc and no longer cancel near
-  east-west** (#ISSUE-D1, #ISSUE-D2). `rhumb_distance_ellipsoidal`,
+  east-west** (#269). `rhumb_distance_ellipsoidal`,
   `indirect_rhumb` and `direct_rhumb` used the meridional radius at the
   midpoint latitude in place of the meridian arc: against 40-digit mpmath,
   13.2 km off on legs within -40..40 degrees and 98.7 km within -89..89.
@@ -207,14 +207,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MATLAB's formulas cancel in the same way; pytcl deviates deliberately.
 
 - **`direct_rhumb` and `direct_rhumb_spherical` return NaN past a pole**
-  (#ISSUE-D2). A rhumb line reaches the pole after a finite distance and ends
+  (#269). A rhumb line reaches the pole after a finite distance and ends
   there; both functions reflected the latitude and returned a plausible
   point, e.g. (55.9, -12.7) degrees for 5,000 km at bearing 10 degrees from
   80N. They now return NaN for both coordinates, GeographicLib's convention
   (MATLAB returns a latitude beyond 90 degrees).
 
 - **`nutation_angles_iau80` evaluates the full 106-term IAU 1980 series**
-  (#ISSUE-D3). It kept 4 of the 106 terms: 0.32 arcsec off `erfa.nut80` in
+  (#269). It kept 4 of the 106 terms: 0.32 arcsec off `erfa.nut80` in
   `dpsi` over 1950-2050, a 25 m error at geostationary radius through
   `gcrf_to_itrf`. It now matches `erfa.nut80` to 2.1e-19 rad over 1950-2050
   (coefficients from the Explanatory Supplement 1992, Table 3.222.1).
@@ -227,7 +227,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   conversions, and the Jacchia local sidereal time.
 
 - **`mean_to_hyperbolic_anomaly` converges for every mean anomaly**
-  (#ISSUE-D4). Its Newton iteration started at +-pi for `e < 1.6`, which
+  (#269). Its Newton iteration started at +-pi for `e < 1.6`, which
   overflowed `cosh` and raised "did not converge" for `|M|` above about
   550-900 (e = 1.2, M = 1e4; e = 1 + 1e-6, M = 1e5) and at e = 1 + 1e-9,
   M = 1e-6, although a root exists. It is now a port of the hyperbolic
@@ -239,7 +239,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unused `tol` and `max_iter` parameters are removed.
 
 - **`rotmat2euler(..., "ZXZ")` and `quat2euler(..., "ZXZ")` resolve small
-  beta** (#ISSUE-D5). The gimbal-lock test was on `cos(beta)`
+  beta** (#269). The gimbal-lock test was on `cos(beta)`
   (`|R[2, 2]| < 1 - 1e-6`), so every beta below 1.4e-3 rad (and within
   1.4e-3 of pi) was zeroed: (0.4, 1.4e-3, -0.3) came back as
   (0.0999997, 0, 0), a 1.4e-3 rad error. Beta is now `atan2(sin, cos)`, the
@@ -249,7 +249,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reconstruction error below 1.4e-15 rad, angles within 8.9e-16 rad.
 
 - **`rotmat2axisangle` and `rotmat2rodrigues` are accurate near 0 and pi**
-  (#ISSUE-D8). Within 1e-6 of pi the eigenvector branch picked the axis
+  (#269). Within 1e-6 of pi the eigenvector branch picked the axis
   sign arbitrarily (1.98e-6 rad error at pi - 9.9e-7), and below about
   2e-8 rad `arccos` returned zero rotation. Both now go through the
   quaternion (Shepperd's method) with `angle = 2 atan2(|v|, w)`; against
@@ -257,14 +257,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reconstruction error is below 9.6e-16 rad.
 
 - **`direct_geodetic` wraps the destination longitude to [-pi, pi]**
-  (#ISSUE-D7), as MATLAB's `directGeodeticProb` and GeographicLib do; it
+  (#269), as MATLAB's `directGeodeticProb` and GeographicLib do; it
   returned -180.28 degrees for 2e7 m at 30 degrees from (0, 0). In-range
   results are unchanged. The `azimuth2` of `direct_geodetic` and
   `inverse_geodetic` was documented as the back azimuth but is the forward
   azimuth at the destination (GeographicLib's `azi2`, to 3e-9 degrees); the
   docstrings now say so (back azimuth = `azimuth2 + pi`).
 
-- **`utm_central_meridian` rejects zones outside 1..60** (#ISSUE-D9) with
+- **`utm_central_meridian` rejects zones outside 1..60** (#269) with
   `ValueError`; zones 0 and 61 returned -183 and +183 degrees.
 
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
