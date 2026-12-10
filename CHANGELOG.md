@@ -217,6 +217,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   3-D heuristics. The auction docstring no longer claims
   epsilon-optimality.
 
+- **`min_cost_flow_successive_shortest_paths` (and
+  `min_cost_assignment_via_flow(use_simplex=False)`) is optimal with
+  negative costs** (#ISSUE-C3). Potentials started at zero (the comment
+  claimed a Bellman-Ford pass that never ran), so Dijkstra ran on negative
+  reduced costs and returned `OPTIMAL` with wrong flows: `[[-1, -1],
+  [7, -3]]` gave one pair at cost -3 where scipy's optimum is -4. Potentials
+  are now initialized by Bellman-Ford and capped at the target distance on
+  update, and a negative-cost cycle raises `ValueError`. Against
+  `scipy.optimize.linear_sum_assignment` on 200 random mixed-sign matrices
+  (1-6 rows and columns, costs in [-5, 10]): 21 wrong before, 0 after.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now
