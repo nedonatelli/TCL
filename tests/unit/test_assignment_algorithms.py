@@ -99,15 +99,40 @@ class TestAuction:
         cost = np.array([[4, 1, 3], [2, 0, 5], [3, 2, 2]])
         row_ind, col_ind, total_cost = auction(cost)
 
-        # Auction may find suboptimal solution but should be close
-        assert total_cost <= 10  # Should be reasonable
-        assert len(row_ind) == 3
+        # Integer costs with the default epsilon < 1/n are solved exactly;
+        # optimum 1 + 2 + 2 = 5 (scipy agrees).
+        assert total_cost == 5
+        assert sorted(zip(row_ind.tolist(), col_ind.tolist(), strict=True)) == [
+            (0, 1),
+            (1, 0),
+            (2, 2),
+        ]
 
     def test_maximize(self):
         """Test maximization mode."""
         cost = np.array([[1, 2], [2, 1]])
         row_ind, col_ind, total_cost = auction(cost, maximize=True)
-        assert total_cost >= 3  # Should find good solution
+        assert total_cost == 4
+
+    @pytest.mark.parametrize("n", [5, 10])
+    def test_price_war_completes_with_default_max_iter(self, n):
+        """With the former fixed max_iter=1000 this returned n-1 rows at
+        cost 0 against an optimum of 1000 (every assignment must use the
+        last column)."""
+        cost = np.zeros((n, n))
+        cost[:, -1] = 1000.0
+        row_ind, col_ind, total_cost = auction(cost)
+        assert len(row_ind) == n
+        assert sorted(col_ind.tolist()) == list(range(n))
+        assert total_cost == 1000.0
+
+    def test_exhausted_max_iter_raises(self):
+        from pytcl.core.exceptions import ConvergenceError
+
+        cost = np.zeros((5, 5))
+        cost[:, -1] = 1000.0
+        with pytest.raises(ConvergenceError, match="1 of 5 rows unassigned"):
+            auction(cost, max_iter=1000)
 
 
 class TestAssign2D:
@@ -139,6 +164,40 @@ class TestAssign2D:
 
         # All should be unassigned since costs exceed threshold
         assert len(result.row_indices) == 0
+
+    def test_maximize_reports_penalized_total(self):
+        """Hand-worked: (0,0) = 10 with row 1 and column 1 left unassigned
+        scores 10 - 3 - 3 = 4, beating the full assignment 10 - 50. The
+        reported cost used to add +3 per non-assignment (16)."""
+        cost = np.array([[10.0, 1.0], [1.0, -50.0]])
+        result = assign2d(cost, cost_of_non_assignment=3.0, maximize=True)
+        assert result.row_indices.tolist() == [0]
+        assert result.col_indices.tolist() == [0]
+        assert result.cost == 4.0
+
+    @pytest.mark.parametrize("maximize", [False, True])
+    def test_non_assignment_against_brute_force(self, maximize):
+        import itertools
+
+        def best_value(cost, c):
+            n, m = cost.shape
+            sign = 1.0 if maximize else -1.0
+            best = -np.inf
+            for k in range(min(n, m) + 1):
+                for rows in itertools.combinations(range(n), k):
+                    for cols in itertools.permutations(range(m), k):
+                        value = sign * cost[list(rows), list(cols)].sum()
+                        value -= c * (n + m - 2 * k)
+                        best = max(best, value)
+            return sign * best
+
+        rng = np.random.default_rng(11 + maximize)
+        for _ in range(40):
+            shape = tuple(int(x) for x in rng.integers(1, 4, 2))
+            cost = np.round(rng.uniform(-10, 10, shape))
+            c = float(rng.integers(0, 6))
+            result = assign2d(cost, cost_of_non_assignment=c, maximize=maximize)
+            assert result.cost == pytest.approx(best_value(cost, c))
 
 
 class TestMahalanobisDistance:

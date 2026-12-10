@@ -228,6 +228,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `scipy.optimize.linear_sum_assignment` on 200 random mixed-sign matrices
   (1-6 rows and columns, costs in [-5, 10]): 21 wrong before, 0 after.
 
+- **`auction` never returns a partial assignment** (#ISSUE-C4). When
+  `max_iter` ran out it silently returned the rows assigned so far:
+  `C = zeros((5, 5)); C[:, -1] = 1000` gave 4 rows at cost 0 against an
+  optimum of 1000. It now raises `ConvergenceError` instead, and the
+  default `max_iter` (formerly 1000) is `n * (ceil(R / epsilon) + 1)`
+  with `R` the finite cost range. On that price-war matrix the rounds
+  needed were 18001, 87993 and 378001 for n = 5, 10, 20; the new defaults
+  are 30005, 110010 and 420020, and all three now return the optimum.
+
+- **`assign2d(..., cost_of_non_assignment=c, maximize=True)` reports the
+  cost it optimized** (#ISSUE-C5). The optimization charged each
+  non-assignment `-c`, but `.cost` added `+c`: `[[10, 1], [1, -50]]` with
+  `c = 3` reported 16 for an assignment worth 10 - 3 - 3 = 4 (`murty`
+  with `k=1` reports 4). The assignment itself was already right. All 216
+  random maximize cases were misreported before; 0 of 40 differ from
+  brute-force enumeration after.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now
