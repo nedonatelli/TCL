@@ -262,6 +262,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   change. The out-of-coverage error now reads "outside the grid's
   coverage".
 
+- **`radar_coverage_map` defaults to the 4/3 Earth** (#ISSUE-E4). Its
+  default refraction coefficient 0.13 was labeled "4/3 Earth", but the
+  effective radius is R / (1 - k), so 0.13 gives 1.149 R (the optical
+  value) and 4/3 Earth needs k = 0.25. The default is now
+  `REFRACTION_COEFF_RADIO = 0.25`; `REFRACTION_COEFF_OPTICAL = 0.13` stays
+  available, and both are exported from `pytcl.terrain` (Added). The
+  `line_of_sight` / `viewshed` docs describe both correctly. Checked: a
+  100 m mast over a flat 0 m Earth sees to within 0.5% of
+  sqrt(2 R_eff h) (41.22 km at k = 0.25, 38.27 km at 0.13). Radar
+  coverage maps computed with the default reach farther (the radio
+  horizon of a 100 m mast moves from 38.3 to 41.2 km).
+
+- **Visibility functions no longer treat missing elevations as 0 m**
+  (#ISSUE-E9). `line_of_sight`, `viewshed`, `compute_horizon`,
+  `terrain_masking_angle` and `radar_coverage_map` substituted 0 m for an
+  observer, target or path sample outside the DEM or on nodata, silently.
+  Now: `line_of_sight` raises `ValueError` naming the point when any
+  sample, endpoint included, has no elevation; the radial functions raise
+  for an observer (radar) without elevation and stop each ray at its first
+  sample without elevation, so nothing beyond it is marked visible or
+  counted in a horizon; `radar_coverage_map` with `min_elevation > 0`
+  leaves nodata cells uncovered. Callers whose paths left the DEM or
+  crossed nodata get an error or fewer visible cells instead of an answer
+  computed over sea-level stand-ins.
+
 - **`us_standard_atmosphere_1976` documents its clamping** (#ISSUE-E7).
   The parameter docs and warning texts said out-of-range altitudes were
   extrapolated; the code clamps (200 km returns the 84852 m geopotential

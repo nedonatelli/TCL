@@ -2,10 +2,14 @@
 Tests for terrain module (DEM interface and visibility).
 """
 
+import inspect
+
 import numpy as np
 import pytest
 
 from pytcl.terrain import (  # DEM data structures; DEM functions; Visibility data structures; Visibility functions
+    REFRACTION_COEFF_OPTICAL,
+    REFRACTION_COEFF_RADIO,
     DEMGrid,
     DEMMetadata,
     DEMPoint,
@@ -523,11 +527,12 @@ class TestLineOfSight:
         assert not result.visible
         assert result.clearance < 0
 
-    def test_los_with_refraction(self, flat_dem):
-        """Refraction (4/3 Earth) shrinks the earth bulge, extending
-        visibility on a marginal path that is blocked without it."""
-        # ~23.3 km path: bulge ~10.7 m > 10 m antennas (blocked optically),
-        # but 0.87 * bulge ~9.3 m < 10 m (visible with k=0.13).
+    def test_los_with_optical_refraction(self, flat_dem):
+        """Optical refraction (k = 0.13, R_eff = 1.149 R) shrinks the earth
+        bulge, extending visibility on a marginal path that is blocked
+        without it."""
+        # ~23.3 km path: bulge ~10.7 m > 10 m antennas (blocked without
+        # refraction), but 0.87 * bulge ~9.3 m < 10 m (visible with k=0.13).
         args = dict(
             obs_lat=np.radians(35.40),
             obs_lon=np.radians(-119.5),
@@ -537,16 +542,120 @@ class TestLineOfSight:
             tgt_height=10.0,
         )
         blocked = line_of_sight(flat_dem, **args, refraction_coeff=0.0)
-        result = line_of_sight(flat_dem, **args, refraction_coeff=0.13)
+        result = line_of_sight(
+            flat_dem, **args, refraction_coeff=REFRACTION_COEFF_OPTICAL
+        )
 
         assert not blocked.visible
         assert result.visible
         assert result.clearance > blocked.clearance
 
 
-# ============================================================================
-# Viewshed Tests
-# ============================================================================
+class TestRefractionHorizon:
+    """The horizon of a 100 m mast over a flat 0 m Earth is
+    sqrt(2 R_eff h): 41.22 km for the 4/3 Earth (k = 0.25) and 38.27 km
+    for k = 0.13. The radar default once used 0.13 under a "4/3 Earth"
+    label, which is R_eff = 1.149 R."""
+
+    R = 6371000.0
+    H = 100.0
+
+    @pytest.fixture
+    def dem(self):
+        return create_flat_dem(
+            np.radians(0.0), np.radians(1.0), np.radians(0.0), np.radians(1.0), 0.0
+        )
+
+    def _visible(self, dem, distance, k):
+        lat0, lon0 = np.radians(0.1), np.radians(0.5)
+        return line_of_sight(
+            dem,
+            lat0,
+            lon0,
+            self.H,
+            lat0 + distance / self.R,
+            lon0,
+            0.0,
+            n_samples=2001,
+            earth_radius=self.R,
+            refraction_coeff=k,
+        ).visible
+
+    @pytest.mark.parametrize(
+        "k, r_eff_over_r",
+        [(REFRACTION_COEFF_RADIO, 4.0 / 3.0), (REFRACTION_COEFF_OPTICAL, 1 / 0.87)],
+    )
+    def test_horizon_is_sqrt_2_reff_h(self, dem, k, r_eff_over_r):
+        horizon = np.sqrt(2.0 * r_eff_over_r * self.R * self.H)
+        assert self._visible(dem, 0.995 * horizon, k)
+        assert not self._visible(dem, 1.005 * horizon, k)
+
+    def test_radio_coefficient_is_the_4_3_earth(self):
+        assert 1.0 / (1.0 - REFRACTION_COEFF_RADIO) == pytest.approx(4.0 / 3.0)
+
+    def test_radar_coverage_defaults_to_the_radio_value(self):
+        default = inspect.signature(radar_coverage_map).parameters["refraction_coeff"]
+        assert default.default == REFRACTION_COEFF_RADIO
+
+
+class TestMissingElevations:
+    """Outside the DEM or on nodata the elevation is unknown, not 0 m."""
+
+    @pytest.fixture
+    def dem(self):
+        data = np.zeros((101, 101))
+        data[60:63, :] = -9999.0  # nodata band north of the center
+        return DEMGrid(
+            data, np.radians(0.0), np.radians(1.0), np.radians(0.0), np.radians(1.0)
+        )
+
+    def test_los_to_a_target_outside_the_dem_raises(self, dem):
+        with pytest.raises(ValueError, match="target"):
+            line_of_sight(
+                dem,
+                np.radians(0.5),
+                np.radians(0.5),
+                10.0,
+                np.radians(1.2),
+                np.radians(0.5),
+                10.0,
+            )
+
+    def test_los_across_a_nodata_band_raises(self, dem):
+        with pytest.raises(ValueError, match="path sample"):
+            line_of_sight(
+                dem,
+                np.radians(0.5),
+                np.radians(0.5),
+                10.0,
+                np.radians(0.7),
+                np.radians(0.5),
+                10.0,
+            )
+
+    def test_observer_on_nodata_raises(self, dem):
+        with pytest.raises(ValueError, match="observer"):
+            viewshed(dem, np.radians(0.61), np.radians(0.5), 10.0, max_range=5000)
+        with pytest.raises(ValueError, match="observer"):
+            compute_horizon(dem, np.radians(0.61), np.radians(0.5), 10.0)
+        with pytest.raises(ValueError, match="observer"):
+            terrain_masking_angle(dem, np.radians(0.61), np.radians(0.5), 10.0, 0.0)
+
+    def test_viewshed_marks_nothing_beyond_a_nodata_band(self, dem):
+        """Due north, cells past the band are undetermined, so unmarked;
+        due south (no band) they are seen."""
+        result = viewshed(
+            dem,
+            np.radians(0.5),
+            np.radians(0.5),
+            1000.0,
+            max_range=40000.0,
+            n_radials=4,
+            samples_per_radial=400,
+        )
+        column = result.visible[:, 50]
+        assert not column[63:].any()
+        assert column[15:50].all()  # 40 km south reaches row 14
 
 
 class TestViewshed:
