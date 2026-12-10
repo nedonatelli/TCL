@@ -219,6 +219,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `true_obliquity`, `gcrf_to_itrf` / `itrf_to_gcrf`, the TOD/MOD/PEF/TEME
   conversions, and the Jacchia local sidereal time.
 
+- **`mean_to_hyperbolic_anomaly` converges for every mean anomaly**
+  (#ISSUE-D4). Its Newton iteration started at +-pi for `e < 1.6`, which
+  overflowed `cosh` and raised "did not converge" for `|M|` above about
+  550-900 (e = 1.2, M = 1e4; e = 1 + 1e-6, M = 1e5) and at e = 1 + 1e-9,
+  M = 1e-6, although a root exists. It is now a port of the hyperbolic
+  branch of MATLAB `solveKeplersEq` (Gooding and Odell's starter, series
+  and Halley-type corrections), with `1 - 1/e` formed as `(e - 1) / e`
+  (deliberate deviation: MATLAB's form puts H 6.4e-11 off at
+  e = 1 + 1e-9). Against 50-digit mpmath roots for e from 1 + 1e-9 to 50
+  and |M| from 1e-12 to 1e8 the relative error is below 3.8e-16. The
+  unused `tol` and `max_iter` parameters are removed.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now

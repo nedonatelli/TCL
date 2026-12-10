@@ -468,6 +468,38 @@ class TestAnomalyConversions:
             assert abs(true_to_mean_anomaly(nu, e) - M) < 1e-9
             assert abs(mean_to_true_anomaly(M, e) - nu) < 1e-10
 
+    def test_hyperbolic_kepler_vs_mpmath(self):
+        """50-digit roots of e sinh(H) - H = M. The v2.12 Newton solver
+        overflowed cosh from its +-pi start and raised for |M| above about
+        550-900 when e < 1.6 (e = 1.2, M = 1e4; e = 1 + 1e-6, M = 1e5;
+        e = 1 + 1e-9, M = 1e-6)."""
+        mp = pytest.importorskip("mpmath")
+        mp.mp.dps = 50
+
+        def root(M, e):
+            M, e = mp.mpf(M), mp.mpf(e)
+            f = lambda H: e * mp.sinh(H) - H - abs(M)  # noqa: E731
+            lo, hi = mp.mpf(0), mp.mpf(1)
+            while f(hi) < 0:
+                hi *= 2
+            for _ in range(60):
+                mid = (lo + hi) / 2
+                lo, hi = (lo, mid) if f(mid) > 0 else (mid, hi)
+            H = (lo + hi) / 2
+            for _ in range(8):
+                H -= f(H) / (e * mp.cosh(H) - 1)
+            return mp.sign(M) * H
+
+        worst = 0.0
+        ms = np.geomspace(1e-12, 1e8, 41)
+        for e in [1 + 1e-9, 1 + 1e-6, 1.01, 1.2, 1.59, 3.0, 50.0]:
+            for M in np.concatenate([ms, -ms[::4]]):
+                H = mean_to_hyperbolic_anomaly(M, e)
+                ref = root(M, e)
+                worst = max(worst, float(abs(H - ref) / abs(ref)))
+        # measured 3.8e-16
+        assert worst < 2e-15
+
     def test_curtis_example_3_2(self):
         """Curtis Ex. 3.2: M = 3.6029 rad, e = 0.37255 -> E = 3.47942 rad."""
         E = mean_to_eccentric_anomaly(3.6029, 0.37255)

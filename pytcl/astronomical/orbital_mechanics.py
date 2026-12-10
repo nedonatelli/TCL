@@ -131,17 +131,64 @@ def mean_to_eccentric_anomaly(
     raise ValueError(f"Kepler's equation did not converge after {max_iter} iterations")
 
 
-def mean_to_hyperbolic_anomaly(
-    M: float,
-    e: float,
-    tol: float = 1e-12,
-    max_iter: int = 50,
-) -> float:
+def _gooding_hyp_sin_diff(g1: float, s: float) -> float:
+    """``s - g asinh(s)`` with ``g = 1 - g1``, by series, for small ``s``."""
+    g = 1 - g1
+    t = s / (1 + np.sqrt(1 + s * s))
+    x = s * (g1 + g * t * t)
+    term = 2 * g * t
+    two_i1 = 1
+    while True:
+        two_i1 += 2
+        term *= t * t
+        x_prev = x
+        x = x - term / two_i1
+        if x == x_prev:
+            return x
+
+
+def _gooding_hyp_kepler(el: float, g1: float) -> float:
+    """Solve ``s - g asinh(s) = el`` with ``g = 1 - g1`` (Gooding and Odell 1989)."""
+    if el == 0:
+        return el
+    g = 1 - g1
+    cl = np.sqrt(1 + el * el)
+    al = np.arcsinh(el)
+    w = g * g * al / cl**3
+    s = 1 - g / cl
+    s = el + g * al / np.cbrt(s**3 + w * el * (1.5 - g / 0.75))
+    for _ in range(10):
+        s0 = s * s
+        s1 = s0 + 1
+        s2 = np.sqrt(s1)
+        s3 = s1 * s2
+        fdd = g * s / s3
+        fddd = g * (1 - 2 * s0) / (s1 * s3)
+        if s0 / 6 + g1 >= 0.5:
+            f = (s - g * np.arcsinh(s)) - el
+            fd = 1 - g / s2
+        else:
+            f = _gooding_hyp_sin_diff(g1, s) - el
+            fd = (s0 / (s2 + 1) + g1) / s2
+        ds = f * fd / (0.5 * f * fdd - fd * fd)
+        s_next = s + ds
+        if s_next == s:
+            break
+        f = f + ds * (fd + 0.5 * ds * (fdd + ds * fddd / 3))
+        fd = fd + ds * (fdd + 0.5 * ds * fddd)
+        s = s_next - f / fd
+    return float(s)
+
+
+def mean_to_hyperbolic_anomaly(M: float, e: float) -> float:
     """
     Solve hyperbolic Kepler's equation: M = e*sinh(H) - H.
 
-    Uses Newton-Raphson iteration to find hyperbolic anomaly H
-    given mean anomaly M and eccentricity e.
+    Port of the hyperbolic branch of MATLAB TCL ``solveKeplersEq``: the
+    equation is rewritten as ``s - asinh(s) / e = M / e`` in ``s = sinh(H)``
+    and solved by Gooding and Odell's method -- a starter accurate for any
+    ``M``, a series for ``s - g asinh(s)`` where it would cancel (near
+    ``e = 1`` and small ``M``), and at most 10 Halley-type corrections.
 
     Parameters
     ----------
@@ -149,43 +196,43 @@ def mean_to_hyperbolic_anomaly(
         Mean anomaly (radians).
     e : float
         Eccentricity (e > 1 for hyperbolic orbits).
-    tol : float, optional
-        Convergence tolerance. Default 1e-12.
-    max_iter : int, optional
-        Maximum iterations. Default 50.
 
     Returns
     -------
     H : float
         Hyperbolic anomaly (radians).
 
+    Raises
+    ------
+    ValueError
+        If ``e <= 1``.
+
     Examples
     --------
     >>> H = mean_to_hyperbolic_anomaly(1.0, 1.5)
     >>> abs(1.5 * np.sinh(H) - H - 1.0) < 1e-10
     True
+
+    Notes
+    -----
+    Deliberate deviation from MATLAB: ``1 - 1/e`` is formed as
+    ``(e - 1) / e``. MATLAB's ``1 - 1/e`` carries the rounding of ``1/e``,
+    a relative error up to 1e-7 at ``e = 1 + 1e-9`` that put H 6.4e-11
+    (relative) off.
+
+    Measured against 50-digit mpmath roots for ``e`` in
+    {1 + 1e-9, 1 + 1e-6, 1.01, 1.2, 1.59, 3, 50} and ``|M|`` from 1e-12 to
+    1e8: relative error below 4e-16.
+
+    References
+    ----------
+    .. [1] R. H. Gooding and A. W. Odell, "The hyperbolic Kepler's equation,
+       and the elliptic equations revisited," Royal Aerospace Establishment,
+       Tech. Rep. 369, Jul. 1989.
     """
     if e <= 1:
         raise ValueError(f"Eccentricity must be > 1 for hyperbolic orbits, got {e}")
-
-    # Initial guess
-    if e < 1.6:
-        H = M if abs(M) < np.pi else np.sign(M) * np.pi
-    else:
-        H = np.sign(M) * np.log(2 * abs(M) / e + 1.8)
-
-    # Newton-Raphson iteration
-    for _ in range(max_iter):
-        f = e * np.sinh(H) - H - M
-        f_prime = e * np.cosh(H) - 1
-        delta = f / f_prime
-        H = H - delta
-        if abs(delta) < tol:
-            return H
-
-    raise ValueError(
-        f"Hyperbolic Kepler's equation did not converge after {max_iter} iterations"
-    )
+    return float(np.arcsinh(_gooding_hyp_kepler(M / e, (e - 1) / e)))
 
 
 def eccentric_to_true_anomaly(E: float, e: float) -> float:
