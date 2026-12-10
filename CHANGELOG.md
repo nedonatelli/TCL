@@ -229,6 +229,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `[[4, 1, 0], [0, 9, 2], [1, 0, 1]]`; it now stops on a relative change
   of 1e-12 and returns the last iterate (residual 1.8e-15).
 
+- **`detection_probability` for GO, SO and OS-CFAR** (#ISSUE-A6). It
+  accepted `method='go' | 'so' | 'os'` but put that threshold factor into
+  the CA-CFAR formula: at `snr = 0`, where Pd must equal `Pfa = 1e-6`, with
+  16 cells it returned 3.09e-6, 1.46e-9 and 1.53e-6. Pd for a Swerling 1
+  target is the method's exact Pfa expression (Gandhi & Kassam 1988,
+  Rohling 1983) at `alpha / (1 + snr)`; every method now returns Pfa at
+  `snr = 0` to 1e-12 and agrees within 4 standard errors with a seeded
+  Monte Carlo of the `cfar_*` windows (4e5 trials, `pfa` 1e-2, 16 cells,
+  `snr` 1 to 20). New optional `k` selects the OS-CFAR order statistic, as
+  in `threshold_factor`. GO/SO/OS results change for every caller; CA is
+  unchanged.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now

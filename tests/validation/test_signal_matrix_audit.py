@@ -312,6 +312,37 @@ class TestDetectionProbability:
         pds = [detection_probability(s, 1e-4, 32) for s in (1.0, 5.0, 20.0)]
         assert pds[0] < pds[1] < pds[2]
 
+    @pytest.mark.parametrize("method", ["ca", "go", "so", "os"])
+    def test_zero_snr_is_pfa(self, method):
+        # 'go', 'so' and 'os' used to plug their threshold into the CA
+        # formula: 3.09e-6, 1.46e-9 and 1.53e-6 here.
+        pd = detection_probability(0.0, 1e-6, 16, method=method)
+        assert pd == pytest.approx(1e-6, rel=1e-10)
+
+    @pytest.mark.parametrize("method", ["ca", "go", "so", "os"])
+    @pytest.mark.parametrize("snr", [1.0, 5.0, 20.0])
+    def test_matches_monte_carlo_of_the_cfar_windows(self, method, snr):
+        # Oracle: simulate the noise estimate each cfar_* kernel forms from
+        # 16 exponential reference cells (two halves of 8 for GO/SO, the
+        # default 12th order statistic for OS) and a Swerling 1 cell under
+        # test, exponential with mean 1 + snr.
+        rng = np.random.default_rng(2026)
+        trials, n, pfa = 400_000, 16, 1e-2
+        cells = rng.exponential(1.0, (trials, n))
+        cut = rng.exponential(1.0 + snr, trials)
+        left, right = cells[:, : n // 2].mean(1), cells[:, n // 2 :].mean(1)
+        noise = {
+            "ca": cells.mean(1),
+            "go": np.maximum(left, right),
+            "so": np.minimum(left, right),
+            "os": np.sort(cells, axis=1)[:, int(0.75 * n) - 1],
+        }[method]
+        alpha = threshold_factor(pfa, n, method=method)
+        pd_mc = np.mean(cut > alpha * noise)
+        pd = detection_probability(snr, pfa, n, method=method)
+        sigma = np.sqrt(pd * (1 - pd) / trials)
+        assert abs(pd - pd_mc) < 4 * sigma, (pd, pd_mc)
+
 
 class TestCFARUtilities:
     def test_cluster_detections(self):
