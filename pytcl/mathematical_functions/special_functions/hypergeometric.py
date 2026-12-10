@@ -64,32 +64,61 @@ def _hypergeometric_series(
     term = np.ones(n_z, dtype=np.float64)
     max_term = np.ones(n_z, dtype=np.float64)
 
+    # A small term ends the sum only with a bound on everything after it: a
+    # parameter one ulp from -3 makes term 4 tiny, but the terms after it
+    # grow again (2F2(-3 + ulp, 1; 2, 3; 40) stopped 1.25e-10 off). For
+    # j >= k > max |b_i| every later term ratio is at most
+    # r(k) = |z| prod (k + max(|a_i|, 1)) / ((k + 1) prod (k - |b_i|)),
+    # which decreases in k for p <= q + 1 (each factor does), so the rest
+    # of the sum is at most |term| r / (1 - r) once r < 1.
+    max_b = 0.0
+    for i in range(q):
+        max_b = max(max_b, abs(b[i]))
+
     for k in range(1, max_terms):
         # Compute numerator product: prod(a_i + k - 1)
         num_factor = 1.0
         for i in range(p):
-            num_factor *= a[i] + k - 1
+            num_factor *= a[i] + (k - 1)
 
         # Compute denominator product: prod(b_i + k - 1) * k
         den_factor = float(k)
         for i in range(q):
-            den_factor *= b[i] + k - 1
+            den_factor *= b[i] + (k - 1)
 
         # Update term and result for each z value
         ratio = num_factor / den_factor
+        bound = np.inf
+        if k > max_b:
+            bound_num = 1.0
+            for i in range(p):
+                bound_num *= k + max(abs(a[i]), 1.0)
+            bound_den = float(k + 1)
+            for i in range(q):
+                bound_den *= k - abs(b[i])
+            bound = bound_num / bound_den
         converged = True
+        all_zero = True
         for j in range(n_z):
             term[j] = term[j] * z[j] * ratio
             result[j] += term[j]
+            if np.isnan(term[j]):
+                # A NaN z or parameter: no further term changes the result.
+                continue
+            if term[j] != 0.0:
+                all_zero = False
 
             # Relative to the largest term, not the partial sum: an
             # alternating series cancels the sum far below its terms.
             if np.abs(term[j]) > max_term[j]:
                 max_term[j] = np.abs(term[j])
-            if np.abs(term[j]) >= tol * max_term[j]:
+            r = np.abs(z[j]) * bound
+            if not (r < 1.0 and np.abs(term[j]) * r / (1.0 - r) < tol * max_term[j]):
                 converged = False
 
-        if converged:
+        # An exactly zero term (a terminating series) stays zero.
+        if converged or all_zero:
+            converged = True
             break
 
     return result, max_term, converged
@@ -554,6 +583,21 @@ def _certified_series_decimal(
     return (1.0 if total > 0 else -1.0), float(ctx.ln(abs(total) - error))
 
 
+def _log_hyp1f1_positive(a: float, b: float, z: float) -> float:
+    """log 1F1(a; b; z) for a, b > 0 and z >= 0, where every term is positive.
+
+    The terms are summed scaled by the largest, as in ``_certified_series``,
+    so a 1F1 beyond the double range still has an accurate logarithm. NaN
+    when the series needs more than ``_CERTIFIED_SUM_MAX_TERMS`` terms.
+    """
+    n = math.ceil(2.0 * max(a, b) + 6.0 * z + 100.0)
+    if n > _CERTIFIED_SUM_MAX_TERMS:
+        return np.nan
+    n, top, _, _ = _series_pass1(a, b, z, n)
+    total = _series_pass2(a, b, z, n, top)[0]
+    return math.log(total) + top * _LN2
+
+
 def _certified_overflow(a: float, b: float, z: float) -> float:
     """``+-inf`` when a certified series sum proves 1F1 overflows, else NaN.
 
@@ -1011,6 +1055,34 @@ def hyperu(
     return np.asarray(sp.hyperu(a, b, z), dtype=np.float64)
 
 
+def _hyp1f1_over_gamma(
+    a: NDArray[np.floating], b: NDArray[np.floating], z: NDArray[np.floating]
+) -> NDArray[np.floating]:
+    """1F1(a; b; z) / Gamma(b) for b not a pole, out of range or not.
+
+    Gamma(b) overflows from b = 171.6 on and 1F1 itself can overflow while
+    the quotient is representable; there the quotient is formed from the
+    logarithms (for an overflowed 1F1 only where its series has positive
+    terms: a, b > 0, z >= 0).
+    """
+    f = _hyp1f1(a, b, z)
+    g = sp.gamma(b)
+    result = f / g
+    via_log = np.isfinite(f) & (f != 0.0) & ~(np.isfinite(g) & (g != 0.0))
+    via_log &= np.isfinite(b)
+    bl = b[via_log]
+    result[via_log] = (
+        np.sign(f[via_log])
+        * sp.gammasgn(bl)
+        * np.exp(np.log(np.abs(f[via_log])) - sp.gammaln(bl))
+    )
+    positive_series = np.isinf(f) & (a > 0) & (b > 0) & (z >= 0) & np.isfinite(z)
+    for i in np.flatnonzero(positive_series):
+        log_f = _log_hyp1f1_positive(a.flat[i], b.flat[i], z.flat[i])
+        result.flat[i] = np.exp(log_f - sp.gammaln(b.flat[i]))
+    return result
+
+
 def hyp1f1_regularized(
     a: ArrayLike,
     b: ArrayLike,
@@ -1077,6 +1149,18 @@ def hyp1f1_regularized(
     ``abs(z)``, giving NaN or ``+-inf`` for a finite value
     (``hyp1f1_regularized(32.000000000000007, -33, -1e9)`` is NaN,
     5.9e-212; ``hyp1f1_regularized(0.5, -150, 3)`` is ``inf``, 1.01e72).
+
+    Where ``Gamma(b)`` leaves the double range (``b > 171.6``, or a large
+    negative non-integer ``b``) or ``1F1`` itself overflows, the quotient is
+    formed from logarithms: ``log abs(1F1) - gammaln(b)``, with an
+    overflowed ``1F1`` summed in scaled form from its series (only where its
+    terms are positive: ``a, b > 0``, ``z >= 0``; elsewhere it stays NaN).
+    Before v2.13.0 ``(200, 200, 600)`` returned 0.0 for 9.57e-113 and
+    ``(400, 180, 800)`` NaN for 6.93e155. Against mpmath on
+    ``1F1(b; b; z) = e^z`` and ``1F1(1; b; z)`` (an incomplete gamma) for
+    ``b`` from 172 to 1e4 and values from e^-600 to e^600, the relative
+    error is below ``0.5 eps (abs(z) + b log b)``, the conditioning of the
+    value in ``z`` and ``Gamma(b)`` (1e-11 at ``b = 1e4``).
     """
     a = np.asarray(a, dtype=np.float64)
     b = np.asarray(b, dtype=np.float64)
@@ -1086,7 +1170,7 @@ def hyp1f1_regularized(
     pole = (b <= 0.0) & (b == np.round(b))
     result = np.empty(z.shape)
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
-        result[~pole] = _hyp1f1(a[~pole], b[~pole], z[~pole]) / sp.gamma(b[~pole])
+        result[~pole] = _hyp1f1_over_gamma(a[~pole], b[~pole], z[~pole])
         a, m1, z = a[pole], 1.0 - b[pole], z[pole]
         shifted, shift_err = _two_diff(a, -m1)
         prefactor = sp.poch(a, m1) * z**m1 * sp.rgamma(m1 + 1.0)

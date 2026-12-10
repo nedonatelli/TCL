@@ -7,7 +7,6 @@ related operations commonly used in assignment problems and data association.
 
 import itertools
 import math
-from functools import lru_cache
 from typing import Any, Iterator, List, Optional, Tuple
 
 import numpy as np
@@ -342,28 +341,30 @@ def partition_count(n: int, k: Optional[int] = None) -> int:
     7
     >>> partition_count(5, 2)  # 5 = 4+1 = 3+2
     2
+
+    Notes
+    -----
+    Exact integer dynamic programming over part sizes, O(n^2) (O((n-k) k)
+    with ``k``). Before v2.13.0 a memoized recursion of depth about ``n``
+    raised ``RecursionError`` from about ``n = 1000`` (``partition_count(1200)``
+    and ``partition_count(1200, 5)``).
     """
-
-    @lru_cache(maxsize=None)
-    def p(n: int, max_val: int) -> int:
-        if n == 0:
-            return 1
-        if n < 0 or max_val == 0:
-            return 0
-        return p(n - max_val, max_val) + p(n, max_val - 1)
-
-    @lru_cache(maxsize=None)
-    def pk(n: int, k: int, max_val: int) -> int:
+    if k is None:
+        # Partitions of n into parts of any size.
+        target, largest = n, n
+    else:
         if k == 0:
             return 1 if n == 0 else 0
-        if n <= 0 or max_val == 0:
-            return 0
-        return pk(n - max_val, k - 1, max_val) + pk(n, k, max_val - 1)
-
-    if k is None:
-        return p(n, n)
-    else:
-        return pk(n, k, n)
+        # Exactly k parts: remove 1 from each part, leaving a partition of
+        # n - k into at most k parts, i.e. (conjugating) parts of size <= k.
+        target, largest = n - k, k
+    if target < 0:
+        return 0
+    ways = [1] + [0] * target
+    for part in range(1, min(largest, target) + 1):
+        for total in range(part, target + 1):
+            ways[total] += ways[total - part]
+    return ways[target]
 
 
 def partitions(n: int, k: Optional[int] = None) -> Iterator[Tuple[int, ...]]:
@@ -474,15 +475,14 @@ def stirling_second(n: int, k: int) -> int:
     if k > n:
         return 0
 
-    @lru_cache(maxsize=None)
-    def S(n: int, k: int) -> int:
-        if n == k:
-            return 1
-        if k == 1:
-            return 1
-        return k * S(n - 1, k) + S(n - 1, k - 1)
-
-    return S(n, k)
+    # S(m, j) = j S(m-1, j) + S(m-1, j-1), row by row in exact integers
+    # (a memoized recursion of depth n hit RecursionError at n = 1500).
+    row = [1] + [0] * k
+    for m in range(1, n + 1):
+        for j in range(min(m, k), 0, -1):
+            row[j] = j * row[j] + row[j - 1]
+        row[0] = 0
+    return row[k]
 
 
 def bell_number(n: int) -> int:

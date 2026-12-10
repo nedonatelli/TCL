@@ -321,6 +321,53 @@ class TestPartitionCount:
         """Test partition count of 1."""
         assert partition_count(1) == 1
 
+    @staticmethod
+    def _pentagonal(n_max):
+        # Euler's pentagonal number theorem, an independent recurrence.
+        p = [1] + [0] * n_max
+        for n in range(1, n_max + 1):
+            total, j = 0, 1
+            while True:
+                g1 = j * (3 * j - 1) // 2
+                if g1 > n:
+                    break
+                sign = 1 if j % 2 else -1
+                total += sign * p[n - g1]
+                g2 = j * (3 * j + 1) // 2
+                if g2 <= n:
+                    total += sign * p[n - g2]
+                j += 1
+            p[n] = total
+        return p
+
+    @staticmethod
+    def _exactly_k(n, k):
+        # p(n, k) = p(n - 1, k - 1) + p(n - k, k), tabulated.
+        t = [[0] * (k + 1) for _ in range(n + 1)]
+        t[0][0] = 1
+        for m in range(1, n + 1):
+            for j in range(1, min(m, k) + 1):
+                t[m][j] = t[m - 1][j - 1] + t[m - j][j]
+        return t[n][k]
+
+    def test_large_n_without_recursion_limit(self):
+        # Used to raise RecursionError (memoized recursion of depth ~n).
+        p = self._pentagonal(1200)
+        assert partition_count(1200) == p[1200]
+        assert partition_count(1200, 5) == self._exactly_k(1200, 5)
+
+    def test_small_values_against_enumeration(self):
+        for n in range(0, 16):
+            parts = [
+                c
+                for r in range(n + 1)
+                for c in itertools.combinations_with_replacement(range(1, n + 1), r)
+                if sum(c) == n
+            ]
+            assert partition_count(n) == len(parts), n
+            for k in range(0, n + 2):
+                assert partition_count(n, k) == sum(len(c) == k for c in parts)
+
 
 # =============================================================================
 # Tests for partitions generator
@@ -398,6 +445,23 @@ class TestStirlingSecond:
         assert stirling_second(0, 1) == 0
         assert stirling_second(5, 0) == 0
         assert stirling_second(3, 5) == 0
+
+    def test_explicit_formula_including_large_n(self):
+        # S(n, k) = sum_j (-1)^j C(k, j) (k - j)^n / k!, exact integers.
+        # stirling_second(1500, 3) used to raise RecursionError.
+        from math import comb
+        from math import factorial as mfact
+
+        def explicit(n, k):
+            return sum(
+                (-1) ** j * comb(k, j) * (k - j) ** n for j in range(k + 1)
+            ) // mfact(k)
+
+        for n in range(0, 25):
+            for k in range(0, n + 2):
+                assert stirling_second(n, k) == explicit(n, k), (n, k)
+        assert stirling_second(1500, 3) == explicit(1500, 3)
+        assert stirling_second(2000, 40) == explicit(2000, 40)
 
 
 # =============================================================================

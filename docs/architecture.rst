@@ -167,7 +167,7 @@ Counts are measured from the packages themselves rather than asserted;
      - Purpose
    * - ``mathematical_functions``
      - 26
-     - 73
+     - 72
      - Special functions, statistics, transforms, signal processing,
        geometry, polynomials
    * - ``dynamic_estimation``

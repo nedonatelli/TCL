@@ -61,7 +61,13 @@ def marcum_q(
     ``exp`` of the log-domain evaluation :func:`log_marcum_q` uses there: a
     quadrature of the Marcum integrand where ``(m-1)^2 <= 4ab``, otherwise
     the Poisson-mixture series. Everywhere else it is
-    ``scipy.stats.ncx2.sf``. Before v2.12.0 every element went through
+    ``scipy.stats.ncx2.sf``, except that a finite ``ncx2.sf`` value below
+    1e-10 is replaced by ``exp`` of :func:`log_marcum_q`'s series:
+    ``ncx2.sf`` was 3.0e-2 off at ``Q_1(2, 39) = 2.53e-299``, 9.4e-5 at
+    ``Q_10(5, 41)`` and 1.1e-6 at ``Q_1(5, 40)``. Against the Poisson
+    mixture of regularized gammas in mpmath (40 digits) on ``a`` in
+    {0.5, 2, 5}, ``m`` in {1, 3, 10}, ``b - a`` from 4 to 43, ``Q`` down to
+    1e-307, the relative error is below 6.5e-14. Before v2.12.0 every element went through
     ``ncx2.sf``, which at large arguments returned 4.7e-3 for ``Q = 0.5``
     (``a = 1e7``) and 8.6e-179 for 2.8e-89 (``a = 1e8``, ``m = 2``,
     ``b - a = 20``), with Boost "Series did not converge" warnings.
@@ -128,6 +134,12 @@ def marcum_q(
         from scipy.stats import ncx2
 
         result[general] = ncx2.sf(b[general] ** 2, 2 * m, a[general] ** 2)
+        # ncx2.sf loses relative accuracy in the deep tail (3.0e-2 at
+        # Q_1(2, 39) = 2.5e-299); below 1e-10 the log-domain series that
+        # log_marcum_q uses there is exponentiated instead.
+        tail = general & np.isfinite(a) & np.isfinite(b) & (result < 1e-10)
+        for idx in map(tuple, np.argwhere(tail)):
+            result[idx] = np.exp(_log_marcum_q_tail(a[idx], b[idx], m))
 
     return result
 
@@ -1068,8 +1080,14 @@ def swerling_detection_probability(
     Swerling 1 and 2 use the exact closed forms for chi-squared (2 DOF)
     target fluctuation with scan-to-scan (1) or pulse-to-pulse (2)
     decorrelation. Swerling 3 uses the DiFranco-Rubin closed form for
-    chi-squared (4 DOF) scan-to-scan fluctuation, and Swerling 4 the exact
-    finite-sum for pulse-to-pulse chi-squared (4 DOF) fluctuation.
+    chi-squared (4 DOF) scan-to-scan fluctuation. Swerling 4 sums the exact
+    negative-binomial ``(2n, 1/(1 + snr/2))`` mixture of gamma tails
+    ``Q(n + k, T/2)``, whose terms are all positive. Against that series in
+    mpmath at 60 digits the relative error is below 1.2e-13 for ``pfa``
+    1e-10, 1e-6 and 1e-2, ``n`` 1 to 200 and ``snr`` 1e-3 to 100. Before
+    v2.13.0 case 4 evaluated the equivalent finite alternating double sum,
+    whose terms grow like ``(1 + 2 snr)^n`` and cancel: at ``pfa=1e-6`` it
+    returned -13.8 for ``n=40, snr=30`` and 2.6e19 for ``n=80, snr=30``.
 
     Before v2.11.1 the Swerling 3 branch evaluated only the single-term form
     that is exact for ``n <= 2``, so ``n > 2`` was wrong: -8.9% at
@@ -1183,22 +1201,24 @@ def swerling_detection_probability(
         return np.asarray(np.where(zero, pfa, pd), dtype=np.float64)
 
     elif swerling_case == 4:
-        # Pulse-to-pulse chi-squared 4 DOF fluctuation (exact finite sum).
-        # Per-pulse MGF is (1-2s)/(1-(2+snr)s)^2, so the n-pulse sum expands
-        # into a finite mixture of gamma tails.
-        beta = 2 + snr
-        ratio = snr / beta
-        pd = np.zeros(snr.shape, dtype=np.float64)
-        for k in range(n + 1):
-            for j in range(k + 1):
-                pd += (
-                    sp.comb(n, k, exact=True)
-                    * sp.comb(k, j, exact=True)
-                    * (-1.0) ** j
-                    * ratio**k
-                    * sp.gammaincc(n + k - j, threshold / beta)
-                )
-        return pd
+        # Pulse-to-pulse chi-squared 4 DOF fluctuation. Each pulse's signal
+        # power is gamma(2, snr/2), so given the Poisson-gamma split the
+        # integrated statistic is a negative-binomial(2n, 1/(1+snr/2)) mixture
+        # of gamma(n+k) tails. All terms are positive; the expansion of the
+        # MGF as a finite alternating double sum cancels like (1+2 snr)^n.
+        # Terms stop once P(n+k, vt) < 1e-30, where Q(n+k, vt) is 1 to double
+        # precision, and the remaining weight is added from the NB survival.
+        from scipy.stats import nbinom
+
+        step = int(np.ceil(np.sqrt(vt))) + 16
+        j = np.arange(step)
+        while sp.gammainc(n + j[-1], vt) >= 1e-30:
+            j = np.arange(j.size + step)
+        tails = sp.gammaincc(n + j, vt)
+        p_nb = 1.0 / (1.0 + snr.reshape(-1) / 2.0)
+        log_w = nbinom.logpmf(j, 2 * n, p_nb[:, None])
+        pd = np.exp(log_w) @ tails + nbinom.sf(j[-1], 2 * n, p_nb)
+        return np.asarray(pd.reshape(snr.shape), dtype=np.float64)
 
     else:
         raise ValueError(f"swerling_case must be 0-4, got {swerling_case}")

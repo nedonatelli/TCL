@@ -79,6 +79,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`tria` is MATLAB TCL `tria`; `tria_sqrt` is removed** (#279).
+  Breaking. The migration map paired `tria` with MATLAB `tria`, which
+  returns the lower triangular `S` with `S S' = A A'` for a (possibly
+  rectangular) square-root matrix `A`; pytcl's `tria(A)` was
+  `chol_semi_def(A)`, a factor of `A` itself, so `tria([[2, 5], [1, 3]])`
+  gave `S S' = [[2, 1], [1, 3]]` instead of `[[29, 17], [17, 10]]`. `tria`
+  now takes the QR of `A'` with MATLAB's sign normalization and matches
+  MATLAB fixtures to 1e-13; `tria_sqrt(A)` was that algorithm already, so
+  it is removed: replace `tria_sqrt(A, B)` with `tria(np.hstack([A, B]))`,
+  and a `tria(P)` that meant a factor of `P` with `chol_semi_def(P)`.
+  pytcl's square-root cubature filter and smoother now call `tria`, with
+  unchanged results. Two deliberate deviations: a tall `A` gets its factor
+  zero-padded to `(n, n)` (MATLAB returns `(n, m)`), and a single-column
+  `A`, on which `tria.m` errors, is supported.
+
 - **`gravity_disturbance`, `gravity_anomaly` and `deflection_of_vertical`
   have defined, tested values** (#265). None had value tests, and all three
   were approximations: the anomaly returned the radial disturbance, and the
@@ -182,6 +197,124 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `dry_run`. What to do: nothing.
 
 ### Fixed
+
+- **`swerling_detection_probability(..., swerling_case=4)` no longer
+  cancels catastrophically** (#279). It evaluated a finite alternating
+  double sum whose terms grow like `(1 + 2 snr)^n`; at `pfa=1e-6` it
+  returned -13.8 for `n=40, snr=30` (true value 1.0), 2.6e19 for `n=80,
+  snr=30`, -9.2e9 for `n=80, snr=3`, and 0.999870 for `n=40, snr=3` (true
+  0.9999985). It now sums the exact negative-binomial mixture of gamma
+  tails, all terms positive: within 1.2e-13 relative of that series in
+  mpmath at 60 digits for `pfa` 1e-10, 1e-6 and 1e-2, `n` 1 to 200 and
+  `snr` 1e-3 to 100.
+
+- **CWT center frequencies for `gaussian1` and `gaussian2`** (#279).
+  `scales_to_frequencies`, `frequencies_to_scales` and `cwt(...).frequencies`
+  used a hard-coded 0.5; the wavelets' Fourier magnitudes peak at 1/(2 pi)
+  = 0.159 and sqrt(2)/(2 pi) = 0.225 cycles per unit of `t/scale`. A 2 Hz
+  tone at `fs = 100` was reported at 6.33 and 4.42 Hz; for tones of 1 to
+  11 Hz the power ridge is now within 0.5% of the true frequency for every
+  built-in wavelet. Results move for every caller of these wavelets: the
+  same scales now map to frequencies 3.1x (`gaussian1`) and 2.2x
+  (`gaussian2`) lower.
+
+- **`matrix_sqrt` raises for any matrix with a negative real eigenvalue**
+  (#279). Only symmetric input was checked; a non-symmetric matrix
+  with a negative eigenvalue got the real part of its complex principal
+  root, silently: `[[-4, 1], [0, 9]]` returned `S` with `|S @ S - A|` of
+  4.0 (`'schur'`, `'eigenvalue'`) and 7.57 (`'denman_beavers'`). It now
+  raises `LinAlgError`, as the symmetric branch already did. Also, the
+  Denman-Beavers stopping test used `np.allclose`'s default `atol=1e-8`
+  and returned the previous iterate, leaving residuals of 8.9e-9 on
+  `[[4, 1, 0], [0, 9, 2], [1, 0, 1]]`; it now stops on a relative change
+  of 1e-12 and returns the last iterate (residual 1.8e-15).
+
+- **`marcum_q` deep tail below `a*b = 2e4`** (#279). Values came from
+  `scipy.stats.ncx2.sf`, which loses relative accuracy far out:
+  `Q_1(2, 39)` was 3.0e-2 off (2.608e-299 for 2.533e-299), `Q_10(5, 41)`
+  9.4e-5 and `Q_1(5, 40)` 1.1e-6. A finite `ncx2.sf` value below 1e-10, the
+  threshold `log_marcum_q` already uses, is now replaced by `exp` of the
+  log-domain series: within 6.5e-14 of an mpmath Poisson-mixture oracle for
+  `a` in {0.5, 2, 5}, `m` in {1, 3, 10}, `Q` down to 1e-307. Values above
+  1e-10 are unchanged.
+
+- **`weighted_var` with 1-D weights along an axis of 2-D data**
+  (#279). With `ddof != 0` it summed the weights along `axis` and
+  raised `AxisError` (`weighted_var(x, w, ddof=1, axis=1)`), although
+  `weighted_mean` accepts the same call. It now matches `np.cov(...,
+  aweights=w, ddof=ddof)` slice by slice to 1e-13.
+
+- **`partition_count` and `stirling_second` no longer recurse**
+  (#279). Memoized recursions of depth about `n` raised
+  `RecursionError` (`partition_count(1200)`, `partition_count(1200, 5)`,
+  `stirling_second(1500, 3)`). Both are now exact-integer dynamic programs;
+  `partition_count` matches Euler's pentagonal recurrence at `n = 1200` and
+  brute-force enumeration for `n <= 15`, and `stirling_second` the explicit
+  alternating-sum formula for `n <= 24` and at (1500, 3) and (2000, 40).
+
+- **`generalized_hypergeometric` near a non-positive integer parameter**
+  (#279). The sum stopped at the first term below `tol` of the
+  largest, but a numerator one ulp from `-n` makes term `n + 1` tiny while
+  the terms after it grow again: `2F2([-2.9999999999999996, 1], [2, 3], 40)`
+  was 1.25e-10 off mpmath, silently. It now stops only once a bound on
+  every later term ratio (valid past the largest `|b_i|`) puts the whole
+  remainder below `tol`, and an exactly zero term ends a terminating
+  series. Also, each factor `a_i + k - 1` was formed as `(a_i + k) - 1`,
+  which rounded away a parameter one ulp from `-1`
+  (`3F3([1 + ulp, -1 + ulp, 3], [2, 4, 5], 30)` returned the terminated
+  -1.25 for -1.25000000000035). Within 1e-14 of mpmath on those cases.
+
+- **`pinv_truncated(..., rank=r)` drops zero singular values** (#279).
+  It inverted every one of the top `r`, so `pinv_truncated(diag([1, 0]),
+  rank=2)` returned inf/NaN; it now equals `np.linalg.pinv` there.
+
+- **`hyp1f1_regularized` past the range of `Gamma(b)`** (#279). It
+  divided `1F1` by `Gamma(b)`, which overflows from `b = 171.6` on, so
+  representable values came back 0.0 or NaN: `(200, 200, 600)` gave 0.0
+  for 9.57e-113, `(1, 180, 700)` 0.0 for 5.41e-206, `(400, 180, 800)` NaN
+  for 6.93e155, `(200, 175, 900)` NaN for 1.87e94. The quotient is now
+  formed from logarithms (an overflowed `1F1` with positive series terms is
+  summed in scaled form). The four cases match mpmath to 1e-12; on closed
+  forms for `b` from 172 to 1e4 and values from e^-600 to e^600 the error
+  is below 0.5 eps times the value's condition number `abs(z) + b log b`.
+  Results change only where the old value was 0, inf or NaN.
+
+- **`detection_probability` for GO, SO and OS-CFAR** (#279). It
+  accepted `method='go' | 'so' | 'os'` but put that threshold factor into
+  the CA-CFAR formula: at `snr = 0`, where Pd must equal `Pfa = 1e-6`, with
+  16 cells it returned 3.09e-6, 1.46e-9 and 1.53e-6. Pd for a Swerling 1
+  target is the method's exact Pfa expression (Gandhi & Kassam 1988,
+  Rohling 1983) at `alpha / (1 + snr)`; every method now returns Pfa at
+  `snr = 0` to 1e-12 and agrees within 4 standard errors with a seeded
+  Monte Carlo of the `cfar_*` windows (4e5 trials, `pfa` 1e-2, 16 cells,
+  `snr` 1 to 20). New optional `k` selects the OS-CFAR order statistic, as
+  in `threshold_factor`. GO/SO/OS results change for every caller; CA is
+  unchanged.
+
+- **Filters and matched filters keep complex (I/Q) input** (#279).
+  `apply_filter`, `filtfilt`, `matched_filter`, `matched_filter_frequency`,
+  `pulse_compression` and `optimal_filter` cast their input to float64,
+  discarding the imaginary part (with a `ComplexWarning`): a 3 Hz complex
+  exponential through a 4th-order Butterworth was off `scipy.signal.sosfilt`
+  by 1.01 on a 1.06 output. Complex input now stays complex and matches
+  scipy's `sosfilt`/`lfilter`/`sosfiltfilt`/`filtfilt` to 1e-12 and
+  brute-force `np.correlate` to 1e-12; real input still gives real output.
+  The processing gain and normalizing energy use `abs(template)**2`.
+
+- **Geometry tolerances are relative to the input scale** (#279).
+  `line_intersection` called segments parallel when `abs(cross) < 1e-12`,
+  so perpendicular segments of length 1e-7 returned None (expected
+  `[5e-8, 0]`); `minimum_bounding_circle` tested collinearity with an
+  absolute 1e-12 and containment with an absolute `+1e-10`, so an
+  equilateral triangle of circumradius 1e-9 got radius 8.66e-10 (13% small);
+  `point_to_line_distance` and `point_to_line_segment_distance` treated
+  lines shorter than 1e-12 (squared length below 1e-12 for segments) as
+  points, and `line_plane_intersection` used an absolute 1e-12 too.
+  Parallelism and collinearity now compare the sine of the angle with
+  1e-12, containment allows `1e-10` of the radius plus coordinate rounding,
+  and only exactly zero-length lines are points. Closed forms (crossing
+  point, equilateral, right-triangle and square circles, distances) hold to
+  1e-14 at scales 1e-12 to 1e6.
 
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and

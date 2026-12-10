@@ -116,106 +116,66 @@ def chol_semi_def(
 
 def tria(A: ArrayLike) -> NDArray[np.floating]:
     """
-    Compute lower triangular square root factor of a symmetric matrix.
+    Lower triangular square root of ``A @ A.T`` (MATLAB TCL ``tria``).
 
-    Given a symmetric positive semi-definite matrix A, returns a lower
-    triangular matrix S such that A = S @ S.T. This is useful for
-    square-root Kalman filtering implementations.
-
-    Parameters
-    ----------
-    A : array_like
-        Symmetric positive semi-definite matrix of shape (n, n).
-
-    Returns
-    -------
-    S : ndarray
-        Lower triangular matrix of shape (n, n) such that A ≈ S @ S.T.
-
-    Notes
-    -----
-    This function is equivalent to the lower Cholesky factor for positive
-    definite matrices. For semi-definite matrices, it uses the eigenvalue-based
-    approach from chol_semi_def.
-
-    See Also
-    --------
-    chol_semi_def : More general function with tolerance control.
-    tria_sqrt : Square root of concatenated matrices for filter updates.
-    """
-    return chol_semi_def(A, upper=False)
-
-
-def tria_sqrt(
-    A: ArrayLike,
-    B: Optional[ArrayLike] = None,
-) -> NDArray[np.floating]:
-    """
-    Compute triangular square root of [A, B] @ [A, B].T.
-
-    This is commonly used in square-root Kalman filter implementations
-    where we need to compute the square root of a sum of outer products.
+    Given a square-root matrix ``A`` of shape ``(n, m)``, any ``m``, returns
+    the lower triangular ``S`` of shape ``(n, n)`` with a non-negative
+    diagonal and ``S @ S.T = A @ A.T``. Square-root filters use it to
+    combine factors: ``tria(np.hstack([A, B]))`` is a triangular square root
+    of ``A @ A.T + B @ B.T``.
 
     Parameters
     ----------
     A : array_like
-        Matrix of shape (n, m).
-    B : array_like, optional
-        Matrix of shape (n, p). If None, computes sqrt of A @ A.T.
+        Matrix of shape ``(n, m)``.
 
     Returns
     -------
     S : ndarray
-        Lower triangular matrix of shape (n, n) such that
-        S @ S.T = A @ A.T + B @ B.T (or just A @ A.T if B is None).
+        Lower triangular matrix of shape ``(n, n)`` with
+        ``S @ S.T = A @ A.T``.
 
     Notes
     -----
-    Uses QR decomposition for numerical stability:
-    [A, B].T = Q @ R implies [A, B] @ [A, B].T = R.T @ R
+    As in ``tria.m``: the economy QR decomposition ``A.T = Q R`` gives
+    ``A @ A.T = R.T @ R``, so ``S = R.T``, with the columns whose diagonal
+    element is negative negated.
+
+    **Deliberate deviation from MATLAB tria (shape only).** For ``m < n``
+    ``tria.m`` returns the ``(n, m)`` factor ``R.T``; here it is padded
+    with zero columns to ``(n, n)`` (gh-26), which leaves ``S @ S.T``
+    unchanged.
+
+    Before v2.13.0 ``tria(A)`` was ``chol_semi_def(A)``, a factor of ``A``
+    itself (``S @ S.T = A``), although the migration map paired it with
+    MATLAB ``tria``; ``tria_sqrt(A, B)`` held MATLAB's algorithm and is
+    removed: use ``tria(np.hstack([A, B]))``. For a factor of a covariance
+    ``P`` use :func:`chol_semi_def`.
 
     Examples
     --------
-    >>> A = np.random.randn(3, 4)
-    >>> B = np.random.randn(3, 2)
-    >>> S = tria_sqrt(A, B)
-    >>> expected = A @ A.T + B @ B.T
-    >>> np.allclose(S @ S.T, expected)
+    >>> A = np.array([[2.0, 5.0], [1.0, 3.0]])
+    >>> S = tria(A)
+    >>> np.allclose(S @ S.T, A @ A.T)
     True
+    >>> B = np.array([[1.0, 0.0, 2.0], [0.0, 1.0, 1.0]])
+    >>> S = tria(np.hstack([A, B]))
+    >>> np.allclose(S @ S.T, A @ A.T + B @ B.T)
+    True
+
+    See Also
+    --------
+    chol_semi_def : Triangular factor ``L`` with ``L @ L.T = A``.
     """
     A = np.asarray(A, dtype=np.float64)
+    if A.ndim != 2:
+        raise ValueError(f"Expected a 2-D matrix, got shape {A.shape}")
 
-    if B is not None:
-        B = np.asarray(B, dtype=np.float64)
-        if A.shape[0] != B.shape[0]:
-            raise ValueError(
-                f"A and B must have same number of rows: {A.shape[0]} vs {B.shape[0]}"
-            )
-        combined = np.hstack([A, B])
-    else:
-        combined = A
-
-    # QR of combined.T gives us the triangular factor
-    _, R = la.qr(combined.T, mode="economic")
-
-    # R.T @ R = combined @ combined.T, so R.T is our lower triangular factor.
-    # The economic QR returns R with min(rows, cols) rows, so when the combined
-    # matrix has fewer columns than A has rows -- a rank-deficient product --
-    # R.T comes out narrower than (n, n) and the promised square shape was
-    # quietly not delivered (gh-26). The reconstruction was right either way;
-    # the missing columns of a rank-deficient factor are simply zero, so
-    # padding them restores the documented shape without changing S @ S.T.
+    _, R = la.qr(A.T, mode="economic")
     n = A.shape[0]
-    factor = R[:n, :n].T
-
     S = np.zeros((n, n), dtype=np.float64)
-    S[:, : factor.shape[1]] = factor
-
-    # Ensure positive diagonal (standard Cholesky convention)
-    signs = np.sign(np.diag(S))
-    signs[signs == 0] = 1
-    S = S * signs
-
+    S[:, : R.shape[0]] = R.T
+    S[:, np.diag(S) < 0.0] *= -1.0
     return S
 
 
@@ -239,7 +199,9 @@ def pinv_truncated(
         Default is max(m, n) * eps * max(singular values).
     rank : int, optional
         If provided, only the largest `rank` singular values are used.
-        Overrides tol if specified.
+        Overrides tol if specified. Exactly zero singular values among them
+        are dropped, as in the pseudo-inverse (``pinv_truncated(diag([1, 0]),
+        rank=2)`` returned inf/NaN before v2.13.0).
 
     Returns
     -------
@@ -263,10 +225,14 @@ def pinv_truncated(
     U, s, Vh = la.svd(A, full_matrices=False)
 
     if rank is not None:
-        # Use only top `rank` singular values
+        # Use only the top `rank` singular values, and of those only the
+        # nonzero ones: a zero singular value has no inverse to keep.
         effective_rank = min(rank, len(s))
         s_inv = np.zeros_like(s)
-        s_inv[:effective_rank] = 1.0 / s[:effective_rank]
+        kept = s[:effective_rank]
+        s_inv[:effective_rank] = np.divide(
+            1.0, kept, out=np.zeros_like(kept), where=kept > 0.0
+        )
     else:
         # Use tolerance-based truncation
         if tol is None:
@@ -304,9 +270,12 @@ def matrix_sqrt(
     Raises
     ------
     numpy.linalg.LinAlgError
-        If ``A`` is symmetric with a negative eigenvalue: it has no real
-        square root, and earlier versions returned a ``S`` with
-        ``S @ S != A`` (error 4.0 for ``diag(-4, 9)``).
+        If ``A`` has a negative real eigenvalue: its principal square root
+        is not real. Earlier versions returned the real part of the complex
+        root, with ``S @ S != A`` (error 4.0 for ``diag(-4, 9)``; for the
+        non-symmetric ``[[-4, 1], [0, 9]]``, 4.0 with ``'schur'`` and
+        ``'eigenvalue'`` and 7.57 with ``'denman_beavers'``, until v2.13.0).
+        Use ``scipy.linalg.sqrtm`` for the complex root.
 
     Warns
     -----
@@ -333,14 +302,25 @@ def matrix_sqrt(
     if A.ndim != 2 or A.shape[0] != A.shape[1]:
         raise ValueError(f"Expected square matrix, got shape {A.shape}")
 
+    eps = np.finfo(float).eps
     if np.allclose(A, A.T):
-        eig_sym = np.linalg.eigvalsh(0.5 * (A + A.T))
-        scale = np.max(np.abs(eig_sym)) if eig_sym.size else 0.0
-        if np.min(eig_sym, initial=0.0) < -A.shape[0] * np.finfo(float).eps * scale:
-            raise np.linalg.LinAlgError(
-                "Matrix has a negative eigenvalue "
-                f"({np.min(eig_sym):.6g}); no real square root exists"
-            )
+        eigs = np.linalg.eigvalsh(0.5 * (A + A.T)).astype(complex)
+        imag_tol = 0.0
+    else:
+        eigs = la.eigvals(A)
+        # A negative eigenvalue of a nontrivial Jordan block comes back from
+        # LAPACK as a conjugate pair split by about sqrt(eps).
+        imag_tol = np.sqrt(eps)
+    scale = np.max(np.abs(eigs)) if eigs.size else 0.0
+    negative = (eigs.real < -A.shape[0] * eps * scale) & (
+        np.abs(eigs.imag) <= imag_tol * scale
+    )
+    if np.any(negative):
+        raise np.linalg.LinAlgError(
+            "Matrix has a negative real eigenvalue "
+            f"({eigs[negative].real.min():.6g}); no real principal square "
+            "root exists"
+        )
 
     if method == "schur":
         return la.sqrtm(A).real
@@ -361,10 +341,10 @@ def matrix_sqrt(
             Y_new = 0.5 * (Y + la.inv(Z))
             Z_new = 0.5 * (Z + la.inv(Y))
 
-            if np.allclose(Y, Y_new, rtol=1e-12):
-                break
-
+            converged = np.allclose(Y, Y_new, rtol=1e-12, atol=0.0)
             Y, Z = Y_new, Z_new
+            if converged:
+                break
         else:
             warnings.warn(
                 "matrix_sqrt: Denman-Beavers iteration did not converge in 50 "
@@ -513,7 +493,6 @@ def range_space(
 __all__ = [
     "chol_semi_def",
     "tria",
-    "tria_sqrt",
     "pinv_truncated",
     "matrix_sqrt",
     "rank_revealing_qr",
