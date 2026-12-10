@@ -671,6 +671,10 @@ class TestZetaToNLoading:
         C, S = load_egm_zeta_to_n_coefficients("EGM96", n_max=1)
         np.testing.assert_array_equal(C, [[1.5, 0.0], [-2.0, 0.25]])
         np.testing.assert_array_equal(S, [[0.0, 0.0], [0.0, -0.5]])
+        # A file shorter than the requested degree leaves the rest zero.
+        C5, _ = load_egm_zeta_to_n_coefficients("EGM96", n_max=5)
+        assert C5.shape == (6, 6)
+        assert C5[2, 0] == 9.0 and not C5[3:].any()
 
     def test_missing_file_raises(self, data_dir):
         from pytcl.gravity.egm import load_egm_zeta_to_n_coefficients
