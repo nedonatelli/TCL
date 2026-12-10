@@ -195,6 +195,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`encode_states` refuses states `decode_states` cannot read**
+  (#ISSUE-F10). An `(n, 1)` column state (also a row vector, a 0-d state,
+  or a covariance not `(n, n)`) encoded without error and then failed on
+  decode with a msgspec `ValidationError`. `encode_states` now raises
+  `ValueError` for anything but the documented `x` of shape `(n,)` and `P`
+  of shape `(n, n)`.
+
 - **`parse_tle` reads blank ephemeris-type columns and Alpha-5 catalog
   numbers** (#ISSUE-F8). The SGP4-VER test case (catalog 11801, blank
   column 63) and every Alpha-5 id (`A0001`, space-track's catalog numbers
