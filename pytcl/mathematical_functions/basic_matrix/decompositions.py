@@ -199,7 +199,9 @@ def pinv_truncated(
         Default is max(m, n) * eps * max(singular values).
     rank : int, optional
         If provided, only the largest `rank` singular values are used.
-        Overrides tol if specified.
+        Overrides tol if specified. Exactly zero singular values among them
+        are dropped, as in the pseudo-inverse (``pinv_truncated(diag([1, 0]),
+        rank=2)`` returned inf/NaN before v2.13.0).
 
     Returns
     -------
@@ -223,10 +225,14 @@ def pinv_truncated(
     U, s, Vh = la.svd(A, full_matrices=False)
 
     if rank is not None:
-        # Use only top `rank` singular values
+        # Use only the top `rank` singular values, and of those only the
+        # nonzero ones: a zero singular value has no inverse to keep.
         effective_rank = min(rank, len(s))
         s_inv = np.zeros_like(s)
-        s_inv[:effective_rank] = 1.0 / s[:effective_rank]
+        kept = s[:effective_rank]
+        s_inv[:effective_rank] = np.divide(
+            1.0, kept, out=np.zeros_like(kept), where=kept > 0.0
+        )
     else:
         # Use tolerance-based truncation
         if tol is None:

@@ -64,32 +64,61 @@ def _hypergeometric_series(
     term = np.ones(n_z, dtype=np.float64)
     max_term = np.ones(n_z, dtype=np.float64)
 
+    # A small term ends the sum only with a bound on everything after it: a
+    # parameter one ulp from -3 makes term 4 tiny, but the terms after it
+    # grow again (2F2(-3 + ulp, 1; 2, 3; 40) stopped 1.25e-10 off). For
+    # j >= k > max |b_i| every later term ratio is at most
+    # r(k) = |z| prod (k + max(|a_i|, 1)) / ((k + 1) prod (k - |b_i|)),
+    # which decreases in k for p <= q + 1 (each factor does), so the rest
+    # of the sum is at most |term| r / (1 - r) once r < 1.
+    max_b = 0.0
+    for i in range(q):
+        max_b = max(max_b, abs(b[i]))
+
     for k in range(1, max_terms):
         # Compute numerator product: prod(a_i + k - 1)
         num_factor = 1.0
         for i in range(p):
-            num_factor *= a[i] + k - 1
+            num_factor *= a[i] + (k - 1)
 
         # Compute denominator product: prod(b_i + k - 1) * k
         den_factor = float(k)
         for i in range(q):
-            den_factor *= b[i] + k - 1
+            den_factor *= b[i] + (k - 1)
 
         # Update term and result for each z value
         ratio = num_factor / den_factor
+        bound = np.inf
+        if k > max_b:
+            bound_num = 1.0
+            for i in range(p):
+                bound_num *= k + max(abs(a[i]), 1.0)
+            bound_den = float(k + 1)
+            for i in range(q):
+                bound_den *= k - abs(b[i])
+            bound = bound_num / bound_den
         converged = True
+        all_zero = True
         for j in range(n_z):
             term[j] = term[j] * z[j] * ratio
             result[j] += term[j]
+            if np.isnan(term[j]):
+                # A NaN z or parameter: no further term changes the result.
+                continue
+            if term[j] != 0.0:
+                all_zero = False
 
             # Relative to the largest term, not the partial sum: an
             # alternating series cancels the sum far below its terms.
             if np.abs(term[j]) > max_term[j]:
                 max_term[j] = np.abs(term[j])
-            if np.abs(term[j]) >= tol * max_term[j]:
+            r = np.abs(z[j]) * bound
+            if not (r < 1.0 and np.abs(term[j]) * r / (1.0 - r) < tol * max_term[j]):
                 converged = False
 
-        if converged:
+        # An exactly zero term (a terminating series) stays zero.
+        if converged or all_zero:
+            converged = True
             break
 
     return result, max_term, converged

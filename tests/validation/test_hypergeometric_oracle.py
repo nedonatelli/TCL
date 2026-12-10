@@ -35,6 +35,25 @@ def test_generalized_hypergeometric_matches_mpmath(p, q, z):
     assert got == pytest.approx(want, rel=1e-10, abs=0)
 
 
+@pytest.mark.parametrize(
+    "p,q,z",
+    [
+        ([-2.9999999999999996, 1.0], [2.0, 3.0], 40.0),
+        ([-4.999999999999999, 2.0], [3.0, 4.5], -25.0),
+        ([1.0000000000000002, -0.9999999999999999, 3.0], [2.0, 4.0, 5.0], 30.0),
+        ([0.5, 1.5, 2.0], [2.5, 3.0], 0.9),
+    ],
+)
+def test_near_integer_parameter_does_not_stop_the_sum_early(p, q, z):
+    # A numerator one ulp from -3 makes term 4 about 1e-16 of its
+    # neighbors, which the old stopping test took for convergence although
+    # the terms after it grow again: 2F2 here was 1.25e-10 off.
+    with mpmath.workdps(50):
+        want = float(mpmath.hyper([mpmath.mpf(x) for x in p], q, z))
+    got = generalized_hypergeometric(p, q, z)
+    assert got == pytest.approx(want, rel=1e-14, abs=0)
+
+
 def test_total_cancellation_warns_and_returns_nan():
     # Largest term ~1e40 against a sum of 0.199: 1/eps is exceeded.
     p, q, z = [1.0, 2.0, 3.0], [4.0, 5.0, 6.0], -100.0

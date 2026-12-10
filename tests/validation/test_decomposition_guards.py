@@ -9,6 +9,7 @@ import pytest
 from pytcl.mathematical_functions.basic_matrix.decompositions import (
     chol_semi_def,
     matrix_sqrt,
+    pinv_truncated,
 )
 from pytcl.mathematical_functions.numerical_integration.quadrature import romberg
 from pytcl.static_estimation.maximum_likelihood import mle_newton_raphson
@@ -122,6 +123,14 @@ def test_matrix_sqrt_still_squares_back_for_spd(method):
     A = np.array([[4.0, 1.0], [1.0, 3.0]])
     S = matrix_sqrt(A, method=method)
     assert np.allclose(S @ S, A, atol=1e-10)
+
+
+@pytest.mark.parametrize("rank", [1, 2, 3])
+def test_pinv_truncated_drops_zero_singular_values_within_rank(rank):
+    # diag([1, 0]) with rank=2 used to invert the zero singular value (inf,
+    # then NaN). Oracle: numpy's pinv, which drops it.
+    A = np.diag([1.0, 0.0])
+    np.testing.assert_array_equal(pinv_truncated(A, rank=rank), np.linalg.pinv(A))
 
 
 def test_matrix_sqrt_denman_beavers_warns_on_nonconvergence():

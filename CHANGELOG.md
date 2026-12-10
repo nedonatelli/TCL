@@ -252,6 +252,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   brute-force enumeration for `n <= 15`, and `stirling_second` the explicit
   alternating-sum formula for `n <= 24` and at (1500, 3) and (2000, 40).
 
+- **`generalized_hypergeometric` near a non-positive integer parameter**
+  (#ISSUE-A11). The sum stopped at the first term below `tol` of the
+  largest, but a numerator one ulp from `-n` makes term `n + 1` tiny while
+  the terms after it grow again: `2F2([-2.9999999999999996, 1], [2, 3], 40)`
+  was 1.25e-10 off mpmath, silently. It now stops only once a bound on
+  every later term ratio (valid past the largest `|b_i|`) puts the whole
+  remainder below `tol`, and an exactly zero term ends a terminating
+  series. Also, each factor `a_i + k - 1` was formed as `(a_i + k) - 1`,
+  which rounded away a parameter one ulp from `-1`
+  (`3F3([1 + ulp, -1 + ulp, 3], [2, 4, 5], 30)` returned the terminated
+  -1.25 for -1.25000000000035). Within 1e-14 of mpmath on those cases.
+
+- **`pinv_truncated(..., rank=r)` drops zero singular values** (#ISSUE-A11).
+  It inverted every one of the top `r`, so `pinv_truncated(diag([1, 0]),
+  rank=2)` returned inf/NaN; it now equals `np.linalg.pinv` there.
+
 - **`hyp1f1_regularized` past the range of `Gamma(b)`** (#ISSUE-A4). It
   divided `1F1` by `Gamma(b)`, which overflows from `b = 171.6` on, so
   representable values came back 0.0 or NaN: `(200, 200, 600)` gave 0.0
