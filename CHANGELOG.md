@@ -210,6 +210,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   disturbance only for a disturbing field), not always a "gravity
   disturbance". Results away from the north pole do not change.
 
+- **`isa_atmosphere` follows ISA's layers above 11 km** (#ISSUE-E3). It
+  held 216.65 K above the tropopause forever, so pressure was 3.4% low at
+  30 km and 15.3% low at 40 km. ISA (ISO 2533) shares US Standard
+  Atmosphere 1976's layers below 80 km geopotential; `isa_atmosphere` now
+  integrates the same layer table (shared with
+  `us_standard_atmosphere_1976`), with `temperature_offset` shifting every
+  layer. It matches US76 Table I at 15, 25, 30, 40 and 50 km to the
+  table's five figures (pressure within 2.4e-5 relative). Above 80 km
+  geopotential, and below -5000 m, it now warns and clamps. Results above
+  11 km geopotential change for every caller; below it they do not.
+
+- **`us_standard_atmosphere_1976` documents its clamping** (#ISSUE-E7).
+  The parameter docs and warning texts said out-of-range altitudes were
+  extrapolated; the code clamps (200 km returns the 84852 m geopotential
+  state, -6000 m the -5000 m state). The docs and warnings now say
+  "clamped, not extrapolated"; results do not change.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now
