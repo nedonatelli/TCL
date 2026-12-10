@@ -11,8 +11,10 @@ is listed below with its reason. ``pytest -q`` on a CI line stacks with the
 ``-q`` already in ``addopts`` and hides the summary line in the logs.
 """
 
+import importlib.util
 import pathlib
 import re
+import tomllib
 
 import yaml
 
@@ -106,3 +108,36 @@ def test_pipes_only_ignores_or_quoted_alternation_and_expressions():
     )
     assert "|" not in _pipes_only(script)
     assert "|" in _pipes_only("cmd 2>&1 | tee log")
+
+
+# Distribution name -> import name, where they differ.
+_IMPORT_NAMES = {"scikit-learn": "sklearn"}
+
+
+def _validation_group_imports() -> set[str]:
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    names = set()
+    for req in pyproject["dependency-groups"]["validation"]:
+        dist = re.match(r"[A-Za-z0-9_.-]+", req).group(0).lower()
+        names.add(_IMPORT_NAMES.get(dist, dist))
+    return names
+
+
+def test_oracle_gate_covers_the_validation_group():
+    spec = importlib.util.spec_from_file_location(
+        "_pytcl_root_conftest_oracles", ROOT / "conftest.py"
+    )
+    root = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(root)
+    assert set(root._ORACLE_MODULES) == _validation_group_imports()
+
+
+def test_coverage_cell_installs_and_requires_the_validation_oracles():
+    """The oracle tests importorskip, so some cell must install them and fail
+    on their absence; before this, every runner skipped them."""
+    steps = yaml.safe_load(CI_YML.read_text(encoding="utf-8"))["jobs"]["test"]["steps"]
+    by_name = {s.get("name"): s for s in steps}
+    assert "--group validation" in by_name["Install dependencies"]["run"]
+    coverage = by_name["Run tests with coverage"]
+    assert coverage["env"]["PYTCL_REQUIRE_ORACLES"] == "1"
+    assert by_name["Download satkit data files"]["if"] == coverage["if"]

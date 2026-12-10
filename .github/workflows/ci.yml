@@ -123,9 +123,19 @@ jobs:
         # The coverage cell alone installs the extras, so tests gated on
         # optional dependencies (astropy-backed time scales, pywavelets,
         # polars, ...) execute and their modules count toward coverage
-        # instead of skipping into a false patch-coverage hole. The other
-        # cells keep the core dependency set to verify it stands alone.
-        run: uv sync --locked ${{ (matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11') && '--extra all' || '' }}
+        # instead of skipping into a false patch-coverage hole. It also
+        # installs the `validation` group (satkit, statsmodels, scikit-learn
+        # oracles); before it did, those oracle tests skipped on every runner.
+        # The other cells keep the core dependency set to verify it stands
+        # alone.
+        run: uv sync --locked ${{ (matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11') && '--extra all --group validation' || '' }}
+
+      # satkit's EOP / space-weather / ephemeris files, fetched as a named
+      # step for the same reason as the JPL kernel above: an outage fails
+      # here with one message, not as skipped or failed oracle tests.
+      - name: Download satkit data files
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11'
+        run: uv run python -c "import satkit; satkit.utils.update_datafiles()"
 
       # Coverage runs on exactly one job -- the one that uploads it. Measured
       # on this suite, tracing costs 1.77x (81s -> 144s), and the other eight
@@ -181,6 +191,8 @@ jobs:
           # would mean the cache-and-download pair silently stopped working.
           # The other cells have no jplephem and are left permissive.
           PYTCL_REQUIRE_EPHEMERIS: "1"
+          # Same for the validation-group oracles installed above.
+          PYTCL_REQUIRE_ORACLES: "1"
         run: uv run pytest tests/ --cov=pytcl --cov-branch --cov-report=xml --cov-fail-under=92 --benchmark-skip -m "not examples"
 
       # The contract tests keep every coverage figure equal to CONTRIBUTING's;
@@ -231,21 +243,37 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.1.0
         with:
-          # lowest-direct relocking is measured on this version; a newer uv
+          # lowest-direct resolution is measured on this version; a newer uv
           # may resolve differently and silently test something else.
           version: "0.12.3"
           python-version: ${{ matrix.python-version }}
           enable-cache: true
-      - name: Resolve direct dependencies to their floors (scratch lock, never committed)
-        run: uv lock --resolution lowest-direct
+      # --extra all: the extras' floors are tested too. Before they were,
+      # astropy>=5.0 could not build against the numpy 2.3.2 floor, the
+      # pywavelets/netCDF4 floors' wheels failed to import under numpy 2, and
+      # load_tracks_asdf segfaulted under asdf 3.0. gpu and gpu-apple need
+      # hardware no runner has, so they are not in `all` and their floors
+      # stay untested here.
+      #
+      # `uv pip compile`, not `uv lock --resolution lowest-direct`: the
+      # universal lock also resolves the dev and validation groups for every
+      # Python at once, and with the extras in it its Python-3.14 fork took
+      # rich to 14.2.0 (mutmut -> textual 8) instead of the 13.0.0 floor.
+      # This resolves only what `pip install nrl-tracker[all]` resolves, for
+      # this cell's Python.
+      - name: Resolve the runtime and the `all` extra to their floors
+        run: uv pip compile pyproject.toml --extra all --resolution lowest-direct --python-version ${{ matrix.python-version }} -o /tmp/floors-requirements.txt
       - name: Install the runtime at its floors
-        run: uv sync --locked --resolution lowest-direct --no-dev
+        run: |
+          uv venv
+          uv pip sync /tmp/floors-requirements.txt
+          uv pip install --no-deps -e .
       - name: Install the test runner without moving the floors
         run: |
-          uv run --no-sync python scripts/check_dependency_floors.py --write-constraints /tmp/floors.txt
+          uv run --no-sync python scripts/check_dependency_floors.py --extra all --write-constraints /tmp/floors.txt
           uv pip install --constraint /tmp/floors.txt pytest pytest-xdist pytest-benchmark pytest-timeout hypothesis mpmath matplotlib pyyaml packaging
       - name: Prove the floors are what got installed
-        run: uv run --no-sync python scripts/check_dependency_floors.py --check
+        run: uv run --no-sync python scripts/check_dependency_floors.py --extra all --check
       - name: Test at the floors
         env:
           PYTCL_REQUIRE_NRLMSISE00_C: "1"

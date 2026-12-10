@@ -10,11 +10,15 @@ Usage::
 
     python scripts/check_dependency_floors.py --write-constraints PATH
     python scripts/check_dependency_floors.py --check
+    python scripts/check_dependency_floors.py --extra all --check
 
 ``--write-constraints`` writes one ``name==floor`` line per runtime
 dependency, for ``uv pip install --constraint``. It imports only the
 standard library, so it runs in an environment that has nothing but the
 runtime installed.
+
+``--extra NAME`` (repeatable) adds that optional-dependency extra's floors,
+following self-references such as ``nrl-tracker[astronomy,geodesy]``.
 
 ``--check`` exits 1 and lists every runtime dependency whose installed
 version is not equal to its floor (compared as ``packaging`` versions, so
@@ -33,17 +37,35 @@ PYPROJECT = Path(__file__).resolve().parent.parent / "pyproject.toml"
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
-def _raw_dependencies(pyproject: Path) -> list[tuple[str, str]]:
-    """``(name, specifier string)`` for each ``[project] dependencies`` entry."""
+def _raw_dependencies(
+    pyproject: Path, extras: tuple[str, ...] = ()
+) -> list[tuple[str, str]]:
+    """``(name, specifier string)`` for each ``[project] dependencies`` entry,
+    then for each entry of ``extras`` (self-referencing extras expanded)."""
     with pyproject.open("rb") as f:
-        specs = tomllib.load(f)["project"]["dependencies"]
+        project = tomllib.load(f)["project"]
+    specs = list(project["dependencies"])
+    self_ref = re.compile(rf"{re.escape(project['name'])}\[(.+)\]")
+    pending, seen = list(extras), set()
+    while pending:
+        extra = pending.pop(0)
+        if extra in seen:
+            continue
+        seen.add(extra)
+        for spec in project["optional-dependencies"][extra]:
+            m = self_ref.fullmatch(spec)
+            if m:
+                pending.extend(e.strip() for e in m.group(1).split(","))
+            else:
+                specs.append(spec)
     return [(_NAME.match(spec).group(0), spec) for spec in specs]
 
 
-def declared_floors(pyproject: Path) -> dict[str, str]:
-    """Map each runtime dependency to the version after its ``>=``."""
+def declared_floors(pyproject: Path, extras: tuple[str, ...] = ()) -> dict[str, str]:
+    """Map each runtime dependency (and each dependency of ``extras``) to the
+    version after its ``>=``."""
     floors = {}
-    for name, spec in _raw_dependencies(pyproject):
+    for name, spec in _raw_dependencies(pyproject, extras):
         rest = spec[len(name) :].strip()
         if not rest.startswith(">=") or "," in rest or ";" in rest:
             raise ValueError(f"{spec!r} is not a bare '>=' floor")
@@ -81,9 +103,10 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write-constraints", metavar="PATH", type=Path)
     mode.add_argument("--check", action="store_true")
+    parser.add_argument("--extra", action="append", default=[])
     args = parser.parse_args(argv)
 
-    floors = declared_floors(PYPROJECT)
+    floors = declared_floors(PYPROJECT, tuple(args.extra))
     if args.write_constraints is not None:
         args.write_constraints.write_text(
             "".join(f"{name}=={floor}\n" for name, floor in floors.items()),

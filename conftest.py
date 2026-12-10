@@ -89,6 +89,28 @@ def _ephemeris_kernel_cached() -> bool:
     return any((cache / name).exists() for name in ("de440.bsp", "de430.bsp"))
 
 
+# Oracles from pyproject's `validation` dependency group, by import name. The
+# tests that use them importorskip, so before the CI coverage cell installed
+# the group, every runner skipped them and they verified nothing.
+_ORACLE_MODULES = ("satkit", "sklearn", "statsmodels")
+
+
+def _missing_oracles() -> "list[str]":
+    missing = []
+    for module in _ORACLE_MODULES:
+        try:
+            __import__(module)
+        except ImportError:
+            missing.append(module)
+    if "satkit" not in missing:
+        import satkit
+
+        # test_satkit_oracle.py also skips when satkit's data files are absent.
+        if not satkit.utils.datafiles_exist():
+            missing.append("satkit data files (satkit.utils.update_datafiles())")
+    return missing
+
+
 def pytest_configure(config: "pytest.Config") -> None:
     import os
 
@@ -131,6 +153,16 @@ def pytest_configure(config: "pytest.Config") -> None:
             "generic_kernels/spk/planets/ -- the suite itself will not "
             "fetch it."
         )
+    if os.environ.get("PYTCL_REQUIRE_ORACLES") == "1":
+        missing = _missing_oracles()
+        if missing:
+            raise pytest.UsageError(
+                "PYTCL_REQUIRE_ORACLES=1 but these validation oracles are "
+                f"unavailable: {', '.join(missing)}. The tests that use them "
+                "would skip and this run would pass without exercising them. "
+                "Run `uv sync --group validation` (and "
+                "satkit.utils.update_datafiles() for satkit's data)."
+            )
 
 
 PYTCL_DEPRECATION_GATE = "error::pytcl.core.exceptions.PytclDeprecationWarning"

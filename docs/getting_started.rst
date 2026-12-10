@@ -13,7 +13,7 @@ Requirements
 * NumPy >= 2.3.2
 * SciPy >= 1.16.1
 * Numba >= 0.63.0
-* h5py >= 3.15.0
+* h5py >= 3.16.0
 * loguru >= 0.7
 * msgspec >= 0.20.0
 * rich >= 13
