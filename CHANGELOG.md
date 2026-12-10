@@ -269,6 +269,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the position in each frame's list. MOTA, MOTP and switch counts move
   wherever either situation occurs.
 
+- **`kmeans` and `kmeans_plusplus_init` name the cause when there are
+  fewer distinct points than clusters** (#ISSUE-C9). k-means++ divided by
+  a zero distance sum and numpy raised `ValueError('Probabilities contain
+  NaN')` (5 x `[0, 0]` + 5 x `[1, 1]`, `n_clusters=3`). It now raises a
+  `ValueError` stating how many distinct points `X` has. Only the error
+  message changes.
+
 - **`ospa` docstring example shows the right value** (#ISSUE-C10). It
   showed 1.118 under `+SKIP`; the distance is exactly 1.0, and the
   example now runs as a doctest.
