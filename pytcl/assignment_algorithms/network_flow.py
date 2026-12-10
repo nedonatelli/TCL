@@ -179,20 +179,19 @@ def min_cost_flow_successive_shortest_paths(
     max_iterations: int = 1000,
 ) -> MinCostFlowResult:
     """
-    Solve min-cost flow using successive shortest paths with cost scaling.
+    Solve min-cost flow using successive shortest paths.
 
     Algorithm::
 
         1. Initialize potentials using Bellman-Ford
         2. While there is excess supply:
            - Find shortest path using reduced costs (Dijkstra with potentials)
-           - Push unit flow along path
+           - Push flow along path
            - Update node potentials
-           - Recompute shortest paths to maintain optimality
 
-    This is the standard min-cost flow algorithm that guarantees optimality
-    and convergence. It uses Dijkstra's algorithm with potentials, which
-    maintains the dual feasibility (reduced cost property).
+    The Bellman-Ford initialization makes every reduced cost non-negative,
+    which Dijkstra requires; the potential updates keep them so. Edge costs
+    may be negative.
 
     Parameters
     ----------
@@ -207,6 +206,11 @@ def min_cost_flow_successive_shortest_paths(
     -------
     MinCostFlowResult
         Solution with flow values, cost, status, and iterations.
+
+    Raises
+    ------
+    ValueError
+        If the edges with positive capacity contain a negative-cost cycle.
 
     Examples
     --------
@@ -225,8 +229,8 @@ def min_cost_flow_successive_shortest_paths(
     Notes
     -----
     This implementation uses successive shortest paths with potentials.
-    The algorithm is guaranteed to find the optimal solution for any
-    feasible min-cost flow problem.
+    The algorithm finds the optimal solution for any feasible min-cost flow
+    problem without a negative-cost cycle.
 
     For rectangular assignment problems (m < n or m > n), all m units
     of flow must be satisfied. The algorithm ensures this by finding
@@ -239,9 +243,26 @@ def min_cost_flow_successive_shortest_paths(
     flow = np.zeros(n_edges)
     residual_capacity = np.array([e.capacity for e in edges])
 
-    # Initialize node potentials using Bellman-Ford from a dummy source
-    # This ensures all potentials are finite and maintains dual feasibility
+    # Node potentials: shortest distances from a virtual source joined to
+    # every node by a zero-cost arc (Bellman-Ford, as in Johnson's
+    # algorithm). Dijkstra is only valid on non-negative reduced costs, which
+    # zero potentials do not give once any edge cost is negative.
     potential = np.zeros(n_nodes)
+    for sweep in range(n_nodes):
+        changed = False
+        for edge in edges:
+            if edge.capacity > 0.0:
+                candidate = potential[edge.from_node] + edge.cost
+                if candidate < potential[edge.to_node]:
+                    potential[edge.to_node] = candidate
+                    changed = True
+        if not changed:
+            break
+        if sweep == n_nodes - 1:
+            raise ValueError(
+                "network contains a negative-cost cycle; successive shortest "
+                "paths requires none"
+            )
 
     # Build adjacency list representation
     # Each entry: (to_node, edge_idx, is_reverse, cost)
@@ -321,33 +342,18 @@ def min_cost_flow_successive_shortest_paths(
             # No path found
             break
 
-        # Update potentials to maintain dual feasibility
-        for node in range(n_nodes):
-            if dist[node] < np.inf:
-                potential[node] += dist[node]
+        # Capping every distance at the target's keeps all residual reduced
+        # costs non-negative, including arcs touching unreached nodes.
+        potential += np.minimum(dist, dist[deficit_node])
 
         # Extract path by backtracking
         path_edges = []
         path_reverse_flags = []
         node = deficit_node
-        path_length = 0
-        visited_set = set()
-
         while parent[node] >= 0:
-            if path_length >= n_nodes:
-                break  # Safety check
-            if node in visited_set:
-                break  # Cycle detected
-
-            visited_set.add(node)
             path_edges.append(parent_edge[node])
             path_reverse_flags.append(parent_reverse[node])
             node = parent[node]
-            path_length += 1
-
-        if not path_edges:
-            iteration += 1
-            continue
 
         path_edges.reverse()
         path_reverse_flags.reverse()
@@ -577,16 +583,16 @@ def min_cost_assignment_via_flow(
     """
     Solve 2D assignment problem via min-cost flow network.
 
-    Uses Dijkstra-optimized successive shortest paths (Phase 1B) by default.
-    Falls back to Bellman-Ford if needed.
+    Both solvers are successive shortest paths with Bellman-Ford-initialized
+    potentials and Dijkstra searches, and both return an optimal assignment.
 
     Parameters
     ----------
     cost_matrix : ndarray
         Cost matrix of shape (m, n).
     use_simplex : bool, optional
-        Use Dijkstra-optimized algorithm (default True) or
-        Bellman-Ford based successive shortest paths (False).
+        Use :func:`min_cost_flow_simplex` (default True) or
+        :func:`min_cost_flow_successive_shortest_paths` (False).
 
     Returns
     -------

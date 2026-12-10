@@ -20,6 +20,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pytcl.assignment_algorithms import hungarian
+from pytcl.assignment_algorithms.data_association import _max_cardinality_min_cost
 
 
 class OSPAResult(NamedTuple):
@@ -112,8 +113,8 @@ def ospa(
     >>> X = [np.array([0, 0]), np.array([10, 10])]
     >>> Y = [np.array([1, 0]), np.array([10, 11])]
     >>> result = ospa(X, Y, c=100, p=2)
-    >>> result.ospa  # doctest: +SKIP
-    1.118...
+    >>> float(result.ospa)  # both pairs 1 apart: ((1**2 + 1**2) / 2) ** 0.5
+    1.0
     """
     m = len(X)
     n = len(Y)
@@ -388,14 +389,17 @@ def mot_metrics(
     threshold: float = 10.0,
 ) -> MOTMetrics:
     """
-    Compute CLEAR MOT metrics.
+    Compute CLEAR MOT metrics (Bernardin and Stiefelhagen, 2008).
 
     Parameters
     ----------
     ground_truth : list of list of ndarray
-        Ground truth positions at each time step.
+        Ground truth positions at each time step. An object's identity is
+        its position in the per-frame list: ``ground_truth[k][i]`` is object
+        ``i`` in every frame ``k``.
     estimates : list of list of ndarray
-        Estimated positions at each time step.
+        Estimated positions at each time step. As for ``ground_truth``, a
+        track's identity is its position in the per-frame list.
     threshold : float, optional
         Distance threshold for valid associations (default: 10.0).
 
@@ -415,6 +419,20 @@ def mot_metrics(
     MOTA (Multiple Object Tracking Accuracy) accounts for false positives,
     misses, and identity switches. MOTP (Precision) measures localization
     accuracy for correctly matched pairs.
+
+    Each frame is matched as the CLEAR MOT paper prescribes: first, every
+    object keeps its last known track if that track is present and within
+    ``threshold``; then the remaining objects and tracks are matched by an
+    optimal assignment in which pairs farther apart than ``threshold`` are
+    forbidden (as many pairs as possible, then the smallest total
+    distance). A new match that contradicts an object's last known track
+    is an identity switch.
+
+    References
+    ----------
+    - Bernardin, K. and Stiefelhagen, R., "Evaluating Multiple Object
+      Tracking Performance: The CLEAR MOT Metrics", EURASIP Journal on
+      Image and Video Processing, 2008.
 
     Examples
     --------
@@ -442,69 +460,66 @@ def mot_metrics(
     total_distance = 0.0
     total_matches = 0
 
-    prev_assignment: dict[int, int] = {}  # gt_idx -> est_idx from previous frame
+    # Last known correspondence in each direction, kept across frames in
+    # which the object is unmatched, as CLEAR MOT requires.
+    last_est_of: dict[int, int] = {}
+    last_gt_of: dict[int, int] = {}
+    prev_matched: set[int] = set()  # gt indices matched in the previous frame
     ever_tracked: set[int] = set()  # gt indices covered at least once
 
-    for k, (gt_frame, est_frame) in enumerate(
-        zip(ground_truth, estimates, strict=True)
-    ):
+    for gt_frame, est_frame in zip(ground_truth, estimates, strict=True):
         n_gt = len(gt_frame)
         n_est = len(est_frame)
         total_gt += n_gt
 
-        if n_gt == 0 and n_est == 0:
-            continue
-
-        if n_gt == 0:
-            total_fp += n_est
-            continue
-
-        if n_est == 0:
-            total_misses += n_gt
-            prev_assignment = {}
-            continue
-
-        # Build cost matrix
-        cost_matrix = np.zeros((n_gt, n_est))
+        dist = np.full((n_gt, n_est), np.inf)
         for i, gt in enumerate(gt_frame):
             for j, est in enumerate(est_frame):
-                cost_matrix[i, j] = np.linalg.norm(np.asarray(gt) - np.asarray(est))
+                dist[i, j] = np.linalg.norm(np.asarray(gt) - np.asarray(est))
+        valid = dist <= threshold
 
-        # Solve assignment
-        row_ind, col_ind, _ = hungarian(cost_matrix)
+        # Step 1: keep every previous correspondence that is still valid.
+        matches: dict[int, int] = {}
+        for i, j in last_est_of.items():
+            if i < n_gt and j < n_est and valid[i, j] and last_gt_of.get(j) == i:
+                matches[i] = j
 
-        # Count matches within threshold
-        current_assignment = {}
-        frame_matches = 0
-        frame_distance = 0.0
-
-        for i, j in zip(row_ind, col_ind, strict=True):
-            if cost_matrix[i, j] <= threshold:
-                current_assignment[i] = j
-                frame_matches += 1
-                frame_distance += cost_matrix[i, j]
-
-                # Check for identity switch
-                if i in prev_assignment and prev_assignment[i] != j:
+        # Step 2: optimal assignment over the remaining pairs, with pairs
+        # beyond the threshold forbidden rather than matched then discarded.
+        free_gt = np.array([i for i in range(n_gt) if i not in matches], dtype=int)
+        taken = set(matches.values())
+        free_est = np.array([j for j in range(n_est) if j not in taken], dtype=int)
+        if free_gt.size and free_est.size:
+            sub = np.where(valid, dist, np.inf)[np.ix_(free_gt, free_est)]
+            rows, cols = _max_cardinality_min_cost(sub)
+            for r, c in zip(rows, cols, strict=True):
+                i, j = int(free_gt[r]), int(free_est[c])
+                # A new correspondence that contradicts the last known one
+                # for this ground-truth object is an identity switch.
+                if i in last_est_of and last_est_of[i] != j:
                     total_switches += 1
+                matches[i] = j
 
-                # A fragmentation is a resumption: this ground-truth track has
-                # been covered before but was not covered in the immediately
-                # preceding frame, so its coverage was interrupted. The first
-                # time a track is picked up is not a fragmentation, which is
-                # why `ever_tracked` is consulted rather than just the previous
-                # frame. `total_frags` was initialized and never incremented,
-                # so this field always reported 0 (gh-25).
-                if i in ever_tracked and i not in prev_assignment:
-                    total_frags += 1
-                ever_tracked.add(i)
+        for i, j in matches.items():
+            total_distance += float(dist[i, j])
+            # A fragmentation is a resumption: covered before, but not in
+            # the immediately preceding frame (gh-25).
+            if i in ever_tracked and i not in prev_matched:
+                total_frags += 1
+            ever_tracked.add(i)
+            stale = last_est_of.get(i)
+            if stale is not None and last_gt_of.get(stale) == i:
+                del last_gt_of[stale]
+            old_owner = last_gt_of.get(j)
+            if old_owner is not None:
+                del last_est_of[old_owner]
+            last_est_of[i] = j
+            last_gt_of[j] = i
 
-        total_matches += frame_matches
-        total_distance += frame_distance
-        total_misses += n_gt - frame_matches
-        total_fp += n_est - frame_matches
-
-        prev_assignment = current_assignment
+        total_matches += len(matches)
+        total_misses += n_gt - len(matches)
+        total_fp += n_est - len(matches)
+        prev_matched = set(matches)
 
     # Compute metrics
     if total_gt > 0:
