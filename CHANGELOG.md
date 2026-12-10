@@ -183,6 +183,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Rhumb lines use the exact meridian arc and no longer cancel near
+  east-west** (#ISSUE-D1, #ISSUE-D2). `rhumb_distance_ellipsoidal`,
+  `indirect_rhumb` and `direct_rhumb` used the meridional radius at the
+  midpoint latitude in place of the meridian arc: against 40-digit mpmath,
+  13.2 km off on legs within -40..40 degrees and 98.7 km within -89..89.
+  They now integrate the arc exactly, as MATLAB's `indirectRhumbProblem` /
+  `directRhumbProblem` do with incomplete elliptic integrals. Separately, all
+  rhumb distances formed `dlat / (psi2 - psi1)`, which cancels just above
+  its 1e-12 rad switch to the parallel-arc formula: -2470 m (ellipsoidal)
+  and -2607 m (spherical) on an 8,684 km leg at `dlat` = 1.2e-12 rad. The
+  ratio is now a divided difference with no switch; over `dlat` from 1e-14
+  to 1e-2 rad and random legs in -89..89 degrees the relative error is below
+  5e-16, and `direct_rhumb` / `direct_rhumb_spherical` land within 5e-9 m
+  of the exact end point (including bearings within 1e-14 rad of east-west).
+  MATLAB's formulas cancel in the same way; pytcl deviates deliberately.
+
+- **`direct_rhumb` and `direct_rhumb_spherical` return NaN past a pole**
+  (#ISSUE-D2). A rhumb line reaches the pole after a finite distance and ends
+  there; both functions reflected the latitude and returned a plausible
+  point, e.g. (55.9, -12.7) degrees for 5,000 km at bearing 10 degrees from
+  80N. They now return NaN for both coordinates, GeographicLib's convention
+  (MATLAB returns a latitude beyond 90 degrees).
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now

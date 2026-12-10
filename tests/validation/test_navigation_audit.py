@@ -430,8 +430,8 @@ class TestRhumbReference:
         assert b == pytest.approx(np.pi / 2, abs=1e-9)
 
     def test_direct_ellipsoidal_vs_ode(self):
-        # Ellipsoidal direct uses a midpoint meridional-radius approximation;
-        # verify it stays within a few hundred meters over multi-1000 km legs.
+        # The ellipsoidal direct problem integrates the exact meridian arc;
+        # measured 2.2e-6 m, the ODE oracle's own tolerance (rtol 1e-12).
         for lat1, lon1, brg, dist in [
             (d(40), d(-74), d(78), 5.8e6),
             (d(-30), d(100), d(200), 4e6),
@@ -443,8 +443,8 @@ class TestRhumbReference:
             lat_err_m = abs(got.lat - ref[0]) * 6.4e6
             dlon = (got.lon - ref[1] + np.pi) % (2 * np.pi) - np.pi
             lon_err_m = abs(dlon) * 6.4e6 * np.cos(ref[0])
-            assert lat_err_m < 500.0
-            assert lon_err_m < 500.0
+            assert lat_err_m < 1e-5
+            assert lon_err_m < 1e-5
 
     def test_ellipsoidal_roundtrip(self):
         for la1, lo1, la2, lo2 in [
