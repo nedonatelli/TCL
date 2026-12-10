@@ -608,7 +608,14 @@ def utm_central_meridian(zone: int) -> float:
     -------
     float
         Central meridian in radians.
+
+    Raises
+    ------
+    ValueError
+        If ``zone`` is outside 1..60.
     """
+    if not 1 <= zone <= 60:
+        raise ValueError(f"UTM zone must be in 1..60, got {zone}")
     return np.radians((zone - 1) * 6 - 180 + 3)
 
 

@@ -253,6 +253,12 @@ class TestUTM:
             central_deg, rel=1e-12, abs=0
         )
 
+    @pytest.mark.parametrize("zone", [0, 61, -5])
+    def test_central_meridian_rejects_invalid_zone(self, zone):
+        """Zones 0 and 61 used to return -183 and +183 degrees."""
+        with pytest.raises(ValueError, match="1..60"):
+            utm_central_meridian(zone)
+
 
 class TestStereographic:
     """Stereographic projections against PROJ ``stere`` / ``sterea``."""

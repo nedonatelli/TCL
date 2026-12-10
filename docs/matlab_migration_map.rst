@@ -112,7 +112,8 @@ Astronomical Code
    * - ``readJPLEphem``
      - ``pytcl.astronomical.ephemerides.DEEphemeris``
    * - ``solveKeplersEq``
-     - ``pytcl.astronomical.orbital_mechanics.mean_to_eccentric_anomaly``
+     - ``pytcl.astronomical.orbital_mechanics.mean_to_eccentric_anomaly`` (e < 1);
+       ``pytcl.astronomical.orbital_mechanics.mean_to_hyperbolic_anomaly`` (e > 1)
    * - ``state2OrbEls``
      - ``pytcl.astronomical.orbital_mechanics.state_to_orbital_elements``
 

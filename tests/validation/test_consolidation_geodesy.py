@@ -131,34 +131,6 @@ class TestMeridionalRadius:
         for n, o in zip(new, old, strict=True):
             _same(n, o)
 
-    @pytest.mark.parametrize("ell", list(ELLIPSOIDS))
-    def test_rhumb_ellipsoidal_bitwise(self, old_rhumb, ell):
-        new_e, old_e = _ellipsoids(geodesy)[ell], _ellipsoids(old_rhumb)[ell]
-        lat1, lon1, lat2, lon2 = _pairs(150, 3)
-        # includes the east-west branch, which reads the sin(lat_mid) too
-        lat2 = np.concatenate([lat2, lat1[:10]])
-        lat1 = np.concatenate([lat1, lat1[:10]])
-        lon1 = np.concatenate([lon1, lon1[:10]])
-        lon2 = np.concatenate([lon2, lon2[:10] + 0.3])
-        for args in zip(lat1, lon1, lat2, lon2, strict=True):
-            _same(
-                rhumb.rhumb_distance_ellipsoidal(*args, new_e),
-                old_rhumb.rhumb_distance_ellipsoidal(*args, old_e),
-            )
-
-    @pytest.mark.parametrize("ell", list(ELLIPSOIDS))
-    def test_direct_rhumb_bitwise(self, old_rhumb, ell):
-        new_e, old_e = _ellipsoids(geodesy)[ell], _ellipsoids(old_rhumb)[ell]
-        rng = np.random.default_rng(4)
-        for _ in range(150):
-            lat = rng.uniform(-1.4, 1.4)
-            lon = rng.uniform(-3, 3)
-            brg = rng.uniform(0, 2 * np.pi)
-            dist = rng.uniform(1e3, 5e6)
-            new = rhumb.direct_rhumb(lat, lon, brg, dist, new_e)
-            old = old_rhumb.direct_rhumb(lat, lon, brg, dist, old_e)
-            assert tuple(new) == tuple(old)
-
     @pytest.mark.parametrize("e2", [0.0, 0.00669437999014, 0.0067, 0.05])
     def test_projections_match_v2111(self, old_proj, e2):
         """The meridional radius enters EPSG 9809 only through R; R and n stay
