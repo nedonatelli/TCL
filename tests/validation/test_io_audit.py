@@ -633,6 +633,54 @@ class TestTrackInitiationAndState:
         hist = db.get_track_history("t1", start_time=0.5)
         np.testing.assert_array_equal(hist["residuals"], [res])
 
+    def test_history_reads_every_row_at_its_own_dimension(self, db):
+        # A 2-state track resized to 4 states (update) and merged with a
+        # 3-state track: each record must read back bit-identical to what
+        # was written, including the latest-state accessor.
+        rng = np.random.default_rng(7)
+        written = []
+        for t, n in [(0.0, 2), (1.0, 2), (2.0, 4), (3.0, 4)]:
+            x = rng.normal(size=n)
+            P = rng.normal(size=(n, n))
+            written.append((t, x, P))
+        t0, x0, P0 = written[0]
+        db.initiate_track("a", x0, P0, t0)
+        for t, x, P in written[1:]:
+            db.update_track_state("a", x, P, t)
+        x3, P3 = rng.normal(size=3), rng.normal(size=(3, 3))
+        db.initiate_track("b", x3, P3, 4.0)
+        written.append((4.0, x3, P3))
+        db.merge_tracks("a", "b")
+
+        hist = db.get_track_history("a")
+        np.testing.assert_array_equal(hist["timestamps"], [w[0] for w in written])
+        assert len(hist["states"]) == len(written)
+        for (_, x, P), xs, Ps in zip(
+            written, hist["states"], hist["covariances"], strict=True
+        ):
+            assert xs.tobytes() == x.tobytes() and xs.shape == x.shape
+            assert Ps.tobytes() == P.tobytes() and Ps.shape == P.shape
+
+        latest = db.get_track_state("a")
+        assert latest["state"].tobytes() == x3.tobytes()
+        np.testing.assert_array_equal(latest["covariance"], P3)
+
+        # A window holding only 4-state rows stacks as before.
+        win = db.get_track_history("a", start_time=2.0, end_time=3.0)
+        assert win["states"].shape == (2, 4)
+        assert win["covariances"].shape == (2, 4, 4)
+        np.testing.assert_array_equal(win["states"], [written[2][1], written[3][1]])
+
+    def test_history_residuals_of_differing_length(self, db):
+        db.initiate_track("a", np.zeros(2), np.eye(2), 0.0)
+        r1, r2 = np.array([0.5]), np.array([1.0, -2.0, 3.0])
+        db.update_track_state("a", np.ones(2), np.eye(2), 1.0, residual=r1)
+        db.update_track_state("a", np.ones(2), np.eye(2), 2.0, residual=r2)
+        res = db.get_track_history("a")["residuals"]
+        assert res[0] is None
+        np.testing.assert_array_equal(res[1], r1)
+        np.testing.assert_array_equal(res[2], r2)
+
     def test_store_track_history_batch(self, db):
         rng = np.random.default_rng(0)
         n, dim = 8, 3
@@ -1049,6 +1097,41 @@ class TestTrackHDF5RoundTrip:
         np.testing.assert_array_equal(out["timestamps"], np.arange(5.0))
         np.testing.assert_array_equal(out["residuals"][-1], new_r)
 
+    def test_empty_track_round_trips_and_grows(self, h5_tracks):
+        h5_tracks.store_track("e", np.zeros((0, 3)), np.zeros((0, 3, 3)), np.zeros(0))
+        out = h5_tracks.retrieve_track("e")
+        assert out["states"].shape == (0, 3)
+        assert out["covariances"].shape == (0, 3, 3)
+        assert out["timestamps"].shape == (0,)
+        x, P = np.array([1.0, 2.0, 3.0]), np.eye(3) * 2.0
+        h5_tracks.append_track_state("e", x, P, 1.5)
+        out = h5_tracks.retrieve_track("e")
+        np.testing.assert_array_equal(out["states"], [x])
+        np.testing.assert_array_equal(out["covariances"], [P])
+        np.testing.assert_array_equal(out["timestamps"], [1.5])
+
+    def test_restoring_a_track_id_replaces_it(self, h5_tracks):
+        states, covs, ts, residuals = _make_track(n=5, dim=4)
+        h5_tracks.store_track(
+            "t1", states, covs, ts, metadata={"status": "old"}, residuals=residuals
+        )
+        s2, c2, t2, _ = _make_track(n=3, dim=2, seed=1)
+        h5_tracks.store_track("t1", s2, c2, t2, metadata={"birth_time": 1.0})
+        out = h5_tracks.retrieve_track("t1")
+        np.testing.assert_array_equal(out["states"], s2)
+        np.testing.assert_array_equal(out["covariances"], c2)
+        np.testing.assert_array_equal(out["timestamps"], t2)
+        assert out["residuals"] is None
+        assert out["metadata"] == {"birth_time": 1.0}
+
+    def test_restoring_a_detection_id_replaces_it(self, h5_tracks):
+        h5_tracks.store_detection("d", [1.0, 2.0], 0.5, "r", covariance=np.eye(2))
+        h5_tracks.store_detection("d", [3.0, 4.0, 5.0], 0.7, "s")
+        out = h5_tracks.retrieve_detection("d")
+        np.testing.assert_array_equal(out["measurement"], [3.0, 4.0, 5.0])
+        assert out["covariance"] is None
+        assert (out["timestamp"], out["sensor_id"]) == (0.7, "s")
+
     def test_detection_round_trip(self, h5_tracks):
         z = np.array([1.0, np.nan, -3.5])
         cov = np.eye(3) * 0.5
@@ -1137,6 +1220,30 @@ class TestTrackHDF5Queries:
         got = h5_tracks.get_state_at_time("t1", 99.0, interpolate=True)
         np.testing.assert_array_equal(got["state"], states[-1])
         assert got["timestamp"] == 4.0
+
+    def test_state_at_time_interpolation_after_out_of_order_append(self, h5_tracks):
+        # Stored rows end up at t = [0, 10, 4]; chronologically the series is
+        # (0 -> [0, 0], 4 -> [8, 20], 10 -> [10, 10]).
+        h5_tracks.store_track(
+            "o",
+            np.array([[0.0, 0.0], [10.0, 10.0]]),
+            np.array([np.eye(2) * 1.0, np.eye(2) * 7.0]),
+            np.array([0.0, 10.0]),
+        )
+        h5_tracks.append_track_state("o", [8.0, 20.0], np.eye(2) * 3.0, 4.0)
+
+        # q=7: alpha=(7-4)/(10-4)=0.5 between t=4 and t=10
+        got = h5_tracks.get_state_at_time("o", 7.0, interpolate=True)
+        np.testing.assert_allclose(got["state"], [9.0, 15.0], rtol=0, atol=1e-15)
+        np.testing.assert_allclose(got["covariance"], np.eye(2) * 5.0, atol=1e-15)
+        # q=1: alpha=0.25 between t=0 and t=4
+        got = h5_tracks.get_state_at_time("o", 1.0, interpolate=True)
+        np.testing.assert_allclose(got["state"], [2.0, 5.0], rtol=0, atol=1e-15)
+        np.testing.assert_allclose(got["covariance"], np.eye(2) * 1.5, atol=1e-15)
+        # Clamping uses the chronological ends, not the stored ends.
+        got = h5_tracks.get_state_at_time("o", 50.0, interpolate=True)
+        np.testing.assert_array_equal(got["state"], [10.0, 10.0])
+        assert got["timestamp"] == 10.0
 
     def test_tracks_in_region_vs_brute_force(self, h5_tracks):
         rng = np.random.default_rng(42)

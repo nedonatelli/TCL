@@ -183,6 +183,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`TrackDatabaseManager.get_track_history` reads every row at its own
+  state dimension** (#ISSUE-F1). It decoded the whole window at the first
+  row's dimension with a `[:dim]` slice of each raw buffer, so after a
+  state resize or a merge of tracks of different dimensions a 4-state
+  `[10, 20, 30, 40]` read back as `[10, 20]` with covariance
+  `[[0, 5], [10, 15]]` (the first four raw elements, not even the top-left
+  block), while `get_track_state` returned the full row. Every row now
+  reads back bit-identical to what was written; when a window mixes state
+  dimensions, `states` and `covariances` are lists of per-row arrays, and
+  when stored residuals differ in length, `residuals` is a per-row list
+  (it used to raise a broadcast error, or silently broadcast a length-1
+  residual).
+
+- **`TrackHDF5Storage.get_state_at_time(..., interpolate=True)` after an
+  out-of-order append** (#ISSUE-F2). It bracketed the query in storage
+  order, so with rows at t = [0, 10, 5] the state at 7.5 came back as
+  `[5, 5]` instead of the hand-computed `[7.5, 7.5]`. The series is now
+  sorted by timestamp before interpolating and clamping.
+
+- **`TrackHDF5Storage.store_track` with an empty track, and re-storing an
+  id** (#ISSUE-F7). An N = 0 track raised h5py's "chunk dimensions must be
+  positive"; it now stores, reads back with shape `(0, n)`, and grows with
+  `append_track_state`. Storing a track or detection id that already
+  existed raised h5py's undocumented "name already exists"; it now
+  replaces the old one, the replace-on-collision contract `HDF5Storage`
+  and `SQLStorage` already follow.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now
