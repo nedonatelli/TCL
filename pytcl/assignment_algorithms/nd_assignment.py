@@ -41,11 +41,19 @@ class AssignmentNDResult(NamedTuple):
     cost : float
         Total assignment cost.
     converged : bool
-        Whether the algorithm converged (for iterative methods).
+        For :func:`relaxation_assignment_nd`, whether the optimality gap
+        fell below ``tolerance``, i.e. the assignment is certified optimal.
+        The heuristics (:func:`greedy_assignment_nd`,
+        :func:`greedy_assignment_nd_sparse`, :func:`auction_assignment_nd`)
+        compute no bound and never certify optimality: for them it only
+        reports whether at least one tuple was assigned (or no assignment
+        was possible because a dimension is empty).
     n_iterations : int
         Number of iterations used (for iterative methods).
     gap : float
-        Optimality gap (upper_bound - lower_bound) for relaxation methods.
+        Optimality gap (upper_bound - lower_bound) for
+        :func:`relaxation_assignment_nd`; ``inf`` for the heuristics, which
+        compute no lower bound.
     """
 
     assignments: NDArray[np.intp]
@@ -170,18 +178,15 @@ def greedy_assignment_nd(
             for d, idx in enumerate(multi_idx):
                 used_indices[d].add(idx)
 
-    assignments_array = np.array(assignments, dtype=np.intp)
-    if assignments_array.size > 0:
-        total_cost = float(np.sum(cost_tensor[tuple(assignments_array.T)]))
-    else:
-        total_cost = 0.0
+    assignments_array = np.array(assignments, dtype=np.intp).reshape(-1, n_dims)
+    total_cost = float(np.sum(cost_tensor[tuple(assignments_array.T)]))
 
     return AssignmentNDResult(
         assignments=assignments_array,
         cost=total_cost,
-        converged=True,
+        converged=len(assignments) > 0 or min(dims) == 0,
         n_iterations=1,
-        gap=0.0,  # Greedy doesn't compute lower bound
+        gap=np.inf,
     )
 
 
@@ -200,7 +205,9 @@ def _recover_feasible_nd(
     Parameters
     ----------
     cost_tensor : ndarray
-        Original cost tensor.
+        Original cost tensor, with its axes ordered by non-decreasing size so
+        that every relaxed dimension has at least as many indices as there
+        are pairs, and each pair receives a distinct index.
     rows, cols : ndarray
         Indices selected in the first two dimensions.
 
@@ -227,12 +234,8 @@ def _recover_feasible_nd(
             # sub has axes (dims[d], dims[d+1], ...); minimize the trailing ones
             block[t] = sub.reshape(dims[d], -1).min(axis=1)
         r_idx, c_idx = linear_sum_assignment(block)
-        chosen = {int(r): int(c) for r, c in zip(r_idx, c_idx, strict=True)}
-        for t in range(n_assign):
-            # Dimension d may be smaller than the number of tuples; unmatched
-            # tuples keep the greedy best index (feasibility is enforced only
-            # among the matched ones, mirroring rectangular 2-D assignment).
-            partial[t].append(chosen.get(t, int(np.argmin(block[t]))))
+        for r, c in zip(r_idx, c_idx, strict=True):
+            partial[int(r)].append(int(c))
 
     assignments = np.array(partial, dtype=np.intp)
     if len(assignments) == 0:
@@ -289,9 +292,18 @@ def relaxation_assignment_nd(
 
     Notes
     -----
+    Exactly ``min(cost_tensor.shape)`` tuples are assigned, with no index
+    repeated in any dimension. The axes are internally ordered by size
+    (smallest first); the returned tuples are in the caller's axis order,
+    sorted by the first index.
+
     The relaxation follows Poore's formulation (see the module references):
 
     1. Relax the constraints on dimensions 3..N with multipliers ``lambda``.
+       A relaxed dimension longer than the smallest one has an inequality
+       constraint (each index used at most once), so its multipliers are
+       sign-constrained and projected after every step; dualizing it as an
+       equality does not give a lower bound.
     2. The inner problem separates: minimizing over the relaxed dimensions for
        each (i, j) pair leaves a 2-D assignment problem, solved **exactly**.
        Solving it exactly is what makes ``L(lambda)`` a valid lower bound --
@@ -320,9 +332,20 @@ def relaxation_assignment_nd(
             gap=0.0,
         )
 
+    # Order the axes by size so that every index of axis 0 is assigned, the
+    # axis-1 constraint is handled by the rectangular 2-D inner solve, and
+    # every relaxed axis has room for one distinct index per tuple.
+    order = np.argsort(dims, kind="stable")
+    cost_tensor = np.transpose(cost_tensor, order)
+    dims = cost_tensor.shape
+
     free_dims = list(range(2, n_dims))
     lambdas = [np.zeros(dims[d]) for d in free_dims]
     free_shape = tuple(dims[d] for d in free_dims)
+    # A relaxed axis longer than axis 0 has an inequality constraint (each
+    # index used at most once); its multipliers must stay <= 0 for L(lambda)
+    # to be a lower bound. Equal-length axes keep equality constraints.
+    inequality = [dims[d] > dims[0] for d in free_dims]
 
     best_upper = np.inf
     best_lower = -np.inf
@@ -375,12 +398,16 @@ def relaxation_assignment_nd(
         subgradient = []
         for k, d in enumerate(free_dims):
             counts = np.bincount(chosen[k], minlength=dims[d]).astype(float)
-            subgradient.append(1.0 - counts)
+            g = 1.0 - counts
+            if inequality[k]:
+                # Projected subgradient: a multiplier at its bound is not
+                # pushed further out of the feasible region.
+                g[(lambdas[k] >= 0.0) & (g > 0.0)] = 0.0
+            subgradient.append(g)
 
         norm_sq = float(sum(float(np.sum(g**2)) for g in subgradient))
         if norm_sq <= 0.0:
-            # No constraint violated: the relaxed solution is feasible and
-            # therefore optimal.
+            # The multipliers are dual optimal; no step can raise the bound.
             break
 
         # Polyak step toward the current best upper bound.
@@ -389,11 +416,17 @@ def relaxation_assignment_nd(
             step = 1.0 / (iteration + 1)
         for k in range(len(free_dims)):
             lambdas[k] = lambdas[k] + step * subgradient[k]
+            if inequality[k]:
+                lambdas[k] = np.minimum(lambdas[k], 0.0)
 
     if best_assignments is None:
         best_assignments = np.empty((0, n_dims), dtype=np.intp)
         best_upper = 0.0
 
+    best_assignments = best_assignments[:, np.argsort(order)]
+    best_assignments = best_assignments[
+        np.argsort(best_assignments[:, 0], kind="stable")
+    ]
     gap = best_upper - best_lower
     return AssignmentNDResult(
         assignments=best_assignments,
@@ -448,9 +481,11 @@ def auction_assignment_nd(
 
     Notes
     -----
-    The algorithm maintains a "price" for each index and allows bidding
-    (price adjustment) to maximize value. Converges to epsilon-optimal
-    solution in finite iterations.
+    The algorithm maintains a "price" for each index, solves the priced
+    problem greedily each iteration, and raises the prices of over-demanded
+    indices. It runs all ``max_iterations`` and returns the cheapest
+    feasible assignment seen. It is a heuristic: it computes no lower bound,
+    so ``gap`` is ``inf`` and the result carries no optimality guarantee.
     """
     dims = cost_tensor.shape
     n_dims = len(dims)
@@ -503,9 +538,9 @@ def auction_assignment_nd(
     return AssignmentNDResult(
         assignments=best_assignments,
         cost=best_cost,
-        converged=True,
+        converged=len(best_assignments) > 0 or min(dims) == 0,
         n_iterations=iteration + 1,
-        gap=0.0,  # Auction algorithm doesn't track gap formally
+        gap=np.inf,
     )
 
 
@@ -788,9 +823,9 @@ def greedy_assignment_nd_sparse(
     return AssignmentNDResult(
         assignments=assignments_array,
         cost=total_cost,
-        converged=True,
+        converged=len(assignments) > 0 or min(dims) == 0,
         n_iterations=1,
-        gap=0.0,
+        gap=np.inf,
     )
 
 

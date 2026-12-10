@@ -9,6 +9,8 @@ Tests cover:
 - Conflict detection
 """
 
+import itertools
+
 import numpy as np
 import pytest
 
@@ -23,6 +25,24 @@ from pytcl.assignment_algorithms.nd_assignment import (
     relaxation_assignment_nd,
     validate_cost_tensor,
 )
+
+
+def brute_force_optimum(cost: np.ndarray) -> float:
+    """Exact optimum over ``min(shape)`` tuples with no index reused in any
+    dimension, by enumeration (small tensors only)."""
+    r = min(cost.shape)
+    best = np.inf
+    for first in itertools.combinations(range(cost.shape[0]), r):
+        for rest in itertools.product(
+            *[itertools.permutations(range(n), r) for n in cost.shape[1:]]
+        ):
+            best = min(best, float(cost[(first, *rest)].sum()))
+    return best
+
+
+def assert_full_and_feasible(assignments: np.ndarray, shape: tuple) -> None:
+    assert assignments.shape == (min(shape), len(shape))
+    assert not detect_dimension_conflicts(assignments, shape)
 
 
 class TestCostTensorValidation:
@@ -109,223 +129,125 @@ class TestDimensionConflictDetection:
         assert not has_conflict
 
 
-class TestGreedyAssignment2D:
-    """Test greedy assignment on 2D problems."""
+class TestGreedyAssignment:
+    """Greedy is a heuristic: feasible, full-size, and honest about its gap."""
 
-    def test_greedy_2d_trivial(self):
-        """Test greedy on trivial 2D assignment."""
-        # Simple cost matrix with obvious optimal solution
-        cost = np.array([[1.0, 100.0], [100.0, 1.0]])
-
-        result = greedy_assignment_nd(cost, max_assignments=2)
-
-        assert isinstance(result, AssignmentNDResult)
-        assert result.cost < 10.0  # Should find low-cost solution
-
-    def test_greedy_2d_square(self):
-        """Test greedy on square 2D assignment."""
-        cost = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]])
-
-        result = greedy_assignment_nd(cost, max_assignments=3)
-
-        assert result.assignments.shape[0] <= 3
+    def test_greedy_picks_cheapest_tuples_in_order(self):
+        # Hand-worked: sorted entries 1 (0,0), 2 (1,1) are compatible; then
+        # 3 (1,2) and 4 (2,1) conflict with row/col 1; 9 (2,2) completes it.
+        cost = np.array([[1.0, 50.0, 60.0], [70.0, 2.0, 3.0], [80.0, 4.0, 9.0]])
+        result = greedy_assignment_nd(cost)
+        assert result.assignments.tolist() == [[0, 0], [1, 1], [2, 2]]
+        assert result.cost == 12.0
 
     def test_greedy_respects_max_assignments(self):
-        """Test that greedy respects max_assignments limit."""
-        cost = np.ones((10, 10))
-        max_assign = 3
+        result = greedy_assignment_nd(np.arange(100.0).reshape(10, 10), 3)
+        assert result.assignments.tolist() == [[0, 0], [1, 1], [2, 2]]
 
-        result = greedy_assignment_nd(cost, max_assignments=max_assign)
+    @pytest.mark.parametrize("shape", [(3, 3, 1), (2, 3, 2, 3), (3, 2, 2, 2, 2)])
+    def test_greedy_feasible_and_bounded_below_by_optimum(self, shape):
+        rng = np.random.default_rng(len(shape))
+        for _ in range(10):
+            cost = rng.uniform(-5, 10, shape)
+            result = greedy_assignment_nd(cost)
+            assert_full_and_feasible(result.assignments, shape)
+            assert result.cost >= brute_force_optimum(cost) - 1e-9
 
-        assert result.assignments.shape[0] <= max_assign
-
-
-class TestGreedyAssignment4D:
-    """Test greedy assignment on 4D problems."""
-
-    def test_greedy_4d_small(self):
-        """Test greedy on small 4D problem."""
-        cost = np.random.randn(2, 2, 2, 2)
-
-        result = greedy_assignment_nd(cost, max_assignments=4)
-
-        assert isinstance(result, AssignmentNDResult)
-        assert result.assignments.shape[1] == 4  # 4D problem
-
-    def test_greedy_4d_larger(self):
-        """Test greedy on larger 4D problem."""
-        cost = np.random.randn(3, 3, 3, 3)
-
-        result = greedy_assignment_nd(cost, max_assignments=9)
-
-        assert result.assignments.shape[1] == 4
-        assert result.assignments.shape[0] <= 9
-
-    def test_greedy_5d(self):
-        """Test greedy on 5D problem."""
-        cost = np.random.randn(2, 2, 2, 2, 2)
-
-        result = greedy_assignment_nd(cost, max_assignments=8)
-
-        assert result.assignments.shape[1] == 5
+    def test_greedy_claims_no_bound(self):
+        """The audit's (3, 2, 3) case: greedy cost 6.00 vs optimum 0.88,
+        reported as converged with gap 0. A heuristic has no lower bound."""
+        rng = np.random.default_rng(0)
+        result = greedy_assignment_nd(rng.random((3, 2, 3)))
+        assert result.gap == np.inf
 
 
-class TestRelaxationAssignment2D:
-    """Test Lagrangian relaxation on 2D problems."""
+class TestRelaxationAssignment:
+    """Lagrangian relaxation against brute-force enumeration."""
 
-    def test_relaxation_2d_simple(self):
-        """Test relaxation on simple 2D assignment."""
-        cost = np.array([[1.0, 100.0], [100.0, 1.0]])
+    def test_two_dimensional_matches_scipy(self):
+        from scipy.optimize import linear_sum_assignment
 
-        result = relaxation_assignment_nd(cost, max_iterations=100, tolerance=1e-6)
+        rng = np.random.default_rng(1)
+        for shape in [(4, 4), (3, 5), (5, 2)]:
+            cost = rng.normal(size=shape)
+            rows, cols = linear_sum_assignment(cost)
+            result = relaxation_assignment_nd(cost)
+            assert result.converged
+            assert result.cost == pytest.approx(float(cost[rows, cols].sum()))
 
-        assert isinstance(result, AssignmentNDResult)
-        assert result.converged or result.n_iterations >= 100
+    def test_audit_case_does_not_reuse_an_index(self):
+        """Shape (3, 3, 1) returned [[0,0,0],[1,2,0],[2,1,0]]: index 0 of
+        the last axis used three times."""
+        cost = np.random.default_rng(2).uniform(0, 10, (3, 3, 1))
+        result = relaxation_assignment_nd(cost)
+        assert_full_and_feasible(result.assignments, cost.shape)
+        assert result.cost == pytest.approx(brute_force_optimum(cost))
 
-    def test_relaxation_convergence(self):
-        """Test that relaxation converges."""
-        cost = np.random.randn(4, 4)
+    @pytest.mark.parametrize(
+        "shape",
+        [(3, 3, 1), (3, 2, 3), (2, 3, 3), (3, 2, 3, 2), (2, 2, 3, 3), (3, 3, 3, 2)],
+    )
+    def test_feasible_valid_bound_and_honest_certificate(self, shape):
+        rng = np.random.default_rng(sum(shape))
+        for _ in range(15):
+            cost = np.round(rng.uniform(-5, 10, shape))
+            result = relaxation_assignment_nd(cost, max_iterations=100)
+            optimum = brute_force_optimum(cost)
+            assert_full_and_feasible(result.assignments, shape)
+            assert result.cost == pytest.approx(
+                float(cost[tuple(result.assignments.T)].sum())
+            )
+            assert result.gap >= -1e-9
+            assert result.cost - result.gap <= optimum + 1e-9
+            if result.converged:
+                assert result.cost == pytest.approx(optimum, abs=1e-6)
 
-        result = relaxation_assignment_nd(cost, max_iterations=1000, tolerance=1e-6)
-
-        # Should either converge or hit iteration limit
-        assert result.converged or result.n_iterations == 1000
-
-    def test_relaxation_dual_bound(self):
-        """Test that gap decreases over iterations."""
-        cost = np.random.randn(3, 3)
-
-        result = relaxation_assignment_nd(cost, max_iterations=100, tolerance=1e-12)
-
-        # Gap should be reasonable
-        assert result.gap >= 0
-        assert result.gap < 1000  # Arbitrary upper bound
-
-
-class TestRelaxationAssignment4D:
-    """Test Lagrangian relaxation on 4D problems."""
-
-    def test_relaxation_4d_small(self):
-        """Test relaxation on small 4D problem."""
-        cost = np.random.randn(2, 2, 2, 2)
-
-        result = relaxation_assignment_nd(cost, max_iterations=50, tolerance=1e-6)
-
-        assert isinstance(result, AssignmentNDResult)
-        assert result.assignments.shape[1] == 4
-
-    def test_relaxation_4d_convergence(self):
-        """Test relaxation convergence on 4D."""
-        cost = np.random.randn(3, 3, 3, 3)
-
-        result = relaxation_assignment_nd(cost, max_iterations=200, tolerance=1e-6)
-
-        # Should find some solution
-        assert result.assignments.shape[0] > 0
+    def test_obvious_diagonal_is_certified(self):
+        cost = np.full((3, 3, 3, 3), 50.0)
+        for i in range(3):
+            cost[i, i, i, i] = -1.0
+        result = relaxation_assignment_nd(cost)
+        assert result.converged
+        assert result.cost == pytest.approx(-3.0)
+        assert result.assignments.tolist() == [[i] * 4 for i in range(3)]
 
 
-class TestAuctionAssignment2D:
-    """Test auction algorithm on 2D problems."""
+class TestAuctionAssignment:
+    """Auction is a heuristic: feasible, full-size, and honest about its gap."""
 
     def test_auction_2d_simple(self):
-        """Test auction on simple 2D assignment."""
         cost = np.array([[1.0, 100.0], [100.0, 1.0]])
-
         result = auction_assignment_nd(cost, max_iterations=100, epsilon=0.01)
+        assert result.assignments.tolist() == [[0, 0], [1, 1]]
+        assert result.cost == 2.0
 
-        assert isinstance(result, AssignmentNDResult)
-        assert result.cost < 10.0
-
-    def test_auction_convergence(self):
-        """Test auction algorithm convergence."""
-        cost = np.random.randn(3, 3)
-
-        result = auction_assignment_nd(cost, max_iterations=100, epsilon=0.01)
-
-        assert result.converged or result.n_iterations >= 100
-
-    def test_auction_epsilon_effect(self):
-        """Test that smaller epsilon affects convergence."""
-        cost = np.random.randn(4, 4)
-
-        result_large_eps = auction_assignment_nd(cost, max_iterations=100, epsilon=0.1)
-        result_small_eps = auction_assignment_nd(
-            cost, max_iterations=100, epsilon=0.001
-        )
-
-        # Both should produce valid results
-        assert result_large_eps.assignments.shape[0] > 0
-        assert result_small_eps.assignments.shape[0] > 0
-
-
-class TestAuctionAssignment4D:
-    """Test auction algorithm on 4D problems."""
-
-    def test_auction_4d_small(self):
-        """Test auction on small 4D problem."""
-        cost = np.random.randn(2, 2, 2, 2)
-
-        result = auction_assignment_nd(cost, max_iterations=50, epsilon=0.01)
-
-        assert isinstance(result, AssignmentNDResult)
-        assert result.assignments.shape[1] == 4
-
-    def test_auction_4d_convergence(self):
-        """Test auction convergence on 4D."""
-        cost = np.random.randn(3, 3, 3, 3)
-
-        result = auction_assignment_nd(cost, max_iterations=200, epsilon=0.01)
-
-        # Should find some solution
-        assert result.assignments.shape[0] > 0
-
-
-class TestAssignmentComparison:
-    """Compare different algorithms."""
-
-    def test_greedy_vs_relaxation_2d(self):
-        """Compare greedy and relaxation on 2D."""
-        cost = np.random.randn(3, 3)
-
-        greedy_result = greedy_assignment_nd(cost, max_assignments=3)
-        relaxation_result = relaxation_assignment_nd(
-            cost, max_iterations=100, tolerance=1e-6
-        )
-
-        # Relaxation should generally find equal or better solution
-        assert isinstance(greedy_result, AssignmentNDResult)
-        assert isinstance(relaxation_result, AssignmentNDResult)
-
-    def test_all_algorithms_produce_valid_results(self):
-        """Test that all three algorithms produce valid results."""
-        cost = np.random.randn(3, 3)
-
-        greedy_result = greedy_assignment_nd(cost, max_assignments=3)
-        relaxation_result = relaxation_assignment_nd(
-            cost, max_iterations=100, tolerance=1e-6
-        )
-        auction_result = auction_assignment_nd(cost, max_iterations=100, epsilon=0.01)
-
-        # All should produce valid assignments
-        for result in [greedy_result, relaxation_result, auction_result]:
-            assert result.assignments.shape[0] >= 0
-            assert result.cost >= -1e6  # Should be finite
-            assert np.isfinite(result.cost)
+    @pytest.mark.parametrize("shape", [(3, 3), (3, 3, 1), (2, 3, 3, 2)])
+    def test_auction_feasible_and_claims_no_bound(self, shape):
+        rng = np.random.default_rng(len(shape) + 7)
+        for _ in range(10):
+            cost = rng.uniform(-5, 10, shape)
+            result = auction_assignment_nd(cost, max_iterations=50, epsilon=0.1)
+            assert_full_and_feasible(result.assignments, shape)
+            assert result.cost >= brute_force_optimum(cost) - 1e-9
+            assert result.gap == np.inf
+            assert result.n_iterations == 50
 
 
 class TestResultDataStructure:
     """Test AssignmentNDResult NamedTuple."""
 
-    def test_result_structure(self):
-        """Test that result has all required fields."""
-        cost = np.ones((2, 2))
-        result = greedy_assignment_nd(cost, max_assignments=2)
-
-        assert hasattr(result, "assignments")
-        assert hasattr(result, "cost")
-        assert hasattr(result, "converged")
-        assert hasattr(result, "n_iterations")
-        assert hasattr(result, "gap")
+    def test_result_fields(self):
+        result = greedy_assignment_nd(np.array([[0.0, 1.0], [1.0, 0.0]]))
+        assert AssignmentNDResult._fields == (
+            "assignments",
+            "cost",
+            "converged",
+            "n_iterations",
+            "gap",
+        )
+        assert result.assignments.tolist() == [[0, 0], [1, 1]]
+        assert result.cost == 0.0
+        assert result.n_iterations == 1
 
     def test_result_immutability(self):
         """Test that result is immutable (NamedTuple)."""
@@ -486,8 +408,11 @@ class TestAssignmentNDUnified:
 
         result = assignment_nd(cost, method="auto", max_assignments=3)
 
-        assert isinstance(result, AssignmentNDResult)
-        assert result.assignments.shape[0] <= 3
+        from scipy.optimize import linear_sum_assignment
+
+        rows, cols = linear_sum_assignment(cost)
+        assert result.converged
+        assert result.cost == pytest.approx(float(cost[rows, cols].sum()))
 
     def test_assignment_nd_auto_sparse(self):
         """Test assignment_nd with auto method on sparse tensor."""

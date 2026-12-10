@@ -196,6 +196,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   enumeration: 0 of 150 wrong, and 0 false certificates in 1,000
   instances over shapes (2,2,1), (2,3,3), (3,3,2), (4,4,3), (3,3,4).
 
+- **`relaxation_assignment_nd` (and `assignment_nd(method="auto")`)
+  returns feasible assignments and a valid bound on non-cubic tensors**
+  (#ISSUE-C2). When a relaxed axis was shorter than the number of tuples,
+  the feasibility recovery let unmatched tuples keep their argmin index, so
+  an index was reused (shape (3, 3, 1) gave `[[0,0,0],[1,2,0],[2,1,0]]`),
+  and longer relaxed axes were dualized as equalities, so the "lower bound"
+  could exceed the optimum (shape (3, 2, 3, 2)). The axes are now ordered
+  by size and inequality multipliers are sign-constrained and projected.
+  Against brute-force enumeration over 120 random 3-D/4-D tensors with
+  1-3 indices per axis: 27 infeasible and 2 invalid bounds before, 0 after.
+
+- **N-D heuristics no longer claim a zero optimality gap** (#ISSUE-C8).
+  `greedy_assignment_nd`, `greedy_assignment_nd_sparse` and
+  `auction_assignment_nd` returned `converged=True, gap=0.0`, which reads
+  as a certificate of optimality; on 13 of the same 120 tensors the
+  greedy answer was suboptimal (shape (3, 2, 3): 6.00 vs optimum 0.88).
+  They now return `gap=inf` (no lower bound is computed) and
+  `converged` reports only that an assignment was produced, matching the
+  3-D heuristics. The auction docstring no longer claims
+  epsilon-optimality.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now
