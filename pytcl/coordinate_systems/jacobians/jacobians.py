@@ -15,7 +15,7 @@ claimed 25-40% at the low end.
 """
 
 from functools import lru_cache
-from typing import Any, Callable, Tuple
+from typing import Any, Callable, Optional, Tuple
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -24,6 +24,10 @@ from numpy.typing import ArrayLike, NDArray
 # NOT ~1 m as previously claimed (that needs 7 decimals). Frame error is
 # bounded by 5e-6 rad (~1 arcsec); measured worst deviation 5.0e-6.
 _JACOBIAN_CACHE_DECIMALS = 5
+
+# Central-difference step relative to max(|x_i|, 1): eps**(1/3) balances the
+# O(h^2) truncation error against the O(eps/h) roundoff error.
+_JAC_STEP_REL = np.finfo(np.float64).eps ** (1.0 / 3.0)
 
 
 def _quantize_angle(angle: float) -> float:
@@ -231,7 +235,7 @@ def cross_covariance_transform(
 def numerical_jacobian(
     func: Callable[[Any], ArrayLike],
     x: ArrayLike,
-    dx: float = 1e-7,
+    dx: Optional[float] = None,
 ) -> NDArray[np.floating]:
     """
     Compute Jacobian numerically using central differences.
@@ -243,12 +247,23 @@ def numerical_jacobian(
     x : array_like
         Point at which to compute Jacobian.
     dx : float, optional
-        Step size for finite differences.
+        Absolute step size for every coordinate. Default: a step scaled to
+        each coordinate, ``h_i = eps**(1/3) * max(|x_i|, 1)``, which
+        balances truncation against roundoff for central differences at
+        any coordinate magnitude.
 
     Returns
     -------
     J : ndarray
         Jacobian matrix.
+
+    Notes
+    -----
+    A fixed absolute step fails at large coordinates: the roundoff in f
+    (about eps * |f|) divided by the step dominates. The earlier default,
+    an absolute 1e-7, gave 0.5-0.8% error in the range Jacobian of an
+    ECEF-scale position (~6e6 m); with the scaled default that Jacobian
+    matches its analytic value to 3e-11 relative.
 
     Examples
     --------
@@ -269,18 +284,23 @@ def numerical_jacobian(
     n = len(x)
     m = len(f0) if f0.ndim > 0 else 1
 
+    if dx is None:
+        steps = _JAC_STEP_REL * np.maximum(np.abs(x), 1.0)
+    else:
+        steps = np.full(n, float(dx))
+
     J = np.zeros((m, n), dtype=np.float64)
 
     for i in range(n):
         x_plus = x.copy()
         x_minus = x.copy()
-        x_plus[i] += dx
-        x_minus[i] -= dx
+        x_plus[i] += steps[i]
+        x_minus[i] -= steps[i]
 
         f_plus = np.asarray(func(x_plus), dtype=np.float64)
         f_minus = np.asarray(func(x_minus), dtype=np.float64)
 
-        J[:, i] = (f_plus - f_minus) / (2 * dx)
+        J[:, i] = (f_plus - f_minus) / (2 * steps[i])
 
     return J
 

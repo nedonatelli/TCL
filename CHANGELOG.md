@@ -190,6 +190,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`numerical_jacobian` used a fixed absolute step of 1e-7**
+  (`pytcl.coordinate_systems.jacobians.numerical_jacobian`, and through it
+  `pytcl.dynamic_estimation.kalman.numerical_jacobian`, `ekf_predict_auto`,
+  `ekf_update_auto`, and the information-filter and batch estimators that
+  difference without an explicit step): at ECEF-scale states the roundoff
+  in f divided by that step gave 0.5-0.8% error in a range Jacobian, and
+  `ekf_update_auto`'s covariance was off by 0.49 (P00 = 59.6). The default
+  `dx=None` now steps each coordinate by eps^(1/3) max(|x_i|, 1); an
+  explicit `dx` is still an absolute step (bit-identical to before). Same
+  case: Jacobian within 2.4e-11 of the analytic line-of-sight vector,
+  covariance within 9e-10 (#ISSUE-B6).
+
 - **`find_min_gamma` used an absolute bisection tolerance and bracket**
   (1e-6, starting at [0.01, 1000], and compared an eigenvalue to the same
   1e-6): against the closed form sqrt(lambda_max((P^-1 + H'R^-1H)^-1)) it
