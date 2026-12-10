@@ -41,8 +41,8 @@ class AssignmentNDResult(NamedTuple):
     cost : float
         Total assignment cost.
     converged : bool
-        For :func:`relaxation_assignment_nd`, whether the optimality gap
-        fell below ``tolerance``, i.e. the assignment is certified optimal.
+        Whether the optimality gap fell below ``tolerance`` (the assignment
+        is certified optimal), for :func:`relaxation_assignment_nd`.
         The heuristics (:func:`greedy_assignment_nd`,
         :func:`greedy_assignment_nd_sparse`, :func:`auction_assignment_nd`)
         compute no bound and never certify optimality: for them it only
