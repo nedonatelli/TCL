@@ -245,6 +245,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   random maximize cases were misreported before; 0 of 40 differ from
   brute-force enumeration after.
 
+- **`gnn_association` and `gated_gnn_association` leave a track with no
+  gated measurement unassigned** (#ISSUE-C6). With the default
+  `cost_of_non_assignment=None`, any track (or measurement) whose every
+  pairing was gated out raised `ValueError('cost matrix is infeasible')`,
+  although the docstring promised that all assignable tracks are
+  assigned: `[[1, 2], [100, 200]]` with gate 10 raised instead of giving
+  track 0 -> measurement 0, track 1 unassigned. The default now assigns as
+  many tracks as possible to gated measurements and minimizes cost among
+  those assignments. Against brute-force enumeration over 60 random
+  matrices (1-4 tracks and measurements): 0 differences.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now

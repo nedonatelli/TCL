@@ -352,9 +352,11 @@ class TestGNNAssociation:
         cost = np.array([[1.0, 10.0], [10.0, 1.0], [5.0, 5.0]])
         result = gnn_association(cost, cost_of_non_assignment=3.0)
 
-        # Track 2 might be unassigned since its min cost (5) > 3
-        n_assigned = np.sum(result.track_to_measurement >= 0)
-        assert n_assigned <= 3
+        # Hand-worked: (0,0) + (1,1) + track 2 unassigned = 1 + 1 + 3 = 5;
+        # giving track 2 a measurement costs 5 plus 3 for the track it
+        # displaces, at least 9.
+        assert result.track_to_measurement.tolist() == [0, 1, -1]
+        assert result.total_cost == 2.0
 
     def test_gating_excludes(self):
         """Test that gating excludes high-cost assignments."""
@@ -364,6 +366,54 @@ class TestGNNAssociation:
         # Should assign (0,0) and (1,1)
         assert result.track_to_measurement[0] == 0
         assert result.track_to_measurement[1] == 1
+
+    def test_track_with_no_gated_measurement_is_unassigned(self):
+        """Used to raise 'cost matrix is infeasible' with the default
+        cost_of_non_assignment=None."""
+        cost = np.array([[1.0, 2.0], [100.0, 200.0]])
+        result = gnn_association(cost, gate_threshold=10.0)
+        assert result.track_to_measurement.tolist() == [0, -1]
+        assert result.measurement_to_track.tolist() == [0, -1]
+        assert result.total_cost == 1.0
+
+    def test_gated_default_against_brute_force(self):
+        """Oracle: enumerate every matching on gated pairs; keep the ones
+        with the most pairs, then the cheapest."""
+        import itertools
+
+        def brute(cost, gate):
+            n, m = cost.shape
+            best = (0, 0.0)
+            for k in range(1, min(n, m) + 1):
+                for rows in itertools.combinations(range(n), k):
+                    for cols in itertools.permutations(range(m), k):
+                        vals = cost[list(rows), list(cols)]
+                        if np.all(vals <= gate):
+                            cand = (k, float(vals.sum()))
+                            if cand[0] > best[0] or (
+                                cand[0] == best[0] and cand[1] < best[1]
+                            ):
+                                best = cand
+            return best
+
+        rng = np.random.default_rng(12)
+        for _ in range(60):
+            shape = tuple(int(x) for x in rng.integers(1, 5, 2))
+            cost = rng.uniform(0, 20, shape)
+            result = gnn_association(cost, gate_threshold=8.0)
+            n_pairs, total = brute(cost, 8.0)
+            assert int(np.sum(result.track_to_measurement >= 0)) == n_pairs
+            assert result.total_cost == pytest.approx(total)
+
+    def test_gated_gnn_far_track_is_unassigned(self):
+        predictions = np.array([[0.0, 0.0], [1000.0, 1000.0]])
+        covariances = np.array([np.eye(2)] * 2)
+        measurements = np.array([[0.1, 0.0], [0.0, 0.2]])
+        result = gated_gnn_association(predictions, covariances, measurements)
+        # Track 0 takes the nearer measurement (squared distance 0.01 vs
+        # 0.04); track 1 is outside every gate.
+        assert result.track_to_measurement.tolist() == [0, -1]
+        assert result.total_cost == pytest.approx(0.01)
 
 
 class TestComputeAssociationCost:

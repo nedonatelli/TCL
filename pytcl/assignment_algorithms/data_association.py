@@ -9,6 +9,7 @@ from typing import List, NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
+from scipy.optimize import linear_sum_assignment as scipy_lsa
 
 from pytcl.assignment_algorithms.gating import mahalanobis_batch, mahalanobis_distance
 from pytcl.assignment_algorithms.two_dimensional import assign2d
@@ -211,6 +212,27 @@ def nearest_neighbor(
     )
 
 
+def _max_cardinality_min_cost(
+    C: NDArray[np.float64],
+) -> tuple[NDArray[np.intp], NDArray[np.intp]]:
+    """Assign as many finite-cost pairs as possible, then minimize their cost.
+
+    Forbidden (infinite) entries get a finite penalty larger than any
+    difference in total finite cost between two matchings, so the solver
+    first minimizes the number of forbidden pairs used and only then the
+    cost; the forbidden pairs it is forced into are dropped.
+    """
+    finite = np.isfinite(C)
+    if not finite.any():
+        return np.empty(0, dtype=np.intp), np.empty(0, dtype=np.intp)
+    r = min(C.shape)
+    span = float(np.abs(C[finite]).max())
+    penalty = 2.0 * (r + 1) * span + 1.0
+    rows, cols = scipy_lsa(np.where(finite, C, penalty))
+    keep = finite[rows, cols]
+    return rows[keep], cols[keep]
+
+
 def gnn_association(
     cost_matrix: ArrayLike,
     gate_threshold: float = np.inf,
@@ -231,8 +253,10 @@ def gnn_association(
         Maximum cost for valid assignment. Entries above this threshold
         are set to infinity before optimization.
     cost_of_non_assignment : float, optional
-        Cost for not assigning a track or measurement. If None, all
-        tracks/measurements that can be assigned will be assigned.
+        Cost for not assigning a track or measurement. If None, as many
+        tracks as possible are assigned to gated (finite-cost)
+        measurements, and among those assignments the total cost is
+        minimized; a track with no gated measurement is left unassigned.
 
     Returns
     -------
@@ -270,23 +294,18 @@ def gnn_association(
     # Apply gate threshold
     C[C > gate_threshold] = np.inf
 
-    # Determine cost of non-assignment
     if cost_of_non_assignment is None:
-        non_assign_cost = np.inf
+        rows, cols = _max_cardinality_min_cost(C)
     else:
-        non_assign_cost = cost_of_non_assignment
-
-    # Solve assignment problem
-    assignment_result = assign2d(C, cost_of_non_assignment=non_assign_cost)
+        assignment_result = assign2d(C, cost_of_non_assignment=cost_of_non_assignment)
+        rows, cols = assignment_result.row_indices, assignment_result.col_indices
 
     # Build output
     track_to_meas = np.full(n_tracks, -1, dtype=np.intp)
     meas_to_track = np.full(n_meas, -1, dtype=np.intp)
     costs: List[float] = []
 
-    for i, j in zip(
-        assignment_result.row_indices, assignment_result.col_indices, strict=True
-    ):
+    for i, j in zip(rows, cols, strict=True):
         track_to_meas[i] = j
         meas_to_track[j] = i
         costs.append(C[i, j])
