@@ -79,6 +79,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`ecef2geodetic` documents its accuracy above 2000 km** (#ISSUE-D9). The
+  docstring said altitudes between 2000 km and 35000 km were not measured.
+  By the 40-digit forward residual, the default `'iterative'` method is
+  within 1.07 mm up to 35000 km, 5.6 mm up to 4e5 km and 0.28 m at 1e8 km,
+  while `'direct'` and `'fukushima'` stay at the rounding of the input
+  (1.7e-8 m to 35000 km). The default is unchanged.
+
 - **`gravity_disturbance`, `gravity_anomaly` and `deflection_of_vertical`
   have defined, tested values** (#265). None had value tests, and all three
   were approximations: the anomaly returned the radial disturbance, and the
@@ -248,6 +255,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   quaternion (Shepperd's method) with `angle = 2 atan2(|v|, w)`; against
   scipy over angles 1e-12..1e-3 rad and pi - (1e-12..1e-3) rad the
   reconstruction error is below 9.6e-16 rad.
+
+- **`direct_geodetic` wraps the destination longitude to [-pi, pi]**
+  (#ISSUE-D7), as MATLAB's `directGeodeticProb` and GeographicLib do; it
+  returned -180.28 degrees for 2e7 m at 30 degrees from (0, 0). In-range
+  results are unchanged. The `azimuth2` of `direct_geodetic` and
+  `inverse_geodetic` was documented as the back azimuth but is the forward
+  azimuth at the destination (GeographicLib's `azi2`, to 3e-9 degrees); the
+  docstrings now say so (back azimuth = `azimuth2 + pi`).
+
+- **`utm_central_meridian` rejects zones outside 1..60** (#ISSUE-D9) with
+  `ValueError`; zones 0 and 61 returned -183 and +183 degrees.
 
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
