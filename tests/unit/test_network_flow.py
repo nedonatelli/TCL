@@ -144,6 +144,38 @@ class TestMinCostFlowSolvers:
         with pytest.raises(ValueError, match="negative-cost cycle"):
             min_cost_flow_successive_shortest_paths(edges, supplies)
 
+    def test_zero_capacity_edge_closing_a_negative_cycle_is_ignored(self):
+        """The 1 -> 2 -> 1 cycle costs -2 but its return arc has no capacity,
+        so no flow can circulate; scipy's LP optimum is -4."""
+        from scipy.optimize import linprog
+
+        edges = [
+            FlowEdge(0, 1, 2.0, 1.0),
+            FlowEdge(1, 2, 2.0, -3.0),
+            FlowEdge(2, 1, 0.0, 1.0),
+            FlowEdge(0, 2, 1.0, 5.0),
+        ]
+        supplies = np.array([2.0, 0.0, -2.0])
+        incidence = np.zeros((3, len(edges)))
+        for i, e in enumerate(edges):
+            incidence[e.from_node, i] += 1.0
+            incidence[e.to_node, i] -= 1.0
+        lp = linprog(
+            [e.cost for e in edges],
+            A_eq=incidence,
+            b_eq=supplies,
+            bounds=[(0.0, e.capacity) for e in edges],
+        )
+        result = min_cost_flow_successive_shortest_paths(edges, supplies)
+        assert result.status == FlowStatus.OPTIMAL
+        assert result.cost == pytest.approx(lp.fun)
+
+    def test_empty_network(self):
+        result = min_cost_flow_successive_shortest_paths([], np.array([]))
+        assert result.status == FlowStatus.OPTIMAL
+        assert result.cost == 0.0
+        assert result.flow.shape == (0,)
+
 
 class TestFlowStatusEnum:
     def test_flow_status_values(self):
