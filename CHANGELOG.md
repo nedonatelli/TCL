@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   where `gaussian_likelihood` underflows; matches scipy
   `multivariate_normal.logpdf` to 1e-13 relative. `bootstrap_pf_update`
   gains `log_domain=False`; `rbpf_predict` gains `rng=None` (it drew from
-  the global `numpy.random` state) (#ISSUE-B3, #ISSUE-B7).
+  the global `numpy.random` state) (#273).
 
 - **EGM geoid building blocks**, ports of MATLAB TCL:
   `ellips_param_to_grav` (`ellipsParam2Grav`: the closed-form normal
@@ -200,7 +200,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `dx=None` now steps each coordinate by eps^(1/3) max(|x_i|, 1); an
   explicit `dx` is still an absolute step (bit-identical to before). Same
   case: Jacobian within 2.4e-11 of the analytic line-of-sight vector,
-  covariance within 9e-10 (#ISSUE-B6).
+  covariance within 9e-10 (#273).
 
 - **`find_min_gamma` used an absolute bisection tolerance and bracket**
   (1e-6, starting at [0.01, 1000], and compared an eigenvalue to the same
@@ -210,7 +210,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   H'R^-1H)), feasibility is the sign of the smallest eigenvalue, and `tol`
   is relative (default still 1e-6). Over 540 random problems at scales
   1e-20..1e6 the result is within 9.4e-7 relative of the closed form,
-  always on the feasible side (#ISSUE-B5).
+  always on the feasible side (#273).
 
 - **Singer model lost accuracy at small T/tau** (`q_singer`,
   `q_singer_2d`, `q_singer_3d`, `f_singer`, `f_singer_2d`, `f_singer_3d`):
@@ -220,14 +220,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   25-term Maclaurin series below T/tau = 1 (the old 4-term series stopped
   at 0.05, with ~1e-7 error there). Against 120-digit mpmath over
   T/tau in [1e-10, 10]: Q within 4.7e-15 relative, F within 4.9e-16
-  (#ISSUE-B4).
+  (#273).
 
 - **Docstring errors**: the `f_singer` Notes formula for F[0, 2]
   evaluated to 8.57 at T = 1, tau = 10 where the code (and mpmath) give
   0.4837; it now reads tau^2 (T/tau - 1 + exp(-T/tau)). `q_poly_kal`
   described `q` as an acceleration variance [m^2/s^4]; it is the power
   spectral density of the driving white noise (m^2/s^3 for order 1)
-  (#ISSUE-B8).
+  (#273).
 
 - **Particle, Gaussian-sum and Rao-Blackwellized filters reset to uniform
   weights when every likelihood underflowed** (`bootstrap_pf_update`,
@@ -243,14 +243,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   were (0.5, 0.5), now (1, 7.1e-142) as scipy `multivariate_normal.logpdf`
   gives (rtol 1e-10). If every prior-weighted likelihood is exactly zero,
   a `RuntimeWarning` is raised and the prior weights are kept (previously
-  silently uniform) (#ISSUE-B3).
+  silently uniform) (#273).
 
 - **RBPF linear dynamics received the propagated nonlinear state**
   (`rbpf_predict`, `RBPFFilter.predict`): `f` was called with y[k+1] =
   g(y[k]) + noise, although the docstrings, `docs/getting_started.rst` and
   the cited model (Schon, Gustafsson and Nordlund 2005) give
   x[k+1] = f(x[k], y[k]). `f` now receives the current y[k]. With y = 5,
-  g(y) = y + 100, f(x, y) = x + y: x_pred was 105, now 5 (#ISSUE-B7).
+  g(y) = y + 100, f(x, y) = x + y: x_pred was 105, now 5 (#273).
 
 - **`enkf_update(filter_type=2)` left the measurement noise out of the
   innovation covariance**: the perturbations entered only the innovations,
@@ -260,7 +260,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (2003). x = (1, 0.5), P = [[2, .3], [.3, 1]], H = [1 0], R = 4,
   N = 2e5: gain was 1.0, now 0.3343 (Kalman 0.3333). Deliberate deviation
   from MATLAB: `EnKFUpdate.m` has the same omission; types 0 and 1 are
-  unchanged (#ISSUE-B2).
+  unchanged (#273).
 
 - **Constrained EKF projection with several inequality rows**
   (`ConstrainedEKF.update`, `constrained_ekf_update`): every violated
@@ -280,7 +280,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   2..6 rows). A constraint set whose linearization has no feasible point
   now raises `ValueError` instead of returning an infeasible state; the
   singular-`G P Gᵀ` pinv warnings are gone (the active-set covariance
-  uses a pseudo-inverse of the normalized Gram matrix) (#ISSUE-B1).
+  uses a pseudo-inverse of the normalized Gram matrix) (#273).
 
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
