@@ -183,6 +183,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`swerling_detection_probability(..., swerling_case=4)` no longer
+  cancels catastrophically** (#ISSUE-A1). It evaluated a finite alternating
+  double sum whose terms grow like `(1 + 2 snr)^n`; at `pfa=1e-6` it
+  returned -13.8 for `n=40, snr=30` (true value 1.0), 2.6e19 for `n=80,
+  snr=30`, -9.2e9 for `n=80, snr=3`, and 0.999870 for `n=40, snr=3` (true
+  0.9999985). It now sums the exact negative-binomial mixture of gamma
+  tails, all terms positive: within 1.2e-13 relative of that series in
+  mpmath at 60 digits for `pfa` 1e-10, 1e-6 and 1e-2, `n` 1 to 200 and
+  `snr` 1e-3 to 100.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now

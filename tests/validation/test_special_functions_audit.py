@@ -500,6 +500,40 @@ class TestSwerling:
             )
             assert np.isclose(got, ref, atol=2e-3), (snr_db, n)
 
+    @staticmethod
+    def _sw4_mpmath(snr, pfa, n):
+        # Each pulse's signal power is gamma(2, snr/2); mixing the Poisson
+        # count of the noncentral chi-squared over it gives a negative-binomial
+        # (2n, 1/(1+snr/2)) mixture of gamma(n+k) tails, all terms positive.
+        import mpmath as mp
+
+        with mp.workdps(60):
+            vt = mp.mpf(float(sp.gammainccinv(n, pfa)))
+            t = mp.mpf(snr) / 2
+            q = t / (1 + t)
+            w = (1 / (1 + t)) ** (2 * n)
+            total = mp.mpf(0)
+            weight = mp.mpf(0)
+            k = 0
+            while True:
+                tail = mp.gammainc(n + k, vt, mp.inf, regularized=True)
+                total += w * tail
+                weight += w
+                if 1 - tail < mp.mpf(10) ** -45:
+                    return float(total + (1 - weight))
+                w = w * q * (k + 2 * n) / (k + 1)
+                k += 1
+
+    @pytest.mark.parametrize("pfa", [1e-10, 1e-6, 1e-2])
+    @pytest.mark.parametrize("n", [1, 2, 5, 20, 40, 80, 200])
+    def test_swerling4_mpmath(self, n, pfa):
+        # The finite alternating double sum used before cancelled like
+        # (1 + 2 snr)^n: -13.8 at n=40, snr=30 and 2.6e19 at n=80, snr=30.
+        snrs = np.array([1e-3, 1e-2, 0.1, 1.0, 3.0, 10.0, 30.0, 100.0])
+        got = sf.swerling_detection_probability(snrs, pfa, n, 4)
+        ref = np.array([self._sw4_mpmath(s, pfa, n) for s in snrs])
+        np.testing.assert_allclose(got, ref, rtol=5e-13, atol=0)
+
     def test_swerling0_is_marcum(self):
         xbar, n = 10.0, 4
         T = self._threshold(n)
