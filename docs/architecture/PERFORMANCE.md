@@ -40,7 +40,7 @@ performance targets.
 | `test_jpda_update_100_targets_50_meas` | 111.18 ms | 222.37 ms |
 | `test_kalman_batch_smoother_rts_50_steps` | 8.90 ms | 17.80 ms |
 | `test_kalman_fir_smoother_20_steps` | 2.42 ms | 4.84 ms |
-| `test_kf_cycle_with_sql_storage` | 1.43 ms | 36.58 ms |
+| `test_kf_cycle_with_sql_storage` | 1.67 ms | 36.58 ms |
 | `test_kf_predict[4]` | 50 us | 193.8 us |
 | `test_kf_update[4-2]` | 100 us | 353.6 us |
 | `test_kmeans_1000_points` | 17.95 ms | 35.91 ms |
