@@ -183,6 +183,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`gravity_acceleration` evaluates the field at the true point**
+  (#ISSUE-E1). It documented `lat` as geocentric and `h` as height above
+  the ellipsoid, but evaluated at radius `R + h`, up to 21.4 km inside the
+  true point away from the equator: against GeographicLib's `Gravity`
+  (EGM2008 to degree 30) |g| was off by -3.3e-3 relative at 45 degrees and
+  -6.7e-3 at 89 degrees. `lat` is now geodetic latitude and `h` height
+  above the ellipsoid (new `a`, `f` keywords, WGS84 default); the point
+  goes through `geodetic2ecef`, and the result is resolved in the local
+  geodetic up/north/east frame (previously the geocentric
+  radial/north/east frame). It now matches GeographicLib to 6e-16 relative
+  at eight points from the equator to both poles and up to 400 km, and a
+  closed-form point-mass-plus-J2 field to 1e-14 at nine latitudes and
+  heights to 35,786 km.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now
