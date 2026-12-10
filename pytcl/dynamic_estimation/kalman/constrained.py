@@ -336,8 +336,6 @@ class ConstrainedEKF:
         APAt = AP @ A.T
         scale = np.sqrt(np.clip(np.diag(APAt), 0.0, None))
         keep = scale > 0
-        if not np.any(keep):
-            return x_proj, P_proj
         AP = AP[keep] / scale[keep, None]
         APAt = APAt[np.ix_(keep, keep)] / np.outer(scale[keep], scale[keep])
         # With a unit-diagonal Gram matrix, a singular value below
@@ -362,9 +360,7 @@ class ConstrainedEKF:
                 f"positive semi-definite: eigenvalue {most_neg_eig:.6e} "
                 f"is too negative to be eigh roundoff"
             )
-        if np.any(eigvals < eig_floor):
-            eigvals[eigvals < eig_floor] = eig_floor
-            P_proj = eigvecs @ np.diag(eigvals) @ eigvecs.T
+        P_proj = (eigvecs * np.maximum(eigvals, eig_floor)) @ eigvecs.T
 
         return x_proj, P_proj
 
@@ -394,7 +390,7 @@ def _covariance_weighted_qp(
     """
     Solve min dᵀ (L Lᵀ)⁻¹ d subject to A d <= b (rows with ``is_eq``: A d = b).
 
-    With d = L u this is the least-distance problem min ||u|| subject to
+    With d = L u this is the least-distance problem ``min norm(u)`` subject to
     E u >= f, E = -A L, f = -b, solved through the Lawson-Hanson
     non-negative least-squares active-set algorithm (Lawson & Hanson,
     *Solving Least Squares Problems*, 1974, ch. 23): NNLS on
@@ -429,9 +425,9 @@ def _covariance_weighted_qp(
 
     active = np.zeros(m, dtype=bool)
     active[np.flatnonzero(is_eq)] = np.linalg.norm(A[is_eq] @ L, axis=1) > 0
-    s = float(np.max(np.abs(f), initial=0.0))
-    if s == 0.0:
-        return np.zeros(L.shape[0]), active
+    # With every f zero the step is zero; s = 1 keeps that case on the same
+    # path (NNLS returns w = 0, hence u = 0).
+    s = float(np.max(np.abs(f), initial=0.0)) or 1.0
 
     n = L.shape[1]
     M = np.vstack([E.T, f / s])

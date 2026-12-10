@@ -73,8 +73,9 @@ class HInfinityPrediction(NamedTuple):
     P: NDArray[np.floating]
 
 
-# Doublings/halvings allowed when bracketing find_min_gamma's root; 2**200
-# spans any float64 covariance scale.
+# Doublings allowed when searching upward for a feasible gamma in
+# find_min_gamma; 2**200 spans any float64 covariance scale, so running out means
+# P^-1 + H'R^-1 H is singular and no finite gamma is feasible.
 _MAX_BRACKET_STEPS = 200
 
 
@@ -598,12 +599,9 @@ def find_min_gamma(
         gamma_high *= 2
     else:
         return float("inf")
-    for _ in range(_MAX_BRACKET_STEPS):
-        if not feasible(gamma_low):
-            break
+    # Terminates: L'L != 0 here, so base - L'L / gamma^2 turns indefinite.
+    while feasible(gamma_low):
         gamma_low /= 2
-    else:
-        return 0.0
 
     while gamma_high - gamma_low > tol * gamma_high:
         gamma_mid = (gamma_low + gamma_high) / 2

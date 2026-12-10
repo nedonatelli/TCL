@@ -260,7 +260,7 @@ def numerical_jacobian(
     Notes
     -----
     A fixed absolute step fails at large coordinates: the roundoff in f
-    (about eps * |f|) divided by the step dominates. The earlier default,
+    (about ``eps * abs(f)``) divided by the step dominates. The earlier default,
     an absolute 1e-7, gave 0.5-0.8% error in the range Jacobian of an
     ECEF-scale position (~6e6 m); with the scaled default that Jacobian
     matches its analytic value to 3e-11 relative.

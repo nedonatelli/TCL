@@ -698,6 +698,15 @@ class TestConstrainedEKFEdgeCases:
         assert ones @ P_proj @ ones == pytest.approx(0.0, abs=1e-6)
         assert diff @ P_proj @ diff == pytest.approx(2.0, rel=1e-12)
 
+    def test_indefinite_covariance_raises(self):
+        """P = diag(1, -1) is not a covariance. Projecting x0 <= 1 from
+        (3, 0) leaves diag(0, -1) in closed form, an eigenvalue of -1 that
+        no roundoff explains, so the projection must refuse it."""
+        cekf = ConstrainedEKF()
+        cekf.add_constraint(ConstraintFunction(lambda x: np.array([x[0] - 1.0])))
+        with pytest.raises(np.linalg.LinAlgError, match="not positive semi"):
+            cekf._project_onto_constraints(np.array([3.0, 0.0]), np.diag([1.0, -1.0]))
+
     def test_infeasible_constraints_raise(self):
         """x[0] <= 1 and x[0] >= 2 have no feasible point."""
         cekf = ConstrainedEKF()

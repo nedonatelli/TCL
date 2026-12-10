@@ -293,6 +293,22 @@ class TestFindMinGamma:
         result = hinf_update(x, P, z, H, R, gamma=gamma_min * 1.5)
         assert result.feasible is True
 
+    def test_zero_weighting_needs_no_gamma(self):
+        """L = 0 bounds nothing: closed form lambda_max(0) gives gamma_min 0."""
+        P = np.eye(2) * 0.1
+        H = np.array([[1.0, 0.0]])
+        R = np.array([[0.01]])
+        assert find_min_gamma(P, H, R, L=np.zeros((1, 2))) == 0.0
+
+    def test_unobservable_singular_bound_is_infeasible(self):
+        """P = diag(1, 0) with H measuring only x0: M = P^+ + H'R^-1 H is
+        singular, so lambda_max(L M^-1 L') is infinite and no finite gamma
+        is feasible."""
+        P = np.diag([1.0, 0.0])
+        H = np.array([[1.0, 0.0]])
+        R = np.array([[1.0]])
+        assert find_min_gamma(P, H, R) == np.inf
+
     def test_min_gamma_with_custom_L(self):
         """L bounds only the first (measured) state: gamma_min^2 = 1/110."""
         P = np.eye(2) * 0.1
