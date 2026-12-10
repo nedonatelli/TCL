@@ -190,6 +190,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`find_min_gamma` used an absolute bisection tolerance and bracket**
+  (1e-6, starting at [0.01, 1000], and compared an eigenvalue to the same
+  1e-6): against the closed form sqrt(lambda_max((P^-1 + H'R^-1H)^-1)) it
+  was 2.5% high at covariance scale 1e-10, 13x at 1e-14 and 5870x at
+  1e-20. The bracket now starts from sqrt(trace(L'L)/trace(P^-1 +
+  H'R^-1H)), feasibility is the sign of the smallest eigenvalue, and `tol`
+  is relative (default still 1e-6). Over 540 random problems at scales
+  1e-20..1e6 the result is within 9.4e-7 relative of the closed form,
+  always on the feasible side (#ISSUE-B5).
+
 - **Singer model lost accuracy at small T/tau** (`q_singer`,
   `q_singer_2d`, `q_singer_3d`, `f_singer`, `f_singer_2d`, `f_singer_3d`):
   Q[1, 2] (outside the old Taylor branch) and F[0, 2] cancelled

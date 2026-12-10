@@ -5,6 +5,7 @@ Tests cover basic functionality, robustness properties, and edge cases.
 """
 
 import numpy as np
+import pytest
 from numpy.testing import assert_allclose
 
 from pytcl.dynamic_estimation.kalman import (
@@ -242,16 +243,40 @@ class TestExtendedHInfinityUpdate:
 class TestFindMinGamma:
     """Tests for minimum feasible gamma finder."""
 
+    @staticmethod
+    def _closed_form(P, H, R, L=None):
+        """gamma_min^2 = lambda_max(L M^-1 L'), M = P^-1 + H'R^-1 H."""
+        L = np.eye(P.shape[0]) if L is None else L
+        M = np.linalg.inv(P) + H.T @ np.linalg.solve(R, H)
+        return np.sqrt(np.max(np.linalg.eigvalsh(L @ np.linalg.solve(M, L.T))))
+
     def test_find_min_gamma_basic(self):
-        """Test finding minimum feasible gamma."""
+        """P = 0.1 I, H = [1 0], R = 0.01: the unmeasured state sets
+        gamma_min = sqrt(0.1) exactly."""
         P = np.eye(2) * 0.1
         H = np.array([[1.0, 0.0]])
         R = np.array([[0.01]])
 
         gamma_min = find_min_gamma(P, H, R)
 
-        assert gamma_min > 0
-        assert np.isfinite(gamma_min)
+        assert gamma_min == pytest.approx(np.sqrt(0.1), rel=1e-6)
+        assert gamma_min >= np.sqrt(0.1)
+
+    @pytest.mark.parametrize("scale", [1e-20, 1e-14, 1e-10, 1e-8, 1e-2, 1.0, 1e3, 1e6])
+    def test_matches_closed_form_across_scales(self, scale):
+        """The bisection used an absolute 1e-6 tolerance and bracket: 2.5%
+        high at covariance scale 1e-10, 13x at 1e-14, 5870x at 1e-20."""
+        rng = np.random.default_rng(2)
+        for _ in range(5):
+            A = rng.standard_normal((3, 3))
+            P = (A @ A.T + 0.1 * np.eye(3)) * scale
+            H = rng.standard_normal((2, 3))
+            R = np.eye(2) * scale
+            g = find_min_gamma(P, H, R)
+            g_true = self._closed_form(P, H, R)
+            # Feasible side; measured worst case 9.4e-7 relative over 540
+            # problems at scales 1e-20..1e6.
+            assert g_true <= g <= g_true * (1 + 1.5e-6)
 
     def test_gamma_above_min_is_feasible(self):
         """Gamma slightly above minimum should be feasible."""
@@ -269,16 +294,51 @@ class TestFindMinGamma:
         assert result.feasible is True
 
     def test_min_gamma_with_custom_L(self):
-        """Test minimum gamma with custom error weighting."""
+        """L bounds only the first (measured) state: gamma_min^2 = 1/110."""
         P = np.eye(2) * 0.1
         H = np.array([[1.0, 0.0]])
         R = np.array([[0.01]])
-        L = np.array([[1.0, 0.0]])  # Only bound first state
+        L = np.array([[1.0, 0.0]])
 
         gamma_min = find_min_gamma(P, H, R, L=L)
 
-        assert gamma_min > 0
-        assert np.isfinite(gamma_min)
+        assert gamma_min == pytest.approx(np.sqrt(1 / 110), rel=1e-6)
+        assert gamma_min == pytest.approx(self._closed_form(P, H, R, L), rel=1e-6)
+
+
+class TestFiniteGammaUpdate:
+    """hinf_update at finite gamma against Simon (2006), ch. 11.
+
+    Oracle: the textbook gain form, independent of the information form the
+    code uses:
+        G = (I - gamma^-2 L'L P + H'R^-1 H P)^-1
+        K = P G H'R^-1,  P+ = P G,  x+ = x + K (z - H x)
+    """
+
+    def test_matches_textbook_form(self):
+        x = np.array([1.0, -2.0, 0.5])
+        A = np.array([[2.0, 0.3, 0.1], [0.3, 1.5, -0.2], [0.1, -0.2, 0.8]])
+        P = A @ A.T
+        H = np.array([[1.0, 0.0, 0.5], [0.0, 1.0, -1.0]])
+        R = np.array([[0.4, 0.05], [0.05, 0.3]])
+        L = np.array([[1.0, 0.5, 0.0], [0.0, 0.0, 2.0]])
+        z = np.array([1.7, -1.1])
+        gamma = 3.0 * find_min_gamma(P, H, R, L=L)
+
+        res = hinf_update(x, P, z, H, R, gamma, L=L)
+
+        Rinv = np.linalg.inv(R)
+        G = np.linalg.inv(np.eye(3) - (L.T @ L @ P) / gamma**2 + H.T @ Rinv @ H @ P)
+        K = P @ G @ H.T @ Rinv
+        assert res.feasible
+        np.testing.assert_allclose(res.K, K, rtol=1e-12)
+        np.testing.assert_allclose(res.P, P @ G, rtol=1e-12)
+        np.testing.assert_allclose(res.x, x + K @ (z - H @ x), rtol=1e-12)
+        # A finite gamma inflates the bound relative to the Kalman update
+        # (L has rank 2, so one direction is left as it is).
+        P_kf = P - P @ H.T @ np.linalg.solve(H @ P @ H.T + R, H @ P)
+        assert np.min(np.linalg.eigvalsh(res.P - P_kf)) > -1e-12
+        assert np.trace(res.P) > np.trace(P_kf)
 
 
 class TestRobustnessProperties:
