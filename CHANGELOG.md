@@ -79,6 +79,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`gravity_disturbance`, `gravity_anomaly` and `deflection_of_vertical`
+  have defined, tested values** (#265). None had value tests, and all three
+  were approximations: the anomaly returned the radial disturbance, and the
+  deflection was a forward difference of the height anomaly over the mean
+  radius. Breaking for `gravity_disturbance`: its fields are renamed.
+  - **`gravity_disturbance`** returns `g - gamma` in local geodetic
+    east/north/up (`delta_g_east`, `delta_g_north`, `delta_g_up`) and the
+    scalar `delta_g = |g| - |gamma|`. Before, it returned spherical
+    components of `grad T` and `magnitude = |grad T|`.
+  - **`gravity_anomaly`** is the free-air anomaly `-dT/dr - 2T/r` in
+    spherical approximation, without T's degree-0 term: the convention of
+    NGA and GeographicLib.
+  - **`deflection_of_vertical`** gives the exact angles between the
+    plumb line and the ellipsoid normal, and gains `h`.
+  - **Evidence**: all three match a MATLAB composition of
+    `spherHarmonicEval`, `ellipsParam2Grav` and `getENUAxes` to 1e-15 m/s^2
+    and 1.5e-8 arcsec. The disturbance vector and the anomaly match
+    GeographicLib's `Gravity -D` and `-A` to 1.6e-7 and 5.4e-8 mGal. Its
+    spherical-approximation deflections, plus the normal plumb line's tilt
+    and the geocentric-to-geodetic frame rotation, give the exact ones to
+    0.02 arcsec.
+
 - **`geoid_height` is a port of MATLAB `getEGMGeoidHeight`** (#262). It
   returned the height anomaly `T / gamma` without the zero-degree term
   (about -0.41 m) or NGA's zeta-to-N correction (meters under high
@@ -160,6 +182,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `dry_run`. What to do: nothing.
 
 ### Fixed
+
+- **`normal_gravity_somigliana` uses the closed-form equatorial and polar
+  gravity** (#265). It built them from first-order series, 2.4e-7 and
+  4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now
+  reproduces those to 1e-10 and matches `ellips_param_to_grav` to 1.6e-12.
+  `normal_gravity`, which calls it, moves by the same amounts.
 
 - **`spher_harmonic_eval` with `algorithm=1` at a pole.** The Legendre
   derivative ratios divide by `sin(colatitude)`; at exactly 0 the numba

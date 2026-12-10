@@ -302,3 +302,18 @@ MEX against the `.m` at degree 8 first). Consumed by
 The script can also write the coefficient sets as NGA-format text
 (`EGM2008.cof`, `EGM96.cof`, `Zeta-to-N_to2160_egm2008`, `corrcoef`) into a
 data directory, `%.17g` so each double round-trips.
+
+## egm_gravity.csv
+
+Produced by `scripts/matlab_capture/capture_egm_gravity.m` with MATLAB
+R2026a against commit `a9acd8f`, `spherHarmonicEval` compiled from the
+in-tree C++ as for `egm_geoid.csv`. MATLAB has no functions for these
+quantities, so the script composes them from `getEGMWGS84TCoeffs`,
+`spherHarmonicEval`, `ellipsParam2Grav` and `getENUAxes`; the composition is
+the definition pytcl implements. Consumed by
+`tests/validation/test_egm_gravity.py`. One row per (degree, point): degree
+(10, from `getEGMGravCoeffs(10)`, or 2190), latitude (deg), longitude (deg),
+height (m), T, the disturbance vector `g - gamma` east/north/up, the scalar
+disturbance `|g| - |gamma|` (m/s^2), the free-air anomaly `-dT/dr - 2T/r`
+without T's degree-0 term (m/s^2), and the exact deflections xi, eta
+(arcsec), `%.17g`. The degree-10 rows run without coefficient files.

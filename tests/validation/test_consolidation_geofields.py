@@ -35,7 +35,12 @@ from pytcl.coordinate_systems import geodetic2ecef
 from pytcl.core.exceptions import DependencyError
 from pytcl.gravity import egm
 from pytcl.gravity.clenshaw import clenshaw_geoid
-from pytcl.gravity.models import WGS84, ellips_grav_coeffs, normal_gravity_somigliana
+from pytcl.gravity.models import (
+    WGS84,
+    _subtract_reference_field,
+    ellips_grav_coeffs,
+    normal_gravity_somigliana,
+)
 from pytcl.magnetism import _schmidt
 from tests.validation._normal_field import geoid_from_disturbing_potential
 from tests.validation._v2111 import shipped_module
@@ -97,7 +102,7 @@ def old_refraction():
 @pytest.mark.parametrize("gm,r", [(EGM_GM, EGM_R), (WGS84.GM, WGS84.a)])
 def test_reference_zonals_are_ellips_grav_coeffs_exactly(n_max, gm, r):
     C = np.zeros((n_max + 1, n_max + 1))
-    egm._subtract_reference_field(C, n_max, gm, r)
+    _subtract_reference_field(C, n_max, gm, r)
 
     C_ell = ellips_grav_coeffs(
         max_order=n_max,
@@ -201,7 +206,7 @@ def test_reference_field_matches_closed_form_normal_potential(lat_deg, h):
     """
     n_max = 20
     C = np.zeros((n_max + 1, n_max + 1))
-    egm._subtract_reference_field(C, n_max, EGM_GM, EGM_R)
+    _subtract_reference_field(C, n_max, EGM_GM, EGM_R)
     zonals = -C[:, 0]
 
     p, z = _point(lat_deg, h)
@@ -219,39 +224,6 @@ def test_reference_field_matches_closed_form_normal_potential(lat_deg, h):
         )
     )
     assert abs(float(series - truth)) < 1.0e-5
-
-
-def test_gravity_outputs_move_by_the_measured_amounts(old_egm):
-    """At 45 deg, lon 0.3, h 0 the disturbance moves by -4.340e-10 (radial)
-    and +8.850e-10 m/s^2 (north) and the anomaly by -4.340e-10 m/s^2.
-    Elsewhere (latitudes to +-89.5 deg, heights 0 and 10 km) the moves stay
-    under 1.8e-4 mGal. (The deflection, which v2.13 took through the new
-    geoid_height, is checked in test_gravity_audit.py.)"""
-    coef = egm.create_test_coefficients(n_max=36)
-    lat = np.radians(45.0)
-    new = egm.gravity_disturbance(lat, 0.3, 0.0, coefficients=coef)
-    old = old_egm.gravity_disturbance(lat, 0.3, 0.0, coefficients=coef)
-    assert new.delta_g_r - old.delta_g_r == pytest.approx(-4.340e-10, rel=1e-3, abs=0)
-    assert new.delta_g_lat - old.delta_g_lat == pytest.approx(
-        8.850e-10, rel=1e-3, abs=0
-    )
-    anomaly_change = egm.gravity_anomaly(
-        lat, 0.3, 0.0, coefficients=coef
-    ) - old_egm.gravity_anomaly(lat, 0.3, 0.0, coefficients=coef)
-    assert anomaly_change == pytest.approx(-4.340e-10, rel=1e-3, abs=0)
-
-    for lat_deg in (-89.5, -60.0, -30.0, 0.0, 30.0, 60.0, 89.5):
-        lat = np.radians(lat_deg)
-        for h in (0.0, 1.0e4):
-            new = egm.gravity_disturbance(lat, 0.3, h, coefficients=coef)
-            old = old_egm.gravity_disturbance(lat, 0.3, h, coefficients=coef)
-            for name in ("delta_g_r", "delta_g_lat", "magnitude"):
-                assert abs(getattr(new, name) - getattr(old, name)) < 2.0e-9
-            assert new.delta_g_lon == old.delta_g_lon
-            anomaly_change = egm.gravity_anomaly(
-                lat, 0.3, h, coefficients=coef
-            ) - old_egm.gravity_anomaly(lat, 0.3, h, coefficients=coef)
-            assert abs(anomaly_change) < 2.0e-9
 
 
 def test_geoid_of_the_exact_normal_field_is_zero():

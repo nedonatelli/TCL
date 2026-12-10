@@ -28,13 +28,17 @@ from pytcl.core.exceptions import DependencyError
 from pytcl.gravity.clenshaw import clenshaw_geoid
 from pytcl.gravity.egm import (
     EGMCoefficients,
-    _subtract_reference_field,
     create_test_coefficients,
     geoid_height,
     gravity_disturbance,
     load_egm_coefficients,
 )
-from pytcl.gravity.models import WGS84, ellips_grav_coeffs, normal_gravity_somigliana
+from pytcl.gravity.models import (
+    WGS84,
+    _subtract_reference_field,
+    ellips_grav_coeffs,
+    normal_gravity_somigliana,
+)
 from tests.validation._normal_field import geoid_from_disturbing_potential
 
 _data_skip = (FileNotFoundError, DependencyError)
@@ -294,7 +298,8 @@ def test_gravity_disturbance_uses_geocentric_latitude_at_true_radius(
 ):
     """gravity_disturbance matches a from-scratch numerical-gradient
     oracle at the true geocentric latitude and radius -- not at
-    (R + h, geodetic lat).
+    (R + h, geodetic lat) -- rotated into the geodetic east/north/up frame
+    the components are given in since v2.13.
 
     ``h != 0`` and a non-equatorial, non-polar latitude are both needed
     to discriminate the defect: at h=0 the radius half is invisible
@@ -312,13 +317,21 @@ def test_gravity_disturbance_uses_geocentric_latitude_at_true_radius(
     eps_r, eps_lat = 1.0, 1e-6
 
     def T(rr, ll):
-        return _independent_zonal_disturbing_potential(rr, ll, coef.R, coef.GM, delta)
+        # The C20 delta plus T's degree-0 term, the GM difference from
+        # WGS84 that geoid_height and gravity_disturbance keep.
+        monopole = (coef.GM - WGS84.GM) / rr
+        return (
+            _independent_zonal_disturbing_potential(rr, ll, coef.R, coef.GM, delta)
+            + monopole
+        )
 
-    g_r_expected = (T(r + eps_r, lat_gc) - T(r - eps_r, lat_gc)) / (2 * eps_r)
-    g_lat_expected = (
-        (T(r, lat_gc + eps_lat) - T(r, lat_gc - eps_lat)) / (2 * eps_lat) / r
-    )
+    g_r = (T(r + eps_r, lat_gc) - T(r - eps_r, lat_gc)) / (2 * eps_r)
+    g_lat = (T(r, lat_gc + eps_lat) - T(r, lat_gc - eps_lat)) / (2 * eps_lat) / r
+    # Geodetic up is radial tilted north by lat - lat_gc.
+    d = lat - lat_gc
+    up_expected = g_r * np.cos(d) + g_lat * np.sin(d)
+    north_expected = -g_r * np.sin(d) + g_lat * np.cos(d)
 
-    assert dist.delta_g_r == pytest.approx(g_r_expected, rel=1e-6)
-    assert dist.delta_g_lat == pytest.approx(g_lat_expected, rel=1e-6)
-    assert dist.delta_g_lon == pytest.approx(0.0, abs=1e-15)
+    assert dist.delta_g_up == pytest.approx(up_expected, rel=1e-6)
+    assert dist.delta_g_north == pytest.approx(north_expected, rel=1e-6)
+    assert dist.delta_g_east == pytest.approx(0.0, abs=1e-15)

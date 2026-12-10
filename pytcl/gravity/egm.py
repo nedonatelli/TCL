@@ -34,10 +34,8 @@ from pytcl.core.array_utils import make_readonly
 from pytcl.core.paths import get_data_dir
 from pytcl.diagnostics import logger as _diag_logger
 
-from .clenshaw import clenshaw_gravity
 from .models import (
     WGS84,
-    _subtract_reference_field,
 )
 
 # Module logger
@@ -93,24 +91,25 @@ class GeoidResult(NamedTuple):
 
 
 class GravityDisturbance(NamedTuple):
-    """Gravity disturbance result.
+    """Gravity disturbance at a point.
 
-    Parameters
+    Attributes
     ----------
-    delta_g_r : float
-        Radial component of gravity disturbance in m/s^2.
-    delta_g_lat : float
-        Northward component in m/s^2.
-    delta_g_lon : float
-        Eastward component in m/s^2.
-    magnitude : float
-        Total magnitude of disturbance in m/s^2.
+    delta_g_east : float
+        East component of the disturbance vector ``g - gamma`` (the gradient
+        of the disturbing potential T) in the local geodetic frame, m/s^2.
+    delta_g_north : float
+        North component of ``g - gamma``, m/s^2.
+    delta_g_up : float
+        Up component of ``g - gamma`` (along the ellipsoid normal), m/s^2.
+    delta_g : float
+        The scalar gravity disturbance ``|g| - |gamma|`` at the point, m/s^2.
     """
 
-    delta_g_r: float
-    delta_g_lat: float
-    delta_g_lon: float
-    magnitude: float
+    delta_g_east: float
+    delta_g_north: float
+    delta_g_up: float
+    delta_g: float
 
 
 # Model parameters
@@ -419,6 +418,21 @@ _ZETA_FILES = {
 _NGA_ZERO_DEGREE = {"EGM2008": -0.41, "EGM96": -0.53}
 
 
+def _pad_to_degree_3(
+    C: NDArray[Any], S: NDArray[Any]
+) -> Tuple[NDArray[Any], NDArray[Any]]:
+    # spher_harmonic_eval needs degree >= 3, as MATLAB's does; zero
+    # coefficients change nothing (MATLAB's own advice).
+    if C.shape[0] >= 4:
+        return C, S
+    Cp = np.zeros((4, 4))
+    Sp = np.zeros((4, 4))
+    n = C.shape[0]
+    Cp[:n, :n] = C
+    Sp[:n, :n] = S
+    return Cp, Sp
+
+
 def _base_model(coefficients: EGMCoefficients) -> str:
     return "EGM96" if coefficients.model_name.startswith("EGM96") else "EGM2008"
 
@@ -599,7 +613,8 @@ def _geoid_heights(
     e2 = 2 * WGS84.f - WGS84.f**2
     lat_gc = np.arctan((1 - e2) * np.tan(lats))
 
-    Ct, St = egm_wgs84_t_coeffs(coefficients, use_nga_approx)
+    Ct, St = _pad_to_degree_3(*egm_wgs84_t_coeffs(coefficients, use_nga_approx))
+    Cz, Sz = _pad_to_degree_3(Cz, Sz)
     # Legendre's method throughout, as MATLAB uses when only V is requested.
     T = spher_harmonic_eval(
         Ct,
@@ -773,6 +788,43 @@ def geoid_heights(
     )
 
 
+def _resolve_coefficients(
+    model: str, n_max: Optional[int], coefficients: Optional[EGMCoefficients]
+) -> EGMCoefficients:
+    if coefficients is None:
+        coefficients = load_egm_coefficients(model, n_max)
+    return _truncate(coefficients, n_max)
+
+
+def _disturbing_field(
+    lat: float, lon: float, h: float, coefficients: EGMCoefficients, monopole: bool
+) -> Tuple[NDArray[Any], float, float, NDArray[Any], NDArray[Any]]:
+    """Point (ECEF), radius, T, grad T (ECEF) and normal gravity (ECEF).
+
+    T is relative to WGS84 (:func:`egm_wgs84_t_coeffs`); ``monopole=False``
+    drops its degree-0 term, the GM difference between model and WGS84.
+    """
+    from pytcl.gravity.spherical_harmonics import spher_harmonic_eval
+
+    from .models import ellips_param_to_grav
+
+    cart = np.asarray(geodetic2ecef(lat, lon, h), dtype=np.float64).reshape(3)
+    r = float(np.linalg.norm(cart))
+    Ct, St = egm_wgs84_t_coeffs(coefficients, use_nga_approx=False)
+    if not monopole:
+        Ct[0, 0] = 0.0
+    Ct, St = _pad_to_degree_3(Ct, St)
+    sph = [r, np.arctan2(cart[1], cart[0]), np.arctan2(cart[2], np.hypot(*cart[:2]))]
+    T, grad, _ = spher_harmonic_eval(Ct, St, sph, coefficients.R, coefficients.GM)
+    _, gamma = ellips_param_to_grav(cart)
+    return cart, r, float(T[0]), grad[:, 0], np.asarray(gamma)
+
+
+def _enu_axes(lat: float, lon: float) -> NDArray[Any]:
+    sp, cp, sl, cl = np.sin(lat), np.cos(lat), np.sin(lon), np.cos(lon)
+    return np.array([[-sl, cl, 0.0], [-sp * cl, -sp * sl, cp], [cp * cl, cp * sl, sp]])
+
+
 def gravity_disturbance(
     lat: float,
     lon: float,
@@ -781,10 +833,12 @@ def gravity_disturbance(
     n_max: Optional[int] = None,
     coefficients: Optional[EGMCoefficients] = None,
 ) -> GravityDisturbance:
-    """Compute gravity disturbance from EGM model.
+    """Gravity disturbance from an EGM model.
 
-    The gravity disturbance is the difference between actual gravity
-    and normal (reference ellipsoid) gravity at the same point.
+    The disturbance compares actual gravity ``g`` with normal gravity
+    ``gamma`` (WGS84, :func:`~pytcl.gravity.models.ellips_param_to_grav`) at
+    the same point: the vector ``g - gamma``, which is the gradient of the
+    disturbing potential ``T``, and the scalar ``|g| - |gamma|``.
 
     Parameters
     ----------
@@ -793,9 +847,9 @@ def gravity_disturbance(
     lon : float
         Longitude in radians.
     h : float
-        Height above ellipsoid in meters.
+        Height above the WGS84 ellipsoid in meters.
     model : str
-        Model name.
+        Model name ("EGM2008" or "EGM96") when ``coefficients`` is None.
     n_max : int, optional
         Maximum degree.
     coefficients : EGMCoefficients, optional
@@ -804,63 +858,30 @@ def gravity_disturbance(
     Returns
     -------
     GravityDisturbance
-        Gravity disturbance components.
+        East, north and up components of ``g - gamma`` and the scalar
+        disturbance, all in m/s^2.
+
+    Notes
+    -----
+    ``T`` is synthesized by :func:`~pytcl.gravity.spherical_harmonics.spher_harmonic_eval`
+    from :func:`egm_wgs84_t_coeffs`, so Pines' method takes over within
+    2 degrees of the poles. The vector matches GeographicLib's
+    ``Gravity -D`` for EGM2008 to 2e-12 m/s^2. Before v2.13 the components
+    were spherical (radial, geocentric north, east) and the fourth field
+    was ``|grad T|``.
 
     Examples
     --------
     >>> coef = create_test_coefficients(n_max=10)
-    >>> dist = gravity_disturbance(0, 0, h=0, coefficients=coef)
-    >>> isinstance(dist.magnitude, float)
+    >>> dist = gravity_disturbance(0.5, 0.2, h=0.0, coefficients=coef)
+    >>> abs(dist.delta_g) < 1e-3
     True
-
-    Notes
-    -----
-    Evaluated at the true geocentric radius and latitude under the
-    point (derived from the geodetic input via
-    :func:`pytcl.coordinate_systems.geodetic2ecef`), matching
-    :func:`geoid_height`.
     """
-    if coefficients is None:
-        coefficients = load_egm_coefficients(model, n_max)
-
-    # clenshaw_gravity's synthesis is defined in geocentric latitude at
-    # the true radius under the point, not geodetic latitude at
-    # r = R + h.
-    ecef = geodetic2ecef(lat, lon, h)
-    r = float(np.linalg.norm(ecef))
-    lat_gc = float(np.arctan2(ecef[2], np.hypot(ecef[0], ecef[1])))
-
-    # Compute gravity disturbance using Clenshaw summation
-    # Exclude n=0,1 terms and the normal field (reference field)
-    C_dist = coefficients.C.copy()
-    S_dist = coefficients.S.copy()
-    C_dist[0, 0] = 0.0
-    if coefficients.n_max >= 1:
-        C_dist[1, :] = 0.0
-        S_dist[1, :] = 0.0
-    _subtract_reference_field(
-        C_dist, coefficients.n_max, coefficients.GM, coefficients.R
-    )
-
-    g_r, g_lat, g_lon = clenshaw_gravity(
-        lat_gc,
-        lon,
-        r,
-        C_dist,
-        S_dist,
-        coefficients.R,
-        coefficients.GM,
-        coefficients.n_max,
-    )
-
-    magnitude = np.sqrt(g_r**2 + g_lat**2 + g_lon**2)
-
-    return GravityDisturbance(
-        delta_g_r=g_r,
-        delta_g_lat=g_lat,
-        delta_g_lon=g_lon,
-        magnitude=magnitude,
-    )
+    coefficients = _resolve_coefficients(model, n_max, coefficients)
+    _, _, _, grad, gamma = _disturbing_field(lat, lon, h, coefficients, True)
+    east, north, up = _enu_axes(lat, lon) @ grad
+    scalar = np.linalg.norm(gamma + grad) - np.linalg.norm(gamma)
+    return GravityDisturbance(float(east), float(north), float(up), float(scalar))
 
 
 def gravity_anomaly(
@@ -871,11 +892,12 @@ def gravity_anomaly(
     n_max: Optional[int] = None,
     coefficients: Optional[EGMCoefficients] = None,
 ) -> float:
-    """Compute free-air gravity anomaly.
+    """Free-air gravity anomaly from an EGM model, spherical approximation.
 
-    The gravity anomaly is the difference between observed gravity
-    and normal gravity, with the normal gravity evaluated at the
-    geoid rather than at the observation point.
+    ``Delta g = -dT/dr - 2 T / r`` (Heiskanen and Moritz, Equation 2-151) at
+    the point, with ``T`` the disturbing potential relative to WGS84 less
+    its degree-0 term: the convention of NGA's EGM2008 synthesis and of
+    GeographicLib's ``Gravity -A``, which this matches to 1e-12 m/s^2.
 
     Parameters
     ----------
@@ -884,43 +906,35 @@ def gravity_anomaly(
     lon : float
         Longitude in radians.
     h : float
-        Height above ellipsoid in meters.
+        Height above the WGS84 ellipsoid in meters.
     model : str
-        Model name.
+        Model name ("EGM2008" or "EGM96") when ``coefficients`` is None.
     n_max : int, optional
         Maximum degree.
     coefficients : EGMCoefficients, optional
-        Pre-loaded coefficients. If None, loads from file.
+        Pre-loaded coefficients.
 
     Returns
     -------
     float
-        Gravity anomaly in m/s^2 (typically reported in mGal = 1e-5 m/s^2).
+        Gravity anomaly in m/s^2 (1 mGal = 1e-5 m/s^2).
+
+    Notes
+    -----
+    Before v2.13 this returned the radial component of the gravity
+    disturbance, which differs from the anomaly by ``2 T / r`` (about
+    0.3 mGal per meter of geoid height).
 
     Examples
     --------
     >>> coef = create_test_coefficients(n_max=10)
-    >>> anomaly = gravity_anomaly(0, 0, h=0, coefficients=coef)
+    >>> anomaly = gravity_anomaly(0.5, 0.2, h=0.0, coefficients=coef)
     >>> isinstance(anomaly, float)
     True
-
-    Notes
-    -----
-    This returns the radial component of the **gravity disturbance**, not a
-    free-air gravity anomaly (gh-25). The two differ by the free-air term::
-
-        anomaly = disturbance + (d gamma / d h) * N
-
-    with ``N`` the geoid height, which is about 0.3086 mGal per meter. At a
-    geoid height of 30 m that is roughly 9 mGal -- larger than many of the
-    signals this is used to look for.
-
     """
-    disturbance = gravity_disturbance(lat, lon, h, model, n_max, coefficients)
-
-    # For free-air anomaly, we mainly care about the radial component
-    # at the observation height
-    return disturbance.delta_g_r
+    coefficients = _resolve_coefficients(model, n_max, coefficients)
+    cart, r, T, grad, _ = _disturbing_field(lat, lon, h, coefficients, False)
+    return float(-(grad @ cart) / r - 2.0 * T / r)
 
 
 def deflection_of_vertical(
@@ -929,11 +943,16 @@ def deflection_of_vertical(
     model: str = "EGM2008",
     n_max: Optional[int] = None,
     coefficients: Optional[EGMCoefficients] = None,
+    *,
+    h: float = 0.0,
 ) -> Tuple[float, float]:
-    """Compute deflection of the vertical.
+    """Deflection of the vertical from an EGM model.
 
-    The deflection of the vertical is the angle between the direction
-    of gravity (plumb line) and the normal to the reference ellipsoid.
+    The angles between the actual plumb line (the direction of ``-g``,
+    ``g`` the gravity vector including the centrifugal acceleration) and
+    the normal to the WGS84 ellipsoid at the point: ``xi`` is astronomic
+    minus geodetic latitude, ``eta`` the longitude difference times
+    ``cos(lat)``.
 
     Parameters
     ----------
@@ -942,73 +961,50 @@ def deflection_of_vertical(
     lon : float
         Longitude in radians.
     model : str
-        Model name.
+        Model name ("EGM2008" or "EGM96") when ``coefficients`` is None.
     n_max : int, optional
         Maximum degree.
     coefficients : EGMCoefficients, optional
-        Pre-loaded coefficients. If None, loads from file.
+        Pre-loaded coefficients.
+    h : float, optional
+        Height above the ellipsoid in meters. Default 0.
 
     Returns
     -------
     xi : float
-        North-south deflection component in arcseconds.
+        North-south component in arcseconds (positive: the zenith tilts
+        north).
     eta : float
-        East-west deflection component in arcseconds.
+        East-west component in arcseconds (positive: the zenith tilts east).
 
     Notes
     -----
-    Positive xi means the plumb line points more north than the normal.
-    Positive eta means the plumb line points more east than the normal.
+    These are exact angles, not the spherical approximation
+    ``-(1 / (gamma r)) dT/dphi``. Above the ellipsoid they include the
+    curvature of the normal plumb line (about ``0.17 sin(2 lat)`` arcsec
+    per km of height in ``xi``), so they differ from deflections taken
+    against the normal gravity direction, such as GeographicLib's
+    ``Gravity -A``. Before v2.13 this was a forward difference of the
+    height anomaly divided by the mean radius.
 
     Examples
     --------
     >>> coef = create_test_coefficients(n_max=10)
-    >>> xi, eta = deflection_of_vertical(0, 0, coefficients=coef)
-    >>> isinstance(xi, float) and isinstance(eta, float)
+    >>> xi, eta = deflection_of_vertical(0.5, 0.2, coefficients=coef)
+    >>> abs(xi) < 60 and abs(eta) < 60
     True
     """
-    if coefficients is None:
-        coefficients = load_egm_coefficients(model, n_max)
-
-    # Compute geoid height gradient
-    # Use finite differences
-    delta = 1e-6  # Small angle in radians (~0.2 arcsec)
-
-    # The height anomaly: the zeta-to-N term is left out, as before v2.13.
-    no_zeta = (
-        np.zeros((coefficients.n_max + 1,) * 2),
-        np.zeros((coefficients.n_max + 1,) * 2),
+    coefficients = _resolve_coefficients(model, n_max, coefficients)
+    _, _, _, grad, gamma = _disturbing_field(lat, lon, h, coefficients, True)
+    zenith = -(gamma + grad)
+    zenith = zenith / np.linalg.norm(zenith)
+    lat_a = np.arctan2(zenith[2], np.hypot(zenith[0], zenith[1]))
+    lon_a = np.arctan2(zenith[1], zenith[0])
+    d_lon = (lon_a - lon + np.pi) % (2 * np.pi) - np.pi
+    rad_to_arcsec = 3600.0 * 180.0 / np.pi
+    return float((lat_a - lat) * rad_to_arcsec), float(
+        d_lon * np.cos(lat) * rad_to_arcsec
     )
-    N_center = geoid_height(lat, lon, coefficients=coefficients, zeta_to_n=no_zeta)
-    N_north = geoid_height(
-        lat + delta, lon, coefficients=coefficients, zeta_to_n=no_zeta
-    )
-    N_east = geoid_height(
-        lat, lon + delta, coefficients=coefficients, zeta_to_n=no_zeta
-    )
-
-    # Geoid height gradient
-    # dN/dlat (meters per radian)
-    dN_dlat = (N_north - N_center) / delta
-
-    # dN/dlon (meters per radian)
-    dN_dlon = (N_east - N_center) / delta
-
-    # Earth radius at the point
-    R = coefficients.R
-
-    # Deflection components (small angle approximation)
-    # xi = -dN/ds_north / R = -dN/dlat / R (in radians)
-    # eta = -dN/ds_east / (R*cos(lat)) = -dN/dlon / (R*cos(lat))
-    xi_rad = -dN_dlat / R
-    eta_rad = -dN_dlon / (R * np.cos(lat))
-
-    # Convert to arcseconds
-    RAD_TO_ARCSEC = 3600.0 * 180.0 / np.pi
-    xi = xi_rad * RAD_TO_ARCSEC
-    eta = eta_rad * RAD_TO_ARCSEC
-
-    return xi, eta
 
 
 __all__ = [

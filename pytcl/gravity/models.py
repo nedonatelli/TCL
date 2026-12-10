@@ -135,19 +135,19 @@ def normal_gravity_somigliana(
     b = a * (1 - f)  # Semi-minor axis
     e2 = 2 * f - f * f  # First eccentricity squared
 
-    # Gravity at equator and pole
-    # Using closed-form expressions
     m = omega * omega * a * a * b / GM
-
-    # Normal gravity at equator
-    gamma_a = GM / (a * b) * (1 - 3 / 2 * m - 3 / 14 * e2 * m)
-
-    # Normal gravity at pole
-    gamma_b = GM / (a * a) * (1 + m + 3 / 7 * e2 * m)
+    # Closed-form equatorial and polar gravity (Hofmann-Wellenhof and
+    # Moritz 2-141, 2-142); first-order series in m and e^2 are 2.4e-7 and
+    # 4.9e-7 m/s^2 off for WGS84.
+    E = np.sqrt(a * a - b * b)
+    ep = E / b  # Second eccentricity.
+    q0 = 0.5 * ((1 + 3 / ep**2) * np.arctan(ep) - 3 / ep)
+    q0p = 3 * (1 + 1 / ep**2) * (1 - np.arctan(ep) / ep) - 1
+    gamma_a = GM / (a * b) * (1 - m - m / 6 * ep * q0p / q0)
+    gamma_b = GM / (a * a) * (1 + m / 3 * ep * q0p / q0)
 
     # Somigliana formula
     sin_lat = np.sin(lat)
-
     k = (b * gamma_b - a * gamma_a) / (a * gamma_a)
 
     gamma = gamma_a * (1 + k * sin_lat * sin_lat) / np.sqrt(1 - e2 * sin_lat * sin_lat)
