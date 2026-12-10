@@ -850,8 +850,24 @@ class TestAssign3DLagrangian:
         result = assign3d_lagrangian(cost, max_iter=50)
 
         assert isinstance(result, Assignment3DResult)
-        assert result.tuples.shape[0] <= 4
+        assert result.tuples.shape == (4, 3)
+        for d in range(3):
+            assert sorted(result.tuples[:, d].tolist()) == [0, 1, 2, 3]
+        assert result.cost == pytest.approx(float(cost[tuple(result.tuples.T)].sum()))
         assert result.n_iterations <= 50
+
+    def test_rectangular_uses_every_index_of_smallest_axis(self):
+        """Shape (2, 4, 3): two tuples, no index reused; the optimum
+        (brute-forced: tuples (0, 1, 2) and (1, 3, 0), cost 1 + 1 = 2) is
+        certified."""
+        cost = np.full((2, 4, 3), 9.0)
+        cost[0, 1, 2] = 1.0
+        cost[1, 3, 0] = 1.0
+        cost[0, 3, 0] = 0.5  # tempting, but blocks tuple (1, 3, 0)
+        result = assign3d_lagrangian(cost, max_iter=100)
+        assert result.tuples.tolist() == [[0, 1, 2], [1, 3, 0]]
+        assert result.cost == 2.0
+        assert result.converged
 
     def test_convergence(self):
         """Test that algorithm can converge."""
@@ -862,8 +878,8 @@ class TestAssign3DLagrangian:
 
         result = assign3d_lagrangian(cost, max_iter=100, tol=0.1)
 
-        # Should find the diagonal assignments
-        assert result.cost <= 6.0  # 3 * 1.0 + some gap
+        assert result.cost == 3.0
+        assert result.converged
 
     def test_maximize(self):
         """Test maximization mode."""
