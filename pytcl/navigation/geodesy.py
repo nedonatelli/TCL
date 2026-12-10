@@ -279,8 +279,10 @@ def _direct_geodetic_cached(
     )
 
     lon2 = lon1_q + L
+    if not -np.pi <= lon2 <= np.pi:
+        lon2 = (lon2 + np.pi) % (2 * np.pi) - np.pi
 
-    # Back azimuth
+    # Forward azimuth at the destination
     azimuth2 = np.arctan2(
         sin_alpha, -sin_U1 * sin_sigma + cos_U1 * cos_sigma * cos_alpha1
     )
@@ -719,9 +721,12 @@ def direct_geodetic(
     lat2 : float
         Destination latitude in radians.
     lon2 : float
-        Destination longitude in radians.
+        Destination longitude in radians, wrapped to [-pi, pi] as MATLAB's
+        ``directGeodeticProb`` does.
     azimuth2 : float
-        Back azimuth at destination in radians.
+        Forward azimuth at the destination in radians (the direction of
+        travel along the geodesic there, GeographicLib's ``azi2``). The
+        back azimuth, pointing toward the start, is ``azimuth2 + pi``.
 
     Examples
     --------
@@ -782,7 +787,9 @@ def inverse_geodetic(
     azimuth1 : float
         Forward azimuth at start in radians.
     azimuth2 : float
-        Back azimuth at destination in radians.
+        Forward azimuth at the destination in radians (the direction of
+        travel along the geodesic there, GeographicLib's ``azi2``). The
+        back azimuth, pointing toward the start, is ``azimuth2 + pi``.
 
     Examples
     --------

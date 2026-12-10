@@ -79,6 +79,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`ecef2geodetic` documents its accuracy above 2000 km** (#269). The
+  docstring said altitudes between 2000 km and 35000 km were not measured.
+  By the 40-digit forward residual, the default `'iterative'` method is
+  within 1.07 mm up to 35000 km, 5.6 mm up to 4e5 km and 0.28 m at 1e8 km,
+  while `'direct'` and `'fukushima'` stay at the rounding of the input
+  (1.7e-8 m to 35000 km). The default is unchanged.
+
 - **`gravity_disturbance`, `gravity_anomaly` and `deflection_of_vertical`
   have defined, tested values** (#265). None had value tests, and all three
   were approximations: the anomaly returned the radial disturbance, and the
@@ -182,6 +189,83 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `dry_run`. What to do: nothing.
 
 ### Fixed
+
+- **Rhumb lines use the exact meridian arc and no longer cancel near
+  east-west** (#269). `rhumb_distance_ellipsoidal`,
+  `indirect_rhumb` and `direct_rhumb` used the meridional radius at the
+  midpoint latitude in place of the meridian arc: against 40-digit mpmath,
+  13.2 km off on legs within -40..40 degrees and 98.7 km within -89..89.
+  They now integrate the arc exactly, as MATLAB's `indirectRhumbProblem` /
+  `directRhumbProblem` do with incomplete elliptic integrals. Separately, all
+  rhumb distances formed `dlat / (psi2 - psi1)`, which cancels just above
+  its 1e-12 rad switch to the parallel-arc formula: -2470 m (ellipsoidal)
+  and -2607 m (spherical) on an 8,684 km leg at `dlat` = 1.2e-12 rad. The
+  ratio is now a divided difference with no switch; over `dlat` from 1e-14
+  to 1e-2 rad and random legs in -89..89 degrees the relative error is below
+  5e-16, and `direct_rhumb` / `direct_rhumb_spherical` land within 5e-9 m
+  of the exact end point (including bearings within 1e-14 rad of east-west).
+  MATLAB's formulas cancel in the same way; pytcl deviates deliberately.
+
+- **`direct_rhumb` and `direct_rhumb_spherical` return NaN past a pole**
+  (#269). A rhumb line reaches the pole after a finite distance and ends
+  there; both functions reflected the latitude and returned a plausible
+  point, e.g. (55.9, -12.7) degrees for 5,000 km at bearing 10 degrees from
+  80N. They now return NaN for both coordinates, GeographicLib's convention
+  (MATLAB returns a latitude beyond 90 degrees).
+
+- **`nutation_angles_iau80` evaluates the full 106-term IAU 1980 series**
+  (#269). It kept 4 of the 106 terms: 0.32 arcsec off `erfa.nut80` in
+  `dpsi` over 1950-2050, a 25 m error at geostationary radius through
+  `gcrf_to_itrf`. It now matches `erfa.nut80` to 2.1e-19 rad over 1950-2050
+  (coefficients from the Explanatory Supplement 1992, Table 3.222.1).
+  `equation_of_equinoxes` and `gast_iau82` also gain the IAU 1994
+  complementary terms (up to 2.8 mas; 0.57 m at geostationary radius),
+  matching `erfa.eqeq94` to 1.6e-19 rad. The GCRF/ITRF chain now matches
+  ERFA's IAU 76/80 chain (`pnm80`, `gmst82` + `eqeq94`, `pom00`) to 8 mm at
+  geostationary radius. Everything built on them moves: `nutation_matrix`,
+  `true_obliquity`, `gcrf_to_itrf` / `itrf_to_gcrf`, the TOD/MOD/PEF/TEME
+  conversions, and the Jacchia local sidereal time.
+
+- **`mean_to_hyperbolic_anomaly` converges for every mean anomaly**
+  (#269). Its Newton iteration started at +-pi for `e < 1.6`, which
+  overflowed `cosh` and raised "did not converge" for `|M|` above about
+  550-900 (e = 1.2, M = 1e4; e = 1 + 1e-6, M = 1e5) and at e = 1 + 1e-9,
+  M = 1e-6, although a root exists. It is now a port of the hyperbolic
+  branch of MATLAB `solveKeplersEq` (Gooding and Odell's starter, series
+  and Halley-type corrections), with `1 - 1/e` formed as `(e - 1) / e`
+  (deliberate deviation: MATLAB's form puts H 6.4e-11 off at
+  e = 1 + 1e-9). Against 50-digit mpmath roots for e from 1 + 1e-9 to 50
+  and |M| from 1e-12 to 1e8 the relative error is below 3.8e-16. The
+  unused `tol` and `max_iter` parameters are removed.
+
+- **`rotmat2euler(..., "ZXZ")` and `quat2euler(..., "ZXZ")` resolve small
+  beta** (#269). The gimbal-lock test was on `cos(beta)`
+  (`|R[2, 2]| < 1 - 1e-6`), so every beta below 1.4e-3 rad (and within
+  1.4e-3 of pi) was zeroed: (0.4, 1.4e-3, -0.3) came back as
+  (0.0999997, 0, 0), a 1.4e-3 rad error. Beta is now `atan2(sin, cos)`, the
+  gimbal branch applies only at `sin(beta) = 0`, and alpha and gamma are
+  corrected to reproduce the well-conditioned `alpha +- gamma`. Against
+  scipy over beta from 1e-12 to 1e-2 rad and the same distances from pi:
+  reconstruction error below 1.4e-15 rad, angles within 8.9e-16 rad.
+
+- **`rotmat2axisangle` and `rotmat2rodrigues` are accurate near 0 and pi**
+  (#269). Within 1e-6 of pi the eigenvector branch picked the axis
+  sign arbitrarily (1.98e-6 rad error at pi - 9.9e-7), and below about
+  2e-8 rad `arccos` returned zero rotation. Both now go through the
+  quaternion (Shepperd's method) with `angle = 2 atan2(|v|, w)`; against
+  scipy over angles 1e-12..1e-3 rad and pi - (1e-12..1e-3) rad the
+  reconstruction error is below 9.6e-16 rad.
+
+- **`direct_geodetic` wraps the destination longitude to [-pi, pi]**
+  (#269), as MATLAB's `directGeodeticProb` and GeographicLib do; it
+  returned -180.28 degrees for 2e7 m at 30 degrees from (0, 0). In-range
+  results are unchanged. The `azimuth2` of `direct_geodetic` and
+  `inverse_geodetic` was documented as the back azimuth but is the forward
+  azimuth at the destination (GeographicLib's `azi2`, to 3e-9 degrees); the
+  docstrings now say so (back azimuth = `azimuth2 + pi`).
+
+- **`utm_central_meridian` rejects zones outside 1..60** (#269) with
+  `ValueError`; zones 0 and 61 returned -183 and +183 degrees.
 
 - **`assign3d_lagrangian` (and `assign3d`'s default method) no longer
   certifies suboptimal answers on non-cubic tensors** (#267). When the

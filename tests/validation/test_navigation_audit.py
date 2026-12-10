@@ -144,6 +144,22 @@ class TestGeodesyReference:
         assert dlon == pytest.approx(0.0, abs=1e-7)
         assert np.degrees(az2) % 360 == pytest.approx(ref["azi2"] % 360, abs=1e-6)
 
+    def test_direct_longitude_wrapped(self):
+        """GeographicLib and MATLAB's directGeodeticProb return longitudes in
+        [-180, 180]; v2.12 returned -180.28 deg for 2e7 m at 30 deg from
+        (0, 0)."""
+        rng = np.random.default_rng(14)
+        cases = [(0.0, 0.0, 30.0, 2e7), (0.0, 179.0, 90.0, 5e5)]
+        cases += [
+            (rng.uniform(-80, 80), rng.uniform(-180, 180), rng.uniform(0, 360), s)
+            for s in rng.uniform(1e6, 2e7, 50)
+        ]
+        for la1, lo1, azdeg, dist in cases:
+            ref = GEO.Direct(la1, lo1, azdeg, dist)
+            _, lon2, _ = direct_geodetic(d(la1), d(lo1), d(azdeg), dist)
+            assert -np.pi <= lon2 <= np.pi
+            assert np.degrees(lon2) == pytest.approx(ref["lon2"], abs=1e-7)
+
     def test_random_sample_within_vincentys_own_accuracy(self):
         """1000 random pairs and destinations: within 0.2 mm of geographiclib
         (Vincenty itself measured 0.08 mm over 3000). Until v2.13 the cache
@@ -430,8 +446,8 @@ class TestRhumbReference:
         assert b == pytest.approx(np.pi / 2, abs=1e-9)
 
     def test_direct_ellipsoidal_vs_ode(self):
-        # Ellipsoidal direct uses a midpoint meridional-radius approximation;
-        # verify it stays within a few hundred meters over multi-1000 km legs.
+        # The ellipsoidal direct problem integrates the exact meridian arc;
+        # measured 2.2e-6 m, the ODE oracle's own tolerance (rtol 1e-12).
         for lat1, lon1, brg, dist in [
             (d(40), d(-74), d(78), 5.8e6),
             (d(-30), d(100), d(200), 4e6),
@@ -443,8 +459,8 @@ class TestRhumbReference:
             lat_err_m = abs(got.lat - ref[0]) * 6.4e6
             dlon = (got.lon - ref[1] + np.pi) % (2 * np.pi) - np.pi
             lon_err_m = abs(dlon) * 6.4e6 * np.cos(ref[0])
-            assert lat_err_m < 500.0
-            assert lon_err_m < 500.0
+            assert lat_err_m < 1e-5
+            assert lon_err_m < 1e-5
 
     def test_ellipsoidal_roundtrip(self):
         for la1, lo1, la2, lo2 in [
