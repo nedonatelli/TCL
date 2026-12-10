@@ -282,8 +282,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sample, endpoint included, has no elevation; the radial functions raise
   for an observer (radar) without elevation and stop each ray at its first
   sample without elevation, so nothing beyond it is marked visible or
-  counted in a horizon; `radar_coverage_map` with `min_elevation > 0`
-  leaves nodata cells uncovered. Callers whose paths left the DEM or
+  counted in a horizon or masking angle. Callers whose paths left the DEM or
   crossed nodata get an error or fewer visible cells instead of an answer
   computed over sea-level stand-ins.
 

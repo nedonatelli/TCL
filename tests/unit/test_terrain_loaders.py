@@ -913,5 +913,57 @@ class TestGlobalEdgesAgainstRawFiles:
         assert point.elevation == pytest.approx(float(raw[i, j]), abs=1e-9)
 
 
+@pytest.mark.skipif(not _HAS_NETCDF4, reason="netCDF4 not installed")
+class TestGlobalSyntheticGebco:
+    """A global, cell-centered GEBCO-schema file at 10-degree spacing
+    (centers -85..85 by -175..175), so the antimeridian wrap and the polar
+    half cells run without the 7 GB file. Oracle: the array written."""
+
+    @pytest.fixture
+    def raw(self, synthetic_data_dir):
+        import netCDF4 as nc
+
+        lats = -85.0 + 10.0 * np.arange(18)
+        lons = -175.0 + 10.0 * np.arange(36)
+        elevation = np.add.outer(100 * np.arange(18), np.arange(36)).astype(np.int16)
+        with nc.Dataset(synthetic_data_dir / "GEBCO2025.nc", "w") as ds:
+            ds.createDimension("lat", 18)
+            ds.createDimension("lon", 36)
+            ds.createVariable("lat", "f8", ("lat",))[:] = lats
+            ds.createVariable("lon", "f8", ("lon",))[:] = lons
+            ds.createVariable("elevation", "i2", ("lat", "lon"))[:] = elevation
+        return elevation.astype(float)
+
+    def test_antimeridian_box(self, raw):
+        """170 to -170 degrees: the columns at 175 and -175 (indices 35 and
+        0) come back in that order, continuous past 180."""
+        dem = load_gebco(
+            np.radians(-10.0), np.radians(10.0), np.radians(170.0), np.radians(-170.0)
+        )
+        assert dem.data.shape == (4, 4)
+        assert_allclose(dem.data, raw[7:11][:, [34, 35, 0, 1]], rtol=0, atol=0)
+        assert np.degrees(dem.lon_min) == pytest.approx(165.0)
+        assert np.degrees(dem.lon_max) == pytest.approx(195.0)
+        mid = dem.get_elevation(np.radians(-5.0), np.radians(-180.0))
+        assert mid.elevation == pytest.approx(0.5 * (raw[8, 35] + raw[8, 0]))
+        assert dem.get_elevation(np.radians(-5.0), np.radians(180.0)) == (
+            np.radians(-5.0),
+            np.radians(180.0),
+            mid.elevation,
+            True,
+        )
+
+    def test_polar_half_cell_holds_the_outermost_row(self, raw):
+        dem = load_gebco(
+            np.radians(80.0), np.radians(90.0), np.radians(0.0), np.radians(10.0)
+        )
+        # Rows 75, 85 and the repeated 85 at 95 degrees.
+        assert_allclose(dem.data[-1], dem.data[-2], rtol=0, atol=0)
+        assert_allclose(dem.data[-2], raw[17, [17, 18, 19]], rtol=0, atol=0)
+        point = dem.get_elevation(np.radians(89.0), np.radians(5.0))
+        assert point.valid
+        assert point.elevation == pytest.approx(raw[17, 18])
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

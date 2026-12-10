@@ -729,7 +729,7 @@ def radar_coverage_map(
     -------
     ViewshedResult
         Radar coverage map. Missing elevations follow :func:`viewshed`'s
-        rule, and with ``min_elevation > 0`` a nodata cell is not covered.
+        rule.
 
     Raises
     ------
@@ -791,12 +791,12 @@ def radar_coverage_map(
                     continue
 
                 # Get cell elevation
-                cell_terrain = dem.get_elevation(cell_lat, cell_lon)
-                if not cell_terrain.valid:
-                    # A nodata cell's elevation angle is undetermined.
-                    visible[i, j] = False
-                    continue
-                cell_total = cell_terrain.elevation + target_height
+                # viewshed marks a cell only from a sample whose bilinear
+                # neighbors, this node among them, all have data.
+                cell_total = (
+                    _terrain_elevation(dem, cell_lat, cell_lon, "coverage cell")
+                    + target_height
+                )
 
                 # Apply curvature
                 curvature_drop = dist**2 / (2 * effective_radius)

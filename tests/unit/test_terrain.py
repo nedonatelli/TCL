@@ -641,6 +641,35 @@ class TestMissingElevations:
         with pytest.raises(ValueError, match="observer"):
             terrain_masking_angle(dem, np.radians(0.61), np.radians(0.5), 10.0, 0.0)
 
+    def test_masking_angle_ignores_terrain_beyond_a_nodata_band(self, dem):
+        """A 5 km wall north of the band would set the masking angle; past
+        unknown terrain it is undetermined, so the angle is the flat-Earth
+        one over the samples before the band (closed form: the largest
+        atan2(-d^2 / 2R - h, d))."""
+        walled = DEMGrid(
+            np.where(np.arange(101)[:, None] >= 70, 5000.0, dem.data),
+            dem.lat_min,
+            dem.lat_max,
+            dem.lon_min,
+            dem.lon_max,
+        )
+        R, h = 6371000.0, 10.0
+        d = 40000.0 * np.arange(1, 101) / 100
+        lat_deg = 0.5 + np.degrees(d / R)
+        before = d[lat_deg < 0.59]  # bilinear neighbors of row 60 lack data
+        expected = np.max(np.arctan2(-(before**2) / (2 * R) - h, before))
+        angle = terrain_masking_angle(
+            walled,
+            np.radians(0.5),
+            np.radians(0.5),
+            h,
+            azimuth=0.0,
+            max_range=40000.0,
+            n_samples=100,
+            earth_radius=R,
+        )
+        assert angle == pytest.approx(expected, rel=1e-12)
+
     def test_viewshed_marks_nothing_beyond_a_nodata_band(self, dem):
         """Due north, cells past the band are undetermined, so unmarked;
         due south (no band) they are seen."""

@@ -222,6 +222,17 @@ class TestClenshawGravity:
         got = clenshaw_gravity(lat_gc, 0.3, r, C, S, R, GM)
         assert got == pytest.approx((g_r, g_lat, 0.0), rel=1e-12, abs=1e-15)
 
+    def test_point_mass_at_the_pole(self):
+        """Degree 0 only: GM / r^2 straight down, nothing east (the pole
+        branch with no order-1 terms)."""
+        GM, R, r = 3.986004415e14, 6378136.3, 6356752.0
+        C = np.array([[1.0]])
+        S = np.array([[0.0]])
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            g = clenshaw_gravity(np.pi / 2, 0.7, r, C, S, R, GM)
+        assert g == pytest.approx((-GM / r**2, 0.0, 0.0), rel=1e-14, abs=1e-18)
+
     @pytest.mark.parametrize("lat", [np.pi / 2, -np.pi / 2])
     @pytest.mark.parametrize("lon_deg", [0.0, 40.0, 200.0])
     def test_finite_east_component_at_the_pole(self, lat, lon_deg):

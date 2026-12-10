@@ -65,6 +65,8 @@ def _oracle(lat_deg, h):
     return float(north), float(down)
 
 
+_TOL = 5000 * np.finfo(float).eps * 9.84
+
 LATITUDES = [0.0, 30.0, 45.0, 89.0]
 HEIGHTS = [0.0, 1e3, 1e4, 3e4, 1e5, 4e5, 1e6]
 
@@ -72,10 +74,12 @@ HEIGHTS = [0.0, 1e3, 1e4, 3e4, 1e5, 4e5, 1e6]
 @pytest.mark.parametrize("lat_deg", LATITUDES)
 @pytest.mark.parametrize("h", HEIGHTS)
 def test_magnitude_matches_the_potential_gradient(lat_deg, h):
-    """Measured within 2.2e-12 m/s^2 (worst at 89 degrees); bound 5e-12."""
+    """Measured within 2.2e-12 m/s^2 (1000 eps * |g|, worst at 89 degrees);
+    the bound is 5000 eps * |g| (1.1e-11) so other platforms' rounding of
+    the ellipsoidal-harmonic coordinates fits."""
     north, down = _oracle(lat_deg, h)
     got = normal_gravity(np.radians(lat_deg), h)
-    assert got == pytest.approx(np.hypot(north, down), abs=5e-12)
+    assert got == pytest.approx(np.hypot(north, down), abs=_TOL)
 
 
 @pytest.mark.parametrize("lat_deg", LATITUDES)
@@ -83,8 +87,8 @@ def test_magnitude_matches_the_potential_gradient(lat_deg, h):
 def test_gravity_wgs84_components(lat_deg, h):
     north, down = _oracle(lat_deg, h)
     result = gravity_wgs84(np.radians(lat_deg), 0.3, h)
-    assert result.g_north == pytest.approx(north, abs=5e-12)
-    assert result.g_down == pytest.approx(down, abs=5e-12)
+    assert result.g_north == pytest.approx(north, abs=_TOL)
+    assert result.g_down == pytest.approx(down, abs=_TOL)
     assert result.g_east == 0.0
 
 
@@ -94,7 +98,7 @@ def test_ins_uses_the_same_normal_gravity():
     assert navigation.normal_gravity is normal_gravity
     north, down = _oracle(45.0, 1e4)
     np.testing.assert_allclose(
-        gravity_ned(np.radians(45.0), 1e4), [north, 0.0, down], rtol=0, atol=1e-12
+        gravity_ned(np.radians(45.0), 1e4), [north, 0.0, down], rtol=0, atol=_TOL
     )
 
 

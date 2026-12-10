@@ -158,6 +158,14 @@ class TestINSErrorState:
         np.testing.assert_allclose(error2.gyro_bias, error.gyro_bias)
 
 
+# The closed-form normal gravity vector goes through ellipsoidal-harmonic
+# coordinates; its rounding is a few hundred eps * |g|. Measured worst:
+# 1.65e-12 m/s^2 (760 eps * |g|) for the north component on the surface
+# over a 0.05-degree latitude sweep, 2.2e-12 (1000 eps * |g|) for the
+# magnitude against the mpmath oracle. The bound is 5000 eps * |g|.
+_NORMAL_GRAVITY_TOL = 5000 * np.finfo(float).eps * 9.84
+
+
 class TestGravity:
     """Tests for gravity computations."""
 
@@ -180,7 +188,7 @@ class TestGravity:
         """The INS formula this replaced was -17.5 mGal off at 45 degrees and
         10 km and -127 mGal at the pole and 30 km."""
         assert normal_gravity(np.radians(lat_deg), alt) == pytest.approx(
-            expected, abs=5e-12
+            expected, abs=_NORMAL_GRAVITY_TOL
         )
 
     def test_gravity_ned_direction(self):
@@ -192,7 +200,10 @@ class TestGravity:
             normal_gravity(np.radians(45), 1000.0), rel=1e-15
         )
         assert -1e-5 < g_ned[0] < 0.0
-        assert gravity_ned(np.radians(45), 0.0)[0] == pytest.approx(0.0, abs=1e-14)
+        on_surface = [
+            gravity_ned(lat, 0.0)[0] for lat in np.radians(np.arange(-90, 91))
+        ]
+        assert np.max(np.abs(on_surface)) < _NORMAL_GRAVITY_TOL
 
 
 class TestEarthRate:
