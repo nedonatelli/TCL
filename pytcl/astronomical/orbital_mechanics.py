@@ -226,9 +226,9 @@ def mean_to_hyperbolic_anomaly(M: float, e: float) -> float:
 
     References
     ----------
-    .. [1] R. H. Gooding and A. W. Odell, "The hyperbolic Kepler's equation,
-       and the elliptic equations revisited," Royal Aerospace Establishment,
-       Tech. Rep. 369, Jul. 1989.
+    R. H. Gooding and A. W. Odell, "The hyperbolic Kepler's equation, and
+    the elliptic equations revisited," Royal Aerospace Establishment,
+    Tech. Rep. 369, Jul. 1989.
     """
     if e <= 1:
         raise ValueError(f"Eccentricity must be > 1 for hyperbolic orbits, got {e}")
