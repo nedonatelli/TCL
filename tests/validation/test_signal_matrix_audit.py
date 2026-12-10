@@ -22,7 +22,6 @@ from pytcl.mathematical_functions.basic_matrix.decompositions import (
     range_space,
     rank_revealing_qr,
     tria,
-    tria_sqrt,
 )
 from pytcl.mathematical_functions.basic_matrix.special_matrices import (
     block_diag,
@@ -1065,27 +1064,25 @@ class TestEstimators:
 
 
 class TestDecompositions:
-    def test_tria_positive_definite(self):
+    def test_tria_is_cholesky_of_product(self):
+        # Lower triangular with a positive diagonal makes the factor unique.
         rng = np.random.default_rng(25)
-        M = rng.standard_normal((4, 4))
-        A = M @ M.T + 4 * np.eye(4)
-        S = tria(A)
-        assert_allclose(S @ S.T, A, atol=1e-10)
-        assert_allclose(S, np.tril(S), atol=1e-12)
+        A = rng.standard_normal((4, 6))
+        assert_allclose(tria(A), np.linalg.cholesky(A @ A.T), atol=1e-12)
 
-    def test_tria_sqrt_two_blocks(self):
+    def test_tria_two_blocks(self):
         rng = np.random.default_rng(26)
         A = rng.standard_normal((3, 5))
         B = rng.standard_normal((3, 2))
-        S = tria_sqrt(A, B)
+        S = tria(np.hstack([A, B]))
         assert_allclose(S @ S.T, A @ A.T + B @ B.T, atol=1e-10)
         assert_allclose(S, np.tril(S), atol=1e-12)
         assert np.all(np.diag(S) >= 0)
 
-    def test_tria_sqrt_single_block(self):
+    def test_tria_single_block(self):
         rng = np.random.default_rng(27)
         A = rng.standard_normal((4, 6))
-        S = tria_sqrt(A)
+        S = tria(A)
         assert_allclose(S @ S.T, A @ A.T, atol=1e-10)
 
     def test_pinv_truncated_matches_numpy(self):

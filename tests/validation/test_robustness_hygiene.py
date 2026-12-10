@@ -10,8 +10,8 @@ boundary of a documented contract.
   set;
 - ``q_discrete_white_noise`` silently switched to a *different noise model*
   above dimension 4;
-- ``tria_sqrt`` returned a non-square factor when the product was rank
-  deficient, contradicting its own docstring;
+- ``tria_sqrt`` (now ``tria``) returned a non-square factor when the
+  product was rank deficient, contradicting its own docstring;
 - ``viewshed`` marked the cell south-west of each sample rather than the
   nearest one.
 
@@ -23,7 +23,7 @@ import numpy as np
 import pytest
 
 from pytcl.dynamic_models.process_noise.polynomial import q_discrete_white_noise
-from pytcl.mathematical_functions.basic_matrix.decompositions import tria_sqrt
+from pytcl.mathematical_functions.basic_matrix.decompositions import tria
 from pytcl.mathematical_functions.geometry.geometry import minimum_bounding_circle
 
 
@@ -248,14 +248,14 @@ class TestDiscreteWhiteNoiseUsesOneModel:
             q_discrete_white_noise(1, 1.0, 1.0)
 
 
-class TestTriaSqrtReturnsASquareFactor:
+class TestTriaReturnsASquareFactor:
     """The docstring promised (n, n); a rank-deficient product gave (n, k)."""
 
     @pytest.mark.parametrize("shape", [(5, 2), (4, 4), (3, 7), (6, 1), (2, 2), (8, 3)])
     def test_the_factor_is_square_and_lower_triangular(self, shape):
         A = np.random.default_rng(0).normal(size=shape)
 
-        S = tria_sqrt(A)
+        S = tria(A)
 
         assert S.shape == (shape[0], shape[0])
         np.testing.assert_allclose(S, np.tril(S), atol=1e-12)
@@ -265,7 +265,7 @@ class TestTriaSqrtReturnsASquareFactor:
         """What already worked. Padding must not disturb it."""
         A = np.random.default_rng(1).normal(size=shape)
 
-        S = tria_sqrt(A)
+        S = tria(A)
 
         np.testing.assert_allclose(S @ S.T, A @ A.T, atol=1e-10)
 
@@ -273,7 +273,7 @@ class TestTriaSqrtReturnsASquareFactor:
         rng = np.random.default_rng(2)
         A, B = rng.normal(size=(5, 2)), rng.normal(size=(5, 3))
 
-        S = tria_sqrt(A, B)
+        S = tria(np.hstack([A, B]))
         combined = np.hstack([A, B])
 
         assert S.shape == (5, 5)
@@ -287,7 +287,7 @@ class TestTriaSqrtReturnsASquareFactor:
         """
         A = np.random.default_rng(3).normal(size=(5, 2))
 
-        S = tria_sqrt(A)
+        S = tria(A)
 
         assert np.linalg.matrix_rank(S, tol=1e-10) == 2
         np.testing.assert_allclose(S[:, 2:], 0.0, atol=1e-12)
@@ -295,4 +295,4 @@ class TestTriaSqrtReturnsASquareFactor:
     def test_the_diagonal_is_non_negative(self):
         """The Cholesky sign convention, retained across the padding."""
         A = np.random.default_rng(4).normal(size=(6, 4))
-        assert np.all(np.diag(tria_sqrt(A)) >= -1e-12)
+        assert np.all(np.diag(tria(A)) >= -1e-12)

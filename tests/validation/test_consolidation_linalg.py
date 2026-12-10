@@ -296,7 +296,13 @@ def old_information():
 
 @pytest.fixture(scope="module")
 def old_smoothers():
-    return shipped_module("pytcl/dynamic_estimation/batch_smoothers.py")
+    # v2.11.1 imported tria_sqrt, since removed: its one-argument form was
+    # the same QR algorithm that tria now is (MATLAB tria).
+    from pytcl.mathematical_functions import basic_matrix
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(basic_matrix, "tria_sqrt", basic_matrix.tria, raising=False)
+        return shipped_module("pytcl/dynamic_estimation/batch_smoothers.py")
 
 
 _F2 = np.array([[1.0, 0.1], [0.0, 1.0]])

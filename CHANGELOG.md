@@ -79,6 +79,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`tria` is MATLAB TCL `tria`; `tria_sqrt` is removed** (#ISSUE-A5).
+  Breaking. The migration map paired `tria` with MATLAB `tria`, which
+  returns the lower triangular `S` with `S S' = A A'` for a (possibly
+  rectangular) square-root matrix `A`; pytcl's `tria(A)` was
+  `chol_semi_def(A)`, a factor of `A` itself, so `tria([[2, 5], [1, 3]])`
+  gave `S S' = [[2, 1], [1, 3]]` instead of `[[29, 17], [17, 10]]`. `tria`
+  now takes the QR of `A'` with MATLAB's sign normalization and matches
+  MATLAB fixtures to 1e-13; `tria_sqrt(A)` was that algorithm already, so
+  it is removed: replace `tria_sqrt(A, B)` with `tria(np.hstack([A, B]))`,
+  and a `tria(P)` that meant a factor of `P` with `chol_semi_def(P)`.
+  pytcl's square-root cubature filter and smoother now call `tria`, with
+  unchanged results. Two deliberate deviations: a tall `A` gets its factor
+  zero-padded to `(n, n)` (MATLAB returns `(n, m)`), and a single-column
+  `A`, on which `tria.m` errors, is supported.
+
 - **`gravity_disturbance`, `gravity_anomaly` and `deflection_of_vertical`
   have defined, tested values** (#265). None had value tests, and all three
   were approximations: the anomaly returned the radial disturbance, and the

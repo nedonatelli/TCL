@@ -36,7 +36,6 @@ from pytcl.mathematical_functions.basic_matrix import (
     pinv_truncated,
     range_space,
     tria,
-    tria_sqrt,
     unvec,
     vec,
 )
@@ -147,7 +146,6 @@ __all__ = [
     # Basic matrix
     "chol_semi_def",
     "tria",
-    "tria_sqrt",
     "pinv_truncated",
     "matrix_sqrt",
     "null_space",

@@ -3,14 +3,16 @@ Tests for matrix decomposition functions.
 
 Tests cover:
 - chol_semi_def (semi-definite Cholesky)
-- tria (triangular square root)
-- tria_sqrt (triangular square root of matrix products)
+- tria (MATLAB tria: triangular square root of A @ A.T)
 - pinv_truncated (truncated pseudo-inverse)
 - matrix_sqrt (principal matrix square root)
 - rank_revealing_qr
 - null_space
 - range_space
 """
+
+import os
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -23,8 +25,10 @@ from pytcl.mathematical_functions.basic_matrix.decompositions import (
     range_space,
     rank_revealing_qr,
     tria,
-    tria_sqrt,
 )
+
+MATLAB_FIXTURES = Path(__file__).parent.parent / "fixtures" / "matlab"
+REQUIRE_MATLAB = os.environ.get("PYTCL_REQUIRE_MATLAB_FIXTURES") == "1"
 
 
 class TestCholSemiDef:
@@ -55,40 +59,69 @@ class TestCholSemiDef:
             chol_semi_def(np.array([[1, 2, 3], [4, 5, 6]]))
 
 
-class TestTria:
-    """Tests for triangular square root."""
+def _tria_fixture_cases():
+    path = MATLAB_FIXTURES / "tria.csv"
+    if not path.exists():
+        if REQUIRE_MATLAB:
+            pytest.fail("required MATLAB fixture missing: tria.csv")
+        pytest.skip("MATLAB fixture not captured: tria.csv")
+    rows = [
+        [float(v) for v in line.split(",") if v]
+        for line in path.read_text().splitlines()
+        if line
+    ]
+    cases, i = [], 0
+    while i < len(rows):
+        n, m = int(rows[i][0]), int(rows[i][1])
+        A = np.array([r[:m] for r in rows[i + 1 : i + 1 + n]])
+        S = np.array([r[: min(n, m)] for r in rows[i + 1 + n : i + 1 + 2 * n]])
+        cases.append((A, S))
+        i += 1 + 2 * n
+    return cases
 
-    def test_tria_basic(self):
-        """Test basic triangular factor."""
-        A = np.array([[4, 2], [2, 3]])
+
+class TestTria:
+    """tria is MATLAB TCL tria: lower triangular S with S @ S.T = A @ A.T."""
+
+    def test_matches_matlab(self):
+        # scripts/matlab_capture/capture_tria.m, MATLAB R2026a, TCL a9acd8f.
+        # Before v2.13.0 tria(A) factored A itself: for [[2, 5], [1, 3]] it
+        # gave S @ S.T = [[2, 1], [1, 3]] where MATLAB gives A @ A.T.
+        for A, S_ref in _tria_fixture_cases():
+            S = tria(A)
+            n, k = S_ref.shape
+            assert S.shape == (n, n)
+            np.testing.assert_allclose(S[:, :k], S_ref, rtol=1e-13, atol=1e-14)
+            np.testing.assert_allclose(S[:, k:], 0.0, atol=0)
+
+    @pytest.mark.parametrize("shape", [(2, 2), (3, 5), (4, 7), (5, 5)])
+    def test_full_row_rank_is_cholesky_of_product(self, shape):
+        # A lower triangular factor with a positive diagonal is unique, so
+        # for full row rank A it must be the Cholesky factor of A @ A.T.
+        A = np.random.default_rng(5).standard_normal(shape)
+        np.testing.assert_allclose(
+            tria(A), np.linalg.cholesky(A @ A.T), rtol=1e-12, atol=1e-13
+        )
+
+    def test_single_column(self):
+        # tria.m errors here (diag of its n x 1 factor builds a matrix).
+        A = np.array([[-1.0], [2.0], [-3.0]])
         S = tria(A)
-        np.testing.assert_allclose(S @ S.T, A, rtol=1e-10)
+        np.testing.assert_allclose(S @ S.T, A @ A.T, atol=1e-14)
+        np.testing.assert_allclose(S[:, 0], [1.0, -2.0, 3.0], atol=1e-15)
+        np.testing.assert_allclose(S[:, 1:], 0.0, atol=0)
+
+    def test_stacked_blocks(self):
+        rng = np.random.default_rng(6)
+        A = rng.standard_normal((3, 4))
+        B = rng.standard_normal((3, 2))
+        S = tria(np.hstack([A, B]))
+        np.testing.assert_allclose(S @ S.T, A @ A.T + B @ B.T, rtol=1e-12)
         assert np.allclose(S, np.tril(S))
 
-
-class TestTriaSqrt:
-    """Tests for triangular square root of matrix products."""
-
-    def test_single_matrix(self):
-        """Test with single matrix."""
-        A = np.random.randn(3, 4)
-        S = tria_sqrt(A)
-        np.testing.assert_allclose(S @ S.T, A @ A.T, rtol=1e-10)
-
-    def test_two_matrices(self):
-        """Test with two matrices."""
-        A = np.random.randn(3, 4)
-        B = np.random.randn(3, 2)
-        S = tria_sqrt(A, B)
-        expected = A @ A.T + B @ B.T
-        np.testing.assert_allclose(S @ S.T, expected, rtol=1e-10)
-
-    def test_shape_mismatch_raises(self):
-        """Test row count mismatch raises error."""
-        A = np.random.randn(3, 4)
-        B = np.random.randn(4, 2)
-        with pytest.raises(ValueError):
-            tria_sqrt(A, B)
+    def test_rejects_non_matrix(self):
+        with pytest.raises(ValueError, match="2-D"):
+            tria(np.ones(3))
 
 
 class TestPinvTruncated:

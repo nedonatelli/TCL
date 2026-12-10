@@ -19,7 +19,7 @@ from typing import Callable, NamedTuple, Optional, Tuple
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from pytcl.mathematical_functions.basic_matrix import tria_sqrt
+from pytcl.mathematical_functions.basic_matrix import tria
 from pytcl.mathematical_functions.numerical_integration.cubature_points import (
     spherical_radial_points,
     transform_cubature_points,
@@ -153,7 +153,7 @@ def sqrt_ckf_predict(
     x_pred = np.asarray(state_avg_fun(x_prop, w_arr)).ravel()
     x_diff = state_diff_trans(x_prop - x_pred[:, np.newaxis])
     x_prop_cen = x_diff * np.sqrt(w_arr)[np.newaxis, :]
-    s_pred = tria_sqrt(np.hstack([x_prop_cen, s_q]))
+    s_pred = tria(np.hstack([x_prop_cen, s_q]))
     return SqrtCKFPrediction(x_pred, s_pred, x_prop_cen)
 
 
@@ -237,14 +237,14 @@ def sqrt_ckf_update(
         z_points[:, k] = np.atleast_1d(h(x_points[:, k]))
     z_pred = np.asarray(meas_avg_fun(z_points, w_arr)).ravel()
     z_cen = innov_trans(z_points, z_pred[:, np.newaxis]) * sqrt_w[np.newaxis, :]
-    szz = tria_sqrt(np.hstack([z_cen, s_r]))
+    szz = tria(np.hstack([z_cen, s_r]))
     pxz = x_cen @ z_cen.T
     # MATLAB's W = (Pxz/Szz')/Szz.
     tmp = np.linalg.solve(szz, pxz.T).T
     gain = np.linalg.solve(szz.T, tmp.T).T
     innov = innov_trans(z, z_pred)
     x_up = np.asarray(state_trans(x_pred + gain @ innov)).ravel()
-    s_up = tria_sqrt(np.hstack([state_diff_trans(x_cen - gain @ z_cen), gain @ s_r]))
+    s_up = tria(np.hstack([state_diff_trans(x_cen - gain @ z_cen), gain @ s_r]))
     return SqrtCKFUpdate(x_up, s_up, innov, szz, gain)
 
 

@@ -170,7 +170,7 @@ baselines recorded against v1.x, they will move:
    fell through to a *continuous* white-noise discretization, off by roughly a
    factor of four in the leading term at dim 5.
 
-``tria_sqrt``
+``tria_sqrt`` (merged into ``tria`` in v2.13.0)
    Returns the documented ``(n, n)`` factor. It previously returned ``(n, k)``
    when the product was rank deficient. ``S @ S.T`` is unchanged.
 
