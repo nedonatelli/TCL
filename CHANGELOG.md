@@ -79,7 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **`tria` is MATLAB TCL `tria`; `tria_sqrt` is removed** (#ISSUE-A5).
+- **`tria` is MATLAB TCL `tria`; `tria_sqrt` is removed** (#279).
   Breaking. The migration map paired `tria` with MATLAB `tria`, which
   returns the lower triangular `S` with `S S' = A A'` for a (possibly
   rectangular) square-root matrix `A`; pytcl's `tria(A)` was
@@ -199,7 +199,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **`swerling_detection_probability(..., swerling_case=4)` no longer
-  cancels catastrophically** (#ISSUE-A1). It evaluated a finite alternating
+  cancels catastrophically** (#279). It evaluated a finite alternating
   double sum whose terms grow like `(1 + 2 snr)^n`; at `pfa=1e-6` it
   returned -13.8 for `n=40, snr=30` (true value 1.0), 2.6e19 for `n=80,
   snr=30`, -9.2e9 for `n=80, snr=3`, and 0.999870 for `n=40, snr=3` (true
@@ -208,7 +208,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mpmath at 60 digits for `pfa` 1e-10, 1e-6 and 1e-2, `n` 1 to 200 and
   `snr` 1e-3 to 100.
 
-- **CWT center frequencies for `gaussian1` and `gaussian2`** (#ISSUE-A2).
+- **CWT center frequencies for `gaussian1` and `gaussian2`** (#279).
   `scales_to_frequencies`, `frequencies_to_scales` and `cwt(...).frequencies`
   used a hard-coded 0.5; the wavelets' Fourier magnitudes peak at 1/(2 pi)
   = 0.159 and sqrt(2)/(2 pi) = 0.225 cycles per unit of `t/scale`. A 2 Hz
@@ -219,7 +219,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`gaussian2`) lower.
 
 - **`matrix_sqrt` raises for any matrix with a negative real eigenvalue**
-  (#ISSUE-A3). Only symmetric input was checked; a non-symmetric matrix
+  (#279). Only symmetric input was checked; a non-symmetric matrix
   with a negative eigenvalue got the real part of its complex principal
   root, silently: `[[-4, 1], [0, 9]]` returned `S` with `|S @ S - A|` of
   4.0 (`'schur'`, `'eigenvalue'`) and 7.57 (`'denman_beavers'`). It now
@@ -229,7 +229,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `[[4, 1, 0], [0, 9, 2], [1, 0, 1]]`; it now stops on a relative change
   of 1e-12 and returns the last iterate (residual 1.8e-15).
 
-- **`marcum_q` deep tail below `a*b = 2e4`** (#ISSUE-A7). Values came from
+- **`marcum_q` deep tail below `a*b = 2e4`** (#279). Values came from
   `scipy.stats.ncx2.sf`, which loses relative accuracy far out:
   `Q_1(2, 39)` was 3.0e-2 off (2.608e-299 for 2.533e-299), `Q_10(5, 41)`
   9.4e-5 and `Q_1(5, 40)` 1.1e-6. A finite `ncx2.sf` value below 1e-10, the
@@ -239,13 +239,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   1e-10 are unchanged.
 
 - **`weighted_var` with 1-D weights along an axis of 2-D data**
-  (#ISSUE-A10). With `ddof != 0` it summed the weights along `axis` and
+  (#279). With `ddof != 0` it summed the weights along `axis` and
   raised `AxisError` (`weighted_var(x, w, ddof=1, axis=1)`), although
   `weighted_mean` accepts the same call. It now matches `np.cov(...,
   aweights=w, ddof=ddof)` slice by slice to 1e-13.
 
 - **`partition_count` and `stirling_second` no longer recurse**
-  (#ISSUE-A10). Memoized recursions of depth about `n` raised
+  (#279). Memoized recursions of depth about `n` raised
   `RecursionError` (`partition_count(1200)`, `partition_count(1200, 5)`,
   `stirling_second(1500, 3)`). Both are now exact-integer dynamic programs;
   `partition_count` matches Euler's pentagonal recurrence at `n = 1200` and
@@ -253,7 +253,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   alternating-sum formula for `n <= 24` and at (1500, 3) and (2000, 40).
 
 - **`generalized_hypergeometric` near a non-positive integer parameter**
-  (#ISSUE-A11). The sum stopped at the first term below `tol` of the
+  (#279). The sum stopped at the first term below `tol` of the
   largest, but a numerator one ulp from `-n` makes term `n + 1` tiny while
   the terms after it grow again: `2F2([-2.9999999999999996, 1], [2, 3], 40)`
   was 1.25e-10 off mpmath, silently. It now stops only once a bound on
@@ -264,11 +264,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`3F3([1 + ulp, -1 + ulp, 3], [2, 4, 5], 30)` returned the terminated
   -1.25 for -1.25000000000035). Within 1e-14 of mpmath on those cases.
 
-- **`pinv_truncated(..., rank=r)` drops zero singular values** (#ISSUE-A11).
+- **`pinv_truncated(..., rank=r)` drops zero singular values** (#279).
   It inverted every one of the top `r`, so `pinv_truncated(diag([1, 0]),
   rank=2)` returned inf/NaN; it now equals `np.linalg.pinv` there.
 
-- **`hyp1f1_regularized` past the range of `Gamma(b)`** (#ISSUE-A4). It
+- **`hyp1f1_regularized` past the range of `Gamma(b)`** (#279). It
   divided `1F1` by `Gamma(b)`, which overflows from `b = 171.6` on, so
   representable values came back 0.0 or NaN: `(200, 200, 600)` gave 0.0
   for 9.57e-113, `(1, 180, 700)` 0.0 for 5.41e-206, `(400, 180, 800)` NaN
@@ -279,7 +279,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is below 0.5 eps times the value's condition number `abs(z) + b log b`.
   Results change only where the old value was 0, inf or NaN.
 
-- **`detection_probability` for GO, SO and OS-CFAR** (#ISSUE-A6). It
+- **`detection_probability` for GO, SO and OS-CFAR** (#279). It
   accepted `method='go' | 'so' | 'os'` but put that threshold factor into
   the CA-CFAR formula: at `snr = 0`, where Pd must equal `Pfa = 1e-6`, with
   16 cells it returned 3.09e-6, 1.46e-9 and 1.53e-6. Pd for a Swerling 1
@@ -291,7 +291,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in `threshold_factor`. GO/SO/OS results change for every caller; CA is
   unchanged.
 
-- **Filters and matched filters keep complex (I/Q) input** (#ISSUE-A9).
+- **Filters and matched filters keep complex (I/Q) input** (#279).
   `apply_filter`, `filtfilt`, `matched_filter`, `matched_filter_frequency`,
   `pulse_compression` and `optimal_filter` cast their input to float64,
   discarding the imaginary part (with a `ComplexWarning`): a 3 Hz complex
@@ -301,7 +301,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   brute-force `np.correlate` to 1e-12; real input still gives real output.
   The processing gain and normalizing energy use `abs(template)**2`.
 
-- **Geometry tolerances are relative to the input scale** (#ISSUE-A8).
+- **Geometry tolerances are relative to the input scale** (#279).
   `line_intersection` called segments parallel when `abs(cross) < 1e-12`,
   so perpendicular segments of length 1e-7 returned None (expected
   `[5e-8, 0]`); `minimum_bounding_circle` tested collinearity with an
