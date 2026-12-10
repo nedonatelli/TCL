@@ -25,6 +25,19 @@ from pytcl.clustering import (  # K-means; DBSCAN; Hierarchical
 class TestKMeansPlusPlusInit:
     """Tests for K-means++ initialization."""
 
+    def test_fewer_distinct_points_than_clusters_names_the_cause(self):
+        """Used to fail inside numpy with 'Probabilities contain NaN'."""
+        X = np.array([[0.0, 0.0]] * 5 + [[1.0, 1.0]] * 5)
+        with pytest.raises(ValueError, match="2 distinct point"):
+            kmeans_plusplus_init(X, n_clusters=3, rng=np.random.default_rng(0))
+        with pytest.raises(ValueError, match="2 distinct point"):
+            kmeans(X, n_clusters=3, rng=np.random.default_rng(0))
+
+    def test_exactly_as_many_distinct_points_as_clusters(self):
+        X = np.array([[0.0, 0.0]] * 5 + [[1.0, 1.0]] * 5)
+        centers = kmeans_plusplus_init(X, n_clusters=2, rng=np.random.default_rng(0))
+        assert sorted(map(tuple, centers.tolist())) == [(0.0, 0.0), (1.0, 1.0)]
+
     def test_correct_number_of_centers(self):
         """Returns correct number of centers."""
         rng = np.random.default_rng(42)
