@@ -190,6 +190,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Singer model lost accuracy at small T/tau** (`q_singer`,
+  `q_singer_2d`, `q_singer_3d`, `f_singer`, `f_singer_2d`, `f_singer_3d`):
+  Q[1, 2] (outside the old Taylor branch) and F[0, 2] cancelled
+  catastrophically, 11% and 122% relative error at T/tau = 1e-8. Q[1, 2]
+  and Q[2, 2] now use `expm1` forms; Q[0, 0..2], Q[1, 1] and F[0, 2] use
+  25-term Maclaurin series below T/tau = 1 (the old 4-term series stopped
+  at 0.05, with ~1e-7 error there). Against 120-digit mpmath over
+  T/tau in [1e-10, 10]: Q within 4.7e-15 relative, F within 4.9e-16
+  (#ISSUE-B4).
+
+- **Docstring errors**: the `f_singer` Notes formula for F[0, 2]
+  evaluated to 8.57 at T = 1, tau = 10 where the code (and mpmath) give
+  0.4837; it now reads tau^2 (T/tau - 1 + exp(-T/tau)). `q_poly_kal`
+  described `q` as an acceleration variance [m^2/s^4]; it is the power
+  spectral density of the driving white noise (m^2/s^3 for order 1)
+  (#ISSUE-B8).
+
 - **Particle, Gaussian-sum and Rao-Blackwellized filters reset to uniform
   weights when every likelihood underflowed** (`bootstrap_pf_update`,
   `bootstrap_pf_step`, `GaussianSumFilter.update`,

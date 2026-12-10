@@ -57,8 +57,27 @@ References
   Applications to Tracking and Navigation", Wiley, 2001, Chapter 6.
 """
 
+from math import factorial
+
 import numpy as np
+from numpy.polynomial.polynomial import polyval
 from numpy.typing import NDArray
+
+# Maclaurin coefficients (index k multiplies beta**k) of the bracketed
+# factors in q_singer, built from those of exp(-beta), exp(-2 beta) and
+# beta exp(-beta). The leading coefficients cancel exactly; they are zeroed
+# rather than left to roundoff. With 25 terms below beta = 1 and the closed
+# forms above it, Q matched 120-digit mpmath to 4.7e-15 relative over
+# beta = T/tau in [1e-10, 10] (400 points).
+_K = np.arange(25)
+_EXP1 = np.array([(-1.0) ** k / factorial(k) for k in _K])
+_EXP2 = np.array([(-2.0) ** k / factorial(k) for k in _K])
+_BEXP1 = np.concatenate([[0.0], _EXP1[:-1]])
+_B00 = np.where(_K >= 5, -_EXP2 - 4 * _BEXP1, 0.0)
+_B01 = np.where(_K >= 4, _EXP2 - 2 * _EXP1 + 2 * _BEXP1, 0.0)
+_B02 = np.where(_K >= 3, -_EXP2 - 2 * _BEXP1, 0.0)
+_B11 = np.where(_K >= 3, 4 * _EXP1 - _EXP2, 0.0)
+_SERIES_BETA = 1.0
 
 
 def q_singer(
@@ -115,46 +134,29 @@ def q_singer(
     # Standard formulas from Bar-Shalom, Li, Kirubarajan,
     # "Estimation with Applications to Tracking", Ch. 8 (with alpha = 1/tau),
     # verified against Van Loan discretization of the continuous-time model.
-    alpha = np.exp(-T / tau)
-    alpha2 = alpha * alpha
     beta = T / tau
-    tau2 = tau * tau
-    tau3 = tau2 * tau
-    tau4 = tau3 * tau
-    tau5 = tau4 * tau
-
+    alpha = np.exp(-beta)
+    alpha2 = alpha * alpha
     q_c = 2 * sigma_m**2 / tau
 
-    Q_1d = np.zeros((3, 3), dtype=np.float64)
-
-    if beta < 0.05:
-        # The exact expressions below suffer catastrophic cancellation for
-        # small T/tau (they can even go negative), so use Taylor series in
-        # beta = T/tau, accurate to ~1e-7 relative error at the threshold.
-        b00 = beta**5 / 10 - beta**6 / 18 + 5 * beta**7 / 252 - beta**8 / 180
-        b01 = beta**4 / 4 - beta**5 / 6 + 5 * beta**6 / 72 - beta**7 / 45
-        b02 = beta**3 / 3 - beta**4 / 3 + 11 * beta**5 / 60 - 13 * beta**6 / 180
-        b11 = 2 * beta**3 / 3 - beta**4 / 2 + 7 * beta**5 / 30 - beta**6 / 12
+    if beta < _SERIES_BETA:
+        # The closed forms of b00..b11 cancel to O(beta^3..beta^5) from O(1)
+        # terms; use their Maclaurin series in beta instead.
+        b00, b01, b02, b11 = (float(polyval(beta, c)) for c in (_B00, _B01, _B02, _B11))
     else:
         b00 = 1 - alpha2 + 2 * beta + 2 * beta**3 / 3 - 2 * beta**2 - 4 * beta * alpha
         b01 = alpha2 + 1 - 2 * alpha + 2 * beta * alpha - 2 * beta + beta**2
         b02 = 1 - alpha2 - 2 * beta * alpha
         b11 = 4 * alpha - alpha2 - 3 + 2 * beta
+    one_minus_alpha = -np.expm1(-beta)
 
-    Q_1d[0, 0] = q_c * tau5 / 2 * b00
-
-    Q_1d[0, 1] = q_c * tau4 / 2 * b01
-    Q_1d[1, 0] = Q_1d[0, 1]
-
-    Q_1d[0, 2] = q_c * tau3 / 2 * b02
-    Q_1d[2, 0] = Q_1d[0, 2]
-
-    Q_1d[1, 1] = q_c * tau3 / 2 * b11
-
-    Q_1d[1, 2] = q_c * tau2 / 2 * (1 - 2 * alpha + alpha2)
-    Q_1d[2, 1] = Q_1d[1, 2]
-
-    Q_1d[2, 2] = q_c * tau / 2 * (1 - alpha2)
+    Q_1d = np.zeros((3, 3), dtype=np.float64)
+    Q_1d[0, 0] = q_c * tau**5 / 2 * b00
+    Q_1d[0, 1] = Q_1d[1, 0] = q_c * tau**4 / 2 * b01
+    Q_1d[0, 2] = Q_1d[2, 0] = q_c * tau**3 / 2 * b02
+    Q_1d[1, 1] = q_c * tau**3 / 2 * b11
+    Q_1d[1, 2] = Q_1d[2, 1] = q_c * tau**2 / 2 * one_minus_alpha**2
+    Q_1d[2, 2] = q_c * tau / 2 * -np.expm1(-2 * beta)
 
     if num_dims == 1:
         return Q_1d
