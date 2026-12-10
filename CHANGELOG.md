@@ -195,6 +195,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`get_compute_backend` rejects an unknown `prefer`** (#ISSUE-F11). Its
+  documented values are `'cupy'` and `'mlx'`, but any other string (a typo
+  such as `'cuda'`, or `'MLX'`) fell through to auto-selection silently. It
+  now raises `ValueError` naming the valid values.
+
 - **`encode_states` refuses states `decode_states` cannot read**
   (#ISSUE-F10). An `(n, 1)` column state (also a row vector, a 0-d state,
   or a covariance not `(n, n)`) encoded without error and then failed on
