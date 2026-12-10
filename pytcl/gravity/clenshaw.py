@@ -529,16 +529,19 @@ def clenshaw_potential(
     """Compute gravitational potential using Clenshaw summation.
 
     Evaluates the spherical harmonic expansion of the gravitational potential
-    efficiently using Clenshaw's algorithm.
+    efficiently using Clenshaw's algorithm, at a point given in geocentric
+    spherical coordinates.
 
     Parameters
     ----------
     lat : float
-        Geodetic latitude in radians.
+        Geocentric latitude in radians (not geodetic: convert a geodetic
+        point with ``geodetic2ecef`` first, as :func:`clenshaw_geoid` does).
     lon : float
         Longitude in radians.
     r : float
-        Radial distance from Earth center in meters.
+        Distance from the Earth's center in meters (the true radius of the
+        point, not ``R`` plus a height).
     C : ndarray
         Cosine coefficients (fully normalized).
     S : ndarray
@@ -617,19 +620,23 @@ def clenshaw_gravity(
     GM: float,
     n_max: Optional[int] = None,
 ) -> Tuple[float, float, float]:
-    """Compute gravity disturbance vector using Clenshaw summation.
+    """Compute the gradient of a spherical-harmonic potential by Clenshaw summation.
 
-    Evaluates both the potential and its gradient efficiently using
-    Clenshaw's algorithm with derivative recursions.
+    Evaluates the gradient of the potential defined by ``C``, ``S``, ``R``
+    and ``GM`` with Clenshaw's algorithm and its derivative recursions.
+    With a full field's coefficients this is the gravitational
+    acceleration (no centrifugal term); with a disturbing field's (the
+    reference ellipsoid's removed) it is the gravity disturbance.
 
     Parameters
     ----------
     lat : float
-        Geodetic latitude in radians.
+        Geocentric latitude in radians (not geodetic).
     lon : float
         Longitude in radians.
     r : float
-        Radial distance from Earth center in meters.
+        Distance from the Earth's center in meters (the true radius of the
+        point).
     C : ndarray
         Cosine coefficients (fully normalized).
     S : ndarray
@@ -644,11 +651,12 @@ def clenshaw_gravity(
     Returns
     -------
     g_r : float
-        Radial component of gravity disturbance (positive outward) in m/s^2.
+        Radial component (positive outward) in m/s^2.
     g_lat : float
-        Northward component of gravity disturbance in m/s^2.
+        Northward component, along the geocentric meridian, in m/s^2.
     g_lon : float
-        Eastward component of gravity disturbance in m/s^2.
+        Eastward component in m/s^2. At a pole it is the limit along the
+        meridian ``lon``, finite like the other two.
 
     Examples
     --------
@@ -728,7 +736,21 @@ def clenshaw_gravity(
     scale = GM / r
     dV_r = dV_r * scale  # C_r_scaled already carries one 1/r; total GM/r^2
     dV_theta *= scale / r  # (1/r) * dV/d_theta
-    dV_lon *= scale / (r * sin_theta)  # (1/(r*sin_theta)) * dV/d_lon
+    if sin_theta == 0.0:
+        # At the pole dV/d_lon and sin_theta both vanish. Every order-m
+        # sum carries a sin_theta**m envelope, so only m = 1 survives the
+        # division, and its envelope-free sum is the m = 1 Clenshaw sum
+        # evaluated with sin_theta = 1 (the recursion itself uses only
+        # cos_theta).
+        dV_lon = 0.0
+        if n_max >= 1:
+            sum_C1, sum_S1 = clenshaw_sum_order(
+                1, cos_theta, 1.0, C_scaled, S_scaled, n_max
+            )
+            dV_lon = -sum_C1 * np.sin(lon) + sum_S1 * np.cos(lon)
+        dV_lon *= scale / r
+    else:
+        dV_lon *= scale / (r * sin_theta)  # (1/(r*sin_theta)) * dV/d_lon
 
     # Geodesy-positive potential (V = +GM/r * sum): gravity is g = +grad(V),
     # so the radial component dV_r = -GM/r^2 already points inward

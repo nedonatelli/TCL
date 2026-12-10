@@ -197,6 +197,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   closed-form point-mass-plus-J2 field to 1e-14 at nine latitudes and
   heights to 35,786 km.
 
+- **`clenshaw_gravity` at the exact north pole; `clenshaw_potential` /
+  `clenshaw_gravity` documented inputs** (#ISSUE-E2). At latitude pi/2 the
+  east component divided by sin(colatitude) = 0, raising a RuntimeWarning
+  and returning NaN; it now returns the finite limit along the meridian
+  `lon` (only the order-1 terms survive), matching the closed form of a
+  degree-1 sectoral field to 1e-12. The docstrings said "geodetic
+  latitude" but the code always took geocentric latitude and the true
+  radius, as `clenshaw_geoid` passes them; geodetic input at 45 degrees
+  moved the result by 1.6e-5 m/s^2. They now say geocentric, and the
+  output is described as the gradient of the supplied potential (gravity
+  disturbance only for a disturbing field), not always a "gravity
+  disturbance". Results away from the north pole do not change.
+
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and
   4.9e-7 m/s^2 off WGS84's published 9.7803253359 and 9.8321849378. It now
