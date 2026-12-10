@@ -241,6 +241,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in `threshold_factor`. GO/SO/OS results change for every caller; CA is
   unchanged.
 
+- **Filters and matched filters keep complex (I/Q) input** (#ISSUE-A9).
+  `apply_filter`, `filtfilt`, `matched_filter`, `matched_filter_frequency`,
+  `pulse_compression` and `optimal_filter` cast their input to float64,
+  discarding the imaginary part (with a `ComplexWarning`): a 3 Hz complex
+  exponential through a 4th-order Butterworth was off `scipy.signal.sosfilt`
+  by 1.01 on a 1.06 output. Complex input now stays complex and matches
+  scipy's `sosfilt`/`lfilter`/`sosfiltfilt`/`filtfilt` to 1e-12 and
+  brute-force `np.correlate` to 1e-12; real input still gives real output.
+  The processing gain and normalizing energy use `abs(template)**2`.
+
 - **Geometry tolerances are relative to the input scale** (#ISSUE-A8).
   `line_intersection` called segments parallel when `abs(cross) < 1e-12`,
   so perpendicular segments of length 1e-7 returned None (expected

@@ -1370,3 +1370,90 @@ class TestGeometry:
         Rm = np.array([[c, -s], [s, c]])
         local = (pts - center) @ Rm.T
         assert np.all(np.abs(local) <= extents + 1e-9)
+
+
+class TestComplexSignals:
+    """I/Q input keeps its imaginary part through filters and matched filters.
+
+    Every one of these cast its input to float64: a 3 Hz complex exponential
+    through a 4th-order Butterworth was off scipy by 1.01 on a 1.06 output.
+    Oracles: scipy.signal on the same complex data, and np.correlate (which
+    conjugates its second argument) for the correlations.
+    """
+
+    @staticmethod
+    def _iq(n=400, seed=0):
+        rng = np.random.default_rng(seed)
+        t = np.arange(n) / 100.0
+        return np.exp(2j * np.pi * 3.0 * t) + 0.3 * (
+            rng.standard_normal(n) + 1j * rng.standard_normal(n)
+        )
+
+    def test_apply_filter_and_filtfilt_match_scipy(self):
+        from pytcl.mathematical_functions.signal_processing.filters import (
+            apply_filter,
+            butter_design,
+            filtfilt,
+        )
+
+        x = self._iq()
+        coeffs = butter_design(4, 10.0, 100.0)
+        b, a = scipy.signal.butter(4, 10.0, fs=100.0)
+        h = scipy.signal.firwin(15, 10.0, fs=100.0)
+        y = apply_filter(coeffs, x)
+        assert np.iscomplexobj(y)
+        assert_allclose(y, scipy.signal.sosfilt(coeffs.sos, x), rtol=1e-13, atol=0)
+        assert_allclose(
+            apply_filter((b, a), x), scipy.signal.lfilter(b, a, x), atol=1e-12
+        )
+        assert_allclose(
+            apply_filter(h, x), scipy.signal.lfilter(h, [1.0], x), atol=1e-14
+        )
+        zi = scipy.signal.sosfilt_zi(coeffs.sos) * x[0]
+        y_zi, zf = apply_filter(coeffs, x, zi=zi)
+        y_ref, zf_ref = scipy.signal.sosfilt(coeffs.sos, x, zi=zi)
+        assert_allclose(y_zi, y_ref, atol=1e-13)
+        assert_allclose(zf, zf_ref, atol=1e-13)
+        assert_allclose(
+            filtfilt(coeffs, x), scipy.signal.sosfiltfilt(coeffs.sos, x), atol=1e-12
+        )
+        assert_allclose(filtfilt((b, a), x), scipy.signal.filtfilt(b, a, x), atol=1e-12)
+
+    def test_real_input_stays_real(self):
+        from pytcl.mathematical_functions.signal_processing.filters import (
+            apply_filter,
+            butter_design,
+        )
+
+        y = apply_filter(butter_design(4, 10.0, 100.0), self._iq().real)
+        assert y.dtype == np.float64
+
+    def test_matched_filters_match_brute_force_correlation(self):
+        from pytcl.mathematical_functions.signal_processing.matched_filter import (
+            matched_filter,
+            matched_filter_frequency,
+            optimal_filter,
+            pulse_compression,
+        )
+
+        x = self._iq(300, seed=1)
+        tmpl = np.exp(1j * np.pi * 0.01 * np.arange(32) ** 2)
+        x[100:132] += 2.0 * tmpl
+        energy = np.sum(np.abs(tmpl) ** 2)
+        full = np.correlate(x, tmpl, mode="full")
+        # Lags 0 .. len(x) - 1 of sum_n x[n + k] conj(t[n]).
+        lags = full[len(tmpl) - 1 : len(tmpl) - 1 + len(x)]
+
+        res = matched_filter(x, tmpl, mode="full")
+        assert_allclose(res.output, full / energy, atol=1e-12)
+        assert res.peak_index == np.argmax(np.abs(full))
+
+        res_f = matched_filter_frequency(x, tmpl)
+        assert_allclose(res_f.output, lags / energy, atol=1e-12)
+        assert res_f.peak_index == 100
+
+        pc = pulse_compression(x, tmpl)
+        assert_allclose(pc.output, lags / np.max(np.abs(lags)), atol=1e-12)
+
+        opt = optimal_filter(x, tmpl, np.ones(len(x)))
+        assert_allclose(opt, lags / (1.0 + 1e-10), atol=1e-11)

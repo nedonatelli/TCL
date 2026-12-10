@@ -498,6 +498,13 @@ def fir_design_remez(
 # =============================================================================
 
 
+def _as_signal(x: ArrayLike) -> NDArray[Any]:
+    """``x`` as float64, or complex128 when complex (I/Q data keeps its
+    imaginary part)."""
+    x = np.asarray(x)
+    return x.astype(np.complex128 if np.iscomplexobj(x) else np.float64, copy=False)
+
+
 def apply_filter(
     coeffs: Union[FilterCoefficients, tuple[Any, ...], NDArray[Any]],
     x: ArrayLike,
@@ -514,7 +521,7 @@ def apply_filter(
         - Tuple (b, a) for IIR filter
         - 1D array for FIR filter
     x : array_like
-        Input signal.
+        Input signal, real or complex (I/Q).
     zi : array_like, optional
         Initial filter state. If provided, returns (output, final_state).
 
@@ -534,7 +541,7 @@ def apply_filter(
     >>> len(y) == len(x)
     True
     """
-    x = np.asarray(x, dtype=np.float64)
+    x = _as_signal(x)
 
     if isinstance(coeffs, FilterCoefficients):
         if coeffs.sos is not None:
@@ -575,7 +582,7 @@ def filtfilt(
     coeffs : FilterCoefficients, tuple, or ndarray
         Filter coefficients.
     x : array_like
-        Input signal.
+        Input signal, real or complex (I/Q).
     padtype : {'odd', 'even', 'constant', None}, optional
         Type of padding to use. Default is 'odd'.
     padlen : int, optional
@@ -602,7 +609,7 @@ def filtfilt(
     Zero-phase filtering has no phase distortion but cannot be used for
     real-time applications since it requires the entire signal upfront.
     """
-    x = np.asarray(x, dtype=np.float64)
+    x = _as_signal(x)
 
     if isinstance(coeffs, FilterCoefficients):
         if coeffs.sos is not None:
