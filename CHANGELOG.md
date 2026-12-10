@@ -221,6 +221,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   geopotential, and below -5000 m, it now warns and clamps. Results above
   11 km geopotential change for every caller; below it they do not.
 
+- **`normal_gravity` is exact at any height; one implementation**
+  (#ISSUE-E5, #ISSUE-E6). `pytcl.gravity.normal_gravity` applied a
+  truncated second-order height series at every height: against the
+  closed-form normal potential it was 0.02-0.07 mGal off at 10 km, 11-15
+  mGal at 100 km, 824-907 mGal at 400 km and 0.12 m/s^2 at 1000 km.
+  `pytcl.navigation.normal_gravity` was a second, first-order
+  implementation that also dropped the -2f sin^2(lat) term: -17.5 mGal at
+  45 degrees and 10 km, -127 mGal at the pole and 30 km. There is now one
+  function (`pytcl.navigation.normal_gravity` is
+  `pytcl.gravity.normal_gravity`), the magnitude of the closed-form normal
+  gravity vector from `ellips_param_to_grav`; it accepts arrays.
+  `gravity_wgs84` returns that vector's components, including the north
+  component the curved normal plumb line has above the ellipsoid
+  (-8.1e-5 m/s^2 at 45 degrees and 10 km; previously reported as 0), and
+  INS `gravity_ned` carries it too. Matches the WGS84 normal potential
+  differentiated at 40 digits in mpmath within 2.2e-12 m/s^2 at latitudes
+  0-89 degrees and heights 0-1000 km. Every caller of `normal_gravity`
+  above the ellipsoid (`free_air_anomaly`, `gravity_wgs84`, INS
+  mechanization and its F-matrix gravity gradients) moves by the amounts
+  above; INS moves the most.
+
 - **`us_standard_atmosphere_1976` documents its clamping** (#ISSUE-E7).
   The parameter docs and warning texts said out-of-range altitudes were
   extrapolated; the code clamps (200 km returns the 84852 m geopotential
