@@ -111,6 +111,18 @@ class TestUS76BelowSeaLevel:
         with pytest.warns(UserWarning, match="ceiling"):
             us_standard_atmosphere_1976(90000.0)
 
+    def test_out_of_range_altitudes_are_clamped_as_documented(self):
+        """The docs once said "extrapolated"; the code clamps. 200 km
+        returns the 84852 m geopotential state (Table I, 86 km geometric:
+        T = 186.87 K, P = 0.37338 Pa) and -6000 m the -5000 m state."""
+        with pytest.warns(UserWarning, match="clamped, not extrapolated"):
+            high = us_standard_atmosphere_1976(200000.0)
+        assert high.temperature == pytest.approx(186.95, abs=1e-12)
+        assert high.pressure == pytest.approx(0.37338, rel=1e-4)
+        with pytest.warns(UserWarning, match="clamped, not extrapolated"):
+            low = us_standard_atmosphere_1976(-6000.0)
+        assert low == us_standard_atmosphere_1976(-5000.0)
+
 
 class TestAltitudeFromPressureDomain:
     """The inversion only reflects the troposphere layer."""

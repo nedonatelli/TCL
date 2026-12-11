@@ -190,6 +190,115 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`gravity_acceleration` evaluates the field at the true point**
+  (#271). It documented `lat` as geocentric and `h` as height above
+  the ellipsoid, but evaluated at radius `R + h`, up to 21.4 km inside the
+  true point away from the equator: against GeographicLib's `Gravity`
+  (EGM2008 to degree 30) |g| was off by -3.3e-3 relative at 45 degrees and
+  -6.7e-3 at 89 degrees. `lat` is now geodetic latitude and `h` height
+  above the ellipsoid (new `a`, `f` keywords, WGS84 default); the point
+  goes through `geodetic2ecef`, and the result is resolved in the local
+  geodetic up/north/east frame (previously the geocentric
+  radial/north/east frame). It now matches GeographicLib to 6e-16 relative
+  at eight points from the equator to both poles and up to 400 km, and a
+  closed-form point-mass-plus-J2 field to 1e-14 at nine latitudes and
+  heights to 35,786 km.
+
+- **`clenshaw_gravity` at the exact north pole; `clenshaw_potential` /
+  `clenshaw_gravity` documented inputs** (#271). At latitude pi/2 the
+  east component divided by sin(colatitude) = 0, raising a RuntimeWarning
+  and returning NaN; it now returns the finite limit along the meridian
+  `lon` (only the order-1 terms survive), matching the closed form of a
+  degree-1 sectoral field to 1e-12. The docstrings said "geodetic
+  latitude" but the code always took geocentric latitude and the true
+  radius, as `clenshaw_geoid` passes them; geodetic input at 45 degrees
+  moved the result by 1.6e-5 m/s^2. They now say geocentric, and the
+  output is described as the gradient of the supplied potential (gravity
+  disturbance only for a disturbing field), not always a "gravity
+  disturbance". Results away from the north pole do not change.
+
+- **`isa_atmosphere` follows ISA's layers above 11 km** (#271). It
+  held 216.65 K above the tropopause forever, so pressure was 3.4% low at
+  30 km and 15.3% low at 40 km. ISA (ISO 2533) shares US Standard
+  Atmosphere 1976's layers below 80 km geopotential; `isa_atmosphere` now
+  integrates the same layer table (shared with
+  `us_standard_atmosphere_1976`), with `temperature_offset` shifting every
+  layer. It matches US76 Table I at 15, 25, 30, 40 and 50 km to the
+  table's five figures (pressure within 2.4e-5 relative). Above 80 km
+  geopotential, and below -5000 m, it now warns and clamps. Results above
+  11 km geopotential change for every caller; below it they do not.
+
+- **`normal_gravity` is exact at any height; one implementation**
+  (#271). `pytcl.gravity.normal_gravity` applied a
+  truncated second-order height series at every height: against the
+  closed-form normal potential it was 0.02-0.07 mGal off at 10 km, 11-15
+  mGal at 100 km, 824-907 mGal at 400 km and 0.12 m/s^2 at 1000 km.
+  `pytcl.navigation.normal_gravity` was a second, first-order
+  implementation that also dropped the -2f sin^2(lat) term: -17.5 mGal at
+  45 degrees and 10 km, -127 mGal at the pole and 30 km. There is now one
+  function (`pytcl.navigation.normal_gravity` is
+  `pytcl.gravity.normal_gravity`), the magnitude of the closed-form normal
+  gravity vector from `ellips_param_to_grav`; it accepts arrays.
+  `gravity_wgs84` returns that vector's components, including the north
+  component the curved normal plumb line has above the ellipsoid
+  (-8.1e-5 m/s^2 at 45 degrees and 10 km; previously reported as 0), and
+  INS `gravity_ned` carries it too. Matches the WGS84 normal potential
+  differentiated at 40 digits in mpmath within 2.2e-12 m/s^2 at latitudes
+  0-89 degrees and heights 0-1000 km. Every caller of `normal_gravity`
+  above the ellipsoid (`free_air_anomaly`, `gravity_wgs84`, INS
+  mechanization and its F-matrix gravity gradients) moves by the amounts
+  above; INS moves the most.
+
+- **Terrain loaders wrap longitude and cover their edges** (#271).
+  `load_earth2014(lat, lat, 178 deg, -178 deg)` (a box across the
+  antimeridian) raised "negative dimensions"; `lon_max = 181 deg` was cut
+  to 179.99 deg; Earth2014 returned `valid=False` within half a cell of
+  +-180 deg and of the poles (lon 179.995, lat +-89.995 deg) where GEBCO
+  returned values. Both loaders now select the grid nodes enclosing the
+  request on a periodic longitude axis: antimeridian boxes and bounds past
+  +-180 deg work, the returned grid's longitudes run continuously past
+  +-180 deg, `DEMGrid` takes query longitudes modulo 2 pi, and near a pole
+  the outermost row is repeated one spacing beyond so the last half cell
+  holds that row's value. Checked against values read directly from the
+  GEBCO 2025 netCDF and the Earth2014 binary: bilinear across the seam
+  equals the mean of the two raw edge columns, and nodes past 180 deg and
+  in the polar half cell equal the raw values exactly. GEBCO boxes whose
+  bounds fall between nodes now include the enclosing nodes (one more row
+  or column per such edge, as Earth2014 already did), so a query anywhere
+  in the requested box is inside the grid; values at existing nodes do not
+  change. The out-of-coverage error now reads "outside the grid's
+  coverage".
+
+- **`radar_coverage_map` defaults to the 4/3 Earth** (#271). Its
+  default refraction coefficient 0.13 was labeled "4/3 Earth", but the
+  effective radius is R / (1 - k), so 0.13 gives 1.149 R (the optical
+  value) and 4/3 Earth needs k = 0.25. The default is now
+  `REFRACTION_COEFF_RADIO = 0.25`; `REFRACTION_COEFF_OPTICAL = 0.13` stays
+  available, and both are exported from `pytcl.terrain` (Added). The
+  `line_of_sight` / `viewshed` docs describe both correctly. Checked: a
+  100 m mast over a flat 0 m Earth sees to within 0.5% of
+  sqrt(2 R_eff h) (41.22 km at k = 0.25, 38.27 km at 0.13). Radar
+  coverage maps computed with the default reach farther (the radio
+  horizon of a 100 m mast moves from 38.3 to 41.2 km).
+
+- **Visibility functions no longer treat missing elevations as 0 m**
+  (#271). `line_of_sight`, `viewshed`, `compute_horizon`,
+  `terrain_masking_angle` and `radar_coverage_map` substituted 0 m for an
+  observer, target or path sample outside the DEM or on nodata, silently.
+  Now: `line_of_sight` raises `ValueError` naming the point when any
+  sample, endpoint included, has no elevation; the radial functions raise
+  for an observer (radar) without elevation and stop each ray at its first
+  sample without elevation, so nothing beyond it is marked visible or
+  counted in a horizon or masking angle. Callers whose paths left the DEM or
+  crossed nodata get an error or fewer visible cells instead of an answer
+  computed over sea-level stand-ins.
+
+- **`us_standard_atmosphere_1976` documents its clamping** (#271).
+  The parameter docs and warning texts said out-of-range altitudes were
+  extrapolated; the code clamps (200 km returns the 84852 m geopotential
+  state, -6000 m the -5000 m state). The docs and warnings now say
+  "clamped, not extrapolated"; results do not change.
+
 - **Rhumb lines use the exact meridian arc and no longer cancel near
   east-west** (#269). `rhumb_distance_ellipsoidal`,
   `indirect_rhumb` and `direct_rhumb` used the meridional radius at the

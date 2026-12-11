@@ -45,6 +45,7 @@ from pytcl.navigation.ins import (
     compensate_imu_data,
     coning_correction,
     earth_rate_ned,
+    gravity_ned,
     gyrocompass_alignment,
     initialize_ins_state,
     mechanize_ins_ned,
@@ -620,9 +621,8 @@ class TestINSReference:
         # Perfect IMU on stationary, level platform: no drift at all
         lat0, lon0, alt0 = d(45), d(-75), 100.0
         state = initialize_ins_state(lat0, lon0, alt0)
-        g = normal_gravity(lat0, alt0)
         imu = IMUData(
-            accel=np.array([0.0, 0.0, -g]),
+            accel=-gravity_ned(lat0, alt0),
             gyro=earth_rate_ned(lat0),
             dt=0.01,
         )
@@ -637,8 +637,7 @@ class TestINSReference:
     def test_stationary_mechanization_with_coning_path(self):
         lat0, lon0, alt0 = d(45), d(-75), 100.0
         state = initialize_ins_state(lat0, lon0, alt0)
-        g = normal_gravity(lat0, alt0)
-        accel = np.array([0.0, 0.0, -g])
+        accel = -gravity_ned(lat0, alt0)
         gyro = earth_rate_ned(lat0)
         imu = IMUData(accel=accel, gyro=gyro, dt=0.01)
         for _ in range(500):

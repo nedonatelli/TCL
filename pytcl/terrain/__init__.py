@@ -86,6 +86,8 @@ from pytcl.terrain.loaders import (
 
 # Visibility functions
 from pytcl.terrain.visibility import (
+    REFRACTION_COEFF_OPTICAL,
+    REFRACTION_COEFF_RADIO,
     HorizonPoint,
     LOSResult,
     ViewshedResult,
@@ -115,7 +117,9 @@ __all__ = [
     "LOSResult",
     "ViewshedResult",
     "HorizonPoint",
-    # Visibility functions
+    # Visibility functions and refraction coefficients
+    "REFRACTION_COEFF_RADIO",
+    "REFRACTION_COEFF_OPTICAL",
     "line_of_sight",
     "viewshed",
     "compute_horizon",

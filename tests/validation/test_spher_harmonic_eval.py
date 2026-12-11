@@ -297,20 +297,44 @@ class TestGravityAccelerationEast:
     GM = 3.986004415e14
     R = 6378136.3
 
+    @staticmethod
+    def _true_point(lat, lon, h):
+        a, f = 6378137.0, 1.0 / 298.257223563
+        e2 = f * (2.0 - f)
+        n = a / np.sqrt(1.0 - e2 * np.sin(lat) ** 2)
+        return np.array(
+            [
+                (n + h) * np.cos(lat) * np.cos(lon),
+                (n + h) * np.cos(lat) * np.sin(lon),
+                (n * (1.0 - e2) + h) * np.sin(lat),
+            ]
+        )
+
     @pytest.mark.parametrize("lat_deg", [-90.0, -40.0, 0.0, 65.0, 90.0])
     @pytest.mark.parametrize("lon_deg", [0.0, 70.0, 200.0])
     def test_degree_one_sectoral_closed_form(self, lat_deg, lon_deg):
-        """V = (GM/r)(R/r) sqrt(3) C11 cos(lat) cos(lon) has east component
-        -GM R sqrt(3) C11 sin(lon) / r^3 everywhere, the poles included."""
+        """V = GM R sqrt(3) C11 x / r^3 has gradient
+        k (e_x - 3 x p / r^2) / r^3; resolved on the local geodetic frame,
+        including at the poles."""
         C = np.zeros((2, 2))
         S = np.zeros((2, 2))
         C[1, 1] = 1e-3
         lat, lon = np.radians(lat_deg), np.radians(lon_deg)
-        r = self.R + 500.0
-        _, g_lat, g_lon = gravity_acceleration(lat, lon, 500.0, C, S, self.R, self.GM)
-        k = self.GM * self.R * np.sqrt(3.0) * 1e-3 / r**3
-        assert g_lon == pytest.approx(-k * np.sin(lon), abs=1e-15 * k)
-        assert g_lat == pytest.approx(-k * np.sin(lat) * np.cos(lon), abs=1e-15 * k)
+        p = self._true_point(lat, lon, 500.0)
+        r = float(np.linalg.norm(p))
+        k = self.GM * self.R * np.sqrt(3.0) * 1e-3
+        grad = k * (np.array([1.0, 0.0, 0.0]) - 3.0 * p[0] * p / r**2) / r**3
+        east = -np.sin(lon) * grad[0] + np.cos(lon) * grad[1]
+        north = (
+            -np.sin(lat) * (np.cos(lon) * grad[0] + np.sin(lon) * grad[1])
+            + np.cos(lat) * grad[2]
+        )
+        _, g_north, g_east = gravity_acceleration(
+            lat, lon, 500.0, C, S, self.R, self.GM
+        )
+        scale = k / r**3
+        assert g_east == pytest.approx(east, abs=1e-14 * scale)
+        assert g_north == pytest.approx(north, abs=1e-14 * scale)
 
     def test_matches_clenshaw(self):
         C, S = _random_field(20, seed=3, scale=1e-6)
@@ -318,6 +342,9 @@ class TestGravityAccelerationEast:
         for lat in np.radians([-80.0, -10.0, 0.0, 60.0, 87.0]):
             for lon in np.radians([-170.0, 45.0, 200.0]):
                 _, _, east = gravity_acceleration(lat, lon, 1e3, C, S, self.R, self.GM)
-                ref = clenshaw_gravity(lat, lon, self.R + 1e3, C, S, self.R, self.GM)[2]
+                p = self._true_point(lat, lon, 1e3)
+                r = float(np.linalg.norm(p))
+                lat_gc = float(np.arctan2(p[2], np.hypot(p[0], p[1])))
+                ref = clenshaw_gravity(lat_gc, lon, r, C, S, self.R, self.GM)[2]
                 worst = max(worst, abs(east - ref))
         assert worst < 1e-14

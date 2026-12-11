@@ -362,23 +362,46 @@ class TestAtmosphereModels:
 
 
 class TestISAAtmosphere:
-    """Tests for ISA atmosphere model."""
+    """ISA (ISO 2533) against US Standard Atmosphere 1976 Table I.
 
-    def test_matches_us76_at_standard(self):
-        """ISA should match US76 with no temperature offset."""
-        for h in [0, 5000, 10000]:
-            isa = isa_atmosphere(h, temperature_offset=0)
-            us76 = us_standard_atmosphere_1976(h)
+    ISA shares the 1976 standard's layers below 80 km geopotential. Table I
+    values (geometric altitude) are quoted to the table's five figures;
+    before the fix ISA held 216.65 K above 11 km, 3.4% low in pressure at
+    30 km and 15.3% at 40 km.
+    """
 
-            assert_allclose(isa.temperature, us76.temperature, rtol=0.01)
-            assert_allclose(isa.pressure, us76.pressure, rtol=0.01)
+    # Z (m): T (K), P (Pa), rho (kg/m^3)
+    TABLE_I = {
+        15000.0: (216.650, 1.2112e4, 1.9476e-1),
+        25000.0: (221.552, 2.5492e3, 4.0084e-2),
+        30000.0: (226.509, 1.1970e3, 1.8410e-2),
+        40000.0: (250.350, 2.8714e2, 3.9957e-3),
+        50000.0: (270.650, 7.9779e1, 1.0269e-3),
+    }
 
-    def test_hot_day_warmer(self):
-        """Hot day should have higher temperature."""
-        standard = isa_atmosphere(5000, temperature_offset=0)
-        hot_day = isa_atmosphere(5000, temperature_offset=15)
+    @pytest.mark.parametrize("altitude", sorted(TABLE_I))
+    def test_matches_us76_table_i(self, altitude):
+        T, P, rho = self.TABLE_I[altitude]
+        state = isa_atmosphere(altitude)
+        assert state.temperature == pytest.approx(T, abs=5e-4)
+        assert state.pressure == pytest.approx(P, rel=5e-5)
+        assert state.density == pytest.approx(rho, rel=5e-5)
 
-        assert hot_day.temperature > standard.temperature
+    def test_hot_day_troposphere_closed_form(self):
+        """+15 K: T = T0 + 15 + L H and P = P0 ((T0 + 15) / T)^(g0 / (R L))."""
+        h = 5000.0
+        H = 6356766.0 * h / (6356766.0 + h)
+        T = 288.15 + 15.0 - 0.0065 * H
+        P = 101325.0 * ((288.15 + 15.0) / T) ** (9.80665 / (287.05287 * -0.0065))
+        state = isa_atmosphere(h, temperature_offset=15.0)
+        assert state.temperature == pytest.approx(T, rel=1e-14)
+        assert state.pressure == pytest.approx(P, rel=1e-12)
+
+    def test_clamps_and_warns_above_80_km_geopotential(self):
+        top = 6356766.0 * 80000.0 / (6356766.0 - 80000.0)
+        with pytest.warns(UserWarning, match="clamped"):
+            above = isa_atmosphere(90000.0)
+        assert above == isa_atmosphere(top)
 
 
 class TestMachNumber:
