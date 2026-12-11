@@ -86,6 +86,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`ecef2geodetic` documents its accuracy above 2000 km** (#269). The
+  docstring said altitudes between 2000 km and 35000 km were not measured.
+  By the 40-digit forward residual, the default `'iterative'` method is
+  within 1.07 mm up to 35000 km, 5.6 mm up to 4e5 km and 0.28 m at 1e8 km,
+  while `'direct'` and `'fukushima'` stay at the rounding of the input
+  (1.7e-8 m to 35000 km). The default is unchanged.
+
 - **`gravity_disturbance`, `gravity_anomaly` and `deflection_of_vertical`
   have defined, tested values** (#265). None had value tests, and all three
   were approximations: the anomaly returned the radial disturbance, and the
@@ -281,6 +288,289 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now raises `ValueError` instead of returning an infeasible state; the
   singular-`G P Gᵀ` pinv warnings are gone (the active-set covariance
   uses a pseudo-inverse of the normalized Gram matrix) (#273).
+
+- **`gravity_acceleration` evaluates the field at the true point**
+  (#271). It documented `lat` as geocentric and `h` as height above
+  the ellipsoid, but evaluated at radius `R + h`, up to 21.4 km inside the
+  true point away from the equator: against GeographicLib's `Gravity`
+  (EGM2008 to degree 30) |g| was off by -3.3e-3 relative at 45 degrees and
+  -6.7e-3 at 89 degrees. `lat` is now geodetic latitude and `h` height
+  above the ellipsoid (new `a`, `f` keywords, WGS84 default); the point
+  goes through `geodetic2ecef`, and the result is resolved in the local
+  geodetic up/north/east frame (previously the geocentric
+  radial/north/east frame). It now matches GeographicLib to 6e-16 relative
+  at eight points from the equator to both poles and up to 400 km, and a
+  closed-form point-mass-plus-J2 field to 1e-14 at nine latitudes and
+  heights to 35,786 km.
+
+- **`clenshaw_gravity` at the exact north pole; `clenshaw_potential` /
+  `clenshaw_gravity` documented inputs** (#271). At latitude pi/2 the
+  east component divided by sin(colatitude) = 0, raising a RuntimeWarning
+  and returning NaN; it now returns the finite limit along the meridian
+  `lon` (only the order-1 terms survive), matching the closed form of a
+  degree-1 sectoral field to 1e-12. The docstrings said "geodetic
+  latitude" but the code always took geocentric latitude and the true
+  radius, as `clenshaw_geoid` passes them; geodetic input at 45 degrees
+  moved the result by 1.6e-5 m/s^2. They now say geocentric, and the
+  output is described as the gradient of the supplied potential (gravity
+  disturbance only for a disturbing field), not always a "gravity
+  disturbance". Results away from the north pole do not change.
+
+- **`isa_atmosphere` follows ISA's layers above 11 km** (#271). It
+  held 216.65 K above the tropopause forever, so pressure was 3.4% low at
+  30 km and 15.3% low at 40 km. ISA (ISO 2533) shares US Standard
+  Atmosphere 1976's layers below 80 km geopotential; `isa_atmosphere` now
+  integrates the same layer table (shared with
+  `us_standard_atmosphere_1976`), with `temperature_offset` shifting every
+  layer. It matches US76 Table I at 15, 25, 30, 40 and 50 km to the
+  table's five figures (pressure within 2.4e-5 relative). Above 80 km
+  geopotential, and below -5000 m, it now warns and clamps. Results above
+  11 km geopotential change for every caller; below it they do not.
+
+- **`normal_gravity` is exact at any height; one implementation**
+  (#271). `pytcl.gravity.normal_gravity` applied a
+  truncated second-order height series at every height: against the
+  closed-form normal potential it was 0.02-0.07 mGal off at 10 km, 11-15
+  mGal at 100 km, 824-907 mGal at 400 km and 0.12 m/s^2 at 1000 km.
+  `pytcl.navigation.normal_gravity` was a second, first-order
+  implementation that also dropped the -2f sin^2(lat) term: -17.5 mGal at
+  45 degrees and 10 km, -127 mGal at the pole and 30 km. There is now one
+  function (`pytcl.navigation.normal_gravity` is
+  `pytcl.gravity.normal_gravity`), the magnitude of the closed-form normal
+  gravity vector from `ellips_param_to_grav`; it accepts arrays.
+  `gravity_wgs84` returns that vector's components, including the north
+  component the curved normal plumb line has above the ellipsoid
+  (-8.1e-5 m/s^2 at 45 degrees and 10 km; previously reported as 0), and
+  INS `gravity_ned` carries it too. Matches the WGS84 normal potential
+  differentiated at 40 digits in mpmath within 2.2e-12 m/s^2 at latitudes
+  0-89 degrees and heights 0-1000 km. Every caller of `normal_gravity`
+  above the ellipsoid (`free_air_anomaly`, `gravity_wgs84`, INS
+  mechanization and its F-matrix gravity gradients) moves by the amounts
+  above; INS moves the most.
+
+- **Terrain loaders wrap longitude and cover their edges** (#271).
+  `load_earth2014(lat, lat, 178 deg, -178 deg)` (a box across the
+  antimeridian) raised "negative dimensions"; `lon_max = 181 deg` was cut
+  to 179.99 deg; Earth2014 returned `valid=False` within half a cell of
+  +-180 deg and of the poles (lon 179.995, lat +-89.995 deg) where GEBCO
+  returned values. Both loaders now select the grid nodes enclosing the
+  request on a periodic longitude axis: antimeridian boxes and bounds past
+  +-180 deg work, the returned grid's longitudes run continuously past
+  +-180 deg, `DEMGrid` takes query longitudes modulo 2 pi, and near a pole
+  the outermost row is repeated one spacing beyond so the last half cell
+  holds that row's value. Checked against values read directly from the
+  GEBCO 2025 netCDF and the Earth2014 binary: bilinear across the seam
+  equals the mean of the two raw edge columns, and nodes past 180 deg and
+  in the polar half cell equal the raw values exactly. GEBCO boxes whose
+  bounds fall between nodes now include the enclosing nodes (one more row
+  or column per such edge, as Earth2014 already did), so a query anywhere
+  in the requested box is inside the grid; values at existing nodes do not
+  change. The out-of-coverage error now reads "outside the grid's
+  coverage".
+
+- **`radar_coverage_map` defaults to the 4/3 Earth** (#271). Its
+  default refraction coefficient 0.13 was labeled "4/3 Earth", but the
+  effective radius is R / (1 - k), so 0.13 gives 1.149 R (the optical
+  value) and 4/3 Earth needs k = 0.25. The default is now
+  `REFRACTION_COEFF_RADIO = 0.25`; `REFRACTION_COEFF_OPTICAL = 0.13` stays
+  available, and both are exported from `pytcl.terrain` (Added). The
+  `line_of_sight` / `viewshed` docs describe both correctly. Checked: a
+  100 m mast over a flat 0 m Earth sees to within 0.5% of
+  sqrt(2 R_eff h) (41.22 km at k = 0.25, 38.27 km at 0.13). Radar
+  coverage maps computed with the default reach farther (the radio
+  horizon of a 100 m mast moves from 38.3 to 41.2 km).
+
+- **Visibility functions no longer treat missing elevations as 0 m**
+  (#271). `line_of_sight`, `viewshed`, `compute_horizon`,
+  `terrain_masking_angle` and `radar_coverage_map` substituted 0 m for an
+  observer, target or path sample outside the DEM or on nodata, silently.
+  Now: `line_of_sight` raises `ValueError` naming the point when any
+  sample, endpoint included, has no elevation; the radial functions raise
+  for an observer (radar) without elevation and stop each ray at its first
+  sample without elevation, so nothing beyond it is marked visible or
+  counted in a horizon or masking angle. Callers whose paths left the DEM or
+  crossed nodata get an error or fewer visible cells instead of an answer
+  computed over sea-level stand-ins.
+
+- **`us_standard_atmosphere_1976` documents its clamping** (#271).
+  The parameter docs and warning texts said out-of-range altitudes were
+  extrapolated; the code clamps (200 km returns the 84852 m geopotential
+  state, -6000 m the -5000 m state). The docs and warnings now say
+  "clamped, not extrapolated"; results do not change.
+
+- **Rhumb lines use the exact meridian arc and no longer cancel near
+  east-west** (#269). `rhumb_distance_ellipsoidal`,
+  `indirect_rhumb` and `direct_rhumb` used the meridional radius at the
+  midpoint latitude in place of the meridian arc: against 40-digit mpmath,
+  13.2 km off on legs within -40..40 degrees and 98.7 km within -89..89.
+  They now integrate the arc exactly, as MATLAB's `indirectRhumbProblem` /
+  `directRhumbProblem` do with incomplete elliptic integrals. Separately, all
+  rhumb distances formed `dlat / (psi2 - psi1)`, which cancels just above
+  its 1e-12 rad switch to the parallel-arc formula: -2470 m (ellipsoidal)
+  and -2607 m (spherical) on an 8,684 km leg at `dlat` = 1.2e-12 rad. The
+  ratio is now a divided difference with no switch; over `dlat` from 1e-14
+  to 1e-2 rad and random legs in -89..89 degrees the relative error is below
+  5e-16, and `direct_rhumb` / `direct_rhumb_spherical` land within 5e-9 m
+  of the exact end point (including bearings within 1e-14 rad of east-west).
+  MATLAB's formulas cancel in the same way; pytcl deviates deliberately.
+
+- **`direct_rhumb` and `direct_rhumb_spherical` return NaN past a pole**
+  (#269). A rhumb line reaches the pole after a finite distance and ends
+  there; both functions reflected the latitude and returned a plausible
+  point, e.g. (55.9, -12.7) degrees for 5,000 km at bearing 10 degrees from
+  80N. They now return NaN for both coordinates, GeographicLib's convention
+  (MATLAB returns a latitude beyond 90 degrees).
+
+- **`nutation_angles_iau80` evaluates the full 106-term IAU 1980 series**
+  (#269). It kept 4 of the 106 terms: 0.32 arcsec off `erfa.nut80` in
+  `dpsi` over 1950-2050, a 25 m error at geostationary radius through
+  `gcrf_to_itrf`. It now matches `erfa.nut80` to 2.1e-19 rad over 1950-2050
+  (coefficients from the Explanatory Supplement 1992, Table 3.222.1).
+  `equation_of_equinoxes` and `gast_iau82` also gain the IAU 1994
+  complementary terms (up to 2.8 mas; 0.57 m at geostationary radius),
+  matching `erfa.eqeq94` to 1.6e-19 rad. The GCRF/ITRF chain now matches
+  ERFA's IAU 76/80 chain (`pnm80`, `gmst82` + `eqeq94`, `pom00`) to 8 mm at
+  geostationary radius. Everything built on them moves: `nutation_matrix`,
+  `true_obliquity`, `gcrf_to_itrf` / `itrf_to_gcrf`, the TOD/MOD/PEF/TEME
+  conversions, and the Jacchia local sidereal time.
+
+- **`mean_to_hyperbolic_anomaly` converges for every mean anomaly**
+  (#269). Its Newton iteration started at +-pi for `e < 1.6`, which
+  overflowed `cosh` and raised "did not converge" for `|M|` above about
+  550-900 (e = 1.2, M = 1e4; e = 1 + 1e-6, M = 1e5) and at e = 1 + 1e-9,
+  M = 1e-6, although a root exists. It is now a port of the hyperbolic
+  branch of MATLAB `solveKeplersEq` (Gooding and Odell's starter, series
+  and Halley-type corrections), with `1 - 1/e` formed as `(e - 1) / e`
+  (deliberate deviation: MATLAB's form puts H 6.4e-11 off at
+  e = 1 + 1e-9). Against 50-digit mpmath roots for e from 1 + 1e-9 to 50
+  and |M| from 1e-12 to 1e8 the relative error is below 3.8e-16. The
+  unused `tol` and `max_iter` parameters are removed.
+
+- **`rotmat2euler(..., "ZXZ")` and `quat2euler(..., "ZXZ")` resolve small
+  beta** (#269). The gimbal-lock test was on `cos(beta)`
+  (`|R[2, 2]| < 1 - 1e-6`), so every beta below 1.4e-3 rad (and within
+  1.4e-3 of pi) was zeroed: (0.4, 1.4e-3, -0.3) came back as
+  (0.0999997, 0, 0), a 1.4e-3 rad error. Beta is now `atan2(sin, cos)`, the
+  gimbal branch applies only at `sin(beta) = 0`, and alpha and gamma are
+  corrected to reproduce the well-conditioned `alpha +- gamma`. Against
+  scipy over beta from 1e-12 to 1e-2 rad and the same distances from pi:
+  reconstruction error below 1.4e-15 rad, angles within 8.9e-16 rad.
+
+- **`rotmat2axisangle` and `rotmat2rodrigues` are accurate near 0 and pi**
+  (#269). Within 1e-6 of pi the eigenvector branch picked the axis
+  sign arbitrarily (1.98e-6 rad error at pi - 9.9e-7), and below about
+  2e-8 rad `arccos` returned zero rotation. Both now go through the
+  quaternion (Shepperd's method) with `angle = 2 atan2(|v|, w)`; against
+  scipy over angles 1e-12..1e-3 rad and pi - (1e-12..1e-3) rad the
+  reconstruction error is below 9.6e-16 rad.
+
+- **`direct_geodetic` wraps the destination longitude to [-pi, pi]**
+  (#269), as MATLAB's `directGeodeticProb` and GeographicLib do; it
+  returned -180.28 degrees for 2e7 m at 30 degrees from (0, 0). In-range
+  results are unchanged. The `azimuth2` of `direct_geodetic` and
+  `inverse_geodetic` was documented as the back azimuth but is the forward
+  azimuth at the destination (GeographicLib's `azi2`, to 3e-9 degrees); the
+  docstrings now say so (back azimuth = `azimuth2 + pi`).
+
+- **`utm_central_meridian` rejects zones outside 1..60** (#269) with
+  `ValueError`; zones 0 and 61 returned -183 and +183 degrees.
+
+- **`assign3d_lagrangian` (and `assign3d`'s default method) no longer
+  certifies suboptimal answers on non-cubic tensors** (#267). When the
+  dimensions differed, the third-axis "each index at most once" constraint
+  was dualized as an equality with unconstrained multipliers, so the
+  "lower bound" could exceed the optimum: 38 of 150 random rectangular
+  tensors (shapes 1-4 per axis) returned `converged=True` with a
+  suboptimal assignment, e.g. shape (2, 2, 1) gave cost 6 with gap -7
+  where the optimum is 4. The axes are now ordered `n1 <= n2 <= n3` as
+  in MATLAB's `assign3D`, and the multipliers are sign-constrained and
+  projected after each step, as MATLAB clips them. Against brute-force
+  enumeration: 0 of 150 wrong, and 0 false certificates in 1,000
+  instances over shapes (2,2,1), (2,3,3), (3,3,2), (4,4,3), (3,3,4).
+
+- **`relaxation_assignment_nd` (and `assignment_nd(method="auto")`)
+  returns feasible assignments and a valid bound on non-cubic tensors**
+  (#267). When a relaxed axis was shorter than the number of tuples,
+  the feasibility recovery let unmatched tuples keep their argmin index, so
+  an index was reused (shape (3, 3, 1) gave `[[0,0,0],[1,2,0],[2,1,0]]`),
+  and longer relaxed axes were dualized as equalities, so the "lower bound"
+  could exceed the optimum (shape (3, 2, 3, 2)). The axes are now ordered
+  by size and inequality multipliers are sign-constrained and projected.
+  Against brute-force enumeration over 120 random 3-D/4-D tensors with
+  1-3 indices per axis: 27 infeasible and 2 invalid bounds before, 0 after.
+
+- **N-D heuristics no longer claim a zero optimality gap** (#267).
+  `greedy_assignment_nd`, `greedy_assignment_nd_sparse` and
+  `auction_assignment_nd` returned `converged=True, gap=0.0`, which reads
+  as a certificate of optimality; on 13 of the same 120 tensors the
+  greedy answer was suboptimal (shape (3, 2, 3): 6.00 vs optimum 0.88).
+  They now return `gap=inf` (no lower bound is computed) and
+  `converged` reports only that an assignment was produced, matching the
+  3-D heuristics. The auction docstring no longer claims
+  epsilon-optimality.
+
+- **`min_cost_flow_successive_shortest_paths` (and
+  `min_cost_assignment_via_flow(use_simplex=False)`) is optimal with
+  negative costs** (#267). Potentials started at zero (the comment
+  claimed a Bellman-Ford pass that never ran), so Dijkstra ran on negative
+  reduced costs and returned `OPTIMAL` with wrong flows: `[[-1, -1],
+  [7, -3]]` gave one pair at cost -3 where scipy's optimum is -4. Potentials
+  are now initialized by Bellman-Ford and capped at the target distance on
+  update, and a negative-cost cycle raises `ValueError`. Against
+  `scipy.optimize.linear_sum_assignment` on 200 random mixed-sign matrices
+  (1-6 rows and columns, costs in [-5, 10]): 21 wrong before, 0 after.
+
+- **`auction` never returns a partial assignment** (#267). When
+  `max_iter` ran out it silently returned the rows assigned so far:
+  `C = zeros((5, 5)); C[:, -1] = 1000` gave 4 rows at cost 0 against an
+  optimum of 1000. It now raises `ConvergenceError` instead, and the
+  default `max_iter` (formerly 1000) is `n * (ceil(R / epsilon) + 1)`
+  with `R` the finite cost range. On that price-war matrix the rounds
+  needed were 18001, 87993 and 378001 for n = 5, 10, 20; the new defaults
+  are 30005, 110010 and 420020, and all three now return the optimum.
+
+- **`assign2d(..., cost_of_non_assignment=c, maximize=True)` reports the
+  cost it optimized** (#267). The optimization charged each
+  non-assignment `-c`, but `.cost` added `+c`: `[[10, 1], [1, -50]]` with
+  `c = 3` reported 16 for an assignment worth 10 - 3 - 3 = 4 (`murty`
+  with `k=1` reports 4). The assignment itself was already right. All 216
+  random maximize cases were misreported before; 0 of 40 differ from
+  brute-force enumeration after.
+
+- **`gnn_association` and `gated_gnn_association` leave a track with no
+  gated measurement unassigned** (#267). With the default
+  `cost_of_non_assignment=None`, any track (or measurement) whose every
+  pairing was gated out raised `ValueError('cost matrix is infeasible')`,
+  although the docstring promised that all assignable tracks are
+  assigned: `[[1, 2], [100, 200]]` with gate 10 raised instead of giving
+  track 0 -> measurement 0, track 1 unassigned. The default now assigns as
+  many tracks as possible to gated measurements and minimizes cost among
+  those assignments. Against brute-force enumeration over 60 random
+  matrices (1-4 tracks and measurements): 0 differences.
+
+- **`mot_metrics` implements CLEAR MOT as published** (#267)
+  (Bernardin and Stiefelhagen, 2008). It ran the Hungarian algorithm on
+  unthresholded distances and applied the threshold afterwards, so a
+  valid matching could be traded for an invalid one (a two-object frame
+  scored MOTA 0 instead of 1), and it re-solved every frame from scratch,
+  so objects passing near each other counted spurious identity switches
+  (4 switches and MOTA 0.33 instead of 0 and 1.0 on a three-frame
+  crossing). Each frame now first keeps every last known correspondence
+  that is still within the threshold, then matches the rest with pairs
+  beyond the threshold forbidden. The docstring states that identity is
+  the position in each frame's list. MOTA, MOTP and switch counts move
+  wherever either situation occurs.
+
+- **`kmeans` and `kmeans_plusplus_init` name the cause when there are
+  fewer distinct points than clusters** (#267). k-means++ divided by
+  a zero distance sum and numpy raised `ValueError('Probabilities contain
+  NaN')` (5 x `[0, 0]` + 5 x `[1, 1]`, `n_clusters=3`). It now raises a
+  `ValueError` stating how many distinct points `X` has. Only the error
+  message changes.
+
+- **`ospa` docstring example shows the right value** (#267). It
+  showed 1.118 under `+SKIP`; the distance is exactly 1.0, and the
+  example now runs as a doctest.
 
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and

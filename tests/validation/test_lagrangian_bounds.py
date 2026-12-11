@@ -43,6 +43,19 @@ def brute_force_optimal(cost: np.ndarray) -> float:
     return float(best)
 
 
+def brute_force_rectangular(cost: np.ndarray) -> float:
+    """Exact optimum over ``min(shape)`` tuples with no index reused in any
+    dimension, by enumeration (small tensors of any shape)."""
+    r = min(cost.shape)
+    best = np.inf
+    for first in itertools.combinations(range(cost.shape[0]), r):
+        for rest in itertools.product(
+            *[itertools.permutations(range(n), r) for n in cost.shape[1:]]
+        ):
+            best = min(best, float(cost[(first, *rest)].sum()))
+    return best
+
+
 def assert_feasible(assignments: np.ndarray, n_dims: int) -> None:
     """No index may repeat within any dimension."""
     for d in range(n_dims):
@@ -183,3 +196,50 @@ class TestAssign3DLagrangianBoundValidity:
         res = assign3d_lagrangian(cost, max_iter=0)
         assert res.tuples.shape[1] == 3
         assert np.isfinite(res.gap) or np.isinf(res.gap)
+
+
+RECTANGULAR_3D_SHAPES = [
+    (2, 2, 1),
+    (2, 3, 3),
+    (3, 3, 2),
+    (4, 4, 3),
+    (3, 3, 4),
+    (3, 1, 2),
+]
+
+
+class TestAssign3DLagrangianRectangular:
+    """Non-cubic tensors: the dualized third-axis constraint is an inequality.
+
+    Before the fix it was dualized as an equality with unconstrained
+    multipliers, so ``L(mu)`` was not a lower bound: 38 of 150 random
+    rectangular tensors were certified ``converged=True`` with a suboptimal
+    answer. Oracle: brute-force enumeration.
+    """
+
+    def test_reported_audit_case(self):
+        cost = np.array([[[4.0], [6.0]], [[7.0], [10.0]]])
+        res = assign3d_lagrangian(cost)
+        assert res.cost == pytest.approx(4.0)
+        assert res.tuples.tolist() == [[0, 0, 0]]
+        assert res.gap >= -1e-9
+
+    @pytest.mark.parametrize("shape", RECTANGULAR_3D_SHAPES)
+    @pytest.mark.parametrize("maximize", [False, True])
+    def test_bound_and_certificate_against_brute_force(self, shape, maximize):
+        rng = np.random.default_rng(sum(shape) + 10 * maximize)
+        sign = -1.0 if maximize else 1.0
+        for _ in range(40):
+            cost = np.round(rng.uniform(-5, 10, shape))
+            res = assign3d_lagrangian(cost, max_iter=100, maximize=maximize)
+            optimum = sign * brute_force_rectangular(sign * cost)
+            assert len(res.tuples) == min(shape)
+            assert_feasible(res.tuples, 3)
+            assert res.cost == pytest.approx(
+                float(cost[tuple(res.tuples.T)].sum()), abs=1e-9
+            )
+            assert res.gap >= -1e-9
+            # The bound (in minimization form) never passes the optimum.
+            assert sign * res.cost - res.gap <= sign * optimum + 1e-9
+            if res.converged:
+                assert res.cost == pytest.approx(optimum, abs=1e-6)

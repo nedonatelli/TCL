@@ -220,8 +220,16 @@ def ecef2geodetic(
         within 3.6e-9 m and ``'iterative'`` within 2.0e-8 m (its points near
         the center are computed with ``'fukushima'``; see Notes).
         ``'fukushima'`` is within 2.1e-8 m in every band, ``'direct'``
-        within 1.7e-8 m. Altitudes between 2000 km and 35000 km were not
-        measured.
+        within 1.7e-8 m.
+
+        Above 2000 km, by the forward residual (see Notes) on 400 seeded
+        points per band, ``'iterative'`` degrades with altitude: within
+        0.20 mm for 2000 km to 5000 km, 0.61 mm for 5000 km to 20000 km,
+        1.07 mm for 20000 km to 35000 km, 5.6 mm for 36000 km to 4e5 km and
+        0.28 m for 4e5 km to 1e8 km. ``'direct'`` and ``'fukushima'`` stay
+        within 1.7e-8 m up to 35000 km, 1.2e-7 m up to 4e5 km and 3.2e-5 m
+        up to 1e8 km, about the rounding of the input coordinates. Prefer
+        either for points well above the Earth.
 
     Returns
     -------

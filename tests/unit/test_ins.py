@@ -158,36 +158,52 @@ class TestINSErrorState:
         np.testing.assert_allclose(error2.gyro_bias, error.gyro_bias)
 
 
+# The closed-form normal gravity vector goes through ellipsoidal-harmonic
+# coordinates; its rounding is a few hundred eps * |g|. Measured worst:
+# 1.65e-12 m/s^2 (760 eps * |g|) for the north component on the surface
+# over a 0.05-degree latitude sweep, 2.2e-12 (1000 eps * |g|) for the
+# magnitude against the mpmath oracle. The bound is 5000 eps * |g|.
+_NORMAL_GRAVITY_TOL = 5000 * np.finfo(float).eps * 9.84
+
+
 class TestGravity:
     """Tests for gravity computations."""
 
-    def test_normal_gravity_equator(self):
-        """Test gravity at equator, sea level."""
-        g = normal_gravity(0.0, 0.0)
-        # WGS84 equatorial gravity is ~9.780 m/s^2
-        assert 9.78 < g < 9.79
+    def test_normal_gravity_on_the_ellipsoid_is_wgs84s_published_values(self):
+        """NIMA TR8350.2 Table 3.4: gamma_e = 9.7803253359, gamma_p =
+        9.8321849378 m/s^2."""
+        assert normal_gravity(0.0, 0.0) == pytest.approx(9.7803253359, abs=1e-10)
+        assert normal_gravity(np.pi / 2, 0.0) == pytest.approx(9.8321849378, abs=1e-10)
 
-    def test_normal_gravity_pole(self):
-        """Test gravity at pole, sea level."""
-        g = normal_gravity(np.pi / 2, 0.0)
-        # WGS84 polar gravity is ~9.832 m/s^2
-        assert 9.83 < g < 9.84
-
-    def test_normal_gravity_altitude_decrease(self):
-        """Test gravity decreases with altitude."""
-        g_sea = normal_gravity(np.radians(45), 0.0)
-        g_high = normal_gravity(np.radians(45), 10000.0)
-        assert g_high < g_sea
+    @pytest.mark.parametrize(
+        "lat_deg, alt, expected",
+        [
+            # |grad U| of the WGS84 level ellipsoid, mpmath at 40 digits
+            # (tests/validation/test_normal_gravity_exact.py's oracle).
+            (45.0, 10000.0, 9.775414188227465),
+            (90.0, 30000.0, 9.740331229610423),
+        ],
+    )
+    def test_normal_gravity_at_altitude_is_exact(self, lat_deg, alt, expected):
+        """The INS formula this replaced was -17.5 mGal off at 45 degrees and
+        10 km and -127 mGal at the pole and 30 km."""
+        assert normal_gravity(np.radians(lat_deg), alt) == pytest.approx(
+            expected, abs=_NORMAL_GRAVITY_TOL
+        )
 
     def test_gravity_ned_direction(self):
-        """Test gravity vector points down in NED."""
+        """No east component; down is the magnitude's dominant part; north
+        is the normal plumb line's curvature, zero on the ellipsoid."""
         g_ned = gravity_ned(np.radians(45), 1000.0)
-
-        # North and East components should be zero
-        assert g_ned[0] == 0.0
         assert g_ned[1] == 0.0
-        # Down component should be positive (gravity is positive down)
-        assert g_ned[2] > 9.0
+        assert np.hypot(g_ned[0], g_ned[2]) == pytest.approx(
+            normal_gravity(np.radians(45), 1000.0), rel=1e-15
+        )
+        assert -1e-5 < g_ned[0] < 0.0
+        on_surface = [
+            gravity_ned(lat, 0.0)[0] for lat in np.radians(np.arange(-90, 91))
+        ]
+        assert np.max(np.abs(on_surface)) < _NORMAL_GRAVITY_TOL
 
 
 class TestEarthRate:
