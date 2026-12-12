@@ -599,9 +599,9 @@ def find_min_gamma(
         gamma_high *= 2
     else:
         return float("inf")
-    # Terminates: L'L != 0 here, so base - L'L / gamma^2 turns indefinite.
-    while feasible(gamma_low):
-        gamma_low /= 2
+    # The guess itself is never feasible: at gamma^2 = tr(L'L) / tr(base),
+    # base - L'L / gamma^2 has zero trace, so it cannot be positive definite.
+    # It is therefore already a lower bracket.
 
     while gamma_high - gamma_low > tol * gamma_high:
         gamma_mid = (gamma_low + gamma_high) / 2
