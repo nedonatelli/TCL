@@ -1029,11 +1029,11 @@ class TestConstrainedEKF:
             )
         assert con.is_satisfied(x_out)
 
-    def test_inconsistent_constraint_falls_back_to_pinv_once(self):
-        # g == 1 with a zero Jacobian states "1 = 0" with no gradient: G P G^T
-        # is exactly singular at every iteration, so this is the genuine,
-        # non-contrived way to reach the pinv fallback (a zero-Jacobian AND
-        # zero-g constraint is trivially satisfied and never reaches it).
+    def test_inconsistent_constraint_raises(self):
+        # g == 1 with a zero Jacobian states "1 = 0" with no gradient: no
+        # state satisfies it. The projection used to fall back to pinv, warn,
+        # and return an infeasible state; the active-set projection reports
+        # the infeasibility instead.
         con = ConstraintFunction(
             g=lambda v: np.array([1.0]),
             G=lambda v: np.zeros((1, 2)),
@@ -1041,29 +1041,8 @@ class TestConstrainedEKF:
         )
         cekf = ConstrainedEKF()
         cekf.add_constraint(con)
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
+        with pytest.raises(ValueError, match="no feasible point"):
             cekf._project_onto_constraints(np.array([0.0, 0.0]), np.eye(2))
-        messages = [str(w.message) for w in caught]
-        state_fallback = [
-            m for m in messages if "state projection" in m and "pinv" in m
-        ]
-        cov_fallback = [
-            m for m in messages if "covariance projection" in m and "pinv" in m
-        ]
-        nonconverge = [m for m in messages if "did not converge" in m]
-        # The state-projection fallback previously warned once per iteration
-        # (10 copies at the default max_iter); it must now warn once per call.
-        assert len(state_fallback) == 1, state_fallback
-        assert len(nonconverge) == 1, nonconverge
-        # No covariance projection happens at all here, so its fallback must
-        # not fire. "1 = 0" is never satisfiable, so this constraint never
-        # reaches its boundary and is therefore not in the active set at the
-        # converged state -- and projecting the covariance onto a surface the
-        # state never reached would be wrong. Before the Jacobian-masking
-        # fix the covariance loop ran over every constraint that had ever
-        # been violated, so this warned once here.
-        assert cov_fallback == [], cov_fallback
 
     def test_covariance_eigenvalue_floor_relative_to_scale(self):
         # The unconstrained direction's variance must come back unchanged

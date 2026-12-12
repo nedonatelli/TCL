@@ -22,6 +22,7 @@ from pytcl.dynamic_estimation.particle_filters.bootstrap import (
     bootstrap_pf_update,
     effective_sample_size,
     gaussian_likelihood,
+    gaussian_log_likelihood,
     initialize_particles,
     particle_covariance,
     particle_mean,
@@ -29,6 +30,78 @@ from pytcl.dynamic_estimation.particle_filters.bootstrap import (
     resample_residual,
     resample_systematic,
 )
+
+
+class TestLogDomainWeights:
+    """Weights must survive measurements that underflow every likelihood.
+
+    Particles at 0..9, R = 1, z = -60: every linear likelihood is
+    exp(-1800) = 0 in float64, and the update used to reset to uniform
+    weights silently. Oracle: scipy logsumexp on the exact log-weights,
+    giving (1, 5.3e-27, 1.0e-53, ...).
+    """
+
+    PARTICLES = np.arange(10.0).reshape(-1, 1)
+    Z = np.array([-60.0])
+    R = np.eye(1)
+
+    def _oracle(self):
+        from scipy.special import logsumexp
+
+        lw = -0.5 * (self.Z[0] - self.PARTICLES[:, 0]) ** 2
+        return np.exp(lw - logsumexp(lw)), lw
+
+    def test_gaussian_log_likelihood_matches_scipy(self):
+        from scipy.stats import multivariate_normal
+
+        R = np.array([[2.0, 0.3], [0.3, 0.5]])
+        z = np.array([40.0, -25.0])
+        zp = np.array([1.0, 2.0])
+        # scipy reference: multivariate_normal.logpdf.
+        assert gaussian_log_likelihood(z, zp, R) == pytest.approx(
+            multivariate_normal(zp, R).logpdf(z), rel=1e-13
+        )
+        assert gaussian_log_likelihood(z, zp, -R) == -np.inf
+
+    def test_update_log_domain(self):
+        w, log_lik = bootstrap_pf_update(
+            self.PARTICLES,
+            np.full(10, 0.1),
+            self.Z,
+            lambda z, x: gaussian_log_likelihood(z, x, self.R),
+            log_domain=True,
+        )
+        expected, lw = self._oracle()
+        np.testing.assert_allclose(w, expected, rtol=1e-12)
+        from scipy.special import logsumexp
+
+        assert log_lik == pytest.approx(
+            logsumexp(lw) + np.log(0.1) - 0.5 * np.log(2 * np.pi), rel=1e-13
+        )
+
+    def test_step_keeps_relative_weights(self):
+        state = bootstrap_pf_step(
+            self.PARTICLES,
+            np.full(10, 0.1),
+            self.Z,
+            lambda x: x,
+            lambda x: x,
+            lambda N, rng: np.zeros((N, 1)),
+            self.R,
+            resample_threshold=0.0,
+            rng=np.random.default_rng(0),
+        )
+        expected, _ = self._oracle()
+        np.testing.assert_allclose(state.weights, expected, rtol=1e-12)
+
+    def test_all_zero_likelihoods_warn_and_keep_prior(self):
+        prior = np.array([0.1, 0.2, 0.3, 0.4])
+        with pytest.warns(RuntimeWarning, match="impossible under every"):
+            w, log_lik = bootstrap_pf_update(
+                np.zeros((4, 1)), prior, np.array([0.0]), lambda z, x: 0.0
+            )
+        np.testing.assert_array_equal(w, prior)
+        assert log_lik == -np.inf
 
 
 class TestResampling:
@@ -53,7 +126,21 @@ class TestResampling:
 
         resampled = resample_systematic(particles, weights, rng)
 
-        assert resampled.shape == particles.shape
+        # Oracle: the definition of systematic resampling. One offset
+        # u0 ~ U(0, 1/N) (replayed from an identically seeded generator),
+        # comb u_j = u0 + j/N, and particle i is taken once per tooth in
+        # (cdf_{i-1}, cdf_i].
+        u0 = np.random.default_rng(42).uniform(0, 1 / 4)
+        cdf = [0.1, 0.3, 0.6, 1.0]
+        expected = []
+        for j in range(4):
+            u = u0 + j / 4
+            expected.append(next(i for i, c in enumerate(cdf) if u <= c))
+        np.testing.assert_array_equal(resampled, particles[expected])
+        # Each count is floor or ceil of N w_i = (0.4, 0.8, 1.2, 1.6).
+        counts = [int(np.sum(np.all(resampled == q, axis=1))) for q in particles]
+        for c, nw in zip(counts, 4 * weights, strict=True):
+            assert np.floor(nw) <= c <= np.ceil(nw)
 
     def test_resample_residual(self):
         """Test residual resampling."""
@@ -279,7 +366,11 @@ class TestBootstrapPF:
             rng=rng,
         )
 
-        assert state.particles.shape == particles.shape
+        # Oracle weights N(1.5; x_i, 0.1): particles 1 and 2 carry all but
+        # 4.5e-5 of the mass, so ESS ~ 2 < 0.99 * 4 forces a resample. The
+        # seeded multinomial draw keeps only those two.
+        assert set(state.particles[:, 0]) <= {1.0, 2.0}
+        np.testing.assert_allclose(state.weights, np.full(4, 0.25))
 
     def test_step_residual(self):
         """Test particle filter with residual resampling."""
@@ -301,7 +392,12 @@ class TestBootstrapPF:
             rng=rng,
         )
 
-        assert state.particles.shape == particles.shape
+        # N w = (9e-5, 1.99991, 1.99991, 9e-5): residual resampling copies
+        # particles 1 and 2 once each deterministically, then draws the two
+        # remaining slots from the residuals (9e-5, 0.99991, 0.99991, 9e-5).
+        counts = [int(np.sum(state.particles[:, 0] == v)) for v in (1.0, 2.0)]
+        assert min(counts) >= 1 and sum(counts) == 4
+        np.testing.assert_allclose(state.weights, np.full(4, 0.25))
 
     def test_no_resample_high_ess(self):
         """Test particle filter when ESS is high (no resampling needed)."""

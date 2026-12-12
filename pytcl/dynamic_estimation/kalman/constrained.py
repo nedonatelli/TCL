@@ -2,8 +2,11 @@
 Constrained Extended Kalman Filter (CEKF).
 
 Extends the Extended Kalman Filter to enforce constraints on the state
-estimate. Uses Lagrange multiplier method to project onto constraint manifold
-while maintaining positive definite covariance.
+estimate. After each update the estimate is projected onto the feasible set
+by minimizing the covariance-weighted distance to it, subject to all
+equality and inequality constraints at once (an active-set quadratic
+program, iterated on the linearized constraints), and the covariance is
+projected onto the constraints active at that solution.
 
 References
 ----------
@@ -18,27 +21,25 @@ from typing import Any, Callable, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
+from scipy.optimize import nnls
 
 from pytcl.dynamic_estimation.kalman.extended import ekf_predict, ekf_update
 from pytcl.dynamic_estimation.kalman.linear import KalmanPrediction, KalmanUpdate
 
-# Relative regularization for the G P Gt solves in
-# ConstrainedEKF._project_onto_constraints. Scaled to trace(G P Gt) rather
-# than an absolute constant so it stays negligible next to G P Gt at any
-# covariance magnitude while still guarding the inverse near machine
-# precision; see that method's docstring for the failure it replaces.
-_REG_EPS_REL = np.finfo(np.float64).eps
+# Relative singular-value cutoff for the unit-diagonal Gram matrix of the
+# active constraint rows in ConstrainedEKF._project_onto_constraints.
+_GRAM_RTOL = 1e-10
 
 # Relative floor for the projected covariance's eigenvalues, in the same
 # method. An absolute 1e-10 either overstates a genuinely near-zero
 # constrained-direction eigenvalue (harmless but misleading below
 # P-scale 1e-6) or, once P's own eigenvalues drop below 1e-10, clamps
 # the *unconstrained* direction up to 1e-10 too -- a 100x inflation at
-# P-scale 1e-12. Scaled to the projected covariance's own largest
-# eigenvalue instead: measured worst-case negative-eigenvalue roundoff
-# noise from eigh, across 20000 randomized projections (n=2..7,
-# P-scale 1e-15..1e3), was 1.43e-12 relative to that eigenvalue;
-# sqrt(machine epsilon) sits four orders of magnitude above that.
+# P-scale 1e-12. Scaled to the incoming covariance's largest eigenvalue
+# instead: measured worst-case negative-eigenvalue roundoff of the
+# projected covariance, across 20000 randomized projections (n=2..7,
+# 1..n active rows, P-scale 1e-15..1e3), was 1.48e-10 relative to that
+# eigenvalue; sqrt(machine epsilon) sits two orders of magnitude above.
 _EIG_FLOOR_REL = np.sqrt(np.finfo(np.float64).eps)
 
 
@@ -112,8 +113,9 @@ class ConstrainedEKF:
     """
     Extended Kalman Filter with state constraints.
 
-    Enforces linear and/or nonlinear constraints on state estimate using
-    Lagrange multiplier method with covariance projection.
+    Enforces linear and/or nonlinear constraints on the state estimate by
+    covariance-weighted projection onto the feasible set (see
+    ``_project_onto_constraints``).
 
     Attributes
     ----------
@@ -184,8 +186,10 @@ class ConstrainedEKF:
         """
         Constrained EKF update step.
 
-        Performs standard EKF update, then projects result onto constraint
-        manifold.
+        Performs standard EKF update, then projects the result onto the
+        feasible set: the state that minimizes (x_c - x)ᵀ P⁻¹ (x_c - x)
+        subject to every constraint, with the covariance projected onto the
+        constraints active at that state.
 
         Parameters
         ----------
@@ -233,11 +237,30 @@ class ConstrainedEKF:
         tol: float = 1e-6,
     ) -> tuple[NDArray[Any], NDArray[Any]]:
         """
-        Project state and covariance onto constraint manifold.
+        Project state and covariance onto the feasible set.
 
-        Uses iterative Lagrange multiplier method with covariance
-        projection to enforce constraints while maintaining positive
-        definiteness.
+        The projected state solves
+
+            minimize   (x_c - x)ᵀ P⁻¹ (x_c - x)
+            subject to g_i(x_c) <= 0 (inequality rows), g_i(x_c) = 0 (equality rows)
+
+        over every row of every constraint at once. Each iteration
+        linearizes all rows about the current iterate and solves the
+        resulting quadratic program exactly with an active-set method
+        (`_covariance_weighted_qp`), so a row that is violated at ``x``
+        but slack at the optimum does not move the state, and the result
+        does not depend on constraint order. For linear constraints one
+        iteration is exact. The iteration stops once every row holds to
+        ``tol`` and the iterate has stopped moving, where the KKT
+        conditions of the nonlinear problem hold at the linearization.
+
+        The covariance is then projected onto the active set only -- the
+        equality rows and the inequality rows with a positive Lagrange
+        multiplier at the solution:
+
+            P <- P - P Aᵀ (A P Aᵀ)⁺ A P,
+
+        with ``A`` the active rows' Jacobian at the solution.
 
         Parameters
         ----------
@@ -246,9 +269,9 @@ class ConstrainedEKF:
         P : ndarray
             Covariance matrix, shape (n, n).
         max_iter : int
-            Maximum iterations for constraint projection.
+            Maximum linearize-and-solve iterations.
         tol : float
-            Convergence tolerance.
+            Constraint tolerance on g.
 
         Returns
         -------
@@ -256,112 +279,44 @@ class ConstrainedEKF:
             Constrained state estimate.
         P_proj : ndarray
             Projected covariance.
+
+        Raises
+        ------
+        ValueError
+            If the linearized constraints admit no feasible point.
+        np.linalg.LinAlgError
+            If the projected covariance is not positive semi-definite
+            beyond eigh roundoff.
         """
-        x_proj = x.copy()
-        P_proj = P.copy()
+        x0 = np.asarray(x, dtype=np.float64).copy()
+        P_proj = np.asarray(P, dtype=np.float64).copy()
 
-        # Check which constraints are violated
-        violated: list[ConstraintFunction] = [
-            c for c in self.constraints if not c.is_satisfied(x_proj)
-        ]
+        if all(c.is_satisfied(x0, tol) for c in self.constraints):
+            return x0, P_proj
 
-        if not violated:
-            return x_proj, P_proj
+        # P = L Lᵀ turns the covariance-weighted problem into a Euclidean
+        # least-distance one; the eigh factor also covers a rank-deficient
+        # P, which a Cholesky factor would not.
+        evals, evecs = np.linalg.eigh((P_proj + P_proj.T) / 2)
+        L = evecs * np.sqrt(np.clip(evals, 0.0, None))
 
-        # The state iteration below uses the *incoming* covariance as a fixed
-        # metric. Shrinking P_proj inside the loop -- as this used to do --
-        # collapses it along G after the first step, so every later Newton
-        # iteration is multiplied by an almost-zero gain and the state stalls
-        # short of the constraint surface. The covariance is projected once,
-        # after the state has converged.
-        P_metric = P_proj.copy()
-        active: list[ConstraintFunction] = []
-        state_pinv_warned = False
-
-        # Iterative projection
-        for iteration in range(max_iter):
-            converged = True
-
-            for constraint in violated:
-                g_val = constraint.evaluate(x_proj)
-                G = constraint.jacobian(x_proj)
-
-                # Only process violated rows of this constraint: a multi-row
-                # ConstraintFunction (e.g. a two-sided box, g = [x-hi, -x+lo])
-                # mixes satisfied and violated rows, and an unmasked G makes
-                # G P G^T singular whenever two rows are anti-parallel at the
-                # same state (opposite bounds on one variable both entering
-                # the solve). `mask` used to be computed and never applied,
-                # so every row entered regardless of violation.
-                if constraint.constraint_type == "inequality":
-                    mask = g_val > tol
-                else:
-                    mask = np.abs(g_val) > tol
-
-                if not np.any(mask):
-                    continue
-
-                converged = False
-
-                if constraint not in active:
-                    active.append(constraint)
-
-                G = G[mask]
-                g_val = g_val[mask]
-
-                # Covariance-weighted projection onto the linearised
-                # constraint surface (Simon 2010, "Kalman filtering with state
-                # constraints"). Linearising g about x gives
-                #     g(x) + G (x_new - x) = 0,
-                # and minimizing (x_new - x)ᵀ P⁻¹ (x_new - x) subject to that
-                # yields
-                #     x_new = x - P Gᵀ (G P Gᵀ)⁻¹ g(x),
-                # i.e. λ = -(G P Gᵀ)⁻¹ g(x).
-                #
-                # This previously used -(G P Gᵀ)⁻¹ (G x + g), carrying a
-                # spurious G x term. Since G x has nothing to do with how far
-                # the constraint is violated, it dominated whenever the state
-                # was far from the origin and threw the estimate across the
-                # feasible region instead of onto its boundary.
-                GP = G @ P_metric
-                GPGt = GP @ G.T
-
-                # Regularize relative to the problem's own scale rather than
-                # by a fixed absolute amount: an absolute 1e-6 swamps GPGt
-                # once P shrinks below that, and the Newton step converges
-                # geometrically with ratio mu / (GPGt + mu) instead of in one
-                # step, stalling short of the constraint surface within
-                # max_iter. Scaling mu to trace(GPGt) keeps that ratio at
-                # _REG_EPS_REL regardless of P's magnitude.
-                m_dim = GPGt.shape[0]
-                mu = np.eye(m_dim) * (_REG_EPS_REL * np.trace(GPGt) / m_dim)
-
-                try:
-                    GPGt_inv = np.linalg.inv(GPGt + mu)
-                    lam = -GPGt_inv @ g_val
-                except np.linalg.LinAlgError:
-                    # GPGt is exactly singular (e.g. the constraint has zero
-                    # sensitivity to the current uncertainty), so no relative
-                    # regularization can restore invertibility. This can
-                    # recur every iteration for the same call; warn once per
-                    # call rather than once per iteration.
-                    if not state_pinv_warned:
-                        warnings.warn(
-                            "constrained EKF state projection: G P G^T is "
-                            "singular and could not be regularized; "
-                            "falling back to np.linalg.pinv",
-                            RuntimeWarning,
-                            stacklevel=2,
-                        )
-                        state_pinv_warned = True
-                    lam = -np.linalg.pinv(GPGt) @ g_val
-
-                x_proj = x_proj + P_metric @ G.T @ lam
-
-            if converged:
+        x_proj = x0.copy()
+        for _ in range(max_iter):
+            g_val, G, is_eq = self._stack_rows(x_proj)
+            # g(x_proj) + G (x_c - x_proj) <= 0, as a constraint on x_c - x0.
+            b = G @ (x_proj - x0) - g_val
+            d, active = _covariance_weighted_qp(G, b, is_eq, L)
+            x_new = x0 + d
+            step = np.linalg.norm(x_new - x_proj)
+            x_proj = x_new
+            if step <= tol * max(1.0, float(np.linalg.norm(x_proj))) and all(
+                c.is_satisfied(x_proj, tol) for c in self.constraints
+            ):
                 break
         else:
-            unsatisfied = [c for c in violated if not c.is_satisfied(x_proj, tol)]
+            unsatisfied = [
+                c for c in self.constraints if not c.is_satisfied(x_proj, tol)
+            ]
             if unsatisfied:
                 worst = max(
                     float(np.max(_violation(c.evaluate(x_proj), c.constraint_type)))
@@ -375,73 +330,119 @@ class ConstrainedEKF:
                     stacklevel=2,
                 )
 
-        # Covariance projection, once per constraint that was active:
-        #     P <- P - P Gᵀ (G P Gᵀ)⁻¹ G P
-        # evaluated at the converged state, restricted to the rows that
-        # ended up sitting on the boundary there (|g| <= tol). This is a
-        # different predicate from the state loop's `g > tol` /
-        # `abs(g) > tol` violated-row mask: by convergence, every row that
-        # was driven to the boundary has g approx 0, so the violated-row
-        # mask would now exclude exactly the rows that belong in the
-        # active set. A row never violated during the state loop can also
-        # end up here if correcting another row of the same constraint
-        # pushed it onto its own boundary, which is why this is
-        # recomputed fresh from `x_proj` rather than reusing the state
-        # loop's per-iteration mask.
-        cov_pinv_warned = False
-        for constraint in active:
-            G = constraint.jacobian(x_proj)
-            g_val = constraint.evaluate(x_proj)
-            active_mask = np.abs(g_val) <= tol
-            if not np.any(active_mask):
-                continue
-            G = G[active_mask]
-            GP = G @ P_proj
-            GPGt = GP @ G.T
-            m_dim = GPGt.shape[0]
-            mu = np.eye(m_dim) * (_REG_EPS_REL * np.trace(GPGt) / m_dim)
-            try:
-                GPGt_inv = np.linalg.inv(GPGt + mu)
-            except np.linalg.LinAlgError:
-                # Can recur once per active constraint; warn once per call
-                # rather than once per constraint.
-                if not cov_pinv_warned:
-                    warnings.warn(
-                        "constrained EKF covariance projection: G P G^T is "
-                        "singular and could not be regularized; falling "
-                        "back to np.linalg.pinv",
-                        RuntimeWarning,
-                        stacklevel=2,
-                    )
-                    cov_pinv_warned = True
-                GPGt_inv = np.linalg.pinv(GPGt)
-            P_proj = P_proj - GP.T @ GPGt_inv @ GP
+        _, G, _ = self._stack_rows(x_proj)
+        A = G[active]
+        AP = A @ P_proj
+        APAt = AP @ A.T
+        scale = np.sqrt(np.clip(np.diag(APAt), 0.0, None))
+        keep = scale > 0
+        AP = AP[keep] / scale[keep, None]
+        APAt = APAt[np.ix_(keep, keep)] / np.outer(scale[keep], scale[keep])
+        # With a unit-diagonal Gram matrix, a singular value below
+        # _GRAM_RTOL means the active rows are linearly dependent (a
+        # degenerate vertex); pinv then projects out their common span once.
+        P_proj = (
+            P_proj - AP.T @ np.linalg.pinv(APAt, rtol=_GRAM_RTOL, hermitian=True) @ AP
+        )
+        P_proj = (P_proj + P_proj.T) / 2
 
-            # Ensure symmetry
-            P_proj = (P_proj + P_proj.T) / 2
-
-            # Enforce positive definiteness, flooring relative to this
-            # matrix's own scale rather than an absolute constant -- see
-            # _EIG_FLOOR_REL.
-            eigvals, eigvecs = np.linalg.eigh(P_proj)
-            eig_floor = _EIG_FLOOR_REL * np.max(np.abs(eigvals))
-            # An eigenvalue more negative than -eig_floor is too large to
-            # be eigh roundoff on this projection (_EIG_FLOOR_REL is
-            # already sized to that roundoff -- see its definition above),
-            # so the projected covariance is genuinely non-PSD rather than
-            # merely rank-deficient in the constrained direction.
-            most_neg_eig = eigvals.min()
-            if most_neg_eig < -eig_floor:
-                raise np.linalg.LinAlgError(
-                    f"constrained EKF covariance projection is not "
-                    f"positive semi-definite: eigenvalue {most_neg_eig:.6e} "
-                    f"is too negative to be eigh roundoff"
-                )
-            if np.any(eigvals < eig_floor):
-                eigvals[eigvals < eig_floor] = eig_floor
-                P_proj = eigvecs @ np.diag(eigvals) @ eigvecs.T
+        # Floor eigenvalues relative to the incoming covariance's scale --
+        # see _EIG_FLOOR_REL. Not the projected matrix's own: n independent
+        # active rows legitimately leave it at roundoff level. An
+        # eigenvalue more negative than -eig_floor is too large to be
+        # roundoff, so the projection is genuinely non-PSD.
+        eigvals, eigvecs = np.linalg.eigh(P_proj)
+        eig_floor = _EIG_FLOOR_REL * np.max(np.abs(evals))
+        most_neg_eig = eigvals.min()
+        if most_neg_eig < -eig_floor:
+            raise np.linalg.LinAlgError(
+                f"constrained EKF covariance projection is not "
+                f"positive semi-definite: eigenvalue {most_neg_eig:.6e} "
+                f"is too negative to be eigh roundoff"
+            )
+        P_proj = (eigvecs * np.maximum(eigvals, eig_floor)) @ eigvecs.T
 
         return x_proj, P_proj
+
+    def _stack_rows(
+        self, x: NDArray[Any]
+    ) -> tuple[NDArray[Any], NDArray[Any], NDArray[np.bool_]]:
+        """Values, Jacobian rows and equality flags of every constraint row."""
+        g_parts, G_parts, eq_parts = [], [], []
+        for c in self.constraints:
+            g = c.evaluate(x)
+            g_parts.append(g)
+            G_parts.append(c.jacobian(x).reshape(len(g), len(x)))
+            eq_parts.append(np.full(len(g), c.constraint_type == "equality"))
+        return (
+            np.concatenate(g_parts),
+            np.vstack(G_parts),
+            np.concatenate(eq_parts),
+        )
+
+
+def _covariance_weighted_qp(
+    A: NDArray[Any],
+    b: NDArray[Any],
+    is_eq: NDArray[np.bool_],
+    L: NDArray[Any],
+) -> tuple[NDArray[Any], NDArray[np.bool_]]:
+    """
+    Solve min dᵀ (L Lᵀ)⁻¹ d subject to A d <= b (rows with ``is_eq``: A d = b).
+
+    With d = L u this is the least-distance problem ``min norm(u)`` subject to
+    E u >= f, E = -A L, f = -b, solved through the Lawson-Hanson
+    non-negative least-squares active-set algorithm (Lawson & Hanson,
+    *Solving Least Squares Problems*, 1974, ch. 23): NNLS on
+    [Eᵀ; fᵀ] w ~ e_{n+1} terminates when its KKT conditions hold, and its
+    solution w gives u = Eᵀ λ with Lagrange multipliers λ = w / (1 - fᵀw)
+    >= 0. Equality rows enter as a pair of opposed inequalities.
+
+    Returns
+    -------
+    d : ndarray
+        The minimizing step, shape (n,).
+    active : ndarray of bool
+        Per row of ``A``: equality rows with a nonzero gradient, and
+        inequality rows whose multiplier is positive.
+    """
+    m = A.shape[0]
+    E = np.vstack([-(A @ L), (A @ L)[is_eq]])
+    f = np.concatenate([-b, b[is_eq]])
+    row = np.concatenate([np.arange(m), np.flatnonzero(is_eq)])
+
+    norms = np.linalg.norm(E, axis=1)
+    # A row with no gradient constrains nothing unless it is unsatisfiable.
+    flat = norms == 0
+    if np.any(f[flat] > 0):
+        raise ValueError(
+            "constrained EKF projection: a constraint row with zero "
+            "sensitivity to the state is violated, so no feasible point exists"
+        )
+    E = E[~flat] / norms[~flat, None]
+    f = f[~flat] / norms[~flat]
+    row = row[~flat]
+
+    active = np.zeros(m, dtype=bool)
+    active[np.flatnonzero(is_eq)] = np.linalg.norm(A[is_eq] @ L, axis=1) > 0
+    # With every f zero the step is zero; s = 1 keeps that case on the same
+    # path (NNLS returns w = 0, hence u = 0).
+    s = float(np.max(np.abs(f), initial=0.0)) or 1.0
+
+    n = L.shape[1]
+    M = np.vstack([E.T, f / s])
+    target = np.zeros(n + 1)
+    target[n] = 1.0
+    w, _ = nnls(M, target)
+    r = M @ w - target
+    if abs(r[n]) <= np.finfo(np.float64).eps * (1.0 + np.abs(M).sum() * w.max()):
+        raise ValueError(
+            "constrained EKF projection: the linearized constraints admit no "
+            "feasible point"
+        )
+    u = -r[:n] / r[n] * s
+    active[row[w > 0]] = True
+    return L @ u, active
 
 
 def constrained_ekf_predict(

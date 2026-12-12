@@ -31,9 +31,11 @@ def q_poly_kal(
     T : float
         Time step in seconds.
     q : float
-        Process noise intensity (spectral density).
-        For order=1: acceleration variance [m²/s⁴]
-        For order=2: jerk variance [m²/s⁶]
+        Power spectral density of the continuous white noise driving the
+        highest derivative (not a variance).
+        For order=0: velocity noise PSD [m²/s]
+        For order=1: acceleration noise PSD [m²/s³]
+        For order=2: jerk noise PSD [m²/s⁵]
     num_dims : int, optional
         Number of spatial dimensions (default: 1).
 
