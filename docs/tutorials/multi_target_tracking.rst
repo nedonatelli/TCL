@@ -132,13 +132,12 @@ Global Nearest Neighbor (GNN)
    ])
 
    # Hungarian algorithm (optimal)
-   track_to_meas, meas_to_track, cost = hungarian(cost_matrix)
-   # track_to_meas[i] = measurement index for track i (-1 if unassigned)
+   rows, cols, cost = hungarian(cost_matrix)
+   # track rows[k] is assigned measurement cols[k]
 
-   # Auction algorithm (faster for large problems)
-   track_to_meas, meas_to_track, cost = auction(
-       cost_matrix, epsilon=0.01
-   )
+   # Auction algorithm (epsilon-optimal; raises ConvergenceError rather
+   # than return a partial assignment if max_iter runs out)
+   rows, cols, cost = auction(cost_matrix, epsilon=0.01)
 
 Joint Probabilistic Data Association (JPDA)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

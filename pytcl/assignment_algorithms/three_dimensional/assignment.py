@@ -379,7 +379,16 @@ def assign3d_lagrangian(
 
     Notes
     -----
-    The Lagrangian dualizes the third-dimension constraint. For multipliers
+    Exactly ``min(n1, n2, n3)`` tuples are assigned. As in MATLAB's
+    ``assign3D``, the axes are internally ordered so that
+    ``n1 <= n2 <= n3``; the returned tuples are in the caller's axis order,
+    sorted by the first index.
+
+    The Lagrangian dualizes the (sorted) third-dimension constraint. Unless
+    the tensor is a cube that constraint is an inequality (each ``k`` used at
+    most once), so its multipliers are sign-constrained and projected after
+    every subgradient step, as MATLAB clips its dual variables; without the
+    projection ``L(mu)`` is not a lower bound. For multipliers
     ``mu``, the inner problem separates: minimizing ``cost[i, j, k] - mu[k]``
     over ``k`` for each ``(i, j)`` leaves a 2-D assignment problem, which is
     solved **exactly**. Solving that inner problem exactly is what makes
@@ -412,7 +421,17 @@ def assign3d_lagrangian(
             gap=0.0,
         )
 
-    work = -cost if maximize else cost
+    # Sort the axes so n1 <= n2 <= n3, as MATLAB's assign3D requires. Then
+    # every index of the first (smallest) axis is assigned, the second-axis
+    # constraint is handled by the rectangular 2-D inner solve, and only the
+    # third-axis constraint is dualized.
+    order = np.argsort(cost.shape, kind="stable")
+    work = np.transpose(-cost if maximize else cost, order)
+    n1, n2, n3 = work.shape
+    # The third-axis constraint is an equality only for a cube; otherwise it
+    # is "<= 1" and its multipliers must keep the sign that makes L(mu) a
+    # lower bound (mu <= 0 in the ``work - mu`` convention used here).
+    equality = n1 == n3
 
     mu = np.zeros(n3, dtype=np.float64)
 
@@ -439,11 +458,7 @@ def assign3d_lagrangian(
             [(row_ind[r], col_ind[r], k) for r, k in zip(r_idx, k_idx, strict=True)],
             dtype=np.intp,
         ).reshape(-1, 3)
-        upper = (
-            float(np.sum(work[tuples[:, 0], tuples[:, 1], tuples[:, 2]]))
-            if len(tuples)
-            else 0.0
-        )
+        upper = float(np.sum(work[tuples[:, 0], tuples[:, 1], tuples[:, 2]]))
         if upper < best_upper:
             best_upper = upper
             best_tuples = tuples
@@ -452,23 +467,31 @@ def assign3d_lagrangian(
         if gap < tol:
             break
 
-        # Subgradient on the relaxed (third) dimension.
+        # Projected subgradient on the relaxed (third) dimension: a component
+        # that would push a multiplier already at its bound out of the
+        # feasible region does not move it.
         counts = np.bincount(best_k[row_ind, col_ind], minlength=n3).astype(float)
         subgradient = 1.0 - counts
+        if not equality:
+            subgradient[(mu >= 0.0) & (subgradient > 0.0)] = 0.0
         norm_sq = float(np.sum(subgradient**2))
         if norm_sq <= 0.0:
-            # No violation: the relaxed solution is feasible, hence optimal.
+            # The multipliers are dual optimal; no step can raise the bound.
             break
 
         step = (best_upper - lower) / norm_sq
         if step <= 0.0:
             step = step_size / (1 + iteration)
         mu = mu + step * subgradient
+        if not equality:
+            mu = np.minimum(mu, 0.0)
 
     if best_tuples is None:
         best_tuples = np.array([], dtype=np.intp).reshape(0, 3)
         best_upper = 0.0
 
+    best_tuples = best_tuples[:, np.argsort(order)]
+    best_tuples = best_tuples[np.argsort(best_tuples[:, 0], kind="stable")]
     gap = best_upper - best_lower
     reported_cost = -best_upper if maximize else best_upper
 

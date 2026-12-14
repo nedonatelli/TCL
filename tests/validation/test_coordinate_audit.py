@@ -245,9 +245,8 @@ class TestRotationsVsScipy:
         axis_in = np.array([1.0, 2.0, 3.0]) / np.sqrt(14)
         mat = axisangle2rotmat(axis_in, np.pi)
         axis, ang = rotmat2axisangle(mat)
-        # arccos((trace-1)/2) near trace = -1 is sqrt(eps)-accurate
-        assert abs(ang - np.pi) < 1e-7
-        np.testing.assert_allclose(np.abs(axis), np.abs(axis_in), atol=1e-7)
+        assert abs(ang - np.pi) < 1e-15
+        np.testing.assert_allclose(np.abs(axis), np.abs(axis_in), atol=1e-15)
 
     def test_rotmat2axisangle_near_180deg(self):
         # Angles just below pi must still recompose to the same rotation
@@ -257,6 +256,56 @@ class TestRotationsVsScipy:
             axis, ang = rotmat2axisangle(mat)
             assert abs(np.linalg.norm(axis) - 1) < 1e-9
             np.testing.assert_allclose(axisangle2rotmat(axis, ang), mat, atol=1e-6)
+
+    @staticmethod
+    def _rot_err(a, b):
+        return np.linalg.norm(Rotation.from_matrix(a.T @ b).as_rotvec())
+
+    def test_rotmat2axisangle_rodrigues_near_0_and_pi(self):
+        """v2.12 lost the axis sign for angles in (pi - 1e-6, pi) (1.98e-6 rad
+        at pi - 9.9e-7) and returned zero rotation below about 2e-8 rad."""
+        rng = np.random.default_rng(RNG_SEED)
+        worst = 0.0
+        for _ in range(500):
+            ax = rng.normal(size=3)
+            ax /= np.linalg.norm(ax)
+            for th in (10 ** rng.uniform(-12, -3), np.pi - 10 ** rng.uniform(-12, -3)):
+                mat = Rotation.from_rotvec(ax * th).as_matrix()
+                axis, ang = rotmat2axisangle(mat)
+                rvec = rotmat2rodrigues(mat)
+                worst = max(
+                    worst,
+                    self._rot_err(mat, Rotation.from_rotvec(axis * ang).as_matrix()),
+                    self._rot_err(mat, Rotation.from_rotvec(rvec).as_matrix()),
+                    abs(ang - th) / th,
+                )
+        # measured 9.6e-16 rad (and relative angle error)
+        assert worst < 4e-15
+
+    def test_rotmat2euler_zxz_near_gimbal_vs_scipy(self):
+        """v2.12 thresholded cos(beta), zeroing every beta below 1.4e-3 rad:
+        (0.4, 1.4e-3, -0.3) came back as (0.0999997, 0, 0)."""
+        worst_rec = worst_ang = 0.0
+        for b in np.geomspace(1e-12, 1e-2, 120):
+            for beta in (b, np.pi - b):
+                for a, g in [(0.4, -0.3), (2.5, 3.0), (-3.1, 0.2)]:
+                    mat = Rotation.from_euler("ZXZ", [a, beta, g]).as_matrix()
+                    for got in (
+                        rotmat2euler(mat, "ZXZ"),
+                        quat2euler(rotmat2quat(mat), "ZXZ"),
+                    ):
+                        worst_rec = max(
+                            worst_rec,
+                            self._rot_err(mat, euler2rotmat(got, "ZXZ")),
+                        )
+                    # scipy sets the third angle to 0 within 1e-7 of a pole
+                    if b > 1e-6:
+                        ref = Rotation.from_matrix(mat).as_euler("ZXZ")
+                        d = (rotmat2euler(mat, "ZXZ") - ref + np.pi) % (2 * np.pi)
+                        worst_ang = max(worst_ang, np.max(np.abs(d - np.pi)))
+        # measured 1.4e-15 rad reconstruction and 8.9e-16 rad in the angles
+        assert worst_rec < 5e-15
+        assert worst_ang < 5e-15
 
     def test_slerp_matches_scipy(self):
         rng = np.random.default_rng(RNG_SEED)

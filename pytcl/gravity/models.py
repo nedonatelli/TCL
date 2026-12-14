@@ -155,58 +155,81 @@ def normal_gravity_somigliana(
     return gamma
 
 
-def normal_gravity(
-    lat: float,
-    h: float = 0.0,
-    constants: GravityConstants = WGS84,
-) -> float:
-    """
-    Compute normal gravity at a given latitude and height.
+def _normal_gravity_ned(
+    lat: ArrayLike, h: ArrayLike, constants: GravityConstants
+) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+    """Exact normal gravity at geodetic ``(lat, h)``: (north, down) components."""
+    lat = np.asarray(lat, dtype=np.float64)
+    x = geodetic2ecef(lat, np.zeros_like(lat), h, constants.a, constants.f)
+    _, g = ellips_param_to_grav(
+        x, constants.omega, constants.a, constants.f, constants.GM
+    )
+    g = np.asarray(g).reshape(3, -1)
+    sin_lat, cos_lat = np.sin(lat).ravel(), np.cos(lat).ravel()
+    # Longitude 0: east is +y, so the vector lies in the x-z meridian plane.
+    g_north = -sin_lat * g[0] + cos_lat * g[2]
+    g_down = -(cos_lat * g[0] + sin_lat * g[2])
+    return g_north, g_down
 
-    Uses the International Gravity Formula with free-air correction.
+
+def normal_gravity(
+    lat: ArrayLike,
+    h: ArrayLike = 0.0,
+    constants: GravityConstants = WGS84,
+) -> Union[float, NDArray[np.floating]]:
+    """
+    Compute the magnitude of normal gravity at a latitude and height.
+
+    Normal gravity is the gradient of the reference ellipsoid's normal
+    potential (gravitational plus centrifugal), evaluated in closed form at
+    the point by :func:`ellips_param_to_grav`; it is exact at any height,
+    not a series in ``h``.
 
     Parameters
     ----------
-    lat : float
+    lat : array_like
         Geodetic latitude in radians.
-    h : float, optional
-        Height above ellipsoid in meters. Default 0.
+    h : array_like, optional
+        Height above the ellipsoid in meters. Default 0.
     constants : GravityConstants, optional
         Gravity model constants. Default WGS84.
 
     Returns
     -------
-    g : float
-        Normal gravity (m/s^2).
+    g : float or ndarray
+        Magnitude of normal gravity (m/s^2); a float for scalar input.
+
+    Notes
+    -----
+    Until v2.13 this applied the second-order free-air series
+    ``gamma_0 (1 - 2 (1 + f + m - 2 f sin^2(lat)) h / a + 3 h^2 / a^2)`` at
+    every height. Against the closed form it was 0.02-0.07 mGal off at
+    10 km, 11-15 mGal at 100 km, 824-907 mGal at 400 km and 0.12 m/s^2 at
+    1000 km (latitudes 0, 45 and 89 degrees).
+
+    Above the surface the normal gravity vector is not exactly along the
+    ellipsoid normal (the normal plumb line is curved);
+    :func:`gravity_wgs84` returns its components.
 
     Examples
     --------
-    >>> g = normal_gravity(0, 0)  # Sea level at equator
-    >>> abs(g - 9.78) < 0.01
-    True
+    >>> g = normal_gravity(0, 0)  # On the equator: WGS84's gamma_e
+    >>> round(float(g), 10)
+    9.7803253359
 
-    >>> g = normal_gravity(np.radians(45), 1000)  # 1km altitude, 45° lat
-    >>> g < normal_gravity(np.radians(45), 0)  # Decreases with altitude
+    >>> g = normal_gravity(np.radians(45), 1000)  # 1 km above 45 degrees
+    >>> bool(g < normal_gravity(np.radians(45), 0))
     True
     """
-    # Gravity on ellipsoid
-    gamma_0 = normal_gravity_somigliana(lat, constants)
-
-    # Free-air correction (second-order)
-    a = constants.a
-    f = constants.f
-    b = a * (1 - f)
-    # Geodetic parameter m = omega^2 a^2 b / GM (Heiskanen & Moritz 2-123)
-    m = constants.omega**2 * a**2 * b / constants.GM
-
-    sin2_lat = np.sin(lat) ** 2
-
-    # Height correction
-    gamma = gamma_0 * (
-        1 - 2 / a * (1 + f + m - 2 * f * sin2_lat) * h + 3 / (a * a) * h * h
+    scalar = np.ndim(lat) == 0 and np.ndim(h) == 0
+    lat_b, h_b = np.broadcast_arrays(
+        np.asarray(lat, dtype=np.float64), np.asarray(h, dtype=np.float64)
     )
-
-    return gamma
+    g_north, g_down = _normal_gravity_ned(lat_b, h_b, constants)
+    g = np.hypot(g_north, g_down).reshape(lat_b.shape)
+    if scalar:
+        return float(g)
+    return g
 
 
 def gravity_wgs84(
@@ -215,10 +238,10 @@ def gravity_wgs84(
     h: float = 0.0,
 ) -> GravityResult:
     """
-    Compute gravity using WGS84 model.
+    Compute normal gravity using the WGS84 model.
 
-    This computes the full gravity vector including the centrifugal
-    acceleration due to Earth's rotation.
+    This computes the full normal gravity vector including the centrifugal
+    acceleration due to Earth's rotation, exactly at any height.
 
     Parameters
     ----------
@@ -233,8 +256,10 @@ def gravity_wgs84(
     -------
     result : GravityResult
         Gravity components and magnitude in the geodetic local level:
-        ``g_down`` is along the ellipsoid normal. Normal gravity is
-        normal to the ellipsoid, so ``g_north`` and ``g_east`` are zero.
+        ``g_down`` is along the ellipsoid normal. Normal gravity has no
+        east component; its north component is zero on the ellipsoid and
+        grows with height as the normal plumb line curves (it is
+        ``-8.1e-5`` m/s^2 at 45 degrees and 10 km).
 
     Examples
     --------
@@ -242,14 +267,13 @@ def gravity_wgs84(
     >>> abs(result.magnitude - 9.78) < 0.01
     True
     """
-    g = normal_gravity(lat, h, WGS84)
-
-    # For normal gravity model, gravity is purely radial (downward)
-    # in the local level frame
+    g_north, g_down = _normal_gravity_ned(lat, h, WGS84)
+    gn = float(g_north[0])
+    gd = float(g_down[0])
     return GravityResult(
-        magnitude=g,
-        g_down=g,
-        g_north=0.0,
+        magnitude=float(np.hypot(gn, gd)),
+        g_down=gd,
+        g_north=gn,
         g_east=0.0,
     )
 
@@ -479,7 +503,7 @@ def free_air_anomaly(
     and normal gravity at the observation point.
     """
     gamma = normal_gravity(lat, h, constants)
-    return g_observed - gamma
+    return float(g_observed - gamma)
 
 
 def bouguer_anomaly(

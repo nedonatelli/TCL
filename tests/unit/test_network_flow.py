@@ -1,14 +1,14 @@
 """Tests for network flow assignment module.
 
-Tests coverage for:
-- Flow network construction and formulation
-- Min-cost flow algorithms (successive shortest paths, simplex)
-- Assignment extraction from flow solutions
-- Status handling, edge cases, and high-level interface
+Optimality is checked against ``scipy.optimize.linear_sum_assignment``;
+network structure against the layout documented in
+``assignment_to_flow_network`` (source 0, workers 1..m, tasks m+1..m+n,
+sink m+n+1).
 """
 
 import numpy as np
 import pytest
+from scipy.optimize import linear_sum_assignment
 
 from pytcl.assignment_algorithms.network_flow import (
     FlowEdge,
@@ -21,491 +21,231 @@ from pytcl.assignment_algorithms.network_flow import (
     min_cost_flow_successive_shortest_paths,
 )
 
+SOLVERS = [min_cost_flow_successive_shortest_paths, min_cost_flow_simplex]
+
+
+def scipy_optimum(cost: np.ndarray) -> float:
+    rows, cols = linear_sum_assignment(cost)
+    return float(cost[rows, cols].sum())
+
+
+def assert_optimal_assignment(cost: np.ndarray, assignment, total) -> None:
+    """Full-size, one-to-one, cost consistent, and equal to scipy's optimum."""
+    assert assignment.shape == (min(cost.shape), 2)
+    assert len(set(assignment[:, 0].tolist())) == len(assignment)
+    assert len(set(assignment[:, 1].tolist())) == len(assignment)
+    assert total == pytest.approx(float(cost[assignment[:, 0], assignment[:, 1]].sum()))
+    assert total == pytest.approx(scipy_optimum(cost), abs=1e-9)
+
 
 class TestFlowNetworkFormulation:
     """Tests for converting assignments to flow networks."""
 
-    def test_simple_assignment_to_flow(self):
-        """Test basic assignment to flow network conversion."""
-        cost_matrix = np.array([[1.0, 2.0], [3.0, 4.0]])
-
+    def test_network_layout(self):
+        cost_matrix = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
         edges, supplies, node_names = assignment_to_flow_network(cost_matrix)
 
-        assert edges is not None
-        assert supplies is not None
-        assert node_names is not None
-        assert len(edges) > 0
-        assert len(supplies) > 0
-
-    def test_assignment_to_flow_square_matrix(self):
-        """Test conversion with square cost matrix."""
-        cost_matrix = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]])
-
-        edges, supplies, node_names = assignment_to_flow_network(cost_matrix)
-        assert edges is not None
-        assert len(edges) > 0
+        # m source arcs + m*n worker-task arcs + n sink arcs
+        assert len(edges) == 2 + 6 + 3
+        assert all(isinstance(e, FlowEdge) for e in edges)
+        assert supplies.tolist() == [2.0, 0, 0, 0, 0, 0, -2.0]
+        assert node_names.tolist() == [
+            "source",
+            "worker_0",
+            "worker_1",
+            "task_0",
+            "task_1",
+            "task_2",
+            "sink",
+        ]
+        worker_task = {
+            (e.from_node, e.to_node): e.cost
+            for e in edges
+            if 1 <= e.from_node <= 2 and 3 <= e.to_node <= 5
+        }
+        for i in range(2):
+            for j in range(3):
+                assert worker_task[(i + 1, 3 + j)] == cost_matrix[i, j]
+        assert all(e.capacity == 1.0 for e in edges)
+        assert all(e.cost == 0.0 for e in edges if e.from_node == 0 or e.to_node == 6)
 
     def test_assignment_to_flow_balanced_supplies(self):
-        """Test that flow network has balanced supplies (total = 0)."""
-        cost_matrix = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]])
+        cost_matrix = np.arange(9.0).reshape(3, 3)
+        _, supplies, _ = assignment_to_flow_network(cost_matrix)
+        assert np.sum(supplies) == 0.0
 
-        edges, supplies, node_names = assignment_to_flow_network(cost_matrix)
 
-        total_supply = np.sum(supplies)
-        assert np.isclose(total_supply, 0.0)
+class TestMinCostFlowSolvers:
+    """Both solvers against scipy, including negative and mixed-sign costs."""
 
-    def test_assignment_to_flow_rectangular(self):
-        """Test conversion with rectangular cost matrix."""
-        cost_matrix = np.array([[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]])
-
-        edges, supplies, node_names = assignment_to_flow_network(cost_matrix)
-        assert edges is not None
-        assert len(edges) > 0
-
-    def test_assignment_to_flow_more_workers(self):
-        """Test conversion with more workers than tasks."""
-        cost_matrix = np.array(
-            [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]
-        )  # 3 workers, 2 tasks
-
-        edges, supplies, node_names = assignment_to_flow_network(cost_matrix)
-        assert len(node_names) > 0
-        assert len(edges) > 0
-
-    def test_assignment_to_flow_zero_costs(self):
-        """Test with zero cost values."""
-        cost_matrix = np.array([[0.0, 0.0], [0.0, 0.0]])
-
-        edges, supplies, node_names = assignment_to_flow_network(cost_matrix)
-        assert edges is not None
-
-    def test_assignment_to_flow_negative_costs(self):
-        """Test with negative cost values."""
-        cost_matrix = np.array([[-1.0, 2.0], [3.0, -4.0]])
-
-        edges, supplies, node_names = assignment_to_flow_network(cost_matrix)
-        assert edges is not None
-
-    def test_assignment_to_flow_returns_tuples(self):
-        """Test that assignment returns (edges, supplies, node_names)."""
-        cost_matrix = np.array([[1.0, 2.0], [3.0, 4.0]])
-        result = assignment_to_flow_network(cost_matrix)
-
-        assert isinstance(result, tuple)
-        assert len(result) == 3
-        edges, supplies, node_names = result
-        assert isinstance(edges, list)
-        assert isinstance(supplies, np.ndarray)
-        assert isinstance(node_names, np.ndarray)
-
-    def test_flow_edges_are_flow_edge_type(self):
-        """Test that edges are FlowEdge named tuples."""
-        cost_matrix = np.array([[1.0, 2.0], [3.0, 4.0]])
-        edges, _, _ = assignment_to_flow_network(cost_matrix)
-
-        for edge in edges:
-            assert isinstance(edge, FlowEdge)
-            assert hasattr(edge, "from_node")
-            assert hasattr(edge, "to_node")
-            assert hasattr(edge, "capacity")
-            assert hasattr(edge, "cost")
-
-    def test_flow_network_node_names(self):
-        """Test that node names include source, sink, workers, and tasks."""
-        cost_matrix = np.array([[1.0, 2.0], [3.0, 4.0]])
-
-        edges, supplies, node_names = assignment_to_flow_network(cost_matrix)
-
-        assert "source" in node_names
-        assert "sink" in node_names
-        assert any("worker" in name for name in node_names)
-        assert any("task" in name for name in node_names)
-
-    def test_flow_network_edge_indices_valid(self):
-        """Test that edge node indices are within valid range."""
-        cost_matrix = np.array([[1.0, 2.0], [3.0, 4.0]])
-
-        edges, supplies, node_names = assignment_to_flow_network(cost_matrix)
-
-        for edge in edges:
-            assert edge.from_node < len(node_names)
-            assert edge.to_node < len(node_names)
-
-
-class TestMinCostFlowSuccessiveShortestPaths:
-    """Tests for min-cost flow using successive shortest paths."""
-
-    def test_successive_shortest_paths_basic(self):
-        """Test basic successive shortest paths computation."""
-        cost_matrix = np.array([[1.0, 2.0], [3.0, 4.0]])
-
-        edges, supplies, _ = assignment_to_flow_network(cost_matrix)
-        result = min_cost_flow_successive_shortest_paths(edges, supplies)
-
-        assert isinstance(result, MinCostFlowResult)
-        assert isinstance(result.status, FlowStatus)
-
-    def test_successive_shortest_paths_square(self):
-        """Test with square cost matrix."""
-        cost_matrix = np.array([[1.0, 5.0], [2.0, 3.0]])
-
-        edges, supplies, _ = assignment_to_flow_network(cost_matrix)
-        result = min_cost_flow_successive_shortest_paths(edges, supplies)
-
-        assert result.cost is not None
-        assert np.isfinite(result.cost)
-
-    def test_successive_shortest_paths_flow_conservation(self):
-        """Test that successive shortest paths respects flow conservation."""
-        cost_matrix = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]])
-
-        edges, supplies, _ = assignment_to_flow_network(cost_matrix)
-        result = min_cost_flow_successive_shortest_paths(edges, supplies)
-
-        assert result.flow is not None
-        assert len(result.flow) > 0
-
-    def test_successive_shortest_paths_optimal(self):
-        """Test that algorithm converges to optimal solution."""
-        cost_matrix = np.array([[10.0, 20.0], [30.0, 40.0]])
-
-        edges, supplies, _ = assignment_to_flow_network(cost_matrix)
-        result = min_cost_flow_successive_shortest_paths(edges, supplies)
-
-        assert result.status == FlowStatus.OPTIMAL
-        assert np.isfinite(result.cost)
-
-    def test_successive_shortest_paths_result_properties(self):
-        """Test that result has all required properties."""
-        cost_matrix = np.array([[1.0, 2.0], [3.0, 4.0]])
-        edges, supplies, _ = assignment_to_flow_network(cost_matrix)
-        result = min_cost_flow_successive_shortest_paths(edges, supplies)
-
-        assert hasattr(result, "flow")
-        assert hasattr(result, "cost")
-        assert hasattr(result, "status")
-        assert hasattr(result, "iterations")
-
-
-class TestMinCostFlowSimplex:
-    """Tests for min-cost flow using simplex method."""
-
-    def test_simplex_basic(self):
-        """Test basic simplex method computation."""
-        cost_matrix = np.array([[1.0, 2.0], [3.0, 4.0]])
-
-        edges, supplies, _ = assignment_to_flow_network(cost_matrix)
-        result = min_cost_flow_simplex(edges, supplies)
-
-        assert isinstance(result, MinCostFlowResult)
-        assert isinstance(result.status, FlowStatus)
-
-    def test_simplex_square_matrix(self):
-        """Test simplex with square cost matrix."""
-        cost_matrix = np.array([[1.0, 5.0], [2.0, 3.0]])
-
-        edges, supplies, _ = assignment_to_flow_network(cost_matrix)
-        result = min_cost_flow_simplex(edges, supplies)
-
-        assert result.cost is not None
-        assert np.isfinite(result.cost)
-
-    def test_simplex_iteration_count(self):
-        """Test that simplex reports iteration count."""
-        cost_matrix = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]])
-
-        edges, supplies, _ = assignment_to_flow_network(cost_matrix)
-        result = min_cost_flow_simplex(edges, supplies)
-
-        assert result.iterations >= 0
-
-    def test_simplex_result_properties(self):
-        """Test that simplex result has all required properties."""
-        cost_matrix = np.array([[1.0, 2.0], [3.0, 4.0]])
-        edges, supplies, _ = assignment_to_flow_network(cost_matrix)
-        result = min_cost_flow_simplex(edges, supplies)
-
-        assert hasattr(result, "flow")
-        assert hasattr(result, "cost")
-        assert hasattr(result, "status")
-        assert hasattr(result, "iterations")
-
-
-class TestFlowStatusEnum:
-    """Tests for FlowStatus enum."""
-
-    def test_flow_status_values(self):
-        """Test FlowStatus enum values."""
-        assert FlowStatus.OPTIMAL.value == 0
-        assert FlowStatus.UNBOUNDED.value == 1
-        assert FlowStatus.INFEASIBLE.value == 2
-        assert FlowStatus.TIMEOUT.value == 3
-
-    def test_flow_status_names(self):
-        """Test FlowStatus enum names."""
-        assert FlowStatus.OPTIMAL.name == "OPTIMAL"
-        assert FlowStatus.UNBOUNDED.name == "UNBOUNDED"
-        assert FlowStatus.INFEASIBLE.name == "INFEASIBLE"
-        assert FlowStatus.TIMEOUT.name == "TIMEOUT"
-
-    def test_flow_status_is_enum(self):
-        """Test that FlowStatus is an enum."""
-        from enum import Enum
-
-        assert issubclass(FlowStatus, Enum)
-
-
-class TestAssignmentFromFlow:
-    """Tests for extracting assignments from flow solutions."""
-
-    def test_assignment_from_flow_basic(self):
-        """Test extracting assignment from flow solution."""
-        cost_matrix = np.array([[1.0, 2.0], [3.0, 4.0]])
-
-        edges, supplies, _ = assignment_to_flow_network(cost_matrix)
-        result = min_cost_flow_successive_shortest_paths(edges, supplies)
-        assignment, cost = assignment_from_flow_solution(
-            result.flow, edges, cost_matrix.shape
-        )
-
-        assert assignment is not None
-        assert isinstance(assignment, np.ndarray)
-
-    def test_assignment_from_flow_shape(self):
-        """Test that assignment has correct shape."""
-        cost_matrix = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
-
-        edges, supplies, _ = assignment_to_flow_network(cost_matrix)
-        result = min_cost_flow_successive_shortest_paths(edges, supplies)
-        assignment, cost = assignment_from_flow_solution(
-            result.flow, edges, cost_matrix.shape
-        )
-
-        assert len(assignment.shape) == 2
-        assert assignment.shape[1] == 2  # [worker, task] pairs
-
-    def test_assignment_from_flow_valid_indices(self):
-        """Test that assignment values are valid indices."""
-        cost_matrix = np.array([[1.0, 2.0], [3.0, 4.0]])
-
-        edges, supplies, _ = assignment_to_flow_network(cost_matrix)
-        result = min_cost_flow_successive_shortest_paths(edges, supplies)
-        assignment, cost = assignment_from_flow_solution(
-            result.flow, edges, cost_matrix.shape
-        )
-
-        for pair in assignment:
-            assert 0 <= pair[0] < cost_matrix.shape[0]  # Valid worker
-            assert 0 <= pair[1] < cost_matrix.shape[1]  # Valid task
-
-
-class TestMinCostAssignmentViaFlow:
-    """Tests for the high-level min-cost assignment function."""
-
-    def test_min_cost_assignment_2x2(self):
-        """Test min-cost assignment on 2x2 problem."""
-        cost = np.array([[1.0, 100.0], [100.0, 1.0]])
-
-        assignment, total_cost = min_cost_assignment_via_flow(cost)
-
-        assert isinstance(assignment, np.ndarray)
-        assert np.isfinite(total_cost)
-
-    def test_min_cost_assignment_3x3(self):
-        """Test min-cost assignment with 3x3 matrix."""
-        cost_matrix = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]])
-
-        assignment, cost = min_cost_assignment_via_flow(cost_matrix)
-
-        assert assignment is not None
-        assert isinstance(cost, (int, float, np.number))
-
-    def test_min_cost_assignment_rectangular(self):
-        """Test min-cost assignment on rectangular problem."""
-        cost = np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
-
-        assignment, total_cost = min_cost_assignment_via_flow(cost)
-
-        assert isinstance(assignment, np.ndarray)
-        assert assignment.shape[1] == 2
-
-    def test_min_cost_assignment_all_same(self):
-        """Test min-cost assignment when all costs are the same."""
-        cost = np.ones((3, 3))
-
-        assignment, total_cost = min_cost_assignment_via_flow(cost)
-
-        assert np.isfinite(total_cost)
-        assert total_cost >= 0
-
-    def test_min_cost_assignment_negative_costs(self):
-        """Test min-cost assignment with negative costs."""
-        cost = np.array([[-1.0, -2.0], [-3.0, -4.0]])
-
-        assignment, total_cost = min_cost_assignment_via_flow(cost)
-
-        assert np.isfinite(total_cost)
-
-    def test_min_cost_assignment_single_element(self):
-        """Test single element assignment."""
-        cost = np.array([[5.0]])
-
-        assignment, total_cost = min_cost_assignment_via_flow(cost)
-
-        assert np.isfinite(total_cost)
-
-    def test_min_cost_assignment_large_costs(self):
-        """Test with very large costs."""
-        cost = np.array([[1e6, 1e7], [1e7, 1e6]])
-
-        assignment, total_cost = min_cost_assignment_via_flow(cost)
-
-        assert np.isfinite(total_cost)
-        assert total_cost > 0
-
-    def test_min_cost_assignment_small_costs(self):
-        """Test with very small costs."""
-        cost = np.array([[1e-6, 1e-5], [1e-5, 1e-6]])
-
-        assignment, total_cost = min_cost_assignment_via_flow(cost)
-
-        assert np.isfinite(total_cost)
-
-    def test_min_cost_assignment_mixed_sign_costs(self):
-        """Test with mixed positive and negative costs."""
-        cost = np.array([[-1.0, 2.0], [3.0, -4.0]])
-
-        assignment, total_cost = min_cost_assignment_via_flow(cost)
-
-        assert np.isfinite(total_cost)
-
-    def test_min_cost_assignment_zero_costs(self):
-        """Test with all-zero cost matrix."""
-        cost = np.zeros((3, 3))
-
-        assignment, total_cost = min_cost_assignment_via_flow(cost)
-
-        assert np.isclose(total_cost, 0.0)
-
-    def test_min_cost_assignment_result_validity(self):
-        """Test that assignment result contains valid indices."""
-        cost = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]])
-
-        assignment, total_cost = min_cost_assignment_via_flow(cost)
-
-        if assignment.shape[0] > 0:
-            assert assignment.shape[1] == 2
-            assert np.all(assignment[:, 0] < cost.shape[0])
-            assert np.all(assignment[:, 1] < cost.shape[1])
-            assert np.all(assignment >= 0)
-
-    def test_min_cost_assignment_one_per_row(self):
-        """Test that each worker gets exactly one task."""
-        cost_matrix = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]])
-
-        assignment, cost = min_cost_assignment_via_flow(cost_matrix)
-
-        if len(assignment) > 0:
-            workers = assignment[:, 0]
-            unique_workers = np.unique(workers)
-            assert len(unique_workers) == min(len(unique_workers), cost_matrix.shape[0])
-
-
-class TestNetworkFlowEdgeCases:
-    """Test edge cases for network flow."""
-
-    def test_diagonal_cost_matrix(self):
-        """Test diagonal cost matrix."""
-        cost = np.diag([1.0, 2.0, 3.0])
-
-        assignment, total_cost = min_cost_assignment_via_flow(cost)
-
-        assert np.isfinite(total_cost)
-
-    def test_permutation_matrix(self):
-        """Test assignment requiring permutation."""
-        cost = np.array([[100.0, 100.0, 1.0], [1.0, 100.0, 100.0], [100.0, 1.0, 100.0]])
-
-        assignment, total_cost = min_cost_assignment_via_flow(cost)
-
-        assert np.isfinite(total_cost)
-        assert total_cost < 1000  # Much better than naive assignment
-
-
-class TestNetworkFlowIntegration:
-    """Integration tests for network flow assignment."""
-
-    def test_both_methods_comparable(self):
-        """Test that simplex and successive shortest paths give similar results."""
+    @pytest.mark.parametrize("solver", SOLVERS)
+    def test_status_flow_and_cost(self, solver):
         cost_matrix = np.array([[1.0, 5.0], [4.0, 2.0]])
-
         edges, supplies, _ = assignment_to_flow_network(cost_matrix)
+        result = solver(edges, supplies)
 
-        result_ssp = min_cost_flow_successive_shortest_paths(edges, supplies)
-        result_simplex = min_cost_flow_simplex(edges, supplies)
+        assert isinstance(result, MinCostFlowResult)
+        assert result.status == FlowStatus.OPTIMAL
+        assert result.cost == 3.0
+        # Unit flow on source arcs, the diagonal, and sink arcs only.
+        used = {
+            (e.from_node, e.to_node)
+            for e, f in zip(edges, result.flow, strict=True)
+            if f > 0
+        }
+        assert used == {(0, 1), (0, 2), (1, 3), (2, 4), (3, 5), (4, 5)}
 
-        assert result_ssp.status in (FlowStatus.OPTIMAL, FlowStatus.TIMEOUT)
-        assert result_simplex.status in (FlowStatus.OPTIMAL, FlowStatus.TIMEOUT)
-
-        assert np.isfinite(result_ssp.cost)
-        assert np.isfinite(result_simplex.cost)
-
-    def test_rectangular_assignment(self):
-        """Test assignment with rectangular cost matrix."""
-        cost_matrix = np.array([[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]])
-
-        assignment, cost = min_cost_assignment_via_flow(cost_matrix)
-
-        assert assignment is not None
-        assert cost >= 0
-
-    def test_large_cost_assignment(self):
-        """Test with large cost values."""
-        cost_matrix = np.array([[1000.0, 2000.0], [3000.0, 4000.0]])
-
-        assignment, cost = min_cost_assignment_via_flow(cost_matrix)
-
-        assert isinstance(cost, (int, float, np.number))
-        assert cost > 0
-
-    def test_flow_optimality_with_extraction(self):
-        """Test that solution finds optimal min-cost flow and extracts valid assignment."""
-        cost_matrix = np.array([[1.0, 5.0], [2.0, 3.0]])
-
+    @pytest.mark.parametrize("solver", SOLVERS)
+    def test_flow_conservation(self, solver):
+        cost_matrix = np.random.default_rng(3).uniform(-5, 10, (4, 4))
         edges, supplies, _ = assignment_to_flow_network(cost_matrix)
-        result = min_cost_flow_successive_shortest_paths(edges, supplies)
+        result = solver(edges, supplies)
 
-        assert result.status in (FlowStatus.OPTIMAL, FlowStatus.TIMEOUT)
-        assert np.isfinite(result.cost)
+        net = supplies.copy()
+        for e, f in zip(edges, result.flow, strict=True):
+            net[e.from_node] -= f
+            net[e.to_node] += f
+        np.testing.assert_allclose(net, 0.0, atol=1e-12)
+        assert np.all(result.flow >= -1e-12)
+        assert np.all(result.flow <= 1.0 + 1e-12)
 
-        assignment, assign_cost = assignment_from_flow_solution(
-            result.flow, edges, cost_matrix.shape
-        )
+    @pytest.mark.parametrize("solver", SOLVERS)
+    def test_audit_mixed_sign_case(self, solver):
+        """SSP returned one pair, cost -3, status OPTIMAL; optimum is -4."""
+        cost_matrix = np.array([[-1.0, -1.0], [7.0, -3.0]])
+        edges, supplies, _ = assignment_to_flow_network(cost_matrix)
+        result = solver(edges, supplies)
+        assert result.status == FlowStatus.OPTIMAL
+        assert result.cost == pytest.approx(-4.0)
 
-        assert assignment is not None
-        assert len(assignment) > 0
-
-        if len(assignment) > 0:
-            workers = assignment[:, 0]
-            assert len(np.unique(workers)) == len(workers)
-
-    def test_flows_nonnegative_and_cost_optimal(self):
+    @pytest.mark.parametrize("solver", SOLVERS)
+    def test_flows_nonnegative_and_cost_optimal(self, solver):
         """Reverse arcs must only cancel existing flow (regression).
 
         The relaxation previously treated zero-flow reverse arcs as
         traversable at negative cost, producing negative flows and
         cost -7.0 on this matrix instead of the optimal 3.0.
         """
-        from scipy.optimize import linear_sum_assignment
-
         cost_matrix = np.array([[1.0, 5.0], [4.0, 2.0]])
         edges, supplies, _ = assignment_to_flow_network(cost_matrix)
-        result = min_cost_flow_successive_shortest_paths(edges, supplies)
+        result = solver(edges, supplies)
 
         assert result.status == FlowStatus.OPTIMAL
         assert np.all(np.asarray(result.flow) >= -1e-9)
-        rows, cols = linear_sum_assignment(cost_matrix)
-        assert result.cost == pytest.approx(cost_matrix[rows, cols].sum())
+        assert result.cost == pytest.approx(scipy_optimum(cost_matrix))
+
+    def test_negative_cycle_is_rejected(self):
+        edges = [
+            FlowEdge(0, 1, 1.0, 1.0),
+            FlowEdge(1, 2, 1.0, -3.0),
+            FlowEdge(2, 1, 1.0, 1.0),
+        ]
+        supplies = np.array([1.0, 0.0, -1.0])
+        with pytest.raises(ValueError, match="negative-cost cycle"):
+            min_cost_flow_successive_shortest_paths(edges, supplies)
+
+    def test_zero_capacity_edge_closing_a_negative_cycle_is_ignored(self):
+        """The 1 -> 2 -> 1 cycle costs -2 but its return arc has no capacity,
+        so no flow can circulate; scipy's LP optimum is -4."""
+        from scipy.optimize import linprog
+
+        edges = [
+            FlowEdge(0, 1, 2.0, 1.0),
+            FlowEdge(1, 2, 2.0, -3.0),
+            FlowEdge(2, 1, 0.0, 1.0),
+            FlowEdge(0, 2, 1.0, 5.0),
+        ]
+        supplies = np.array([2.0, 0.0, -2.0])
+        incidence = np.zeros((3, len(edges)))
+        for i, e in enumerate(edges):
+            incidence[e.from_node, i] += 1.0
+            incidence[e.to_node, i] -= 1.0
+        lp = linprog(
+            [e.cost for e in edges],
+            A_eq=incidence,
+            b_eq=supplies,
+            bounds=[(0.0, e.capacity) for e in edges],
+        )
+        result = min_cost_flow_successive_shortest_paths(edges, supplies)
+        assert result.status == FlowStatus.OPTIMAL
+        assert result.cost == pytest.approx(lp.fun)
+
+    def test_empty_network(self):
+        result = min_cost_flow_successive_shortest_paths([], np.array([]))
+        assert result.status == FlowStatus.OPTIMAL
+        assert result.cost == 0.0
+        assert result.flow.shape == (0,)
+
+
+class TestFlowStatusEnum:
+    def test_flow_status_values(self):
+        assert [(s.name, s.value) for s in FlowStatus] == [
+            ("OPTIMAL", 0),
+            ("UNBOUNDED", 1),
+            ("INFEASIBLE", 2),
+            ("TIMEOUT", 3),
+        ]
+
+
+class TestAssignmentFromFlow:
+    def test_extracts_used_worker_task_edges(self):
+        cost_matrix = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+        edges, _, _ = assignment_to_flow_network(cost_matrix)
+        flow = np.zeros(len(edges))
+        for k, e in enumerate(edges):
+            if (e.from_node, e.to_node) in {(1, 5), (2, 3)}:
+                flow[k] = 1.0
+        assignment, cost = assignment_from_flow_solution(flow, edges, cost_matrix.shape)
+        assert sorted(assignment.tolist()) == [[0, 2], [1, 0]]
+        assert cost == 3.0 + 4.0
+
+    def test_empty_flow_gives_empty_assignment(self):
+        cost_matrix = np.ones((2, 2))
+        edges, _, _ = assignment_to_flow_network(cost_matrix)
+        assignment, cost = assignment_from_flow_solution(
+            np.zeros(len(edges)), edges, cost_matrix.shape
+        )
+        assert assignment.shape == (0, 2)
+        assert cost == 0.0
+
+
+class TestMinCostAssignmentViaFlow:
+    """The high-level function against scipy's linear_sum_assignment."""
+
+    @pytest.mark.parametrize("use_simplex", [True, False])
+    @pytest.mark.parametrize(
+        "cost",
+        [
+            np.array([[1.0, 100.0], [100.0, 1.0]]),
+            np.array([[-1.0, -2.0], [-3.0, -4.0]]),
+            np.array([[-1.0, 2.0], [3.0, -4.0]]),
+            np.array([[5.0]]),
+            np.array([[1e6, 1e7], [1e7, 1e6]]),
+            np.array([[1e-6, 1e-5], [1e-5, 1e-6]]),
+            np.zeros((3, 3)),
+            np.ones((3, 3)),
+            np.array([[100.0, 100.0, 1.0], [1.0, 100.0, 100.0], [100.0, 1.0, 100.0]]),
+            np.array([[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]]),
+            np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]),
+        ],
+        ids=lambda c: "x".join(map(str, c.shape)) + f"_{c.flat[0]:g}",
+    )
+    def test_fixed_cases(self, cost, use_simplex):
+        assignment, total = min_cost_assignment_via_flow(cost, use_simplex=use_simplex)
+        assert_optimal_assignment(cost, assignment, total)
+
+    @pytest.mark.parametrize("use_simplex", [True, False])
+    def test_random_mixed_sign_rectangular(self, use_simplex):
+        """21 of 200 such matrices were wrong before Bellman-Ford potentials
+        (use_simplex=False)."""
+        rng = np.random.default_rng(7)
+        for _ in range(200):
+            shape = tuple(int(x) for x in rng.integers(1, 7, 2))
+            cost = rng.uniform(-5, 10, shape)
+            assignment, total = min_cost_assignment_via_flow(
+                cost, use_simplex=use_simplex
+            )
+            assert_optimal_assignment(cost, assignment, total)
 
 
 if __name__ == "__main__":

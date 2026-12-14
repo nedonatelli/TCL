@@ -283,7 +283,13 @@ Output::
 **High-Precision Transformations (GCRF/ITRF)**
 
 The full chain (precession + nutation + sidereal rotation + polar motion) is
-packaged as ``gcrf_to_itrf`` / ``itrf_to_gcrf``. Supply UT1 and TT Julian
+packaged as ``gcrf_to_itrf`` / ``itrf_to_gcrf``. It is the IAU 1976/1980
+reduction: IAU 1976 precession, the full 106-term IAU 1980 nutation, and
+GMST (IAU 1982) plus the IAU 1994 equation of the equinoxes. Over 1950-2050
+it matches ERFA's ``pnm80`` / ``gmst82`` / ``eqeq94`` / ``pom00`` chain to
+8 mm at geostationary radius. It applies no celestial-pole offsets
+(``ddpsi``/``ddeps``), so it differs from IAU 2006/2000A by meters to tens
+of meters (15.6 m for a 9,800 km position in 2004). Supply UT1 and TT Julian
 dates and, if available, the pole coordinates from IERS EOP data:
 
 .. code-block:: python

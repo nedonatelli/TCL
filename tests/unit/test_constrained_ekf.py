@@ -22,6 +22,31 @@ from pytcl.dynamic_estimation.kalman import (
 from pytcl.dynamic_estimation.kalman.linear import KalmanPrediction, KalmanUpdate
 
 
+def _qp_oracle(x0, P, g, eq=None):
+    """Nearest feasible point in the P-weighted metric, by scipy SLSQP.
+
+    Independent of the active-set code under test: a general-purpose
+    nonlinear solver on (x - x0)ᵀ P⁻¹ (x - x0) with g(x) <= 0 (and
+    eq(x) = 0 if given).
+    """
+    from scipy.optimize import minimize
+
+    Pinv = np.linalg.inv(P)
+    cons = [{"type": "ineq", "fun": lambda x: -np.atleast_1d(g(x))}]
+    if eq is not None:
+        cons.append({"type": "eq", "fun": lambda x: np.atleast_1d(eq(x))})
+    res = minimize(
+        lambda x: (x - x0) @ Pinv @ (x - x0),
+        x0,
+        jac=lambda x: 2 * Pinv @ (x - x0),
+        constraints=cons,
+        method="SLSQP",
+        options={"ftol": 1e-12, "maxiter": 500},
+    )
+    assert res.success, res.message
+    return res.x
+
+
 class TestConstraintFunction:
     """Test ConstraintFunction base class."""
 
@@ -271,16 +296,18 @@ class TestConstrainedEKFLinearConstraints:
         cekf.R = self.R
         cekf.add_constraint(constraint)
 
-        # Violate all constraints
+        # Violate both upper bounds, with correlated covariance so the
+        # nearest feasible point is not the axis-aligned clip.
         x_violating = np.array([20.0, 15.0])
-        P = np.eye(2)
+        P = np.array([[2.0, 0.8], [0.8, 1.0]])
 
-        # Project
         x_proj, P_proj = cekf._project_onto_constraints(x_violating, P)
 
-        # All constraints satisfied
-        assert constraint.is_satisfied(x_proj)
-        assert np.linalg.norm(x_proj) <= 10 * np.sqrt(2) + 1e-5
+        expected = _qp_oracle(x_violating, P, constraint_fn)
+        np.testing.assert_allclose(x_proj, expected, atol=1e-6)
+        np.testing.assert_allclose(x_proj, [10.0, 5.0], atol=1e-6)
+        # Both upper bounds bind, so the projected covariance is ~0.
+        assert np.max(np.abs(P_proj)) < 1e-7
 
     def test_box_constraint_masks_only_violated_row(self):
         """Two-sided box |x[0]| <= 1 from x = (3, 0) must project to the
@@ -501,9 +528,17 @@ class TestConstrainedEKFComparison:
         # Update
         upd_cekf = cekf.update(pred_cekf.x, pred_cekf.P, z, h, self.H, self.R)
 
-        # Just check that it runs without errors
-        assert upd_cekf.x is not None
-        assert upd_cekf.P is not None
+        # Oracle: the closed-form linear Kalman filter on the same model.
+        xp = self.F @ x
+        Pp = self.F @ P @ self.F.T + self.Q
+        S = self.H @ Pp @ self.H.T + self.R
+        K = Pp @ self.H.T @ np.linalg.inv(S)
+        np.testing.assert_allclose(pred_cekf.x, xp, rtol=1e-14)
+        np.testing.assert_allclose(pred_cekf.P, Pp, rtol=1e-14)
+        np.testing.assert_allclose(upd_cekf.x, xp + K @ (z - self.H @ xp), rtol=1e-12)
+        np.testing.assert_allclose(
+            upd_cekf.P, (np.eye(2) - K @ self.H) @ Pp, rtol=1e-12, atol=1e-15
+        )
 
     def test_cekf_with_inactive_constraints(self):
         """Test CEKF with constraints that are not violated."""
@@ -625,15 +660,14 @@ class TestConstrainedEKFEdgeCases:
         assert constraint.is_satisfied(x_proj)
         assert P_proj.shape == (n, n)
 
-    def test_covariance_projection_falls_back_to_pinv_once(self):
-        """An active constraint with zero gradient leaves G P Gᵀ exactly 0.
+    def test_zero_gradient_row_at_solution_is_ignored(self):
+        """A row whose value and gradient vanish at the solution is inert.
 
-        Each hinge max(x_i - 5, 0) = 0 is violated at the start, so it
-        joins the active set, but the plane constraint pushes the state
-        past its kink, where both value and Jacobian are exactly zero.
-        The trace-relative regularizer is then zero too, so the inverse
-        raises and the pinv fallback runs for both hinges with a single
-        warning.
+        Each hinge max(x_i - 5, 0) <= 0 is violated at the start and has
+        gradient e_i there, but the plane constraint pushes the state past
+        the kink, where the hinge's value and Jacobian are exactly zero. The
+        hinge row must then drop out of the active set (it carries no
+        information) while the plane's projection still applies.
         """
 
         def hinge(i):
@@ -642,11 +676,7 @@ class TestConstrainedEKFEdgeCases:
                 row[0, i] = float(x[i] > 5.0)
                 return row
 
-            return ConstraintFunction(
-                lambda x: np.array([max(x[i] - 5.0, 0.0)]),
-                G=G,
-                constraint_type="equality",
-            )
+            return ConstraintFunction(lambda x: np.array([max(x[i] - 5.0, 0.0)]), G=G)
 
         plane = ConstraintFunction(
             lambda x: np.array([x[0] + x[1] - 8.0]),
@@ -656,16 +686,34 @@ class TestConstrainedEKFEdgeCases:
         for c in (hinge(0), hinge(1), plane):
             cekf.add_constraint(c)
 
-        with pytest.warns(RuntimeWarning, match="covariance projection") as rec:
-            x_proj, P_proj = cekf._project_onto_constraints(
-                np.array([10.0, 10.0]), np.eye(2)
-            )
+        x_proj, P_proj = cekf._project_onto_constraints(
+            np.array([10.0, 10.0]), np.eye(2)
+        )
 
-        assert len([w for w in rec if "covariance projection" in str(w.message)]) == 1
         np.testing.assert_allclose(x_proj, [4.0, 4.0], atol=1e-6)
-        # The plane's own projection still applies: no variance along [1, 1].
+        # Only the plane removes covariance: none along [1, 1], all of it
+        # along [1, -1].
         ones = np.array([1.0, 1.0])
+        diff = np.array([1.0, -1.0])
         assert ones @ P_proj @ ones == pytest.approx(0.0, abs=1e-6)
+        assert diff @ P_proj @ diff == pytest.approx(2.0, rel=1e-12)
+
+    def test_indefinite_covariance_raises(self):
+        """P = diag(1, -1) is not a covariance. Projecting x0 <= 1 from
+        (3, 0) leaves diag(0, -1) in closed form, an eigenvalue of -1 that
+        no roundoff explains, so the projection must refuse it."""
+        cekf = ConstrainedEKF()
+        cekf.add_constraint(ConstraintFunction(lambda x: np.array([x[0] - 1.0])))
+        with pytest.raises(np.linalg.LinAlgError, match="not positive semi"):
+            cekf._project_onto_constraints(np.array([3.0, 0.0]), np.diag([1.0, -1.0]))
+
+    def test_infeasible_constraints_raise(self):
+        """x[0] <= 1 and x[0] >= 2 have no feasible point."""
+        cekf = ConstrainedEKF()
+        cekf.add_constraint(ConstraintFunction(lambda x: np.array([x[0] - 1.0])))
+        cekf.add_constraint(ConstraintFunction(lambda x: np.array([2.0 - x[0]])))
+        with pytest.raises(ValueError, match="no feasible point"):
+            cekf._project_onto_constraints(np.array([5.0, 0.0]), np.eye(2))
 
 
 class TestConvenientFunctions:
@@ -886,6 +934,155 @@ class TestProjectionIsMinimal:
         x_proj, _ = cekf._project_onto_constraints(np.array([40.0, 40.0]), np.eye(2))
         residual = np.linalg.norm(x_proj) - 5.0
         assert abs(residual) < 1e-6, f"stalled {residual:.3e} from the surface"
+
+
+def _enumeration_oracle(x0, P, G, lim):
+    """Exact nearest point of {x : G x <= lim} in the P-weighted metric.
+
+    Brute force over every subset S of rows: the minimizer with S held as
+    equalities is x0 + P G_Sᵀ (G_S P G_Sᵀ)⁻¹ (lim_S - G_S x0); the QP
+    optimum is the feasible candidate of least cost.
+    """
+    from itertools import combinations
+
+    Pinv = np.linalg.inv(P)
+    best, best_cost = None, np.inf
+    m = G.shape[0]
+    for k in range(m + 1):
+        for S in combinations(range(m), k):
+            S = list(S)
+            if S:
+                GS = G[S]
+                M = GS @ P @ GS.T
+                if np.linalg.matrix_rank(M) < len(S):
+                    continue
+                x = x0 + P @ GS.T @ np.linalg.solve(M, lim[S] - GS @ x0)
+            else:
+                x = x0.copy()
+            if np.all(G @ x <= lim + 1e-9):
+                cost = (x - x0) @ Pinv @ (x - x0)
+                if cost < best_cost:
+                    best, best_cost = x, cost
+    return best
+
+
+class TestActiveSetProjection:
+    """Several inequality rows must be solved together, not in sequence.
+
+    Regression tests for a projection that treated every violated
+    inequality row as an equality, one after the other: a row violated at
+    the EKF estimate but slack at the optimum still moved the state, the
+    answer depended on constraint order, and P collapsed along rows that
+    do not bind. Oracles: scipy SLSQP and brute-force active-set enumeration
+    on the covariance-weighted QP.
+    """
+
+    @staticmethod
+    def _rows():
+        return [
+            # 0.5 x0 - x1 <= 0 and x0 <= 1
+            ConstraintFunction(
+                lambda x: np.array([0.5 * x[0] - x[1]]),
+                lambda x: np.array([[0.5, -1.0]]),
+            ),
+            ConstraintFunction(
+                lambda x: np.array([x[0] - 1.0]), lambda x: np.array([[1.0, 0.0]])
+            ),
+        ]
+
+    @pytest.mark.parametrize("order", [(0, 1), (1, 0)])
+    def test_slack_row_does_not_move_state(self, order):
+        x0 = np.array([3.0, 1.0])
+        P = np.eye(2)
+        rows = self._rows()
+        cekf = ConstrainedEKF()
+        for k in order:
+            cekf.add_constraint(rows[k])
+
+        x_proj, P_proj = cekf._project_onto_constraints(x0, P)
+
+        oracle = _qp_oracle(x0, P, lambda x: np.array([0.5 * x[0] - x[1], x[0] - 1.0]))
+        np.testing.assert_allclose(oracle, [1.0, 1.0], atol=1e-6)
+        # The sequential projection returned (1, 1.4).
+        np.testing.assert_allclose(x_proj, oracle, atol=1e-6)
+        # Only x0 <= 1 binds: x1 keeps its full variance.
+        np.testing.assert_allclose(P_proj[1, 1], 1.0, rtol=1e-12)
+        assert P_proj[0, 0] < 1e-7
+
+    def test_rows_in_one_constraint_function(self):
+        """The same two rows inside one ConstraintFunction, via the public API."""
+        c = ConstraintFunction(
+            lambda x: np.array([0.5 * x[0] - x[1], x[0] - 1.0]),
+            lambda x: np.array([[0.5, -1.0], [1.0, 0.0]]),
+        )
+        upd = constrained_ekf_update(
+            np.array([3.0, 1.0]),
+            np.eye(2),
+            np.array([0.0]),
+            lambda x: np.array([0.0 * x[0]]),
+            np.array([[0.0, 0.0]]),
+            np.array([[1.0]]),
+            constraints=[c],
+        )
+        # The sequential projection returned (1, 0.5) with P ~ 3e-16 I.
+        np.testing.assert_allclose(upd.x, [1.0, 1.0], atol=1e-6)
+        np.testing.assert_allclose(upd.P[1, 1], 1.0, rtol=1e-12)
+
+    def test_random_linear_inequalities_match_qp_oracle(self):
+        rng = np.random.default_rng(7)
+        for _ in range(200):
+            n = int(rng.integers(2, 6))
+            m = int(rng.integers(2, 7))
+            A = rng.standard_normal((n, n))
+            P = A @ A.T + 0.1 * np.eye(n)
+            G = rng.standard_normal((m, n))
+            # Feasible set contains the origin; the start is pushed outside.
+            lim = np.abs(rng.standard_normal(m)) + 0.1
+            x0 = rng.standard_normal(n) * 5.0
+
+            def g(x, G=G, lim=lim):
+                return G @ x - lim
+
+            cekf = ConstrainedEKF()
+            cekf.add_constraint(ConstraintFunction(g, lambda x, G=G: G))
+            x_proj, P_proj = cekf._project_onto_constraints(x0, P)
+
+            np.testing.assert_allclose(
+                x_proj, _enumeration_oracle(x0, P, G, lim), atol=1e-8
+            )
+            # Covariance: projection onto the rows that bind at the oracle's
+            # solution with a positive multiplier (KKT: P⁻¹(x - x0) = -Gᵀλ).
+            if np.all(g(x0) <= 1e-6):
+                continue
+            tight = np.abs(g(x_proj)) < 1e-6
+            lam = np.linalg.lstsq(
+                G[tight].T, -np.linalg.solve(P, x_proj - x0), rcond=None
+            )[0]
+            act = G[tight][lam > 1e-8]
+            expected_P = P - P @ act.T @ np.linalg.pinv(act @ P @ act.T) @ act @ P
+            np.testing.assert_allclose(P_proj, expected_P, atol=1e-7 * np.abs(P).max())
+
+    def test_equality_and_inequality_together(self):
+        """x0 + x1 = 1 with x0 <= 0.2, correlated P."""
+        x0 = np.array([2.0, 3.0])
+        P = np.array([[3.0, 1.0], [1.0, 2.0]])
+        cekf = ConstrainedEKF()
+        cekf.add_constraint(
+            ConstraintFunction(
+                lambda x: np.array([x[0] + x[1] - 1.0]),
+                lambda x: np.array([[1.0, 1.0]]),
+                constraint_type="equality",
+            )
+        )
+        cekf.add_constraint(ConstraintFunction(lambda x: np.array([x[0] - 0.2])))
+        x_proj, _ = cekf._project_onto_constraints(x0, P)
+        oracle = _qp_oracle(
+            x0,
+            P,
+            lambda x: np.array([x[0] - 0.2]),
+            eq=lambda x: np.array([x[0] + x[1] - 1.0]),
+        )
+        np.testing.assert_allclose(x_proj, oracle, atol=1e-6)
 
 
 if __name__ == "__main__":

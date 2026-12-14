@@ -20,6 +20,9 @@ import numpy as np
 from numba import njit
 from numpy.typing import ArrayLike, NDArray
 
+from pytcl.coordinate_systems import geodetic2ecef
+from pytcl.core.constants import WGS84
+
 # Module logger
 _logger = logging.getLogger("pytcl.gravity.spherical_harmonics")
 
@@ -357,37 +360,61 @@ def gravity_acceleration(
     R: float,
     GM: float,
     n_max: Optional[int] = None,
+    a: float = WGS84.a,
+    f: float = WGS84.f,
 ) -> Tuple[float, float, float]:
     """
-    Compute gravity acceleration vector from spherical harmonics.
+    Compute the gravitational acceleration of a spherical-harmonic field.
+
+    The point is given in geodetic coordinates on the ellipsoid ``(a, f)``
+    and converted to its true Earth-centered position before the field is
+    evaluated; the result is the gradient of the supplied potential (no
+    centrifugal term), resolved in the local geodetic up/north/east frame.
 
     Parameters
     ----------
     lat : float
-        Geocentric latitude in radians.
+        Geodetic latitude in radians.
     lon : float
         Longitude in radians.
     h : float
-        Height above reference ellipsoid in meters.
+        Height above the ellipsoid ``(a, f)`` in meters.
     C : ndarray
-        Cosine coefficients.
+        Cosine coefficients (4pi fully normalized).
     S : ndarray
-        Sine coefficients.
+        Sine coefficients (4pi fully normalized).
     R : float
-        Reference radius.
+        Reference radius of the coefficients in meters.
     GM : float
-        Gravitational parameter.
+        Gravitational parameter of the coefficients in m^3/s^2.
     n_max : int, optional
         Maximum degree.
+    a : float, optional
+        Semi-major axis of the ellipsoid that ``lat`` and ``h`` refer to.
+        Default WGS84.
+    f : float, optional
+        Flattening of that ellipsoid. Default WGS84.
 
     Returns
     -------
-    g_r : float
-        Radial component of gravity (positive outward).
-    g_lat : float
-        Northward component of gravity.
-    g_lon : float
-        Eastward component of gravity.
+    g_up : float
+        Component along the outward ellipsoid normal (negative: gravity
+        pulls down).
+    g_north : float
+        Northward component, along the local geodetic meridian.
+    g_east : float
+        Eastward component.
+
+    Notes
+    -----
+    Before v2.13 ``lat`` was documented as geocentric latitude, the field
+    was evaluated at radius ``R + h`` (up to 21.4 km below the true point
+    away from the equator) and the components were resolved in the
+    geocentric spherical frame. Against GeographicLib's ``Gravity`` (EGM2008
+    to degree 30, centrifugal term removed) the magnitude was off by
+    -3.3e-3 relative at 45 degrees; the current version agrees to 1e-15
+    relative at the latitudes and heights in
+    ``tests/unit/test_gravity_acceleration.py``.
 
     Examples
     --------
@@ -397,12 +424,14 @@ def gravity_acceleration(
     >>> S = np.array([[0.0]])
     >>> R = 6.378e6
     >>> GM = 3.986e14
-    >>> g_r, g_lat, g_lon = gravity_acceleration(0, 0, 0, C, S, R, GM, n_max=0)
-    >>> g_r < 0  # Gravity points inward (negative radial)
+    >>> g_up, g_north, g_east = gravity_acceleration(0, 0, 0, C, S, R, GM, n_max=0)
+    >>> g_up < 0  # Gravity points down
     True
     """
-    # Approximate radial distance (simplified, ignoring ellipsoid flattening)
-    r = R + h
+    x = geodetic2ecef(lat, lon, h, a, f)
+    p = float(np.hypot(x[0], x[1]))
+    r = float(np.hypot(p, x[2]))
+    lat_gc = float(np.arctan2(x[2], p))
 
     if n_max is None:
         n_max = C.shape[0] - 1
@@ -416,17 +445,16 @@ def gravity_acceleration(
     # The Cartesian gradient comes from Pines' method near the poles, where
     # the spherical-coordinate derivatives are singular; projecting it on
     # the local unit vectors keeps east and north finite there.
-    _, grad, _ = spher_harmonic_eval(C_pad, S_pad, [r, lon, lat], R, GM)
+    _, grad, _ = spher_harmonic_eval(C_pad, S_pad, [r, lon, lat_gc], R, GM)
     g = grad[:, 0]
     sin_lat, cos_lat = np.sin(lat), np.cos(lat)
     sin_lon, cos_lon = np.sin(lon), np.cos(lon)
-    # Geodesy-positive potential (V = +GM/r): gravity is g = +grad(V), so
-    # the radial component is negative (inward).
-    g_r = float(cos_lat * (cos_lon * g[0] + sin_lon * g[1]) + sin_lat * g[2])
-    g_lat = float(-sin_lat * (cos_lon * g[0] + sin_lon * g[1]) + cos_lat * g[2])
-    g_lon = float(-sin_lon * g[0] + cos_lon * g[1])
+    g_horizontal = cos_lon * g[0] + sin_lon * g[1]
+    g_up = float(cos_lat * g_horizontal + sin_lat * g[2])
+    g_north = float(-sin_lat * g_horizontal + cos_lat * g[2])
+    g_east = float(-sin_lon * g[0] + cos_lon * g[1])
 
-    return g_r, g_lat, g_lon
+    return g_up, g_north, g_east
 
 
 # Cumulative sectoral seed ratios Pbar_mm / u**m (u = sin(colatitude)),

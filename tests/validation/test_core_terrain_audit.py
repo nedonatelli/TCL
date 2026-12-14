@@ -1359,6 +1359,38 @@ class TestParseEarth2014Binary:
     def _value(self, row, col):
         return (row * 251 + col * 3) % 20000 - 10000
 
+    def _write_rows(self, tmp_path, n_rows=8):
+        rows = np.empty((n_rows, self.N_LON), dtype=">i2")
+        for r in range(n_rows):
+            rows[r, :] = self._value(r, np.arange(self.N_LON))
+        path = tmp_path / "Earth2014.SUR2014.1min.geod.bin"
+        path.write_bytes(rows.tobytes())
+        return path
+
+    def test_antimeridian_box_at_the_south_pole_reads_both_runs(self, tmp_path):
+        """A box across 180 degrees within the first rows: the columns come
+        from the end and the start of each row, and the half cell below the
+        first row repeats it. progress=True reads the same values."""
+        path = self._write_rows(tmp_path)
+        d = 1.0 / 60.0
+        box = (
+            np.radians(-90.0),
+            np.radians(-90.0 + 3.2 * d),
+            np.radians(180.0 - 2.4 * d),
+            np.radians(-180.0 + 1.6 * d),
+        )
+        data, lat_a, _, lon_a, lon_b = parse_earth2014_binary(path, *box)
+        cols = [21597, 21598, 21599, 0, 1, 2]
+        rows = [0, 0, 1, 2, 3]
+        expected = [[self._value(r, c) for c in cols] for r in rows]
+        np.testing.assert_array_equal(data, expected)
+        assert np.degrees(lat_a) == pytest.approx(-90.0 - 0.5 * d)
+        assert np.degrees(lon_a) == pytest.approx(180.0 - 2.5 * d)
+        assert np.degrees(lon_b) == pytest.approx(180.0 + 2.5 * d)
+
+        with_progress, *_ = parse_earth2014_binary(path, *box, progress=True)
+        np.testing.assert_array_equal(with_progress, data)
+
     def test_sw_corner_region_round_trip(self, tmp_path):
         """Write the first rows of a synthetic global int16 big-endian file
         (official layout: cell-centered, first record at the SW corner,

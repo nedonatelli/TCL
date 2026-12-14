@@ -33,6 +33,26 @@ from pytcl.navigation.geodesy import haversine_distance
 
 from .dem import DEMGrid
 
+#: Refraction coefficient k of the standard radio atmosphere: the effective
+#: Earth radius R / (1 - k) is 4/3 R (the "4/3 Earth" model).
+REFRACTION_COEFF_RADIO = 0.25
+
+#: Refraction coefficient k for optical lines of sight (geodetic leveling
+#: value, Gauss's 0.13): R / (1 - k) = 1.149 R.
+REFRACTION_COEFF_OPTICAL = 0.13
+
+
+def _terrain_elevation(dem: DEMGrid, lat: float, lon: float, what: str) -> float:
+    """Elevation at a point that must have data, or ValueError naming it."""
+    point = dem.get_elevation(lat, lon)
+    if not point.valid:
+        raise ValueError(
+            f"No DEM elevation at the {what} (lat {np.degrees(lat):.6f} deg, "
+            f"lon {np.degrees(lon):.6f} deg): it is outside the DEM or on a "
+            "nodata cell, so visibility there cannot be determined."
+        )
+    return point.elevation
+
 
 class LOSResult(NamedTuple):
     """Line-of-sight analysis result.
@@ -150,19 +170,24 @@ def line_of_sight(
     earth_radius : float, optional
         Earth radius in meters. Default is ``EARTH_MEAN_RADIUS`` (6371000.0).
     refraction_coeff : float, optional
-        Atmospheric refraction coefficient (typically 0.13 for radio).
-        Set to 0 for optical line of sight. Default is 0.0.
+        Refraction coefficient ``k``; the Earth's curvature is modeled with
+        the effective radius ``earth_radius / (1 - k)``. Use
+        ``REFRACTION_COEFF_RADIO`` (0.25, the 4/3 Earth radio model) or
+        ``REFRACTION_COEFF_OPTICAL`` (0.13, R_eff = 1.149 R). Default 0.0
+        (geometric line of sight, no refraction).
 
     Returns
     -------
     LOSResult
         Line-of-sight analysis result.
 
-    Notes
-    -----
-    The refraction coefficient models atmospheric bending of radio waves.
-    A typical value for radio frequencies is 0.13 (4/3 Earth model).
-    For optical line of sight, use 0.
+    Raises
+    ------
+    ValueError
+        If the DEM has no elevation (outside the grid or nodata) at the
+        observer, the target, or any sample along the path: an unknown
+        elevation could hide an obstruction, so visibility is undetermined
+        rather than computed over a 0 m stand-in.
 
     Examples
     --------
@@ -184,15 +209,8 @@ def line_of_sight(
     else:
         effective_radius = earth_radius
 
-    # Get observer terrain elevation
-    obs_terrain = dem.get_elevation(obs_lat, obs_lon)
-    obs_elev = obs_terrain.elevation if obs_terrain.valid else 0.0
-    obs_total = obs_elev + obs_height
-
-    # Get target terrain elevation
-    tgt_terrain = dem.get_elevation(tgt_lat, tgt_lon)
-    tgt_elev = tgt_terrain.elevation if tgt_terrain.valid else 0.0
-    tgt_total = tgt_elev + tgt_height
+    obs_total = _terrain_elevation(dem, obs_lat, obs_lon, "observer") + obs_height
+    tgt_total = _terrain_elevation(dem, tgt_lat, tgt_lon, "target") + tgt_height
 
     # Sample points along path
     sample_lats = np.linspace(obs_lat, tgt_lat, n_samples)
@@ -219,10 +237,12 @@ def line_of_sight(
     earth_bulge = distances * (total_distance - distances) / (2 * effective_radius)
 
     # Get terrain elevations along path
-    terrain_elevs = np.zeros(n_samples)
-    for i in range(n_samples):
-        result = dem.get_elevation(sample_lats[i], sample_lons[i])
-        terrain_elevs[i] = result.elevation if result.valid else 0.0
+    terrain_elevs = np.array(
+        [
+            _terrain_elevation(dem, lat, lon, "path sample")
+            for lat, lon in zip(sample_lats, sample_lons, strict=True)
+        ]
+    )
 
     # Compute clearance (LOS height above terrain, accounting for curvature)
     # The terrain is effectively raised by the earth bulge, reducing clearance
@@ -304,12 +324,19 @@ def viewshed(
     earth_radius : float, optional
         Earth radius in meters. Default is ``EARTH_MEAN_RADIUS`` (6371000.0).
     refraction_coeff : float, optional
-        Atmospheric refraction coefficient. Default is 0.0.
+        Refraction coefficient ``k`` (effective radius
+        ``earth_radius / (1 - k)``): ``REFRACTION_COEFF_RADIO`` (0.25, 4/3
+        Earth) or ``REFRACTION_COEFF_OPTICAL`` (0.13). Default 0.0.
 
     Returns
     -------
     ViewshedResult
         Viewshed computation result with visibility grid.
+
+    Raises
+    ------
+    ValueError
+        If the DEM has no elevation at the observer.
 
     Examples
     --------
@@ -336,6 +363,10 @@ def viewshed(
     Read the result as "these cells were seen to be visible" rather than "these
     and only these are visible". Raise ``n_radials`` for coverage at long range
     and ``samples_per_radial`` for resolution along each ray.
+
+    Missing elevations: a ray stops at its first sample with no DEM
+    elevation (outside the grid or nodata). An unknown elevation could hide
+    an obstruction, so nothing beyond it along that ray is marked visible.
     """
     # Convert max range to angular distance
     max_angular_range = max_range / earth_radius
@@ -349,10 +380,7 @@ def viewshed(
     else:
         effective_radius = earth_radius
 
-    # Get observer terrain elevation
-    obs_terrain = dem.get_elevation(obs_lat, obs_lon)
-    obs_elev = obs_terrain.elevation if obs_terrain.valid else 0.0
-    obs_total = obs_elev + obs_height
+    obs_total = _terrain_elevation(dem, obs_lat, obs_lon, "observer") + obs_height
 
     # Process each radial direction
     azimuths = np.linspace(0, 2 * np.pi, n_radials, endpoint=False)
@@ -385,14 +413,10 @@ def viewshed(
             while tgt_lon < -np.pi:
                 tgt_lon += 2 * np.pi
 
-            # Check if within DEM bounds
-            if not dem._in_bounds(tgt_lat, tgt_lon):
-                continue
-
-            # Get target terrain elevation
+            # Beyond a sample without data the ray is undetermined.
             tgt_terrain = dem.get_elevation(tgt_lat, tgt_lon)
             if not tgt_terrain.valid:
-                continue
+                break
 
             tgt_total = tgt_terrain.elevation + target_height
 
@@ -473,7 +497,14 @@ def compute_horizon(
     Returns
     -------
     list of HorizonPoint
-        Horizon points for each azimuth direction.
+        Horizon points for each azimuth direction. Each radial stops at
+        its first sample with no DEM elevation (outside the grid or
+        nodata): the horizon is over the samples before it.
+
+    Raises
+    ------
+    ValueError
+        If the DEM has no elevation at the observer.
 
     Examples
     --------
@@ -490,10 +521,7 @@ def compute_horizon(
     """
     max_angular_range = max_range / earth_radius
 
-    # Get observer terrain elevation
-    obs_terrain = dem.get_elevation(obs_lat, obs_lon)
-    obs_elev = obs_terrain.elevation if obs_terrain.valid else 0.0
-    obs_total = obs_elev + obs_height
+    obs_total = _terrain_elevation(dem, obs_lat, obs_lon, "observer") + obs_height
 
     horizon_points = []
     azimuths = np.linspace(0, 2 * np.pi, n_azimuths, endpoint=False)
@@ -526,13 +554,10 @@ def compute_horizon(
             while tgt_lon < -np.pi:
                 tgt_lon += 2 * np.pi
 
-            if not dem._in_bounds(tgt_lat, tgt_lon):
-                continue
-
-            # Get terrain elevation
+            # Beyond a sample without data the horizon is undetermined.
             tgt_terrain = dem.get_elevation(tgt_lat, tgt_lon)
             if not tgt_terrain.valid:
-                continue
+                break
 
             # Apply Earth curvature
             curvature_drop = linear_dist**2 / (2 * earth_radius)
@@ -592,7 +617,13 @@ def terrain_masking_angle(
     Returns
     -------
     float
-        Masking angle in radians above horizontal.
+        Masking angle in radians above horizontal, over the samples before
+        the first one with no DEM elevation (outside the grid or nodata).
+
+    Raises
+    ------
+    ValueError
+        If the DEM has no elevation at the observer.
 
     Examples
     --------
@@ -608,9 +639,7 @@ def terrain_masking_angle(
     """
     max_angular_range = max_range / earth_radius
 
-    obs_terrain = dem.get_elevation(obs_lat, obs_lon)
-    obs_elev = obs_terrain.elevation if obs_terrain.valid else 0.0
-    obs_total = obs_elev + obs_height
+    obs_total = _terrain_elevation(dem, obs_lat, obs_lon, "observer") + obs_height
 
     max_elevation_angle = -np.pi / 2
 
@@ -634,12 +663,10 @@ def terrain_masking_angle(
         while tgt_lon < -np.pi:
             tgt_lon += 2 * np.pi
 
-        if not dem._in_bounds(tgt_lat, tgt_lon):
-            continue
-
+        # Beyond a sample without data the masking angle is undetermined.
         tgt_terrain = dem.get_elevation(tgt_lat, tgt_lon)
         if not tgt_terrain.valid:
-            continue
+            break
 
         curvature_drop = linear_dist**2 / (2 * earth_radius)
         effective_elev = tgt_terrain.elevation - curvature_drop
@@ -663,7 +690,7 @@ def radar_coverage_map(
     n_radials: int = 360,
     samples_per_radial: int = 200,
     earth_radius: float = EARTH_MEAN_RADIUS,
-    refraction_coeff: float = 0.13,
+    refraction_coeff: float = REFRACTION_COEFF_RADIO,
 ) -> ViewshedResult:
     """Compute radar coverage map accounting for terrain masking.
 
@@ -693,12 +720,21 @@ def radar_coverage_map(
     earth_radius : float, optional
         Earth radius in meters. Default is ``EARTH_MEAN_RADIUS`` (6371000.0).
     refraction_coeff : float, optional
-        Atmospheric refraction coefficient (0.13 for 4/3 Earth). Default is 0.13.
+        Refraction coefficient ``k`` (effective radius
+        ``earth_radius / (1 - k)``). Default ``REFRACTION_COEFF_RADIO``
+        (0.25, the 4/3 Earth radio model); ``REFRACTION_COEFF_OPTICAL``
+        (0.13) is the optical value.
 
     Returns
     -------
     ViewshedResult
-        Radar coverage map.
+        Radar coverage map. Missing elevations follow :func:`viewshed`'s
+        rule.
+
+    Raises
+    ------
+    ValueError
+        If the DEM has no elevation at the radar.
 
     Examples
     --------
@@ -732,9 +768,9 @@ def radar_coverage_map(
         visible = result.visible.copy()
         effective_radius = earth_radius / (1 - refraction_coeff)
 
-        radar_terrain = dem.get_elevation(radar_lat, radar_lon)
-        radar_elev = radar_terrain.elevation if radar_terrain.valid else 0.0
-        radar_total = radar_elev + radar_height
+        radar_total = (
+            _terrain_elevation(dem, radar_lat, radar_lon, "radar") + radar_height
+        )
 
         # Check each visible cell against minimum elevation
         for i in range(dem.n_lat):
@@ -755,9 +791,12 @@ def radar_coverage_map(
                     continue
 
                 # Get cell elevation
-                cell_terrain = dem.get_elevation(cell_lat, cell_lon)
-                cell_elev = cell_terrain.elevation if cell_terrain.valid else 0.0
-                cell_total = cell_elev + target_height
+                # viewshed marks a cell only from a sample whose bilinear
+                # neighbors, this node among them, all have data.
+                cell_total = (
+                    _terrain_elevation(dem, cell_lat, cell_lon, "coverage cell")
+                    + target_height
+                )
 
                 # Apply curvature
                 curvature_drop = dist**2 / (2 * effective_radius)

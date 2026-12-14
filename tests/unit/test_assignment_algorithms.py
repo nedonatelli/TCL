@@ -99,15 +99,40 @@ class TestAuction:
         cost = np.array([[4, 1, 3], [2, 0, 5], [3, 2, 2]])
         row_ind, col_ind, total_cost = auction(cost)
 
-        # Auction may find suboptimal solution but should be close
-        assert total_cost <= 10  # Should be reasonable
-        assert len(row_ind) == 3
+        # Integer costs with the default epsilon < 1/n are solved exactly;
+        # optimum 1 + 2 + 2 = 5 (scipy agrees).
+        assert total_cost == 5
+        assert sorted(zip(row_ind.tolist(), col_ind.tolist(), strict=True)) == [
+            (0, 1),
+            (1, 0),
+            (2, 2),
+        ]
 
     def test_maximize(self):
         """Test maximization mode."""
         cost = np.array([[1, 2], [2, 1]])
         row_ind, col_ind, total_cost = auction(cost, maximize=True)
-        assert total_cost >= 3  # Should find good solution
+        assert total_cost == 4
+
+    @pytest.mark.parametrize("n", [5, 10])
+    def test_price_war_completes_with_default_max_iter(self, n):
+        """With the former fixed max_iter=1000 this returned n-1 rows at
+        cost 0 against an optimum of 1000 (every assignment must use the
+        last column)."""
+        cost = np.zeros((n, n))
+        cost[:, -1] = 1000.0
+        row_ind, col_ind, total_cost = auction(cost)
+        assert len(row_ind) == n
+        assert sorted(col_ind.tolist()) == list(range(n))
+        assert total_cost == 1000.0
+
+    def test_exhausted_max_iter_raises(self):
+        from pytcl.core.exceptions import ConvergenceError
+
+        cost = np.zeros((5, 5))
+        cost[:, -1] = 1000.0
+        with pytest.raises(ConvergenceError, match="1 of 5 rows unassigned"):
+            auction(cost, max_iter=1000)
 
 
 class TestAssign2D:
@@ -139,6 +164,40 @@ class TestAssign2D:
 
         # All should be unassigned since costs exceed threshold
         assert len(result.row_indices) == 0
+
+    def test_maximize_reports_penalized_total(self):
+        """Hand-worked: (0,0) = 10 with row 1 and column 1 left unassigned
+        scores 10 - 3 - 3 = 4, beating the full assignment 10 - 50. The
+        reported cost used to add +3 per non-assignment (16)."""
+        cost = np.array([[10.0, 1.0], [1.0, -50.0]])
+        result = assign2d(cost, cost_of_non_assignment=3.0, maximize=True)
+        assert result.row_indices.tolist() == [0]
+        assert result.col_indices.tolist() == [0]
+        assert result.cost == 4.0
+
+    @pytest.mark.parametrize("maximize", [False, True])
+    def test_non_assignment_against_brute_force(self, maximize):
+        import itertools
+
+        def best_value(cost, c):
+            n, m = cost.shape
+            sign = 1.0 if maximize else -1.0
+            best = -np.inf
+            for k in range(min(n, m) + 1):
+                for rows in itertools.combinations(range(n), k):
+                    for cols in itertools.permutations(range(m), k):
+                        value = sign * cost[list(rows), list(cols)].sum()
+                        value -= c * (n + m - 2 * k)
+                        best = max(best, value)
+            return sign * best
+
+        rng = np.random.default_rng(11 + maximize)
+        for _ in range(40):
+            shape = tuple(int(x) for x in rng.integers(1, 4, 2))
+            cost = np.round(rng.uniform(-10, 10, shape))
+            c = float(rng.integers(0, 6))
+            result = assign2d(cost, cost_of_non_assignment=c, maximize=maximize)
+            assert result.cost == pytest.approx(best_value(cost, c))
 
 
 class TestMahalanobisDistance:
@@ -293,9 +352,11 @@ class TestGNNAssociation:
         cost = np.array([[1.0, 10.0], [10.0, 1.0], [5.0, 5.0]])
         result = gnn_association(cost, cost_of_non_assignment=3.0)
 
-        # Track 2 might be unassigned since its min cost (5) > 3
-        n_assigned = np.sum(result.track_to_measurement >= 0)
-        assert n_assigned <= 3
+        # Hand-worked: (0,0) + (1,1) + track 2 unassigned = 1 + 1 + 3 = 5;
+        # giving track 2 a measurement costs 5 plus 3 for the track it
+        # displaces, at least 9.
+        assert result.track_to_measurement.tolist() == [0, 1, -1]
+        assert result.total_cost == 2.0
 
     def test_gating_excludes(self):
         """Test that gating excludes high-cost assignments."""
@@ -305,6 +366,54 @@ class TestGNNAssociation:
         # Should assign (0,0) and (1,1)
         assert result.track_to_measurement[0] == 0
         assert result.track_to_measurement[1] == 1
+
+    def test_track_with_no_gated_measurement_is_unassigned(self):
+        """Used to raise 'cost matrix is infeasible' with the default
+        cost_of_non_assignment=None."""
+        cost = np.array([[1.0, 2.0], [100.0, 200.0]])
+        result = gnn_association(cost, gate_threshold=10.0)
+        assert result.track_to_measurement.tolist() == [0, -1]
+        assert result.measurement_to_track.tolist() == [0, -1]
+        assert result.total_cost == 1.0
+
+    def test_gated_default_against_brute_force(self):
+        """Oracle: enumerate every matching on gated pairs; keep the ones
+        with the most pairs, then the cheapest."""
+        import itertools
+
+        def brute(cost, gate):
+            n, m = cost.shape
+            best = (0, 0.0)
+            for k in range(1, min(n, m) + 1):
+                for rows in itertools.combinations(range(n), k):
+                    for cols in itertools.permutations(range(m), k):
+                        vals = cost[list(rows), list(cols)]
+                        if np.all(vals <= gate):
+                            cand = (k, float(vals.sum()))
+                            if cand[0] > best[0] or (
+                                cand[0] == best[0] and cand[1] < best[1]
+                            ):
+                                best = cand
+            return best
+
+        rng = np.random.default_rng(12)
+        for _ in range(60):
+            shape = tuple(int(x) for x in rng.integers(1, 5, 2))
+            cost = rng.uniform(0, 20, shape)
+            result = gnn_association(cost, gate_threshold=8.0)
+            n_pairs, total = brute(cost, 8.0)
+            assert int(np.sum(result.track_to_measurement >= 0)) == n_pairs
+            assert result.total_cost == pytest.approx(total)
+
+    def test_gated_gnn_far_track_is_unassigned(self):
+        predictions = np.array([[0.0, 0.0], [1000.0, 1000.0]])
+        covariances = np.array([np.eye(2)] * 2)
+        measurements = np.array([[0.1, 0.0], [0.0, 0.2]])
+        result = gated_gnn_association(predictions, covariances, measurements)
+        # Track 0 takes the nearer measurement (squared distance 0.01 vs
+        # 0.04); track 1 is outside every gate.
+        assert result.track_to_measurement.tolist() == [0, -1]
+        assert result.total_cost == pytest.approx(0.01)
 
 
 class TestComputeAssociationCost:
@@ -741,8 +850,24 @@ class TestAssign3DLagrangian:
         result = assign3d_lagrangian(cost, max_iter=50)
 
         assert isinstance(result, Assignment3DResult)
-        assert result.tuples.shape[0] <= 4
+        assert result.tuples.shape == (4, 3)
+        for d in range(3):
+            assert sorted(result.tuples[:, d].tolist()) == [0, 1, 2, 3]
+        assert result.cost == pytest.approx(float(cost[tuple(result.tuples.T)].sum()))
         assert result.n_iterations <= 50
+
+    def test_rectangular_uses_every_index_of_smallest_axis(self):
+        """Shape (2, 4, 3): two tuples, no index reused; the optimum
+        (brute-forced: tuples (0, 1, 2) and (1, 3, 0), cost 1 + 1 = 2) is
+        certified."""
+        cost = np.full((2, 4, 3), 9.0)
+        cost[0, 1, 2] = 1.0
+        cost[1, 3, 0] = 1.0
+        cost[0, 3, 0] = 0.5  # tempting, but blocks tuple (1, 3, 0)
+        result = assign3d_lagrangian(cost, max_iter=100)
+        assert result.tuples.tolist() == [[0, 1, 2], [1, 3, 0]]
+        assert result.cost == 2.0
+        assert result.converged
 
     def test_convergence(self):
         """Test that algorithm can converge."""
@@ -753,8 +878,8 @@ class TestAssign3DLagrangian:
 
         result = assign3d_lagrangian(cost, max_iter=100, tol=0.1)
 
-        # Should find the diagonal assignments
-        assert result.cost <= 6.0  # 3 * 1.0 + some gap
+        assert result.cost == 3.0
+        assert result.converged
 
     def test_maximize(self):
         """Test maximization mode."""

@@ -124,8 +124,10 @@ class TestNormalGravity:
         lat = np.radians(52.0)
         res = gravity_wgs84(lat, 0.1, 250.0)
         assert_allclose(res.magnitude, normal_gravity(lat, 250.0), rtol=1e-12)
-        assert res.g_down == res.magnitude
-        assert res.g_north == 0.0 and res.g_east == 0.0
+        assert np.hypot(res.g_down, res.g_north) == pytest.approx(
+            res.magnitude, rel=1e-15
+        )
+        assert res.g_east == 0.0
 
 
 class TestGravityJ2:
