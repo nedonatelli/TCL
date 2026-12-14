@@ -74,6 +74,9 @@ def _hypergeometric_series(
     max_b = 0.0
     for i in range(q):
         max_b = max(max_b, abs(b[i]))
+    abs_z = np.abs(z)
+    first_open = 0
+    resumable = p <= q + 1
 
     for k in range(1, max_terms):
         # Compute numerator product: prod(a_i + k - 1)
@@ -97,28 +100,44 @@ def _hypergeometric_series(
             for i in range(q):
                 bound_den *= k - abs(b[i])
             bound = bound_num / bound_den
-        converged = True
-        all_zero = True
         for j in range(n_z):
-            term[j] = term[j] * z[j] * ratio
-            result[j] += term[j]
-            if np.isnan(term[j]):
-                # A NaN z or parameter: no further term changes the result.
-                continue
-            if term[j] != 0.0:
-                all_zero = False
-
+            t = term[j] * z[j] * ratio
+            term[j] = t
+            result[j] += t
             # Relative to the largest term, not the partial sum: an
             # alternating series cancels the sum far below its terms.
-            if np.abs(term[j]) > max_term[j]:
-                max_term[j] = np.abs(term[j])
-            r = np.abs(z[j]) * bound
-            if not (r < 1.0 and np.abs(term[j]) * r / (1.0 - r) < tol * max_term[j]):
-                converged = False
+            at = abs(t)
+            if at > max_term[j]:
+                max_term[j] = at
 
-        # An exactly zero term (a terminating series) stays zero.
-        if converged or all_zero:
+        # Convergence scan, kept out of the update loop so that loop stays
+        # cheap. For p <= q + 1 an element that meets the tail bound keeps
+        # meeting it (its next term shrinks by at least r, and r decreases),
+        # so the scan resumes at the first element that failed last time;
+        # for p > q + 1 (terminating series only) r grows and every term is
+        # rescanned. A NaN term (a NaN z or parameter) can change nothing
+        # further and is skipped.
+        converged = True
+        for j in range(first_open, n_z):
+            t = term[j]
+            if t != t:
+                continue
+            r = abs_z[j] * bound
+            # abs(t) * r / (1 - r) < tol * max_term, without the division.
+            if not (r < 1.0 and abs(t) * r < tol * max_term[j] * (1.0 - r)):
+                converged = False
+                if resumable:
+                    first_open = j
+                break
+        if not converged:
+            # An exactly zero term (a terminating series) stays zero.
             converged = True
+            for j in range(n_z):
+                t = term[j]
+                if t == t and t != 0.0:
+                    converged = False
+                    break
+        if converged:
             break
 
     return result, max_term, converged
