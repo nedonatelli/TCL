@@ -237,6 +237,18 @@ the test rebuilds `A` exactly. 20 cases: real square 1x1 to 8x8 (PERMAN),
 real rectangular, complex, and skip lists including `perm.m`'s example 2
 (494938) in both orientations.
 
+## tria.csv
+
+Produced by `scripts/matlab_capture/capture_tria.m` with MATLAB R2026a against
+commit `a9acd8f` (`tria`, the lower triangular square root of `A A'`).
+Consumed by `TestTria.test_matches_matlab` in
+`tests/unit/test_matrix_decompositions.py`. One block per case: a header row
+`n, m`, the `n` rows of the input `A`, then the `n` rows of `tria(A)`
+(`n x min(n, m)`), `%.17g`, every row zero-padded to `max(n, m)` entries.
+Four cases: square, wide (`3 x 5`) and tall (`4 x 2`, where MATLAB returns
+the `4 x 2` factor that pytcl pads to `4 x 4`). A single column is not
+captured: `tria.m` errors on it.
+
 ## spher_harmonic_eval.csv, spher_harmonic_eval_coeffs.csv
 
 Produced by `scripts/matlab_capture/capture_spher_harmonic_eval.m` with

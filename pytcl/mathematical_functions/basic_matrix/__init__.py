@@ -15,7 +15,6 @@ from pytcl.mathematical_functions.basic_matrix.decompositions import (  # noqa: 
     range_space,
     rank_revealing_qr,
     tria,
-    tria_sqrt,
 )
 from pytcl.mathematical_functions.basic_matrix.special_matrices import (  # noqa: E501
     block_diag,
@@ -40,7 +39,6 @@ __all__ = [
     # Decompositions
     "chol_semi_def",
     "tria",
-    "tria_sqrt",
     "pinv_truncated",
     "matrix_sqrt",
     "rank_revealing_qr",
