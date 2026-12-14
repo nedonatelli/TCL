@@ -25,6 +25,7 @@ from numpy.typing import ArrayLike, NDArray
 
 from pytcl.coordinate_systems.conversions.geodetic import _meridional_radius_e2
 from pytcl.coordinate_systems.rotations import quat2rotmat, quat_multiply, rotmat2quat
+from pytcl.gravity.models import gravity_wgs84, normal_gravity
 from pytcl.navigation.geodesy import WGS84, Ellipsoid
 
 # =============================================================================
@@ -48,11 +49,6 @@ B_EARTH = A_EARTH * (1 - F_EARTH)
 
 # WGS84 first eccentricity squared
 E2_EARTH = F_EARTH * (2 - F_EARTH)
-
-# Somigliana's formula constants for normal gravity
-GAMMA_A = 9.7803253359  # Gravity at equator (m/s^2)
-GAMMA_B = 9.8321849378  # Gravity at pole (m/s^2)
-K_SOMIGLIANA = (B_EARTH * GAMMA_B - A_EARTH * GAMMA_A) / (A_EARTH * GAMMA_A)
 
 
 # =============================================================================
@@ -217,44 +213,6 @@ class INSErrorState(NamedTuple):
 # =============================================================================
 
 
-def normal_gravity(lat: float, alt: float = 0.0) -> float:
-    """
-    Compute normal gravity using Somigliana's formula with free-air correction.
-
-    Parameters
-    ----------
-    lat : float
-        Geodetic latitude in radians.
-    alt : float, optional
-        Altitude above ellipsoid in meters (default: 0).
-
-    Returns
-    -------
-    g : float
-        Normal gravity magnitude in m/s^2.
-
-    Notes
-    -----
-    Uses the WGS84 gravity formula with first-order altitude correction.
-    """
-    sin_lat = np.sin(lat)
-    sin2_lat = sin_lat**2
-
-    # Somigliana's formula for gravity at ellipsoid surface
-    g0 = GAMMA_A * (1 + K_SOMIGLIANA * sin2_lat) / np.sqrt(1 - E2_EARTH * sin2_lat)
-
-    # Free-air correction (first-order)
-    g = g0 * (
-        1
-        - 2
-        * alt
-        / A_EARTH
-        * (1 + F_EARTH + (OMEGA_EARTH**2 * A_EARTH**2 * B_EARTH) / GM_EARTH)
-    )
-
-    return g
-
-
 def gravity_ned(lat: float, alt: float = 0.0) -> NDArray[np.floating]:
     """
     Compute gravity vector in NED frame.
@@ -269,10 +227,13 @@ def gravity_ned(lat: float, alt: float = 0.0) -> NDArray[np.floating]:
     Returns
     -------
     g_ned : ndarray
-        Gravity vector [gN, gE, gD] in m/s^2.
+        Gravity vector [gN, gE, gD] in m/s^2: WGS84 normal gravity from
+        :func:`pytcl.gravity.gravity_wgs84`, exact at any altitude. Its
+        north component is zero on the ellipsoid and -8.1e-5 m/s^2 at 45
+        degrees and 10 km.
     """
-    g = normal_gravity(lat, alt)
-    return np.array([0.0, 0.0, g], dtype=np.float64)
+    g = gravity_wgs84(lat, 0.0, alt)
+    return np.array([g.g_north, 0.0, g.g_down], dtype=np.float64)
 
 
 def earth_rate_ned(lat: float) -> NDArray[np.floating]:

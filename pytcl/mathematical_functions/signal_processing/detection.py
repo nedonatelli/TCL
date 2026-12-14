@@ -123,6 +123,13 @@ def _solve_alpha(pfa_func: Callable[[float], float], pfa: float, what: str) -> f
     return float(brentq(lambda a: pfa_func(a) - pfa, 0.0, hi))
 
 
+def _os_order(n_ref: int, k: Optional[int]) -> int:
+    """OS-CFAR order statistic index: 75th percentile by default, clipped."""
+    if k is None:
+        k = int(0.75 * n_ref)
+    return max(1, min(int(k), n_ref))
+
+
 def threshold_factor(
     pfa: float,
     n_ref: int,
@@ -198,9 +205,7 @@ def threshold_factor(
             lambda a: pfa_func(a, n_half), pfa, f"method={method!r}, n_ref={n_ref}"
         )
     elif method == "os":
-        if k is None:
-            k = int(0.75 * n_ref)  # Default: 75th percentile
-        k = max(1, min(int(k), n_ref))
+        k = _os_order(n_ref, k)
         # Exact OS-CFAR threshold from Rohling (1983)
         alpha = _solve_alpha(
             lambda a: _pfa_os(a, n_ref, k),
@@ -218,16 +223,21 @@ def detection_probability(
     pfa: float,
     n_ref: int,
     method: str = "ca",
+    k: Optional[int] = None,
 ) -> float:
     """
     Compute Swerling 1 detection probability for a given SNR and Pfa.
 
-    This is the CA-CFAR result for an exponentially fluctuating (Swerling 1)
-    target::
+    The CFAR threshold is ``alpha`` times the noise estimate, with ``alpha``
+    from :func:`threshold_factor` for the requested Pfa. A Swerling 1 target
+    in Gaussian noise makes the cell under test exponential with mean
+    ``1 + snr`` noise powers, so ``Pd`` is the method's exact Pfa expression
+    evaluated at ``alpha / (1 + snr)``. For CA-CFAR::
 
         Pd = (1 + alpha/(n_ref*(1+snr)))^(-n_ref)
 
-    with ``alpha`` the threshold factor for the requested Pfa.
+    and likewise the Gandhi & Kassam (1988) GO/SO-CFAR and Rohling (1983)
+    OS-CFAR expressions used by :func:`threshold_factor`.
 
     Parameters
     ----------
@@ -236,9 +246,13 @@ def detection_probability(
     pfa : float
         Probability of false alarm.
     n_ref : int
-        Number of reference cells.
-    method : {'ca'}, optional
+        Number of reference cells. For GO/SO-CFAR each half window contains
+        ``n_ref // 2`` cells.
+    method : {'ca', 'go', 'so', 'os'}, optional
         CFAR method. Default is 'ca'.
+    k : int, optional
+        Order statistic index for OS-CFAR (1 <= k <= n_ref); default
+        ``int(0.75 * n_ref)``, as in :func:`threshold_factor`.
 
     Returns
     -------
@@ -250,19 +264,28 @@ def detection_probability(
     >>> pd = detection_probability(snr=10, pfa=1e-6, n_ref=32)
     >>> 0 < pd < 1
     True
+    >>> round(detection_probability(snr=0, pfa=1e-6, n_ref=16, method="go"), 12)
+    1e-06
 
     Notes
     -----
+    Before v2.13.0 ``'go'``, ``'so'`` and ``'os'`` put their threshold
+    factor into the CA expression: at ``snr = 0``, where ``Pd`` must equal
+    ``Pfa = 1e-6``, with 16 cells they returned 3.09e-6, 1.46e-9 and
+    1.53e-6. Every method agrees within 4 standard errors with a seeded
+    Monte Carlo of the ``cfar_*`` noise estimates (4e5 trials, ``pfa``
+    1e-2, 16 cells, ``snr`` 1, 5 and 20).
+
     Only the Swerling 1 model is implemented. This function used to accept a
     ``swerling_case`` argument covering cases 0 through 4, but all of its
-    branches evaluated the same expression, so the argument selected nothing --
+    branches evaluated the same expression, so the argument selected nothing:
     a caller asking for a non-fluctuating target got the Swerling 1 answer
     (gh-20). The argument has been removed rather than left to imply a choice
     that was never offered.
 
     The difference is not small. At SNR 10, Pfa 1e-6 and 32 reference cells,
     this returns about 0.62, while a genuinely non-fluctuating (Swerling 0 /
-    Marcum) target detects with probability about 0.90 -- the fluctuating model
+    Marcum) target detects with probability about 0.90: the fluctuating model
     understates a steady target substantially.
 
     For a real choice of target model use ``swerling_detection_probability``,
@@ -277,8 +300,17 @@ def detection_probability(
     pytcl.mathematical_functions.special_functions.swerling_detection_probability :
         Detection probability for Swerling cases 0-4.
     """
-    alpha = threshold_factor(pfa, n_ref, method=method)
-    pd = (1 + alpha / (n_ref * (1 + snr))) ** (-n_ref)
+    alpha = threshold_factor(pfa, n_ref, method=method, k=k)
+    scaled = alpha / (1.0 + snr)
+    n_half = max(1, n_ref // 2)
+    if method == "ca":
+        pd = _pfa_ca(scaled, n_ref)
+    elif method == "go":
+        pd = _pfa_go(scaled, n_half)
+    elif method == "so":
+        pd = _pfa_so(scaled, n_half)
+    else:
+        pd = _pfa_os(scaled, n_ref, _os_order(n_ref, k))
     return float(pd)
 
 

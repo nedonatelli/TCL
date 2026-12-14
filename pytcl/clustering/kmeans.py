@@ -67,6 +67,13 @@ def kmeans_plusplus_init(
     centers : ndarray
         Initial cluster centers, shape (n_clusters, n_features).
 
+    Raises
+    ------
+    ValueError
+        If ``n_clusters`` exceeds the number of samples, or the number of
+        distinct points (k-means++ never picks the same point twice, so it
+        cannot place more centers than there are distinct points).
+
     Examples
     --------
     >>> import numpy as np
@@ -94,9 +101,17 @@ def kmeans_plusplus_init(
     for k in range(1, n_clusters):
         # Compute squared distances to nearest center (vectorized via cdist)
         distances_sq = cdist(X, centers[:k], metric="sqeuclidean").min(axis=1)
+        total = distances_sq.sum()
+        if total == 0.0:
+            n_distinct = len(np.unique(X, axis=0))
+            raise ValueError(
+                f"X has {n_distinct} distinct point(s), fewer than "
+                f"n_clusters ({n_clusters}); k-means++ cannot choose "
+                f"{n_clusters} distinct centers"
+            )
 
         # Sample proportional to D^2
-        probs = distances_sq / distances_sq.sum()
+        probs = distances_sq / total
         idx = rng.choice(n_samples, p=probs)
         centers[k] = X[idx].copy()
 
@@ -236,6 +251,12 @@ def kmeans(
     -------
     result : KMeansResult
         Clustering result with labels, centers, and diagnostics.
+
+    Raises
+    ------
+    ValueError
+        With ``init="kmeans++"``, if ``X`` has fewer distinct points than
+        ``n_clusters``.
 
     Examples
     --------

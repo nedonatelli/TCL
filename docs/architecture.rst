@@ -167,12 +167,12 @@ Counts are measured from the packages themselves rather than asserted;
      - Purpose
    * - ``mathematical_functions``
      - 26
-     - 73
+     - 72
      - Special functions, statistics, transforms, signal processing,
        geometry, polynomials
    * - ``dynamic_estimation``
      - 24
-     - 133
+     - 134
      - Kalman variants, particle filters, smoothers, information filters
    * - ``assignment_algorithms``
      - 9
@@ -247,7 +247,7 @@ Counts are measured from the packages themselves rather than asserted;
      - Least squares, robust estimation, model selection, localization
    * - ``terrain``
      - 3
-     - 30
+     - 32
      - DEM handling, line of sight, horizon and viewshed
    * - ``performance_evaluation``
      - 3

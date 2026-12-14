@@ -251,8 +251,10 @@ def line_intersection(
 
     cross = d1[0] * d2[1] - d1[1] * d2[0]
 
-    if np.abs(cross) < 1e-12:
-        return None  # Parallel
+    # Parallel when the sine of the angle between the segments is below
+    # 1e-12, whatever their length.
+    if np.abs(cross) <= 1e-12 * np.linalg.norm(d1) * np.linalg.norm(d2):
+        return None
 
     d3 = p3 - p1
     t = (d3[0] * d2[1] - d3[1] * d2[0]) / cross
@@ -315,7 +317,7 @@ def line_plane_intersection(
 
     denom = np.dot(line_dir, plane_normal)
 
-    if np.abs(denom) < 1e-12:
+    if np.abs(denom) <= 1e-12 * np.linalg.norm(line_dir) * np.linalg.norm(plane_normal):
         return None  # Line parallel to plane
 
     t = np.dot(plane_point - line_point, plane_normal) / denom
@@ -355,7 +357,7 @@ def point_to_line_distance(
     point_vec = point - line_p1
 
     line_len = np.linalg.norm(line_vec)
-    if line_len < 1e-12:
+    if line_len == 0.0:
         return float(np.linalg.norm(point_vec))
 
     # numpy 2.5 removed 2-D np.cross; the 2-D cross product is the
@@ -397,7 +399,7 @@ def point_to_line_segment_distance(
 
     seg_len_sq = np.dot(seg_vec, seg_vec)
 
-    if seg_len_sq < 1e-12:
+    if seg_len_sq == 0.0:
         return float(np.linalg.norm(point_vec))
 
     t = max(0, min(1, np.dot(point_vec, seg_vec) / seg_len_sq))
@@ -620,7 +622,9 @@ def minimum_bounding_circle(
         cx, cy = p3
 
         d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
-        if np.abs(d) < 1e-12:
+        # d is four times the triangle's area: collinear when the sine of
+        # the angle at p1 is below 1e-12, whatever the scale.
+        if np.abs(d) <= 2e-12 * np.linalg.norm(p2 - p1) * np.linalg.norm(p3 - p1):
             # Collinear points
             d1 = np.linalg.norm(p1 - p2)
             d2 = np.linalg.norm(p2 - p3)
@@ -647,8 +651,12 @@ def minimum_bounding_circle(
         radius = np.linalg.norm(p1 - center)
         return center, radius
 
+    # Relative slack for the rounding of the computed circles, plus the
+    # rounding of the coordinates themselves.
+    coord_slack = 1e-15 * float(np.max(np.abs(points))) if points.size else 0.0
+
     def is_inside(center: Any, radius: Any, point: Any) -> Any:
-        return np.linalg.norm(point - center) <= radius + 1e-10
+        return np.linalg.norm(point - center) <= radius * (1 + 1e-10) + coord_slack
 
     def circle_with_two_fixed(pts: Any, q1: Any, q2: Any) -> tuple[Any, Any]:
         """Smallest circle through q1 and q2 that also encloses pts."""

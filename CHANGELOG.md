@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`gaussian_log_likelihood`** (`pytcl.dynamic_estimation`,
+  `pytcl.dynamic_estimation.particle_filters`): log N(z; z_pred, R), finite
+  where `gaussian_likelihood` underflows; matches scipy
+  `multivariate_normal.logpdf` to 1e-13 relative. `bootstrap_pf_update`
+  gains `log_domain=False`; `rbpf_predict` gains `rng=None` (it drew from
+  the global `numpy.random` state) (#273).
+
 - **EGM geoid building blocks**, ports of MATLAB TCL:
   `ellips_param_to_grav` (`ellipsParam2Grav`: the closed-form normal
   potential and gravity vector of a level ellipsoid);
@@ -90,6 +97,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MATLAB also returns. Callers needing one canonical value per direction
   use `wrap_to_range`; the projection module's longitude-difference helper
   now does, so +180 and -180 degrees still project identically.
+
+- **`tria` is MATLAB TCL `tria`; `tria_sqrt` is removed** (#279).
+  Breaking. The migration map paired `tria` with MATLAB `tria`, which
+  returns the lower triangular `S` with `S S' = A A'` for a (possibly
+  rectangular) square-root matrix `A`; pytcl's `tria(A)` was
+  `chol_semi_def(A)`, a factor of `A` itself, so `tria([[2, 5], [1, 3]])`
+  gave `S S' = [[2, 1], [1, 3]]` instead of `[[29, 17], [17, 10]]`. `tria`
+  now takes the QR of `A'` with MATLAB's sign normalization and matches
+  MATLAB fixtures to 1e-13; `tria_sqrt(A)` was that algorithm already, so
+  it is removed: replace `tria_sqrt(A, B)` with `tria(np.hstack([A, B]))`,
+  and a `tria(P)` that meant a factor of `P` with `chol_semi_def(P)`.
+  pytcl's square-root cubature filter and smoother now call `tria`, with
+  unchanged results. Two deliberate deviations: a tall `A` gets its factor
+  zero-padded to `(n, n)` (MATLAB returns `(n, m)`), and a single-column
+  `A`, on which `tria.m` errors, is supported.
+
+- **`ecef2geodetic` documents its accuracy above 2000 km** (#269). The
+  docstring said altitudes between 2000 km and 35000 km were not measured.
+  By the 40-digit forward residual, the default `'iterative'` method is
+  within 1.07 mm up to 35000 km, 5.6 mm up to 4e5 km and 0.28 m at 1e8 km,
+  while `'direct'` and `'fukushima'` stay at the rounding of the input
+  (1.7e-8 m to 35000 km). The default is unchanged.
 
 - **`gravity_disturbance`, `gravity_anomaly` and `deflection_of_vertical`
   have defined, tested values** (#265). None had value tests, and all three
@@ -290,6 +319,499 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   existed raised h5py's undocumented "name already exists"; it now
   replaces the old one, the replace-on-collision contract `HDF5Storage`
   and `SQLStorage` already follow.
+
+- **`swerling_detection_probability(..., swerling_case=4)` no longer
+  cancels catastrophically** (#279). It evaluated a finite alternating
+  double sum whose terms grow like `(1 + 2 snr)^n`; at `pfa=1e-6` it
+  returned -13.8 for `n=40, snr=30` (true value 1.0), 2.6e19 for `n=80,
+  snr=30`, -9.2e9 for `n=80, snr=3`, and 0.999870 for `n=40, snr=3` (true
+  0.9999985). It now sums the exact negative-binomial mixture of gamma
+  tails, all terms positive: within 1.2e-13 relative of that series in
+  mpmath at 60 digits for `pfa` 1e-10, 1e-6 and 1e-2, `n` 1 to 200 and
+  `snr` 1e-3 to 100.
+
+- **CWT center frequencies for `gaussian1` and `gaussian2`** (#279).
+  `scales_to_frequencies`, `frequencies_to_scales` and `cwt(...).frequencies`
+  used a hard-coded 0.5; the wavelets' Fourier magnitudes peak at 1/(2 pi)
+  = 0.159 and sqrt(2)/(2 pi) = 0.225 cycles per unit of `t/scale`. A 2 Hz
+  tone at `fs = 100` was reported at 6.33 and 4.42 Hz; for tones of 1 to
+  11 Hz the power ridge is now within 0.5% of the true frequency for every
+  built-in wavelet. Results move for every caller of these wavelets: the
+  same scales now map to frequencies 3.1x (`gaussian1`) and 2.2x
+  (`gaussian2`) lower.
+
+- **`matrix_sqrt` raises for any matrix with a negative real eigenvalue**
+  (#279). Only symmetric input was checked; a non-symmetric matrix
+  with a negative eigenvalue got the real part of its complex principal
+  root, silently: `[[-4, 1], [0, 9]]` returned `S` with `|S @ S - A|` of
+  4.0 (`'schur'`, `'eigenvalue'`) and 7.57 (`'denman_beavers'`). It now
+  raises `LinAlgError`, as the symmetric branch already did. Also, the
+  Denman-Beavers stopping test used `np.allclose`'s default `atol=1e-8`
+  and returned the previous iterate, leaving residuals of 8.9e-9 on
+  `[[4, 1, 0], [0, 9, 2], [1, 0, 1]]`; it now stops on a relative change
+  of 1e-12 and returns the last iterate (residual 1.8e-15).
+
+- **`marcum_q` deep tail below `a*b = 2e4`** (#279). Values came from
+  `scipy.stats.ncx2.sf`, which loses relative accuracy far out:
+  `Q_1(2, 39)` was 3.0e-2 off (2.608e-299 for 2.533e-299), `Q_10(5, 41)`
+  9.4e-5 and `Q_1(5, 40)` 1.1e-6. A finite `ncx2.sf` value below 1e-10, the
+  threshold `log_marcum_q` already uses, is now replaced by `exp` of the
+  log-domain series: within 6.5e-14 of an mpmath Poisson-mixture oracle for
+  `a` in {0.5, 2, 5}, `m` in {1, 3, 10}, `Q` down to 1e-307. Values above
+  1e-10 are unchanged.
+
+- **`weighted_var` with 1-D weights along an axis of 2-D data**
+  (#279). With `ddof != 0` it summed the weights along `axis` and
+  raised `AxisError` (`weighted_var(x, w, ddof=1, axis=1)`), although
+  `weighted_mean` accepts the same call. It now matches `np.cov(...,
+  aweights=w, ddof=ddof)` slice by slice to 1e-13.
+
+- **`partition_count` and `stirling_second` no longer recurse**
+  (#279). Memoized recursions of depth about `n` raised
+  `RecursionError` (`partition_count(1200)`, `partition_count(1200, 5)`,
+  `stirling_second(1500, 3)`). Both are now exact-integer dynamic programs;
+  `partition_count` matches Euler's pentagonal recurrence at `n = 1200` and
+  brute-force enumeration for `n <= 15`, and `stirling_second` the explicit
+  alternating-sum formula for `n <= 24` and at (1500, 3) and (2000, 40).
+
+- **`generalized_hypergeometric` near a non-positive integer parameter**
+  (#279). The sum stopped at the first term below `tol` of the
+  largest, but a numerator one ulp from `-n` makes term `n + 1` tiny while
+  the terms after it grow again: `2F2([-2.9999999999999996, 1], [2, 3], 40)`
+  was 1.25e-10 off mpmath, silently. It now stops only once a bound on
+  every later term ratio (valid past the largest `|b_i|`) puts the whole
+  remainder below `tol`, and an exactly zero term ends a terminating
+  series. Also, each factor `a_i + k - 1` was formed as `(a_i + k) - 1`,
+  which rounded away a parameter one ulp from `-1`
+  (`3F3([1 + ulp, -1 + ulp, 3], [2, 4, 5], 30)` returned the terminated
+  -1.25 for -1.25000000000035). Within 1e-14 of mpmath on those cases.
+
+- **`pinv_truncated(..., rank=r)` drops zero singular values** (#279).
+  It inverted every one of the top `r`, so `pinv_truncated(diag([1, 0]),
+  rank=2)` returned inf/NaN; it now equals `np.linalg.pinv` there.
+
+- **`hyp1f1_regularized` past the range of `Gamma(b)`** (#279). It
+  divided `1F1` by `Gamma(b)`, which overflows from `b = 171.6` on, so
+  representable values came back 0.0 or NaN: `(200, 200, 600)` gave 0.0
+  for 9.57e-113, `(1, 180, 700)` 0.0 for 5.41e-206, `(400, 180, 800)` NaN
+  for 6.93e155, `(200, 175, 900)` NaN for 1.87e94. The quotient is now
+  formed from logarithms (an overflowed `1F1` with positive series terms is
+  summed in scaled form). The four cases match mpmath to 1e-12; on closed
+  forms for `b` from 172 to 1e4 and values from e^-600 to e^600 the error
+  is below 0.5 eps times the value's condition number `abs(z) + b log b`.
+  Results change only where the old value was 0, inf or NaN.
+
+- **`detection_probability` for GO, SO and OS-CFAR** (#279). It
+  accepted `method='go' | 'so' | 'os'` but put that threshold factor into
+  the CA-CFAR formula: at `snr = 0`, where Pd must equal `Pfa = 1e-6`, with
+  16 cells it returned 3.09e-6, 1.46e-9 and 1.53e-6. Pd for a Swerling 1
+  target is the method's exact Pfa expression (Gandhi & Kassam 1988,
+  Rohling 1983) at `alpha / (1 + snr)`; every method now returns Pfa at
+  `snr = 0` to 1e-12 and agrees within 4 standard errors with a seeded
+  Monte Carlo of the `cfar_*` windows (4e5 trials, `pfa` 1e-2, 16 cells,
+  `snr` 1 to 20). New optional `k` selects the OS-CFAR order statistic, as
+  in `threshold_factor`. GO/SO/OS results change for every caller; CA is
+  unchanged.
+
+- **Filters and matched filters keep complex (I/Q) input** (#279).
+  `apply_filter`, `filtfilt`, `matched_filter`, `matched_filter_frequency`,
+  `pulse_compression` and `optimal_filter` cast their input to float64,
+  discarding the imaginary part (with a `ComplexWarning`): a 3 Hz complex
+  exponential through a 4th-order Butterworth was off `scipy.signal.sosfilt`
+  by 1.01 on a 1.06 output. Complex input now stays complex and matches
+  scipy's `sosfilt`/`lfilter`/`sosfiltfilt`/`filtfilt` to 1e-12 and
+  brute-force `np.correlate` to 1e-12; real input still gives real output.
+  The processing gain and normalizing energy use `abs(template)**2`.
+
+- **Geometry tolerances are relative to the input scale** (#279).
+  `line_intersection` called segments parallel when `abs(cross) < 1e-12`,
+  so perpendicular segments of length 1e-7 returned None (expected
+  `[5e-8, 0]`); `minimum_bounding_circle` tested collinearity with an
+  absolute 1e-12 and containment with an absolute `+1e-10`, so an
+  equilateral triangle of circumradius 1e-9 got radius 8.66e-10 (13% small);
+  `point_to_line_distance` and `point_to_line_segment_distance` treated
+  lines shorter than 1e-12 (squared length below 1e-12 for segments) as
+  points, and `line_plane_intersection` used an absolute 1e-12 too.
+  Parallelism and collinearity now compare the sine of the angle with
+  1e-12, containment allows `1e-10` of the radius plus coordinate rounding,
+  and only exactly zero-length lines are points. Closed forms (crossing
+  point, equilateral, right-triangle and square circles, distances) hold to
+  1e-14 at scales 1e-12 to 1e6.
+
+- **`numerical_jacobian` used a fixed absolute step of 1e-7**
+  (`pytcl.coordinate_systems.jacobians.numerical_jacobian`, and through it
+  `pytcl.dynamic_estimation.kalman.numerical_jacobian`, `ekf_predict_auto`,
+  `ekf_update_auto`, and the information-filter and batch estimators that
+  difference without an explicit step): at ECEF-scale states the roundoff
+  in f divided by that step gave 0.5-0.8% error in a range Jacobian, and
+  `ekf_update_auto`'s covariance was off by 0.49 (P00 = 59.6). The default
+  `dx=None` now steps each coordinate by eps^(1/3) max(|x_i|, 1); an
+  explicit `dx` is still an absolute step (bit-identical to before). Same
+  case: Jacobian within 2.4e-11 of the analytic line-of-sight vector,
+  covariance within 9e-10 (#273).
+
+- **`find_min_gamma` used an absolute bisection tolerance and bracket**
+  (1e-6, starting at [0.01, 1000], and compared an eigenvalue to the same
+  1e-6): against the closed form sqrt(lambda_max((P^-1 + H'R^-1H)^-1)) it
+  was 2.5% high at covariance scale 1e-10, 13x at 1e-14 and 5870x at
+  1e-20. The bracket now starts from sqrt(trace(L'L)/trace(P^-1 +
+  H'R^-1H)), feasibility is the sign of the smallest eigenvalue, and `tol`
+  is relative (default still 1e-6). Over 540 random problems at scales
+  1e-20..1e6 the result is within 9.4e-7 relative of the closed form,
+  always on the feasible side (#273).
+
+- **Singer model lost accuracy at small T/tau** (`q_singer`,
+  `q_singer_2d`, `q_singer_3d`, `f_singer`, `f_singer_2d`, `f_singer_3d`):
+  Q[1, 2] (outside the old Taylor branch) and F[0, 2] cancelled
+  catastrophically, 11% and 122% relative error at T/tau = 1e-8. Q[1, 2]
+  and Q[2, 2] now use `expm1` forms; Q[0, 0..2], Q[1, 1] and F[0, 2] use
+  25-term Maclaurin series below T/tau = 1 (the old 4-term series stopped
+  at 0.05, with ~1e-7 error there). Against 120-digit mpmath over
+  T/tau in [1e-10, 10]: Q within 4.7e-15 relative, F within 4.9e-16
+  (#273).
+
+- **Docstring errors**: the `f_singer` Notes formula for F[0, 2]
+  evaluated to 8.57 at T = 1, tau = 10 where the code (and mpmath) give
+  0.4837; it now reads tau^2 (T/tau - 1 + exp(-T/tau)). `q_poly_kal`
+  described `q` as an acceleration variance [m^2/s^4]; it is the power
+  spectral density of the driving white noise (m^2/s^3 for order 1)
+  (#273).
+
+- **Particle, Gaussian-sum and Rao-Blackwellized filters reset to uniform
+  weights when every likelihood underflowed** (`bootstrap_pf_update`,
+  `bootstrap_pf_step`, `GaussianSumFilter.update`,
+  `gaussian_sum_filter_update`, `RBPFFilter.update`, `rbpf_update`), with no
+  warning. Weights are now normalized in the log domain (logsumexp): the
+  Gaussian-sum and RBPF updates use the exact log predictive density from
+  each Kalman update, `bootstrap_pf_step` uses the new
+  `gaussian_log_likelihood`, and `bootstrap_pf_update` takes
+  `log_domain=True` for a log-likelihood function. Particles 0..9, R = 1,
+  z = -60: weights were uniform 0.1, now (1, 5.3e-27, 1.0e-53, ...) as
+  scipy `logsumexp` gives; Gaussian-sum components at 0 and 10, z = -60:
+  were (0.5, 0.5), now (1, 7.1e-142) as scipy `multivariate_normal.logpdf`
+  gives (rtol 1e-10). If every prior-weighted likelihood is exactly zero,
+  a `RuntimeWarning` is raised and the prior weights are kept (previously
+  silently uniform) (#273).
+
+- **RBPF linear dynamics received the propagated nonlinear state**
+  (`rbpf_predict`, `RBPFFilter.predict`): `f` was called with y[k+1] =
+  g(y[k]) + noise, although the docstrings, `docs/getting_started.rst` and
+  the cited model (Schon, Gustafsson and Nordlund 2005) give
+  x[k+1] = f(x[k], y[k]). `f` now receives the current y[k]. With y = 5,
+  g(y) = y + 100, f(x, y) = x + y: x_pred was 105, now 5 (#273).
+
+- **`enkf_update(filter_type=2)` left the measurement noise out of the
+  innovation covariance**: the perturbations entered only the innovations,
+  so `pzz` was the sample covariance of h(x) alone and the gain treated the
+  measurement as noiseless. `pzz` now adds the perturbations' sample
+  covariance R_e = W Wᵀ/(N-1), the perturbed-observation gain of Evensen
+  (2003). x = (1, 0.5), P = [[2, .3], [.3, 1]], H = [1 0], R = 4,
+  N = 2e5: gain was 1.0, now 0.3343 (Kalman 0.3333). Deliberate deviation
+  from MATLAB: `EnKFUpdate.m` has the same omission; types 0 and 1 are
+  unchanged (#273).
+
+- **Constrained EKF projection with several inequality rows**
+  (`ConstrainedEKF.update`, `constrained_ekf_update`): every violated
+  inequality row was projected as an equality, one after another, so a row
+  violated by the EKF estimate but slack at the optimum still moved the
+  state, the answer depended on constraint order, and the covariance
+  collapsed along rows that do not bind. The projection now solves the
+  covariance-weighted quadratic program over all rows at once with an
+  active-set (Lawson-Hanson NNLS least-distance) method, iterated on the
+  linearized constraints, and projects the covariance onto the active set
+  only (equality rows and inequality rows with a positive multiplier).
+  Prior (3, 1), P = I, constraints 0.5 x0 - x1 <= 0 and x0 <= 1: was
+  (1, 1.4) or (1, 1) depending on order, and (1, 0.5) with P ~ 3e-16 I when
+  both rows sat in one `ConstraintFunction`; now (1, 1) with P = diag(~0, 1)
+  in every form, matching scipy SLSQP. Matches brute-force active-set
+  enumeration within 1e-8 over 200 random linear problems (n = 2..5,
+  2..6 rows). A constraint set whose linearization has no feasible point
+  now raises `ValueError` instead of returning an infeasible state; the
+  singular-`G P Gᵀ` pinv warnings are gone (the active-set covariance
+  uses a pseudo-inverse of the normalized Gram matrix) (#273).
+
+- **`gravity_acceleration` evaluates the field at the true point**
+  (#271). It documented `lat` as geocentric and `h` as height above
+  the ellipsoid, but evaluated at radius `R + h`, up to 21.4 km inside the
+  true point away from the equator: against GeographicLib's `Gravity`
+  (EGM2008 to degree 30) |g| was off by -3.3e-3 relative at 45 degrees and
+  -6.7e-3 at 89 degrees. `lat` is now geodetic latitude and `h` height
+  above the ellipsoid (new `a`, `f` keywords, WGS84 default); the point
+  goes through `geodetic2ecef`, and the result is resolved in the local
+  geodetic up/north/east frame (previously the geocentric
+  radial/north/east frame). It now matches GeographicLib to 6e-16 relative
+  at eight points from the equator to both poles and up to 400 km, and a
+  closed-form point-mass-plus-J2 field to 1e-14 at nine latitudes and
+  heights to 35,786 km.
+
+- **`clenshaw_gravity` at the exact north pole; `clenshaw_potential` /
+  `clenshaw_gravity` documented inputs** (#271). At latitude pi/2 the
+  east component divided by sin(colatitude) = 0, raising a RuntimeWarning
+  and returning NaN; it now returns the finite limit along the meridian
+  `lon` (only the order-1 terms survive), matching the closed form of a
+  degree-1 sectoral field to 1e-12. The docstrings said "geodetic
+  latitude" but the code always took geocentric latitude and the true
+  radius, as `clenshaw_geoid` passes them; geodetic input at 45 degrees
+  moved the result by 1.6e-5 m/s^2. They now say geocentric, and the
+  output is described as the gradient of the supplied potential (gravity
+  disturbance only for a disturbing field), not always a "gravity
+  disturbance". Results away from the north pole do not change.
+
+- **`isa_atmosphere` follows ISA's layers above 11 km** (#271). It
+  held 216.65 K above the tropopause forever, so pressure was 3.4% low at
+  30 km and 15.3% low at 40 km. ISA (ISO 2533) shares US Standard
+  Atmosphere 1976's layers below 80 km geopotential; `isa_atmosphere` now
+  integrates the same layer table (shared with
+  `us_standard_atmosphere_1976`), with `temperature_offset` shifting every
+  layer. It matches US76 Table I at 15, 25, 30, 40 and 50 km to the
+  table's five figures (pressure within 2.4e-5 relative). Above 80 km
+  geopotential, and below -5000 m, it now warns and clamps. Results above
+  11 km geopotential change for every caller; below it they do not.
+
+- **`normal_gravity` is exact at any height; one implementation**
+  (#271). `pytcl.gravity.normal_gravity` applied a
+  truncated second-order height series at every height: against the
+  closed-form normal potential it was 0.02-0.07 mGal off at 10 km, 11-15
+  mGal at 100 km, 824-907 mGal at 400 km and 0.12 m/s^2 at 1000 km.
+  `pytcl.navigation.normal_gravity` was a second, first-order
+  implementation that also dropped the -2f sin^2(lat) term: -17.5 mGal at
+  45 degrees and 10 km, -127 mGal at the pole and 30 km. There is now one
+  function (`pytcl.navigation.normal_gravity` is
+  `pytcl.gravity.normal_gravity`), the magnitude of the closed-form normal
+  gravity vector from `ellips_param_to_grav`; it accepts arrays.
+  `gravity_wgs84` returns that vector's components, including the north
+  component the curved normal plumb line has above the ellipsoid
+  (-8.1e-5 m/s^2 at 45 degrees and 10 km; previously reported as 0), and
+  INS `gravity_ned` carries it too. Matches the WGS84 normal potential
+  differentiated at 40 digits in mpmath within 2.2e-12 m/s^2 at latitudes
+  0-89 degrees and heights 0-1000 km. Every caller of `normal_gravity`
+  above the ellipsoid (`free_air_anomaly`, `gravity_wgs84`, INS
+  mechanization and its F-matrix gravity gradients) moves by the amounts
+  above; INS moves the most.
+
+- **Terrain loaders wrap longitude and cover their edges** (#271).
+  `load_earth2014(lat, lat, 178 deg, -178 deg)` (a box across the
+  antimeridian) raised "negative dimensions"; `lon_max = 181 deg` was cut
+  to 179.99 deg; Earth2014 returned `valid=False` within half a cell of
+  +-180 deg and of the poles (lon 179.995, lat +-89.995 deg) where GEBCO
+  returned values. Both loaders now select the grid nodes enclosing the
+  request on a periodic longitude axis: antimeridian boxes and bounds past
+  +-180 deg work, the returned grid's longitudes run continuously past
+  +-180 deg, `DEMGrid` takes query longitudes modulo 2 pi, and near a pole
+  the outermost row is repeated one spacing beyond so the last half cell
+  holds that row's value. Checked against values read directly from the
+  GEBCO 2025 netCDF and the Earth2014 binary: bilinear across the seam
+  equals the mean of the two raw edge columns, and nodes past 180 deg and
+  in the polar half cell equal the raw values exactly. GEBCO boxes whose
+  bounds fall between nodes now include the enclosing nodes (one more row
+  or column per such edge, as Earth2014 already did), so a query anywhere
+  in the requested box is inside the grid; values at existing nodes do not
+  change. The out-of-coverage error now reads "outside the grid's
+  coverage".
+
+- **`radar_coverage_map` defaults to the 4/3 Earth** (#271). Its
+  default refraction coefficient 0.13 was labeled "4/3 Earth", but the
+  effective radius is R / (1 - k), so 0.13 gives 1.149 R (the optical
+  value) and 4/3 Earth needs k = 0.25. The default is now
+  `REFRACTION_COEFF_RADIO = 0.25`; `REFRACTION_COEFF_OPTICAL = 0.13` stays
+  available, and both are exported from `pytcl.terrain` (Added). The
+  `line_of_sight` / `viewshed` docs describe both correctly. Checked: a
+  100 m mast over a flat 0 m Earth sees to within 0.5% of
+  sqrt(2 R_eff h) (41.22 km at k = 0.25, 38.27 km at 0.13). Radar
+  coverage maps computed with the default reach farther (the radio
+  horizon of a 100 m mast moves from 38.3 to 41.2 km).
+
+- **Visibility functions no longer treat missing elevations as 0 m**
+  (#271). `line_of_sight`, `viewshed`, `compute_horizon`,
+  `terrain_masking_angle` and `radar_coverage_map` substituted 0 m for an
+  observer, target or path sample outside the DEM or on nodata, silently.
+  Now: `line_of_sight` raises `ValueError` naming the point when any
+  sample, endpoint included, has no elevation; the radial functions raise
+  for an observer (radar) without elevation and stop each ray at its first
+  sample without elevation, so nothing beyond it is marked visible or
+  counted in a horizon or masking angle. Callers whose paths left the DEM or
+  crossed nodata get an error or fewer visible cells instead of an answer
+  computed over sea-level stand-ins.
+
+- **`us_standard_atmosphere_1976` documents its clamping** (#271).
+  The parameter docs and warning texts said out-of-range altitudes were
+  extrapolated; the code clamps (200 km returns the 84852 m geopotential
+  state, -6000 m the -5000 m state). The docs and warnings now say
+  "clamped, not extrapolated"; results do not change.
+
+- **Rhumb lines use the exact meridian arc and no longer cancel near
+  east-west** (#269). `rhumb_distance_ellipsoidal`,
+  `indirect_rhumb` and `direct_rhumb` used the meridional radius at the
+  midpoint latitude in place of the meridian arc: against 40-digit mpmath,
+  13.2 km off on legs within -40..40 degrees and 98.7 km within -89..89.
+  They now integrate the arc exactly, as MATLAB's `indirectRhumbProblem` /
+  `directRhumbProblem` do with incomplete elliptic integrals. Separately, all
+  rhumb distances formed `dlat / (psi2 - psi1)`, which cancels just above
+  its 1e-12 rad switch to the parallel-arc formula: -2470 m (ellipsoidal)
+  and -2607 m (spherical) on an 8,684 km leg at `dlat` = 1.2e-12 rad. The
+  ratio is now a divided difference with no switch; over `dlat` from 1e-14
+  to 1e-2 rad and random legs in -89..89 degrees the relative error is below
+  5e-16, and `direct_rhumb` / `direct_rhumb_spherical` land within 5e-9 m
+  of the exact end point (including bearings within 1e-14 rad of east-west).
+  MATLAB's formulas cancel in the same way; pytcl deviates deliberately.
+
+- **`direct_rhumb` and `direct_rhumb_spherical` return NaN past a pole**
+  (#269). A rhumb line reaches the pole after a finite distance and ends
+  there; both functions reflected the latitude and returned a plausible
+  point, e.g. (55.9, -12.7) degrees for 5,000 km at bearing 10 degrees from
+  80N. They now return NaN for both coordinates, GeographicLib's convention
+  (MATLAB returns a latitude beyond 90 degrees).
+
+- **`nutation_angles_iau80` evaluates the full 106-term IAU 1980 series**
+  (#269). It kept 4 of the 106 terms: 0.32 arcsec off `erfa.nut80` in
+  `dpsi` over 1950-2050, a 25 m error at geostationary radius through
+  `gcrf_to_itrf`. It now matches `erfa.nut80` to 2.1e-19 rad over 1950-2050
+  (coefficients from the Explanatory Supplement 1992, Table 3.222.1).
+  `equation_of_equinoxes` and `gast_iau82` also gain the IAU 1994
+  complementary terms (up to 2.8 mas; 0.57 m at geostationary radius),
+  matching `erfa.eqeq94` to 1.6e-19 rad. The GCRF/ITRF chain now matches
+  ERFA's IAU 76/80 chain (`pnm80`, `gmst82` + `eqeq94`, `pom00`) to 8 mm at
+  geostationary radius. Everything built on them moves: `nutation_matrix`,
+  `true_obliquity`, `gcrf_to_itrf` / `itrf_to_gcrf`, the TOD/MOD/PEF/TEME
+  conversions, and the Jacchia local sidereal time.
+
+- **`mean_to_hyperbolic_anomaly` converges for every mean anomaly**
+  (#269). Its Newton iteration started at +-pi for `e < 1.6`, which
+  overflowed `cosh` and raised "did not converge" for `|M|` above about
+  550-900 (e = 1.2, M = 1e4; e = 1 + 1e-6, M = 1e5) and at e = 1 + 1e-9,
+  M = 1e-6, although a root exists. It is now a port of the hyperbolic
+  branch of MATLAB `solveKeplersEq` (Gooding and Odell's starter, series
+  and Halley-type corrections), with `1 - 1/e` formed as `(e - 1) / e`
+  (deliberate deviation: MATLAB's form puts H 6.4e-11 off at
+  e = 1 + 1e-9). Against 50-digit mpmath roots for e from 1 + 1e-9 to 50
+  and |M| from 1e-12 to 1e8 the relative error is below 3.8e-16. The
+  unused `tol` and `max_iter` parameters are removed.
+
+- **`rotmat2euler(..., "ZXZ")` and `quat2euler(..., "ZXZ")` resolve small
+  beta** (#269). The gimbal-lock test was on `cos(beta)`
+  (`|R[2, 2]| < 1 - 1e-6`), so every beta below 1.4e-3 rad (and within
+  1.4e-3 of pi) was zeroed: (0.4, 1.4e-3, -0.3) came back as
+  (0.0999997, 0, 0), a 1.4e-3 rad error. Beta is now `atan2(sin, cos)`, the
+  gimbal branch applies only at `sin(beta) = 0`, and alpha and gamma are
+  corrected to reproduce the well-conditioned `alpha +- gamma`. Against
+  scipy over beta from 1e-12 to 1e-2 rad and the same distances from pi:
+  reconstruction error below 1.4e-15 rad, angles within 8.9e-16 rad.
+
+- **`rotmat2axisangle` and `rotmat2rodrigues` are accurate near 0 and pi**
+  (#269). Within 1e-6 of pi the eigenvector branch picked the axis
+  sign arbitrarily (1.98e-6 rad error at pi - 9.9e-7), and below about
+  2e-8 rad `arccos` returned zero rotation. Both now go through the
+  quaternion (Shepperd's method) with `angle = 2 atan2(|v|, w)`; against
+  scipy over angles 1e-12..1e-3 rad and pi - (1e-12..1e-3) rad the
+  reconstruction error is below 9.6e-16 rad.
+
+- **`direct_geodetic` wraps the destination longitude to [-pi, pi]**
+  (#269), as MATLAB's `directGeodeticProb` and GeographicLib do; it
+  returned -180.28 degrees for 2e7 m at 30 degrees from (0, 0). In-range
+  results are unchanged. The `azimuth2` of `direct_geodetic` and
+  `inverse_geodetic` was documented as the back azimuth but is the forward
+  azimuth at the destination (GeographicLib's `azi2`, to 3e-9 degrees); the
+  docstrings now say so (back azimuth = `azimuth2 + pi`).
+
+- **`utm_central_meridian` rejects zones outside 1..60** (#269) with
+  `ValueError`; zones 0 and 61 returned -183 and +183 degrees.
+
+- **`assign3d_lagrangian` (and `assign3d`'s default method) no longer
+  certifies suboptimal answers on non-cubic tensors** (#267). When the
+  dimensions differed, the third-axis "each index at most once" constraint
+  was dualized as an equality with unconstrained multipliers, so the
+  "lower bound" could exceed the optimum: 38 of 150 random rectangular
+  tensors (shapes 1-4 per axis) returned `converged=True` with a
+  suboptimal assignment, e.g. shape (2, 2, 1) gave cost 6 with gap -7
+  where the optimum is 4. The axes are now ordered `n1 <= n2 <= n3` as
+  in MATLAB's `assign3D`, and the multipliers are sign-constrained and
+  projected after each step, as MATLAB clips them. Against brute-force
+  enumeration: 0 of 150 wrong, and 0 false certificates in 1,000
+  instances over shapes (2,2,1), (2,3,3), (3,3,2), (4,4,3), (3,3,4).
+
+- **`relaxation_assignment_nd` (and `assignment_nd(method="auto")`)
+  returns feasible assignments and a valid bound on non-cubic tensors**
+  (#267). When a relaxed axis was shorter than the number of tuples,
+  the feasibility recovery let unmatched tuples keep their argmin index, so
+  an index was reused (shape (3, 3, 1) gave `[[0,0,0],[1,2,0],[2,1,0]]`),
+  and longer relaxed axes were dualized as equalities, so the "lower bound"
+  could exceed the optimum (shape (3, 2, 3, 2)). The axes are now ordered
+  by size and inequality multipliers are sign-constrained and projected.
+  Against brute-force enumeration over 120 random 3-D/4-D tensors with
+  1-3 indices per axis: 27 infeasible and 2 invalid bounds before, 0 after.
+
+- **N-D heuristics no longer claim a zero optimality gap** (#267).
+  `greedy_assignment_nd`, `greedy_assignment_nd_sparse` and
+  `auction_assignment_nd` returned `converged=True, gap=0.0`, which reads
+  as a certificate of optimality; on 13 of the same 120 tensors the
+  greedy answer was suboptimal (shape (3, 2, 3): 6.00 vs optimum 0.88).
+  They now return `gap=inf` (no lower bound is computed) and
+  `converged` reports only that an assignment was produced, matching the
+  3-D heuristics. The auction docstring no longer claims
+  epsilon-optimality.
+
+- **`min_cost_flow_successive_shortest_paths` (and
+  `min_cost_assignment_via_flow(use_simplex=False)`) is optimal with
+  negative costs** (#267). Potentials started at zero (the comment
+  claimed a Bellman-Ford pass that never ran), so Dijkstra ran on negative
+  reduced costs and returned `OPTIMAL` with wrong flows: `[[-1, -1],
+  [7, -3]]` gave one pair at cost -3 where scipy's optimum is -4. Potentials
+  are now initialized by Bellman-Ford and capped at the target distance on
+  update, and a negative-cost cycle raises `ValueError`. Against
+  `scipy.optimize.linear_sum_assignment` on 200 random mixed-sign matrices
+  (1-6 rows and columns, costs in [-5, 10]): 21 wrong before, 0 after.
+
+- **`auction` never returns a partial assignment** (#267). When
+  `max_iter` ran out it silently returned the rows assigned so far:
+  `C = zeros((5, 5)); C[:, -1] = 1000` gave 4 rows at cost 0 against an
+  optimum of 1000. It now raises `ConvergenceError` instead, and the
+  default `max_iter` (formerly 1000) is `n * (ceil(R / epsilon) + 1)`
+  with `R` the finite cost range. On that price-war matrix the rounds
+  needed were 18001, 87993 and 378001 for n = 5, 10, 20; the new defaults
+  are 30005, 110010 and 420020, and all three now return the optimum.
+
+- **`assign2d(..., cost_of_non_assignment=c, maximize=True)` reports the
+  cost it optimized** (#267). The optimization charged each
+  non-assignment `-c`, but `.cost` added `+c`: `[[10, 1], [1, -50]]` with
+  `c = 3` reported 16 for an assignment worth 10 - 3 - 3 = 4 (`murty`
+  with `k=1` reports 4). The assignment itself was already right. All 216
+  random maximize cases were misreported before; 0 of 40 differ from
+  brute-force enumeration after.
+
+- **`gnn_association` and `gated_gnn_association` leave a track with no
+  gated measurement unassigned** (#267). With the default
+  `cost_of_non_assignment=None`, any track (or measurement) whose every
+  pairing was gated out raised `ValueError('cost matrix is infeasible')`,
+  although the docstring promised that all assignable tracks are
+  assigned: `[[1, 2], [100, 200]]` with gate 10 raised instead of giving
+  track 0 -> measurement 0, track 1 unassigned. The default now assigns as
+  many tracks as possible to gated measurements and minimizes cost among
+  those assignments. Against brute-force enumeration over 60 random
+  matrices (1-4 tracks and measurements): 0 differences.
+
+- **`mot_metrics` implements CLEAR MOT as published** (#267)
+  (Bernardin and Stiefelhagen, 2008). It ran the Hungarian algorithm on
+  unthresholded distances and applied the threshold afterwards, so a
+  valid matching could be traded for an invalid one (a two-object frame
+  scored MOTA 0 instead of 1), and it re-solved every frame from scratch,
+  so objects passing near each other counted spurious identity switches
+  (4 switches and MOTA 0.33 instead of 0 and 1.0 on a three-frame
+  crossing). Each frame now first keeps every last known correspondence
+  that is still within the threshold, then matches the rest with pairs
+  beyond the threshold forbidden. The docstring states that identity is
+  the position in each frame's list. MOTA, MOTP and switch counts move
+  wherever either situation occurs.
+
+- **`kmeans` and `kmeans_plusplus_init` name the cause when there are
+  fewer distinct points than clusters** (#267). k-means++ divided by
+  a zero distance sum and numpy raised `ValueError('Probabilities contain
+  NaN')` (5 x `[0, 0]` + 5 x `[1, 1]`, `n_clusters=3`). It now raises a
+  `ValueError` stating how many distinct points `X` has. Only the error
+  message changes.
+
+- **`ospa` docstring example shows the right value** (#267). It
+  showed 1.118 under `+SKIP`; the distance is exactly 1.0, and the
+  example now runs as a doctest.
 
 - **`normal_gravity_somigliana` uses the closed-form equatorial and polar
   gravity** (#265). It built them from first-order series, 2.4e-7 and

@@ -22,7 +22,6 @@ from pytcl.mathematical_functions.basic_matrix.decompositions import (
     range_space,
     rank_revealing_qr,
     tria,
-    tria_sqrt,
 )
 from pytcl.mathematical_functions.basic_matrix.special_matrices import (
     block_diag,
@@ -312,6 +311,37 @@ class TestDetectionProbability:
     def test_monotonic_in_snr(self):
         pds = [detection_probability(s, 1e-4, 32) for s in (1.0, 5.0, 20.0)]
         assert pds[0] < pds[1] < pds[2]
+
+    @pytest.mark.parametrize("method", ["ca", "go", "so", "os"])
+    def test_zero_snr_is_pfa(self, method):
+        # 'go', 'so' and 'os' used to plug their threshold into the CA
+        # formula: 3.09e-6, 1.46e-9 and 1.53e-6 here.
+        pd = detection_probability(0.0, 1e-6, 16, method=method)
+        assert pd == pytest.approx(1e-6, rel=1e-10, abs=0)
+
+    @pytest.mark.parametrize("method", ["ca", "go", "so", "os"])
+    @pytest.mark.parametrize("snr", [1.0, 5.0, 20.0])
+    def test_matches_monte_carlo_of_the_cfar_windows(self, method, snr):
+        # Oracle: simulate the noise estimate each cfar_* kernel forms from
+        # 16 exponential reference cells (two halves of 8 for GO/SO, the
+        # default 12th order statistic for OS) and a Swerling 1 cell under
+        # test, exponential with mean 1 + snr.
+        rng = np.random.default_rng(2026)
+        trials, n, pfa = 400_000, 16, 1e-2
+        cells = rng.exponential(1.0, (trials, n))
+        cut = rng.exponential(1.0 + snr, trials)
+        left, right = cells[:, : n // 2].mean(1), cells[:, n // 2 :].mean(1)
+        noise = {
+            "ca": cells.mean(1),
+            "go": np.maximum(left, right),
+            "so": np.minimum(left, right),
+            "os": np.sort(cells, axis=1)[:, int(0.75 * n) - 1],
+        }[method]
+        alpha = threshold_factor(pfa, n, method=method)
+        pd_mc = np.mean(cut > alpha * noise)
+        pd = detection_probability(snr, pfa, n, method=method)
+        sigma = np.sqrt(pd * (1 - pd) / trials)
+        assert abs(pd - pd_mc) < 4 * sigma, (pd, pd_mc)
 
 
 class TestCFARUtilities:
@@ -1008,6 +1038,20 @@ class TestEstimators:
         expanded = np.repeat(x, [2, 3, 1])
         assert weighted_var(x, w) == pytest.approx(np.var(expanded))
 
+    @pytest.mark.parametrize("ddof", [0, 1])
+    @pytest.mark.parametrize("axis", [0, 1])
+    def test_weighted_var_1d_weights_along_axis(self, axis, ddof):
+        # 1-D weights along an axis of 2-D x (as weighted_mean accepts) raised
+        # AxisError with ddof != 0. Oracle: np.cov with reliability weights
+        # (aweights) on each slice, whose normalization is V1 - ddof V2 / V1.
+        rng = np.random.default_rng(22)
+        x = rng.standard_normal((4, 6))
+        w = rng.uniform(0.5, 2.0, x.shape[axis])
+        got = weighted_var(x, w, ddof=ddof, axis=axis)
+        slices = x.T if axis == 0 else x
+        want = [np.cov(row, aweights=w, ddof=ddof) for row in slices]
+        assert_allclose(got, want, rtol=1e-13)
+
     def test_weighted_cov_equal_weights(self):
         rng = np.random.default_rng(21)
         x = rng.standard_normal((60, 3))
@@ -1065,27 +1109,25 @@ class TestEstimators:
 
 
 class TestDecompositions:
-    def test_tria_positive_definite(self):
+    def test_tria_is_cholesky_of_product(self):
+        # Lower triangular with a positive diagonal makes the factor unique.
         rng = np.random.default_rng(25)
-        M = rng.standard_normal((4, 4))
-        A = M @ M.T + 4 * np.eye(4)
-        S = tria(A)
-        assert_allclose(S @ S.T, A, atol=1e-10)
-        assert_allclose(S, np.tril(S), atol=1e-12)
+        A = rng.standard_normal((4, 6))
+        assert_allclose(tria(A), np.linalg.cholesky(A @ A.T), atol=1e-12)
 
-    def test_tria_sqrt_two_blocks(self):
+    def test_tria_two_blocks(self):
         rng = np.random.default_rng(26)
         A = rng.standard_normal((3, 5))
         B = rng.standard_normal((3, 2))
-        S = tria_sqrt(A, B)
+        S = tria(np.hstack([A, B]))
         assert_allclose(S @ S.T, A @ A.T + B @ B.T, atol=1e-10)
         assert_allclose(S, np.tril(S), atol=1e-12)
         assert np.all(np.diag(S) >= 0)
 
-    def test_tria_sqrt_single_block(self):
+    def test_tria_single_block(self):
         rng = np.random.default_rng(27)
         A = rng.standard_normal((4, 6))
-        S = tria_sqrt(A)
+        S = tria(A)
         assert_allclose(S @ S.T, A @ A.T, atol=1e-10)
 
     def test_pinv_truncated_matches_numpy(self):
@@ -1342,3 +1384,90 @@ class TestGeometry:
         Rm = np.array([[c, -s], [s, c]])
         local = (pts - center) @ Rm.T
         assert np.all(np.abs(local) <= extents + 1e-9)
+
+
+class TestComplexSignals:
+    """I/Q input keeps its imaginary part through filters and matched filters.
+
+    Every one of these cast its input to float64: a 3 Hz complex exponential
+    through a 4th-order Butterworth was off scipy by 1.01 on a 1.06 output.
+    Oracles: scipy.signal on the same complex data, and np.correlate (which
+    conjugates its second argument) for the correlations.
+    """
+
+    @staticmethod
+    def _iq(n=400, seed=0):
+        rng = np.random.default_rng(seed)
+        t = np.arange(n) / 100.0
+        return np.exp(2j * np.pi * 3.0 * t) + 0.3 * (
+            rng.standard_normal(n) + 1j * rng.standard_normal(n)
+        )
+
+    def test_apply_filter_and_filtfilt_match_scipy(self):
+        from pytcl.mathematical_functions.signal_processing.filters import (
+            apply_filter,
+            butter_design,
+            filtfilt,
+        )
+
+        x = self._iq()
+        coeffs = butter_design(4, 10.0, 100.0)
+        b, a = scipy.signal.butter(4, 10.0, fs=100.0)
+        h = scipy.signal.firwin(15, 10.0, fs=100.0)
+        y = apply_filter(coeffs, x)
+        assert np.iscomplexobj(y)
+        assert_allclose(y, scipy.signal.sosfilt(coeffs.sos, x), rtol=1e-13, atol=0)
+        assert_allclose(
+            apply_filter((b, a), x), scipy.signal.lfilter(b, a, x), atol=1e-12
+        )
+        assert_allclose(
+            apply_filter(h, x), scipy.signal.lfilter(h, [1.0], x), atol=1e-14
+        )
+        zi = scipy.signal.sosfilt_zi(coeffs.sos) * x[0]
+        y_zi, zf = apply_filter(coeffs, x, zi=zi)
+        y_ref, zf_ref = scipy.signal.sosfilt(coeffs.sos, x, zi=zi)
+        assert_allclose(y_zi, y_ref, atol=1e-13)
+        assert_allclose(zf, zf_ref, atol=1e-13)
+        assert_allclose(
+            filtfilt(coeffs, x), scipy.signal.sosfiltfilt(coeffs.sos, x), atol=1e-12
+        )
+        assert_allclose(filtfilt((b, a), x), scipy.signal.filtfilt(b, a, x), atol=1e-12)
+
+    def test_real_input_stays_real(self):
+        from pytcl.mathematical_functions.signal_processing.filters import (
+            apply_filter,
+            butter_design,
+        )
+
+        y = apply_filter(butter_design(4, 10.0, 100.0), self._iq().real)
+        assert y.dtype == np.float64
+
+    def test_matched_filters_match_brute_force_correlation(self):
+        from pytcl.mathematical_functions.signal_processing.matched_filter import (
+            matched_filter,
+            matched_filter_frequency,
+            optimal_filter,
+            pulse_compression,
+        )
+
+        x = self._iq(300, seed=1)
+        tmpl = np.exp(1j * np.pi * 0.01 * np.arange(32) ** 2)
+        x[100:132] += 2.0 * tmpl
+        energy = np.sum(np.abs(tmpl) ** 2)
+        full = np.correlate(x, tmpl, mode="full")
+        # Lags 0 .. len(x) - 1 of sum_n x[n + k] conj(t[n]).
+        lags = full[len(tmpl) - 1 : len(tmpl) - 1 + len(x)]
+
+        res = matched_filter(x, tmpl, mode="full")
+        assert_allclose(res.output, full / energy, atol=1e-12)
+        assert res.peak_index == np.argmax(np.abs(full))
+
+        res_f = matched_filter_frequency(x, tmpl)
+        assert_allclose(res_f.output, lags / energy, atol=1e-12)
+        assert res_f.peak_index == 100
+
+        pc = pulse_compression(x, tmpl)
+        assert_allclose(pc.output, lags / np.max(np.abs(lags)), atol=1e-12)
+
+        opt = optimal_filter(x, tmpl, np.ones(len(x)))
+        assert_allclose(opt, lags / (1.0 + 1e-10), atol=1e-11)

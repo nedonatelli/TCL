@@ -759,3 +759,45 @@ class TestSeriesCorners:
             want = float(-(A * A + B * B) / 2 + mpmath.log(mpmath.besseli(0, A * B)))
         assert marcum_q(a, b, 1) == 0.0
         assert log_marcum_q(a, b, 1) == pytest.approx(want, rel=1e-15, abs=0)
+
+
+class TestDeepTailBelowProductSwitch:
+    """``a*b <= 2e4`` with ``Q < 1e-10``: scipy's ncx2.sf was inaccurate.
+
+    Q_1(2, 39) was 3.0e-2 off (2.608e-299 for 2.533e-299), Q_10(5, 41)
+    9.4e-5 and Q_1(5, 40) 1.1e-6. Oracle: the Poisson mixture of regularized
+    upper incomplete gammas, all terms positive, in mpmath at 40 digits.
+    """
+
+    @staticmethod
+    def _ref(a, b, m):
+        with mpmath.workdps(40):
+            lam = mpmath.mpf(a) ** 2 / 2
+            x = mpmath.mpf(b) ** 2 / 2
+            total = mpmath.mpf(0)
+            w = mpmath.exp(-lam)
+            k = 0
+            while True:
+                t = w * mpmath.gammainc(m + k, x, mpmath.inf, regularized=True)
+                total += t
+                if k > lam and t < total * mpmath.mpf(10) ** -30:
+                    return total
+                k += 1
+                w = w * lam / k
+
+    @pytest.mark.parametrize("a,b,m", [(2.0, 39.0, 1), (5.0, 41.0, 10), (5.0, 40.0, 1)])
+    def test_audit_points(self, a, b, m):
+        ref = self._ref(a, b, m)
+        assert float(marcum_q(a, b, m)) == pytest.approx(float(ref), rel=1e-13, abs=0)
+
+    @pytest.mark.parametrize("m", [1, 3, 10])
+    @pytest.mark.parametrize("a", [0.5, 2.0, 5.0])
+    def test_grid(self, a, m):
+        # Q from about 1e-4 down to 1e-307; measured worst 6.4e-14.
+        bs = np.arange(a + 4.0, a + 46.0, 3.0)
+        got = marcum_q(a, bs, m)
+        for b, g in zip(bs, got, strict=True):
+            ref = self._ref(a, b, m)
+            if ref < mpmath.mpf("1e-307"):
+                continue
+            assert g == pytest.approx(float(ref), rel=2e-13, abs=0), b

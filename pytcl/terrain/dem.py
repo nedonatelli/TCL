@@ -194,10 +194,23 @@ class DEMGrid:
             horizontal_datum="WGS84",
         )
 
+    def _unwrap_lon(self, lon: float) -> float:
+        """The longitude equal to ``lon`` modulo 2 pi at or above ``lon_min``.
+
+        Lets a grid that crosses the antimeridian (``lon_max > pi``) or
+        starts below ``-pi`` answer queries given in [-pi, pi].
+        """
+        if self.lon_min <= lon <= self.lon_max:
+            # Unchanged, so lon_max itself stays in bounds (the shifted
+            # value can round one ulp past it).
+            return lon
+        return self.lon_min + float(np.mod(lon - self.lon_min, 2.0 * np.pi))
+
     def _in_bounds(self, lat: float, lon: float) -> bool:
-        """Check if coordinates are within DEM bounds."""
+        """Check if coordinates are within DEM bounds (longitude mod 2 pi)."""
         return (
-            self.lat_min <= lat <= self.lat_max and self.lon_min <= lon <= self.lon_max
+            self.lat_min <= lat <= self.lat_max
+            and self._unwrap_lon(lon) <= self.lon_max
         )
 
     def _get_indices(self, lat: float, lon: float) -> Tuple[int, int, float, float]:
@@ -221,7 +234,7 @@ class DEMGrid:
             idx_lat = 0.0
 
         if self.d_lon > 0:
-            idx_lon = (lon - self.lon_min) / self.d_lon
+            idx_lon = (self._unwrap_lon(lon) - self.lon_min) / self.d_lon
         else:
             idx_lon = 0.0
 

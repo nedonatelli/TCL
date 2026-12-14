@@ -9,6 +9,7 @@ import pytest
 from pytcl.mathematical_functions.basic_matrix.decompositions import (
     chol_semi_def,
     matrix_sqrt,
+    pinv_truncated,
 )
 from pytcl.mathematical_functions.numerical_integration.quadrature import romberg
 from pytcl.static_estimation.maximum_likelihood import mle_newton_raphson
@@ -78,9 +79,43 @@ def test_chol_semi_def_accepts_rank_deficient_outer_products(seed):
 def test_matrix_sqrt_rejects_negative_eigenvalues(method):
     with pytest.raises(
         np.linalg.LinAlgError,
-        match=r"negative eigenvalue \(-4\); no real square root exists",
+        match=r"negative real eigenvalue \(-4\); no real principal square root",
     ):
         matrix_sqrt(np.diag([-4.0, 9.0]), method=method)
+
+
+@pytest.mark.parametrize("method", ["schur", "eigenvalue", "denman_beavers"])
+@pytest.mark.parametrize(
+    "A",
+    [
+        [[-4.0, 1.0], [0.0, 9.0]],
+        [[-1.0, 1.0], [0.0, -1.0]],
+        [[2.0, 5.0, 0.0], [0.0, -3.0, 1.0], [0.0, 0.0, 4.0]],
+    ],
+)
+def test_matrix_sqrt_rejects_nonsymmetric_negative_eigenvalues(A, method):
+    # [[-4, 1], [0, 9]] used to return the real part of the complex root:
+    # |S @ S - A| = 4.0 ('schur', 'eigenvalue') and 7.57 ('denman_beavers').
+    with pytest.raises(np.linalg.LinAlgError, match="negative real eigenvalue"):
+        matrix_sqrt(np.array(A), method=method)
+
+
+@pytest.mark.parametrize("method", ["schur", "eigenvalue", "denman_beavers"])
+@pytest.mark.parametrize(
+    "A",
+    [
+        [[0.0, 1.0], [-1.0, 0.0]],
+        [[1.0, -2.0], [3.0, 1.0]],
+        [[4.0, 1.0, 0.0], [0.0, 9.0, 2.0], [1.0, 0.0, 1.0]],
+    ],
+)
+def test_matrix_sqrt_nonsymmetric_real_root_squares_back(A, method):
+    # Oracle: the residual. These have no eigenvalue on the closed negative
+    # real axis, so their principal root is real.
+    A = np.array(A)
+    S = matrix_sqrt(A, method=method)
+    assert np.max(np.abs(S @ S - A)) <= 1e-12 * np.max(np.abs(A))
+    assert np.all(np.linalg.eigvals(S).real > 0)
 
 
 @pytest.mark.parametrize("method", ["schur", "eigenvalue", "denman_beavers"])
@@ -88,6 +123,14 @@ def test_matrix_sqrt_still_squares_back_for_spd(method):
     A = np.array([[4.0, 1.0], [1.0, 3.0]])
     S = matrix_sqrt(A, method=method)
     assert np.allclose(S @ S, A, atol=1e-10)
+
+
+@pytest.mark.parametrize("rank", [1, 2, 3])
+def test_pinv_truncated_drops_zero_singular_values_within_rank(rank):
+    # diag([1, 0]) with rank=2 used to invert the zero singular value (inf,
+    # then NaN). Oracle: numpy's pinv, which drops it.
+    A = np.diag([1.0, 0.0])
+    np.testing.assert_array_equal(pinv_truncated(A, rank=rank), np.linalg.pinv(A))
 
 
 def test_matrix_sqrt_denman_beavers_warns_on_nonconvergence():

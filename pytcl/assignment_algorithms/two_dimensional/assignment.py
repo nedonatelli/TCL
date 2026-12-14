@@ -11,6 +11,8 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from scipy.optimize import linear_sum_assignment as scipy_lsa
 
+from pytcl.core.exceptions import ConvergenceError
+
 
 class AssignmentResult(NamedTuple):
     """Result of a 2D assignment problem.
@@ -128,7 +130,7 @@ def hungarian(
 def auction(
     cost_matrix: ArrayLike,
     epsilon: Optional[float] = None,
-    max_iter: int = 1000,
+    max_iter: Optional[int] = None,
     maximize: bool = False,
 ) -> Tuple[NDArray[np.intp], NDArray[np.intp], float]:
     """
@@ -144,7 +146,15 @@ def auction(
     epsilon : float, optional
         Price increment. If None, uses 1/(n+1) where n is matrix size.
     max_iter : int, optional
-        Maximum iterations (default: 1000).
+        Maximum bidding rounds. Each round lets every unassigned row bid
+        once. The rounds needed grow with the cost range divided by
+        ``epsilon``, so the default is ``n * (ceil(R / epsilon) + 1)``,
+        where ``n = min(cost_matrix.shape)`` and ``R`` is the range of the
+        finite costs. On the price-war matrix ``C = zeros((n, n))``,
+        ``C[:, -1] = 1000`` with the default ``epsilon``, the rounds needed
+        were 18001, 87993 and 378001 for n = 5, 10, 20, against defaults of
+        30005, 110010 and 420020; the former fixed default of 1000 returned
+        a partial assignment for all three.
     maximize : bool, optional
         If True, solve maximization problem (default: False).
 
@@ -157,10 +167,18 @@ def auction(
     total_cost : float
         Total cost of the assignment.
 
+    Raises
+    ------
+    ConvergenceError
+        If some row is still unassigned after ``max_iter`` rounds. A partial
+        assignment is never returned.
+
     Examples
     --------
     >>> cost = np.array([[4, 1, 3], [2, 0, 5], [3, 2, 2]])
     >>> row_ind, col_ind, total_cost = auction(cost)
+    >>> float(total_cost)
+    5.0
 
     Notes
     -----
@@ -205,6 +223,11 @@ def auction(
 
     if epsilon is None:
         epsilon = 1.0 / (n + 1)
+
+    if max_iter is None:
+        finite = cost[np.isfinite(cost)]
+        cost_range = float(finite.max() - finite.min()) if finite.size else 0.0
+        max_iter = n * (int(np.ceil(cost_range / epsilon)) + 1)
 
     # Prices for each column (object)
     prices = np.zeros(m, dtype=np.float64)
@@ -258,9 +281,20 @@ def auction(
             assignment[i] = best_j
             reverse_assignment[best_j] = i
 
+    n_unassigned = int(np.sum(assignment == -1))
+    if n_unassigned:
+        raise ConvergenceError(
+            f"auction left {n_unassigned} of {n} rows unassigned after "
+            f"max_iter={max_iter} bidding rounds; raise max_iter (the rounds "
+            "needed grow with the cost range divided by epsilon)",
+            algorithm="auction",
+            iterations=max_iter,
+            max_iterations=max_iter,
+        )
+
     # Build result
-    row_ind = np.where(assignment >= 0)[0]
-    col_ind = assignment[row_ind]
+    row_ind = np.arange(n)
+    col_ind = assignment
 
     if transposed:
         row_ind, col_ind = col_ind, row_ind
@@ -291,7 +325,9 @@ def assign2d(
         Cost matrix of shape (n_tracks, n_measurements).
     cost_of_non_assignment : float, optional
         Cost for leaving a track or measurement unassigned.
-        If inf, all must be assigned (default: inf).
+        If inf, all must be assigned (default: inf). When ``maximize`` is
+        True it is a penalty: each unassigned row or column contributes
+        ``-cost_of_non_assignment`` to the maximized total and to ``cost``.
     maximize : bool, optional
         If True, solve maximization problem (default: False).
 
@@ -385,10 +421,11 @@ def assign2d(
     # Compute cost
     total_cost = cost[assigned_row_ind, assigned_col_ind].sum()
 
-    # Add non-assignment costs
+    # Add non-assignment costs with the sign the optimization used: when
+    # maximizing, each non-assignment contributes -cost_of_non_assignment.
     n_unassigned_rows = n - len(assigned_row_ind)
     n_unassigned_cols = m - len(assigned_col_ind)
-    total_cost += (n_unassigned_rows + n_unassigned_cols) * cost_of_non_assignment
+    total_cost += (n_unassigned_rows + n_unassigned_cols) * non_assign_cost
 
     # Find unassigned
     all_rows = set(range(n))

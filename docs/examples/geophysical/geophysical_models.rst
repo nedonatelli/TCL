@@ -43,12 +43,13 @@ Gravity Models
 **Normal Gravity (Somigliana)**
    - Gravity variation with latitude on the WGS84 ellipsoid
    - The example computes the equator-to-pole difference (about 5186 mGal)
-   - Height dependence via the second-order free-air series in
+   - Height dependence of the exact (closed-form) normal gravity in
      ``normal_gravity()``, including the surface free-air gradient
 
 **WGS84 Normal Gravity and the J2 Model**
-   - ``gravity_wgs84()`` returns WGS84 normal gravity, directed along the
-     ellipsoid normal
+   - ``gravity_wgs84()`` returns the WGS84 normal gravity vector: along the
+     ellipsoid normal on the surface, with a small north component above
+     it where the normal plumb line curves
    - ``gravity_j2()`` uses only the J2 oblateness term
    - The example compares the two at the surface and with altitude
 

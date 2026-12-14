@@ -343,80 +343,25 @@ class TestCWT:
 
 
 class TestScaleFrequencyConversion:
-    """Tests for scale-frequency conversions."""
+    """A pure tone's CWT ridge must be reported at the tone's frequency."""
 
-    def test_scales_to_frequencies_morlet(self):
-        """Test scale to frequency conversion for Morlet."""
-        scales = np.array([1, 2, 4, 8, 16])
-        fs = 1000
-
-        freqs = scales_to_frequencies(scales, wavelet="morlet", fs=fs)
-
-        assert len(freqs) == 5
-        # Smaller scale = higher frequency
-        assert freqs[0] > freqs[-1]
-
-    def test_scales_to_frequencies_ricker(self):
-        """Test scale to frequency conversion for Ricker."""
-        scales = np.array([1, 2, 4, 8])
-        fs = 1000
-
-        freqs = scales_to_frequencies(scales, wavelet="ricker", fs=fs)
-
-        assert len(freqs) == 4
-        assert freqs[0] > freqs[-1]
-
-    def test_scales_to_frequencies_gaussian(self):
-        """Test scale to frequency conversion for Gaussian wavelets."""
-        scales = np.array([1, 2, 4])
-        fs = 1000
-
-        freqs1 = scales_to_frequencies(scales, wavelet="gaussian1", fs=fs)
-        freqs2 = scales_to_frequencies(scales, wavelet="gaussian2", fs=fs)
-
-        assert len(freqs1) == 3
-        assert len(freqs2) == 3
-
-    def test_scales_to_frequencies_unknown(self):
-        """Test scale to frequency conversion for unknown wavelet."""
-        scales = np.array([1, 2, 4])
-        fs = 1000
-
-        # Should use default center frequency
-        freqs = scales_to_frequencies(scales, wavelet="unknown", fs=fs)
-
-        assert len(freqs) == 3
-
-    def test_frequencies_to_scales_morlet(self):
-        """Test frequency to scale conversion for Morlet."""
-        freqs = np.array([100, 50, 25, 10])
-        fs = 1000
-
-        scales = frequencies_to_scales(freqs, wavelet="morlet", fs=fs)
-
-        assert len(scales) == 4
-        # Higher frequency = smaller scale
-        assert scales[0] < scales[-1]
-
-    def test_frequencies_to_scales_ricker(self):
-        """Test frequency to scale conversion for Ricker."""
-        freqs = np.array([100, 50, 25])
-        fs = 1000
-
-        scales = frequencies_to_scales(freqs, wavelet="ricker", fs=fs)
-
-        assert len(scales) == 3
-        assert scales[0] < scales[-1]
-
-    def test_scale_frequency_roundtrip(self):
-        """Test roundtrip scale -> freq -> scale."""
-        original_scales = np.array([5.0, 10.0, 20.0, 40.0])
-        fs = 1000
-
-        freqs = scales_to_frequencies(original_scales, wavelet="morlet", fs=fs)
-        recovered_scales = frequencies_to_scales(freqs, wavelet="morlet", fs=fs)
-
-        np.testing.assert_allclose(recovered_scales, original_scales)
+    @pytest.mark.parametrize("wavelet", ["morlet", "ricker", "gaussian1", "gaussian2"])
+    @pytest.mark.parametrize("f0", [2.0, 5.0, 11.0])
+    def test_tone_recovery(self, wavelet, f0):
+        # Oracle: the sine's own frequency. gaussian1 and gaussian2 used a
+        # hard-coded center frequency of 0.5 and put a 2 Hz tone at 6.33 and
+        # 4.42 Hz; their spectra peak at 1/(2 pi) and sqrt(2)/(2 pi).
+        fs = 100.0
+        x = np.sin(2 * np.pi * f0 * np.arange(4000) / fs)
+        freqs = np.linspace(0.5 * f0, 2.0 * f0, 601)
+        scales = frequencies_to_scales(freqs, wavelet, fs=fs)
+        res = cwt(x, scales, wavelet, fs=fs)
+        power = (np.abs(res.coefficients[:, 1000:3000]) ** 2).mean(axis=1)
+        assert res.frequencies[np.argmax(power)] == pytest.approx(f0, rel=1e-2)
+        np.testing.assert_allclose(res.frequencies, freqs, rtol=1e-12)
+        np.testing.assert_allclose(
+            scales_to_frequencies(scales, wavelet, fs=fs), freqs, rtol=1e-12
+        )
 
 
 # =============================================================================
