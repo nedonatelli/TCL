@@ -302,6 +302,13 @@ def encode_states(x: Any, P: Any, fmt: str = "msgpack") -> bytes:
     bytes
         Encoded state, decodable with `decode_states`.
 
+    Raises
+    ------
+    ValueError
+        If `x` is not 1-D or `P` is not ``(n, n)`` for ``n = len(x)``. A
+        column vector ``(n, 1)`` is rejected: it used to encode as nested
+        lists that `decode_states` could not read; pass ``x.ravel()``.
+
     Examples
     --------
     >>> import numpy as np
@@ -317,6 +324,11 @@ def encode_states(x: Any, P: Any, fmt: str = "msgpack") -> bytes:
     encode, _ = _codec(fmt)
     x = np.asarray(x, dtype=np.float64)
     P = np.asarray(P, dtype=np.float64)
+    if x.ndim != 1:
+        raise ValueError(f"x must have shape (n,), got {x.shape}")
+    if P.shape != (x.shape[0], x.shape[0]):
+        n = x.shape[0]
+        raise ValueError(f"P must have shape ({n}, {n}), got {P.shape}")
     _check_finite(x, fmt, "x")
     _check_finite(P, fmt, "P")
     record = StateRecord(x=x.tolist(), p_flat=P.ravel().tolist())

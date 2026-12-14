@@ -4,6 +4,7 @@ Provides structured data storage using SQLite. Good for metadata, tracks,
 measurements, and searchable structured data.
 """
 
+import ast
 import json
 import os
 import sqlite3
@@ -15,7 +16,7 @@ from urllib.parse import quote
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from pytcl.io.storage import StorageBackend
+from pytcl.io.storage import StorageBackend, _check_storable_dtype
 
 # store_group writes a group as a metadata-table row keyed _GROUP_PREFIX +
 # name whose value is json.dumps({"_is_group": True, ...}), so it always
@@ -213,15 +214,37 @@ class SQLStorage(StorageBackend):
             Array to store
         metadata : dict, optional
             Associated metadata
+
+        Raises
+        ------
+        TypeError
+            If `data` is an object array whose elements are not all ``str``,
+            or has a structured dtype with an object field.
+
+        Notes
+        -----
+        Structured arrays used to be written with a dtype string that
+        ``np.dtype`` cannot parse, and object arrays as their raw element
+        pointers; both stored without error and failed on retrieval.
         """
         self._check_writable()
 
         arr = np.asarray(data)
+        _check_storable_dtype(arr)
 
-        # Serialize array to bytes
-        binary_data = arr.tobytes()
         shape_json = json.dumps(list(arr.shape))
-        dtype_str = str(arr.dtype)
+        if arr.dtype == np.dtype(object):
+            # tobytes() of an object array is its element pointers.
+            binary_data = json.dumps(arr.ravel().tolist()).encode("utf-8")
+            dtype_str = "object"
+        elif arr.dtype.names is not None:
+            # str() of a structured dtype is not a string np.dtype() parses;
+            # the .npy format's descr is, via literal_eval.
+            binary_data = arr.tobytes()
+            dtype_str = repr(np.lib.format.dtype_to_descr(arr.dtype))
+        else:
+            binary_data = arr.tobytes()
+            dtype_str = str(arr.dtype)
 
         # Serialize metadata
         meta_json = json.dumps(metadata or {})
@@ -273,12 +296,17 @@ class SQLStorage(StorageBackend):
 
         dtype_str, shape_json, binary_data = row
 
-        # Reconstruct array
         shape = tuple(json.loads(shape_json))
-        dtype = np.dtype(dtype_str)
-        arr = np.frombuffer(binary_data, dtype=dtype).reshape(shape)
-
-        return arr.copy()
+        if dtype_str == "object":
+            items = json.loads(binary_data.decode("utf-8"))
+            out = np.empty(len(items), dtype=object)
+            out[:] = items
+            return out.reshape(shape)
+        if dtype_str.startswith("["):
+            dtype = np.lib.format.descr_to_dtype(ast.literal_eval(dtype_str))
+        else:
+            dtype = np.dtype(dtype_str)
+        return np.frombuffer(binary_data, dtype=dtype).reshape(shape).copy()
 
     def store_scalar(
         self,
@@ -299,6 +327,8 @@ class SQLStorage(StorageBackend):
         """
         self._check_writable()
 
+        if isinstance(value, np.generic):
+            value = value.item()
         value_json = json.dumps({"value": value, "type": type(value).__name__})
         meta_json = json.dumps(metadata or {})
 

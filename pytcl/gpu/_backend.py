@@ -471,7 +471,13 @@ def get_compute_backend(prefer: Optional[str] = None) -> Backend:
     ------
     DependencyError
         If no GPU compute backend is installed.
+    ValueError
+        If `prefer` is not ``None``, ``'cupy'`` or ``'mlx'``. An unknown name
+        used to fall through to auto-selection silently, so a typo such as
+        ``'cuda'`` ran on whichever backend was installed.
     """
+    if prefer not in (None, "cupy", "mlx"):
+        raise ValueError(f"prefer must be None, 'cupy' or 'mlx', got {prefer!r}")
     if prefer == "cupy":
         try:
             return CuPyBackend()

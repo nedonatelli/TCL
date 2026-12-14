@@ -68,7 +68,9 @@ class TLE(NamedTuple):
     name : str
         Satellite name (from line 0, if present).
     catalog_number : int
-        NORAD catalog number.
+        NORAD catalog number. Alpha-5 fields (``A0000`` to ``Z9999``, the
+        letter standing for 10 to 33 with I and O skipped) decode to
+        100000 to 339999.
     classification : str
         Classification ('U' = unclassified).
     int_designator : str
@@ -84,7 +86,7 @@ class TLE(NamedTuple):
     bstar : float
         BSTAR drag coefficient (1/Earth radii).
     ephemeris_type : int
-        Ephemeris type (usually 0 for SGP4).
+        Ephemeris type (usually 0 for SGP4). A blank field reads as 0.
     element_set_number : int
         Element set number.
     inclination : float
@@ -173,6 +175,23 @@ def _parse_decimal_with_exponent(s: str) -> float:
 
     # No exponent found, just parse as decimal
     return sign * float("0." + s)
+
+
+_ALPHA5_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+
+def _parse_catalog_number(field: str) -> int:
+    """Parse the 5-character catalog number field, including Alpha-5.
+
+    Alpha-5 (Space Force, for catalog numbers 100000 to 339999) replaces the
+    leading digit with a letter: A-Z without I and O, standing for 10 to 33.
+    """
+    first = field[0]
+    if first.isalpha():
+        if first not in _ALPHA5_LETTERS or not field[1:].isdigit():
+            raise ValueError(f"Invalid Alpha-5 catalog number: {field!r}")
+        return (10 + _ALPHA5_LETTERS.index(first)) * 10000 + int(field[1:])
+    return int(field)
 
 
 def _verify_checksum(line: str) -> bool:
@@ -284,7 +303,7 @@ def parse_tle(
             raise ValueError("Line 2 checksum failed")
 
     # Parse line 1
-    catalog_number = int(line1[2:7])
+    catalog_number = _parse_catalog_number(line1[2:7])
     classification = line1[7]
     int_designator = line1[9:17].strip()
 
@@ -302,11 +321,13 @@ def parse_tle(
     # BSTAR drag coefficient
     bstar = _parse_decimal_with_exponent(line1[53:61])
 
-    ephemeris_type = int(line1[62])
+    # Blank in some distributed TLEs (e.g. catalog 11801, the SGP4-VER
+    # test case); sgp4 reads that as type 0, the only type in public use.
+    ephemeris_type = int(line1[62].strip() or "0")
     element_set_number = int(line1[64:68].strip() or "0")
 
     # Parse line 2
-    catalog_number_2 = int(line2[2:7])
+    catalog_number_2 = _parse_catalog_number(line2[2:7])
     if catalog_number_2 != catalog_number:
         raise ValueError(
             f"Catalog number mismatch: {catalog_number} vs {catalog_number_2}"

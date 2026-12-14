@@ -273,20 +273,100 @@ class TestArrayUtilsGroundTruth:
         rng = np.random.default_rng(0)
         x = rng.uniform(-50, 50, 1000)
         w = wrap_to_pi(x)
-        assert np.all(w >= -np.pi) and np.all(w < np.pi)
+        assert np.all(w >= -np.pi) and np.all(w <= np.pi)
         # Wrapped value differs from input by an integer multiple of 2*pi
         k = (x - w) / (2 * np.pi)
         assert np.allclose(k, np.round(k), atol=1e-9)
-        assert wrap_to_pi(np.pi) == pytest.approx(-np.pi)  # documented [-pi, pi)
         assert wrap_to_pi(0.0) == 0.0
 
     def test_wrap_to_2pi_interval_and_equivalence(self):
         rng = np.random.default_rng(1)
         x = rng.uniform(-50, 50, 1000)
         w = wrap_to_2pi(x)
-        assert np.all(w >= 0) and np.all(w < 2 * np.pi)
+        assert np.all(w >= 0) and np.all(w <= 2 * np.pi)
         k = (x - w) / (2 * np.pi)
         assert np.allclose(k, np.round(k), atol=1e-9)
+
+    @pytest.mark.parametrize(
+        "x, expected",
+        [
+            # MATLAB wrapToPi: inputs in [-pi, pi] pass through unchanged;
+            # positive odd multiples of pi map to pi, negative ones to -pi.
+            (np.pi, np.pi),
+            (-np.pi, -np.pi),
+            (3 * np.pi, np.pi),
+            (-3 * np.pi, -np.pi),
+            (5 * np.pi, np.pi),
+            (-1e-17, -1e-17),
+            (-1e-300, -1e-300),
+            (np.nextafter(np.pi, 0), np.nextafter(np.pi, 0)),
+            (np.nextafter(-np.pi, 0), np.nextafter(-np.pi, 0)),
+            (0.0, 0.0),
+        ],
+    )
+    def test_wrap_to_pi_matches_matlab_wrap_to_pi(self, x, expected):
+        assert wrap_to_pi(x) == expected
+
+    @pytest.mark.parametrize(
+        "x, expected",
+        [
+            # MATLAB wrapTo2Pi: mod(x, 2pi), positive multiples of 2pi -> 2pi.
+            (2 * np.pi, 2 * np.pi),
+            (4 * np.pi, 2 * np.pi),
+            (-2 * np.pi, 0.0),
+            (0.0, 0.0),
+            (np.nextafter(2 * np.pi, 0), np.nextafter(2 * np.pi, 0)),
+            # Exact 2pi - 1e-17 rounds to 2pi (MATLAB returns the same).
+            (-1e-17, 2 * np.pi),
+            (-np.pi / 2, 3 * np.pi / 2),
+        ],
+    )
+    def test_wrap_to_2pi_matches_matlab_wrap_to_2pi(self, x, expected):
+        assert wrap_to_2pi(x) == expected
+
+    def test_wrapping_matches_exact_rational_reduction(self):
+        """Exact oracle: r = x - floor(x / P) * P in rationals, P the double
+        nearest the period, rounded once to double; MATLAB's endpoint rules
+        applied on top. Agreement is to one rounding of the final value."""
+        from fractions import Fraction
+
+        def exact_mod(x, period):
+            q = Fraction(x) / Fraction(period)
+            r = Fraction(x) - math.floor(q) * Fraction(period)
+            return float(r)
+
+        rng = np.random.default_rng(13)
+        xs = np.concatenate(
+            [
+                rng.uniform(-1e3, 1e3, 300),
+                rng.uniform(-1e-12, 1e-12, 50),
+                -(10.0 ** rng.uniform(-300, -15, 50)),
+            ]
+        )
+        for x in xs:
+            x = float(x)
+            P = 2 * np.pi
+            r = exact_mod(x, P)
+            exp_2pi = P if (r == 0.0 and x > 0) else r
+            assert wrap_to_2pi(x) == exp_2pi
+            r360 = exact_mod(x, 360.0)
+            assert wrap_to_360(x) == (0.0 if r360 >= 360.0 else r360)
+            assert 0.0 <= wrap_to_360(x) < 360.0
+            assert -180.0 <= wrap_to_pm180(x) < 180.0
+
+    @pytest.mark.parametrize(
+        "x, low, high, expected",
+        [
+            (-1e-14, 0.0, 360.0, 0.0),
+            (np.nextafter(-180.0, -np.inf), -180.0, 180.0, -180.0),
+            (np.nextafter(180.0, 0), -180.0, 180.0, np.nextafter(180.0, 0)),
+            (np.nextafter(np.pi, 0), -np.pi, np.pi, np.nextafter(np.pi, 0)),
+            (180.0, -180.0, 180.0, -180.0),
+            (360.0, 0.0, 360.0, 0.0),
+        ],
+    )
+    def test_wrap_to_range_is_half_open(self, x, low, high, expected):
+        assert wrap_to_range(x, low, high) == expected
 
     def test_wrap_to_range_and_degree_wrappers(self):
         assert wrap_to_range(370, 0, 360) == pytest.approx(10.0)
@@ -417,6 +497,68 @@ class TestArrayUtilsGroundTruth:
                 Q = rng.standard_normal((4, 4))
                 cand = Q @ Q.T  # random PSD
                 assert d_opt <= np.linalg.norm(A - cand) + 1e-8
+
+    @pytest.mark.parametrize("scale", [1e-12, 1e-6, 1.0, 1e6, 1e12])
+    def test_definiteness_checks_are_scale_invariant(self, scale):
+        """Eigenvalue oracle on symmetric matrices; asymmetry judged relatively.
+
+        The symmetry tolerance was absolute, so at scale 1e-12 the matrix
+        [[1, 50], [0, 1]] -- whose symmetric part has eigenvalues -24 and 26
+        -- passed as symmetric and was reported positive definite.
+        """
+        rng = np.random.default_rng(12)
+        for _ in range(40):
+            M = rng.normal(size=(4, 4))
+            A = scale * (M + M.T)
+            lam = np.linalg.eigvalsh(A)
+            expect_pd = bool(np.all(lam > 1e-10 * np.max(np.abs(lam))))
+            assert is_positive_definite(A) == expect_pd
+            P = scale * (M @ M.T + 0.1 * np.eye(4))
+            assert is_positive_definite(P)
+            assert is_positive_semidefinite(P)
+        asym = scale * np.array([[1.0, 50.0], [0.0, 1.0]])
+        assert not is_positive_definite(asym)
+        assert not is_positive_semidefinite(asym)
+
+    @pytest.mark.parametrize(
+        "A",
+        [
+            [[1.0, 1.0], [1.0, 1.0]],
+            [[2.0, 2.0, 0.0], [2.0, 2.0, 0.0], [0.0, 0.0, 1.0]],
+            [[1.0, 1e8], [1e8, 1.0]],
+            [[1.0, -2.0], [-2.0, 1.0]],
+            np.zeros((3, 3)),
+            [[-1.0]],
+        ],
+    )
+    def test_nearest_positive_definite_is_definite(self, A):
+        """Cholesky succeeds on the output, which stays within the measured
+        29 eps ||A||_F of Higham's projection (eigenvalue clipping)."""
+        A = np.asarray(A, dtype=float)
+        X = nearest_positive_definite(A)
+        np.linalg.cholesky(X)
+        np.testing.assert_array_equal(X, X.T)
+        lam, V = np.linalg.eigh((A + A.T) / 2)
+        reference = V @ np.diag(np.maximum(lam, 0)) @ V.T
+        bound = 32 * np.finfo(float).eps * max(np.linalg.norm(A), 1e-300)
+        assert np.linalg.norm(X - reference) <= bound
+
+    def test_nearest_positive_definite_random_singular_and_indefinite(self):
+        eps = np.finfo(float).eps
+        rng = np.random.default_rng(5)
+        for trial in range(200):
+            n = int(rng.integers(1, 12))
+            if trial % 2:
+                M = rng.normal(size=(n, int(rng.integers(0, n))))
+                A = M @ M.T
+            else:
+                A = rng.normal(size=(n, n))
+            A *= 10.0 ** rng.uniform(-12, 12)
+            X = nearest_positive_definite(A)
+            np.linalg.cholesky(X)
+            lam, V = np.linalg.eigh((A + A.T) / 2)
+            reference = V @ np.diag(np.maximum(lam, 0)) @ V.T
+            assert np.linalg.norm(X - reference) <= 32 * eps * np.linalg.norm(A)
 
     def test_nearest_positive_definite_identity_on_pd_input(self):
         A = np.array([[4.0, 1.0], [1.0, 3.0]])

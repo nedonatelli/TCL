@@ -80,6 +80,24 @@ class TestTrackRoundTrip:
             or "missing" in str(excinfo.value)
         )
 
+    @pytest.mark.parametrize("fmt", ["msgpack", "json"])
+    @pytest.mark.parametrize(
+        "x, P",
+        [
+            (np.array([[1.0], [2.0]]), np.eye(2)),  # column vector
+            (np.array([[1.0, 2.0]]), np.eye(2)),  # row vector
+            (np.array(1.0), np.eye(1)),  # 0-d
+            (np.array([1.0, 2.0]), np.eye(3)),  # P of the wrong size
+            (np.array([1.0, 2.0]), np.ones((2, 3))),  # P not square
+        ],
+        ids=["col", "row", "0d", "P_size", "P_nonsquare"],
+    )
+    def test_states_decode_cannot_read_are_refused_at_encode(self, fmt, x, P):
+        # Each of these used to encode without error and then fail (or, for
+        # the 0-d case, raise a TypeError deep in tolist) on decode.
+        with pytest.raises(ValueError, match="must have shape"):
+            encode_states(x, P, fmt=fmt)
+
     def test_unknown_fmt_raises(self):
         with pytest.raises(ValueError, match="fmt"):
             encode_states(np.zeros(2), np.eye(2), fmt="pickle")

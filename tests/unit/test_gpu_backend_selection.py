@@ -59,6 +59,14 @@ def test_prefer_cupy_failure_still_raises_with_original_message(monkeypatch):
     assert isinstance(info.value.__cause__, RuntimeError)
 
 
+@pytest.mark.parametrize("name", ["cuda", "CuPy", "MLX", "", "numpy"])
+def test_unknown_prefer_raises_instead_of_auto_selecting(name):
+    # The stand-in MLX backend constructs fine, so auto-selection would
+    # succeed here; an unknown name must not reach it.
+    with pytest.raises(ValueError, match="'cupy' or 'mlx'"):
+        get_compute_backend(prefer=name)
+
+
 def test_cupy_not_installed_is_quiet(monkeypatch):
     absent = ModuleNotFoundError("No module named 'cupy'", name="cupy")
     monkeypatch.setattr(_backend, "CuPyBackend", _raising(absent))
