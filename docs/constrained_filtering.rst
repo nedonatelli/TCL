@@ -14,9 +14,11 @@ include:
 - **Momentum conservation**: Constrained collision dynamics
 
 The prediction step is a standard EKF prediction. Constraints are enforced
-in the update step: after the usual EKF update, any violated constraints are
-handled by projecting the estimate onto the constraint surface with a
-covariance-weighted Lagrange multiplier method (Simon, 2010).
+in the update step: if the EKF update violates any constraint, the estimate is
+replaced by the feasible state nearest to it in the covariance-weighted
+metric (Simon, 2010), found by solving the quadratic program over all
+constraint rows at once with an active-set method, and the covariance is
+projected onto the constraints active at that state.
 
 Constraint Types
 ----------------
@@ -233,18 +235,25 @@ Constraint Satisfaction Properties
 
 The CEKF provides:
 
-1. **Feasibility**: After each update, violated constraints are projected
-   back onto the constraint surface (to a small numerical tolerance)
+1. **Feasibility**: After each update, every constraint holds to a small
+   numerical tolerance
 2. **Optimality**: The projection minimizes the covariance-weighted distance
-   to the unconstrained estimate, subject to the linearized constraints
-3. **Stability**: The projected covariance is re-symmetrized and its
+   to the unconstrained estimate, subject to the linearized constraints. All
+   rows are solved together, so an inequality that is violated by the EKF
+   estimate but slack at the optimum does not move the state, and the
+   result does not depend on the order the constraints were added in
+3. **Active-set covariance**: Only equality rows and the inequality rows
+   that bind at the solution (positive Lagrange multiplier) remove
+   covariance
+4. **Stability**: The projected covariance is re-symmetrized and its
    eigenvalues floored, keeping it positive definite
 
 Trade-offs:
 
 - Computational cost grows with state dimension, O(n^3) per step
 - Nonlinear constraints are handled by iterating the linearized projection
-  (up to 10 internal iterations)
+  (up to 10 internal iterations); a constraint set whose linearization
+  admits no feasible point raises ``ValueError``
 - The prediction step is unconstrained; a prediction may leave the feasible
   region until the next update
 - Constraint infeasibility indicates modeling errors

@@ -502,3 +502,39 @@ class TestGaussianSumFilterIntegration:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class TestLogDomainWeights:
+    """Component weights must survive likelihood underflow.
+
+    Components at 0 and 10 (P = R = 1, so S = 2), z = -60: both linear
+    likelihoods underflow to 0 and the weights used to reset to (0.5, 0.5).
+    Oracle: scipy multivariate_normal.logpdf + logsumexp, giving
+    (1, 7.1e-142).
+    """
+
+    def _components(self):
+        return [
+            GaussianComponent(x=np.array([m]), P=np.eye(1), w=0.5) for m in (0.0, 10.0)
+        ]
+
+    def _oracle(self):
+        from scipy.special import logsumexp
+        from scipy.stats import multivariate_normal as mvn
+
+        lw = np.array([mvn.logpdf([-60.0], [m], [[2.0]]) for m in (0.0, 10.0)])
+        return np.exp(lw - logsumexp(lw))
+
+    def test_function(self):
+        out = gaussian_sum_filter_update(
+            self._components(), np.array([-60.0]), lambda x: x, np.eye(1), np.eye(1)
+        )
+        np.testing.assert_allclose([c.w for c in out], self._oracle(), rtol=1e-10)
+
+    def test_class(self):
+        gsf = GaussianSumFilter(prune_threshold=0.0)
+        gsf.components = self._components()
+        gsf.update(np.array([-60.0]), lambda x: x, np.eye(1), np.eye(1))
+        np.testing.assert_allclose(
+            [c.w for c in gsf.components], self._oracle(), rtol=1e-10
+        )

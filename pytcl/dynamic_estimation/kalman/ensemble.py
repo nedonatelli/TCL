@@ -204,9 +204,12 @@ def enkf_update(
         ``h(x, w)`` for type 1.
     filter_type : int, optional
         0 (default): noise perturbs the predicted measurements; 1: the
-        same with non-additive noise; 2: the formulation of [1]_ and
-        [2]_, where noise instead perturbs the measurement in each
-        innovation.
+        same with non-additive noise; 2: the perturbed-observation
+        formulation of [1]_ and [2]_, where noise instead perturbs the
+        measurement in each innovation and the innovation covariance is
+        the sample covariance of h(x) plus that of the perturbations,
+        R_e = W Wᵀ / (N - 1), giving [2]_'s gain P_xh (P_hh + R_e)⁺
+        with P_xh, P_hh the ensemble (cross-)covariances of x and h(x).
     innov_trans : callable, optional
         Difference function for innovations (wraps circular
         components). Default plain subtraction.
@@ -241,6 +244,17 @@ def enkf_update(
     -----
     Port of ``EnKFUpdate.m``. The gain uses the pseudoinverse of the
     innovation covariance, as in the original.
+
+    Deliberate deviation from MATLAB: for ``filter_type=2`` the original
+    computes the innovation covariance from the noise-free predicted
+    measurements alone, so it omits R and the gain is as if the
+    measurement were noiseless (gain 1.0 where the Kalman filter gives
+    0.333 for P = 2, R = 4). Its header attributes this to its
+    references, but the perturbed-observation EnKF of [2]_ forms the gain
+    as P_e Hᵀ (H P_e Hᵀ + R_e)⁻¹, with R_e the sample covariance of the
+    same perturbations that enter the innovations; this port adds R_e.
+    ``pzz``, ``gain`` and the updated ensemble for type 2 therefore differ
+    from MATLAB; types 0 and 1 are unchanged.
     """
     x_ens = np.array(x_ensemble, dtype=np.float64, copy=True)
     z = np.asarray(z, dtype=np.float64).ravel()
@@ -281,6 +295,10 @@ def enkf_update(
     z_pred = meas_avg_fun(z_pert)
     z_cen = innov_trans(z_pert, np.asarray(z_pred).reshape(z_dim, 1))
     pzz = (z_cen @ z_cen.T) / (num_samples - 1)
+    if filter_type == 2:
+        # The perturbations enter only the innovation, so their sample
+        # covariance R_e must be added explicitly, as in Evensen (2003).
+        pzz = pzz + (w_arr @ w_arr.T) / (num_samples - 1)
 
     x_pred = state_avg_fun(x_ens)
     x_cen = state_diff_trans(x_ens - np.asarray(x_pred).reshape(x_dim, 1))

@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`gaussian_log_likelihood`** (`pytcl.dynamic_estimation`,
+  `pytcl.dynamic_estimation.particle_filters`): log N(z; z_pred, R), finite
+  where `gaussian_likelihood` underflows; matches scipy
+  `multivariate_normal.logpdf` to 1e-13 relative. `bootstrap_pf_update`
+  gains `log_domain=False`; `rbpf_predict` gains `rng=None` (it drew from
+  the global `numpy.random` state) (#273).
+
 - **EGM geoid building blocks**, ports of MATLAB TCL:
   `ellips_param_to_grav` (`ellipsParam2Grav`: the closed-form normal
   potential and gravity vector of a level ellipsoid);
@@ -189,6 +196,98 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `dry_run`. What to do: nothing.
 
 ### Fixed
+
+- **`numerical_jacobian` used a fixed absolute step of 1e-7**
+  (`pytcl.coordinate_systems.jacobians.numerical_jacobian`, and through it
+  `pytcl.dynamic_estimation.kalman.numerical_jacobian`, `ekf_predict_auto`,
+  `ekf_update_auto`, and the information-filter and batch estimators that
+  difference without an explicit step): at ECEF-scale states the roundoff
+  in f divided by that step gave 0.5-0.8% error in a range Jacobian, and
+  `ekf_update_auto`'s covariance was off by 0.49 (P00 = 59.6). The default
+  `dx=None` now steps each coordinate by eps^(1/3) max(|x_i|, 1); an
+  explicit `dx` is still an absolute step (bit-identical to before). Same
+  case: Jacobian within 2.4e-11 of the analytic line-of-sight vector,
+  covariance within 9e-10 (#273).
+
+- **`find_min_gamma` used an absolute bisection tolerance and bracket**
+  (1e-6, starting at [0.01, 1000], and compared an eigenvalue to the same
+  1e-6): against the closed form sqrt(lambda_max((P^-1 + H'R^-1H)^-1)) it
+  was 2.5% high at covariance scale 1e-10, 13x at 1e-14 and 5870x at
+  1e-20. The bracket now starts from sqrt(trace(L'L)/trace(P^-1 +
+  H'R^-1H)), feasibility is the sign of the smallest eigenvalue, and `tol`
+  is relative (default still 1e-6). Over 540 random problems at scales
+  1e-20..1e6 the result is within 9.4e-7 relative of the closed form,
+  always on the feasible side (#273).
+
+- **Singer model lost accuracy at small T/tau** (`q_singer`,
+  `q_singer_2d`, `q_singer_3d`, `f_singer`, `f_singer_2d`, `f_singer_3d`):
+  Q[1, 2] (outside the old Taylor branch) and F[0, 2] cancelled
+  catastrophically, 11% and 122% relative error at T/tau = 1e-8. Q[1, 2]
+  and Q[2, 2] now use `expm1` forms; Q[0, 0..2], Q[1, 1] and F[0, 2] use
+  25-term Maclaurin series below T/tau = 1 (the old 4-term series stopped
+  at 0.05, with ~1e-7 error there). Against 120-digit mpmath over
+  T/tau in [1e-10, 10]: Q within 4.7e-15 relative, F within 4.9e-16
+  (#273).
+
+- **Docstring errors**: the `f_singer` Notes formula for F[0, 2]
+  evaluated to 8.57 at T = 1, tau = 10 where the code (and mpmath) give
+  0.4837; it now reads tau^2 (T/tau - 1 + exp(-T/tau)). `q_poly_kal`
+  described `q` as an acceleration variance [m^2/s^4]; it is the power
+  spectral density of the driving white noise (m^2/s^3 for order 1)
+  (#273).
+
+- **Particle, Gaussian-sum and Rao-Blackwellized filters reset to uniform
+  weights when every likelihood underflowed** (`bootstrap_pf_update`,
+  `bootstrap_pf_step`, `GaussianSumFilter.update`,
+  `gaussian_sum_filter_update`, `RBPFFilter.update`, `rbpf_update`), with no
+  warning. Weights are now normalized in the log domain (logsumexp): the
+  Gaussian-sum and RBPF updates use the exact log predictive density from
+  each Kalman update, `bootstrap_pf_step` uses the new
+  `gaussian_log_likelihood`, and `bootstrap_pf_update` takes
+  `log_domain=True` for a log-likelihood function. Particles 0..9, R = 1,
+  z = -60: weights were uniform 0.1, now (1, 5.3e-27, 1.0e-53, ...) as
+  scipy `logsumexp` gives; Gaussian-sum components at 0 and 10, z = -60:
+  were (0.5, 0.5), now (1, 7.1e-142) as scipy `multivariate_normal.logpdf`
+  gives (rtol 1e-10). If every prior-weighted likelihood is exactly zero,
+  a `RuntimeWarning` is raised and the prior weights are kept (previously
+  silently uniform) (#273).
+
+- **RBPF linear dynamics received the propagated nonlinear state**
+  (`rbpf_predict`, `RBPFFilter.predict`): `f` was called with y[k+1] =
+  g(y[k]) + noise, although the docstrings, `docs/getting_started.rst` and
+  the cited model (Schon, Gustafsson and Nordlund 2005) give
+  x[k+1] = f(x[k], y[k]). `f` now receives the current y[k]. With y = 5,
+  g(y) = y + 100, f(x, y) = x + y: x_pred was 105, now 5 (#273).
+
+- **`enkf_update(filter_type=2)` left the measurement noise out of the
+  innovation covariance**: the perturbations entered only the innovations,
+  so `pzz` was the sample covariance of h(x) alone and the gain treated the
+  measurement as noiseless. `pzz` now adds the perturbations' sample
+  covariance R_e = W Wᵀ/(N-1), the perturbed-observation gain of Evensen
+  (2003). x = (1, 0.5), P = [[2, .3], [.3, 1]], H = [1 0], R = 4,
+  N = 2e5: gain was 1.0, now 0.3343 (Kalman 0.3333). Deliberate deviation
+  from MATLAB: `EnKFUpdate.m` has the same omission; types 0 and 1 are
+  unchanged (#273).
+
+- **Constrained EKF projection with several inequality rows**
+  (`ConstrainedEKF.update`, `constrained_ekf_update`): every violated
+  inequality row was projected as an equality, one after another, so a row
+  violated by the EKF estimate but slack at the optimum still moved the
+  state, the answer depended on constraint order, and the covariance
+  collapsed along rows that do not bind. The projection now solves the
+  covariance-weighted quadratic program over all rows at once with an
+  active-set (Lawson-Hanson NNLS least-distance) method, iterated on the
+  linearized constraints, and projects the covariance onto the active set
+  only (equality rows and inequality rows with a positive multiplier).
+  Prior (3, 1), P = I, constraints 0.5 x0 - x1 <= 0 and x0 <= 1: was
+  (1, 1.4) or (1, 1) depending on order, and (1, 0.5) with P ~ 3e-16 I when
+  both rows sat in one `ConstraintFunction`; now (1, 1) with P = diag(~0, 1)
+  in every form, matching scipy SLSQP. Matches brute-force active-set
+  enumeration within 1e-8 over 200 random linear problems (n = 2..5,
+  2..6 rows). A constraint set whose linearization has no feasible point
+  now raises `ValueError` instead of returning an infeasible state; the
+  singular-`G P Gᵀ` pinv warnings are gone (the active-set covariance
+  uses a pseudo-inverse of the normalized Gram matrix) (#273).
 
 - **`gravity_acceleration` evaluates the field at the true point**
   (#271). It documented `lat` as geocentric and `h` as height above

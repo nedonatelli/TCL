@@ -330,8 +330,32 @@ class TestEKFAuto:
 
         upd = ekf_update_auto(x, P, z, h, R)
 
-        assert upd.x is not None
-        assert upd.likelihood > 0
+        # Oracle: on a linear h the EKF is the Kalman filter.
+        ref = kf_update(x, P, z, np.array([[1.0, 0.0]]), R)
+        np.testing.assert_allclose(upd.x, ref.x, rtol=1e-9)
+        np.testing.assert_allclose(upd.P, ref.P, rtol=1e-9, atol=1e-12)
+        assert upd.likelihood == pytest.approx(ref.likelihood, rel=1e-9)
+
+    def test_ekf_update_auto_at_ecef_scale(self):
+        """Range to an ECEF-scale position: a fixed 1e-7 step gave 0.5-0.8%
+        Jacobian error and P off by 0.49. Oracle: the analytic range
+        Jacobian (unit line-of-sight vector) in ekf_update."""
+        x = np.array([4.2e6, 3.1e6, 4.0e6, 10.0, 20.0, 30.0])
+        P = np.diag([100.0, 100.0, 100.0, 1.0, 1.0, 1.0])
+        R = np.eye(1)
+
+        def h(s):
+            return np.array([np.linalg.norm(s[:3])])
+
+        z = h(x) + 5.0
+        H = np.zeros((1, 6))
+        H[0, :3] = x[:3] / np.linalg.norm(x[:3])
+
+        np.testing.assert_allclose(numerical_jacobian(h, x), H, rtol=1e-9, atol=1e-12)
+        upd = ekf_update_auto(x, P, z, h, R)
+        ref = ekf_update(x, P, z, h, H, R)
+        np.testing.assert_allclose(upd.x, ref.x, rtol=1e-14)
+        np.testing.assert_allclose(upd.P, ref.P, rtol=1e-9, atol=1e-8)
 
 
 class TestIteratedEKF:
@@ -501,8 +525,12 @@ class TestCubatureKalmanFilter:
 
         upd = ckf_update(x, P, z, h, R)
 
-        assert upd.x is not None
-        assert upd.likelihood > 0
+        # Oracle: cubature integrates the linear-Gaussian moments exactly,
+        # so the CKF update is the Kalman update.
+        ref = kf_update(x, P, z, np.array([[1.0, 0.0]]), R)
+        np.testing.assert_allclose(upd.x, ref.x, rtol=1e-12)
+        np.testing.assert_allclose(upd.P, ref.P, rtol=1e-12, atol=1e-14)
+        assert upd.likelihood == pytest.approx(ref.likelihood, rel=1e-12)
 
 
 class TestFilterComparison:
