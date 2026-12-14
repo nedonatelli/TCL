@@ -36,6 +36,10 @@ from numpy.typing import NDArray
 from pytcl.core.exceptions import ConfigurationError
 from pytcl.dynamic_estimation.configs import RBPFConfig
 from pytcl.dynamic_estimation.kalman.extended import ekf_predict, ekf_update
+from pytcl.dynamic_estimation.particle_filters.bootstrap import (
+    _normalize_log_weights,
+    gaussian_log_likelihood,
+)
 
 
 class RBPFParticle(NamedTuple):
@@ -204,32 +208,9 @@ class RBPFFilter:
         "Jacobian of g with respect to y (for covariance propagation)" was
         accepted here until it was removed as unimplementable.
         """
-        new_particles = []
-
-        for particle in self.particles:
-            # Predict nonlinear component
-            y_pred = g(particle.y)
-            # Add process noise
-            y_pred = y_pred + (self._rng or np.random).multivariate_normal(
-                np.zeros(y_pred.shape[0]), Qy
-            )
-
-            # Create wrapper for linear dynamics with current y_pred
-            def f_wrapper(x: NDArray[Any]) -> NDArray[Any]:
-                return f(x, y_pred)
-
-            # Predict linear component using EKF
-            pred = ekf_predict(particle.x, particle.P, f_wrapper, F, Qx)
-
-            new_particle = RBPFParticle(
-                y=y_pred,
-                x=pred.x,
-                P=pred.P,
-                w=particle.w,
-            )
-            new_particles.append(new_particle)
-
-        self.particles = new_particles
+        self.particles = _predict_particles(
+            self.particles, g, Qy, f, F, Qx, self._rng or np.random
+        )
 
     def update(
         self,
@@ -251,44 +232,9 @@ class RBPFFilter:
         R : NDArray
             Measurement noise covariance
         """
-        weights = np.zeros(len(self.particles))
-        new_particles = []
-
-        for i, particle in enumerate(self.particles):
-            # Create wrapper for measurement function with current y
-            def h_wrapper(x: NDArray[Any]) -> NDArray[Any]:
-                return h(x, particle.y)
-
-            # Update linear component (Kalman update)
-            upd = ekf_update(particle.x, particle.P, z, h_wrapper, H, R)
-
-            # Weight: measurement likelihood from Kalman update
-            likelihood = upd.likelihood
-
-            # Unnormalized weight
-            weights[i] = particle.w * likelihood
-
-            new_particle = RBPFParticle(
-                y=particle.y,
-                x=upd.x,
-                P=upd.P,
-                w=particle.w,  # Will renormalize below
-            )
-            new_particles.append(new_particle)
-
-        # Normalize weights
-        w_sum = np.sum(weights)
-        if w_sum > 0:
-            weights = weights / w_sum
-        else:
-            # Uniform weights if all likelihoods are zero
-            weights = np.ones(len(self.particles)) / len(self.particles)
-
-        # Update particles with new weights
-        self.particles = [
-            RBPFParticle(y=p.y, x=p.x, P=p.P, w=w)
-            for p, w in zip(new_particles, weights, strict=True)
-        ]
+        self.particles = _update_particles(
+            self.particles, z, h, H, R, "RBPFFilter.update"
+        )
 
         # Resample if needed
         self._resample_if_needed()
@@ -524,6 +470,7 @@ def rbpf_predict(
     f: Callable[[NDArray[Any], NDArray[Any]], NDArray[Any]],
     F: NDArray[Any],
     Qx: NDArray[Any],
+    rng: Optional[np.random.Generator] = None,
 ) -> list[RBPFParticle]:
     """Predict step for RBPF particles.
 
@@ -532,15 +479,19 @@ def rbpf_predict(
     particles : list[RBPFParticle]
         Current particles
     g : callable
-        Nonlinear state transition
+        Nonlinear state transition: y[k+1] = g(y[k])
     Qy : NDArray
         Process noise covariance for nonlinear state
     f : callable
-        Linear state transition
+        Linear state transition: x[k+1] = f(x[k], y[k]), evaluated at the
+        particle's current (pre-transition) nonlinear state
     F : NDArray
         Jacobian of linear transition
     Qx : NDArray
         Process noise covariance for linear state
+    rng : numpy.random.Generator, optional
+        Source of the nonlinear process-noise draws. Default: a fresh
+        generator.
 
     Returns
     -------
@@ -551,7 +502,6 @@ def rbpf_predict(
     --------
     >>> import numpy as np
     >>> from pytcl.dynamic_estimation.rbpf import RBPFParticle
-    >>> np.random.seed(42)
     >>> # 3 particles with nonlinear bearing and linear position
     >>> particles = [
     ...     RBPFParticle(y=np.array([0.1]), x=np.array([0.0, 1.0]),
@@ -568,32 +518,39 @@ def rbpf_predict(
     >>> f = lambda x, y: np.array([x[0] + x[1] * 0.1, x[1]])
     >>> F = np.array([[1, 0.1], [0, 1]])
     >>> Qx = np.eye(2) * 0.01
-    >>> predicted = rbpf_predict(particles, g, Qy, f, F, Qx)
+    >>> rng = np.random.default_rng(42)
+    >>> predicted = rbpf_predict(particles, g, Qy, f, F, Qx, rng=rng)
     >>> len(predicted)
     3
     """
+    if rng is None:
+        rng = np.random.default_rng()
+    return _predict_particles(particles, g, Qy, f, F, Qx, rng)
+
+
+def _predict_particles(
+    particles: list[RBPFParticle],
+    g: Callable[[NDArray[Any]], NDArray[Any]],
+    Qy: NDArray[Any],
+    f: Callable[[NDArray[Any], NDArray[Any]], NDArray[Any]],
+    F: NDArray[Any],
+    Qx: NDArray[Any],
+    rng: Any,
+) -> list[RBPFParticle]:
+    """Propagate each particle's nonlinear and linear parts one step.
+
+    The linear part sees the particle's current nonlinear state y[k], as in
+    the conditionally linear model x[k+1] = f(x[k], y[k]) of Schon,
+    Gustafsson and Nordlund (2005).
+    """
     new_particles = []
-
     for particle in particles:
-        # Predict nonlinear component
-        y_pred = g(particle.y)
-        y_pred = y_pred + np.random.multivariate_normal(np.zeros(y_pred.shape[0]), Qy)
-
-        # Create wrapper for linear dynamics with current y_pred
-        def f_wrapper(x: NDArray[Any]) -> NDArray[Any]:
-            return f(x, y_pred)
-
-        # Predict linear component
-        pred = ekf_predict(particle.x, particle.P, f_wrapper, F, Qx)
-
-        new_particle = RBPFParticle(
-            y=y_pred,
-            x=pred.x,
-            P=pred.P,
-            w=particle.w,
+        pred = ekf_predict(
+            particle.x, particle.P, lambda x, y=particle.y: f(x, y), F, Qx
         )
-        new_particles.append(new_particle)
-
+        y_pred = g(particle.y)
+        y_pred = y_pred + rng.multivariate_normal(np.zeros(y_pred.shape[0]), Qy)
+        new_particles.append(RBPFParticle(y=y_pred, x=pred.x, P=pred.P, w=particle.w))
     return new_particles
 
 
@@ -649,37 +606,32 @@ def rbpf_update(
     >>> abs(sum(p.w for p in updated) - 1.0) < 1e-10
     True
     """
-    weights = np.zeros(len(particles))
-    new_particles = []
+    return _update_particles(particles, z, h, H, R, "rbpf_update")
 
-    for i, particle in enumerate(particles):
-        # Create wrapper for measurement function with current y
-        def h_wrapper(x: NDArray[Any]) -> NDArray[Any]:
-            return h(x, particle.y)
 
-        # Update linear component
-        upd = ekf_update(particle.x, particle.P, z, h_wrapper, H, R)
+def _update_particles(
+    particles: list[RBPFParticle],
+    z: NDArray[Any],
+    h: Callable[[NDArray[Any], NDArray[Any]], NDArray[Any]],
+    H: NDArray[Any],
+    R: NDArray[Any],
+    caller: str,
+) -> list[RBPFParticle]:
+    """Kalman-update every particle's linear part and Bayes-update weights.
 
-        # Weight by measurement likelihood
-        weights[i] = particle.w * upd.likelihood
-
-        new_particle = RBPFParticle(
-            y=particle.y,
-            x=upd.x,
-            P=upd.P,
-            w=particle.w,
-        )
-        new_particles.append(new_particle)
-
-    # Normalize weights
-    w_sum = np.sum(weights)
-    if w_sum > 0:
-        weights = weights / w_sum
-    else:
-        weights = np.ones(len(particles)) / len(particles)
-
-    # Update with new weights
+    Weights are normalized in the log domain, so they keep their ratios
+    when every particle's linear likelihood underflows to 0.
+    """
+    updated = [
+        ekf_update(p.x, p.P, z, lambda x, y=p.y: h(x, y), H, R) for p in particles
+    ]
+    log_lik = np.array(
+        [gaussian_log_likelihood(u.y, np.zeros_like(u.y), u.S) for u in updated]
+    )
+    weights, _ = _normalize_log_weights(
+        np.array([p.w for p in particles]), log_lik, caller
+    )
     return [
-        RBPFParticle(y=p.y, x=p.x, P=p.P, w=w)
-        for p, w in zip(new_particles, weights, strict=True)
+        RBPFParticle(y=p.y, x=u.x, P=u.P, w=float(w))
+        for p, u, w in zip(particles, updated, weights, strict=True)
     ]

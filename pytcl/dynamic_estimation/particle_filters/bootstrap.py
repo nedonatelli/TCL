@@ -5,11 +5,13 @@ This module provides particle filtering algorithms for nonlinear/non-Gaussian
 state estimation.
 """
 
+import warnings
 from typing import Any, Callable, NamedTuple, Optional, Tuple
 
 import numpy as np
 from numba import njit
 from numpy.typing import ArrayLike, NDArray
+from scipy.special import logsumexp
 
 
 class ParticleState(NamedTuple):
@@ -366,16 +368,98 @@ def bootstrap_pf_predict(
     return particles_pred
 
 
+def _normalize_log_weights(
+    prior: NDArray[np.floating],
+    log_lik: NDArray[np.floating],
+    caller: str,
+) -> Tuple[NDArray[np.floating], float]:
+    """Bayes-update weights in the log domain.
+
+    Returns the normalized posterior weights and log sum_i prior_i lik_i.
+    Normalizing in the log domain keeps the relative weights when every
+    likelihood underflows in linear form. When every prior-weighted
+    likelihood is genuinely zero (log -inf), no measurement information
+    survives: warn and return the prior, renormalized.
+    """
+    with np.errstate(divide="ignore"):
+        log_w = np.log(prior) + log_lik
+    log_norm = float(logsumexp(log_w))
+    if not np.isfinite(log_norm):
+        warnings.warn(
+            f"{caller}: every prior-weighted likelihood is zero (log -inf), "
+            "so the measurement is impossible under every hypothesis; "
+            "weights are unchanged from the prior. Check the measurement, "
+            "its noise covariance, and whether the hypotheses have lost the "
+            "target.",
+            RuntimeWarning,
+            stacklevel=3,
+        )
+        return prior / np.sum(prior), -np.inf
+    return np.exp(log_w - log_norm), log_norm
+
+
+def gaussian_log_likelihood(
+    z: ArrayLike,
+    z_pred: ArrayLike,
+    R: ArrayLike,
+) -> float:
+    """
+    Gaussian measurement log-likelihood.
+
+    Parameters
+    ----------
+    z : array_like
+        Measurement.
+    z_pred : array_like
+        Predicted measurement (the Gaussian's mean).
+    R : array_like
+        Covariance (measurement noise, or innovation covariance).
+
+    Returns
+    -------
+    log_likelihood : float
+        log N(z; z_pred, R); ``-inf`` if ``R`` is not positive definite.
+        Finite far into the tails where :func:`gaussian_likelihood`
+        underflows to 0.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> R = np.eye(1)
+    >>> float(gaussian_log_likelihood(np.array([0.0]), np.array([0.0]), R))
+    -0.9189385332046727
+    >>> float(gaussian_log_likelihood(np.array([-60.0]), np.array([0.0]), R))
+    -1800.9189385332047
+    """
+    innovation = np.atleast_1d(np.asarray(z, dtype=np.float64)) - np.atleast_1d(
+        np.asarray(z_pred, dtype=np.float64)
+    )
+    R = np.atleast_2d(np.asarray(R, dtype=np.float64))
+    try:
+        L = np.linalg.cholesky(R)
+    except np.linalg.LinAlgError:
+        return -np.inf
+    u = np.linalg.solve(L, innovation)
+    m = len(innovation)
+    return float(-0.5 * (u @ u + m * np.log(2 * np.pi)) - np.sum(np.log(np.diag(L))))
+
+
 def bootstrap_pf_update(
     particles: NDArray[np.floating],
     weights: NDArray[np.floating],
     z: ArrayLike,
     likelihood_func: Callable[[NDArray[Any], NDArray[Any]], float],
+    log_domain: bool = False,
 ) -> Tuple[NDArray[np.floating], float]:
     """
     Bootstrap particle filter update step.
 
-    Updates weights based on measurement likelihood.
+    Updates weights based on measurement likelihood. Normalization is done
+    in the log domain, so with ``log_domain=True`` the relative weights
+    survive measurements far enough out that every linear likelihood
+    underflows to 0. If every prior-weighted likelihood is exactly zero,
+    a ``RuntimeWarning`` is raised and the prior weights are returned
+    with log-likelihood ``-inf``.
 
     Parameters
     ----------
@@ -386,7 +470,11 @@ def bootstrap_pf_update(
     z : array_like
         Measurement.
     likelihood_func : callable
-        Function computing p(z|x) for a particle: likelihood_func(z, x) -> float.
+        Function computing p(z|x) for a particle: likelihood_func(z, x) -> float,
+        or log p(z|x) when ``log_domain`` is True.
+    log_domain : bool, optional
+        If True, ``likelihood_func`` returns log-likelihoods (e.g. via
+        :func:`gaussian_log_likelihood`). Default False.
 
     Returns
     -------
@@ -422,22 +510,15 @@ def bootstrap_pf_update(
         [likelihood_func(z, particles[i]) for i in range(N)], dtype=np.float64
     )
 
-    # Update weights
-    weights_unnorm = weights * likelihoods
+    if not log_domain:
+        with np.errstate(divide="ignore"):
+            likelihoods = np.log(likelihoods)
 
-    # Normalize
-    sum_weights = np.sum(weights_unnorm)
-    if sum_weights > 0:
-        weights_new = weights_unnorm / sum_weights
-        # Marginal likelihood estimate: p(z) ~= sum_i w_i * p(z|x_i)
-        # (weights are assumed normalized on input)
-        log_likelihood = np.log(sum_weights)
-    else:
-        # All weights zero - degenerate case
-        weights_new = np.ones(N) / N
-        log_likelihood = -np.inf
-
-    return weights_new, log_likelihood
+    # The returned log normalizer is the marginal likelihood estimate
+    # log p(z) ~= log sum_i w_i p(z|x_i) (weights normalized on input).
+    return _normalize_log_weights(
+        np.asarray(weights, dtype=np.float64), likelihoods, "bootstrap_pf_update"
+    )
 
 
 def gaussian_likelihood(
@@ -564,11 +645,12 @@ def bootstrap_pf_step(
     particles_pred = bootstrap_pf_predict(particles, f, Q_sample, rng)
 
     # Update
-    def likelihood_func(z: NDArray[Any], x: NDArray[Any]) -> Any:
-        z_pred = h(x)
-        return gaussian_likelihood(z, z_pred, R)
+    def log_likelihood_func(z: NDArray[Any], x: NDArray[Any]) -> float:
+        return gaussian_log_likelihood(z, h(x), R)
 
-    weights_new, _ = bootstrap_pf_update(particles_pred, weights, z, likelihood_func)
+    weights_new, _ = bootstrap_pf_update(
+        particles_pred, weights, z, log_likelihood_func, log_domain=True
+    )
 
     # Resample if needed
     ess = effective_sample_size(weights_new)
@@ -739,6 +821,7 @@ __all__ = [
     "bootstrap_pf_predict",
     "bootstrap_pf_update",
     "gaussian_likelihood",
+    "gaussian_log_likelihood",
     "bootstrap_pf_step",
     "particle_mean",
     "particle_covariance",

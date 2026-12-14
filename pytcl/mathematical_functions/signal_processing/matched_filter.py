@@ -29,6 +29,8 @@ from numpy.typing import ArrayLike, NDArray
 from scipy import fft as scipy_fft
 from scipy import signal as scipy_signal
 
+from pytcl.mathematical_functions.signal_processing.filters import _as_signal
+
 # =============================================================================
 # Result Types
 # =============================================================================
@@ -98,10 +100,11 @@ def _coherent_gain(template: NDArray[np.float64]) -> float:
     overstates the gain -- a 64-point Hann window has 24 effective samples, not
     64, so the reported figure was 4.3 dB optimistic.
     """
-    peak = float(np.max(template**2))
+    power = np.abs(template) ** 2
+    peak = float(np.max(power))
     if peak <= 0.0:
         return 1.0
-    return float(np.sum(template**2) / peak)
+    return float(np.sum(power) / peak)
 
 
 def matched_filter(
@@ -119,7 +122,7 @@ def matched_filter(
     Parameters
     ----------
     signal : array_like
-        Input signal (may contain noise).
+        Input signal (may contain noise), real or complex (I/Q).
     template : array_like
         Template signal to match (the known waveform).
     normalize : bool, optional
@@ -152,15 +155,15 @@ def matched_filter(
     The theoretical SNR gain of a matched filter is equal to the number of
     samples in the template (for unit-energy template in unit-variance noise).
     """
-    signal = np.asarray(signal, dtype=np.float64)
-    template = np.asarray(template, dtype=np.float64)
+    signal = _as_signal(signal)
+    template = _as_signal(template)
 
     # Matched filter is correlation with the template
     # Equivalent to convolution with time-reversed conjugate
     output = scipy_signal.correlate(signal, template, mode=mode)
 
     if normalize:
-        template_energy = np.sum(template**2)
+        template_energy = np.sum(np.abs(template) ** 2)
         if template_energy > 0:
             output = output / template_energy
 
@@ -191,7 +194,7 @@ def matched_filter_frequency(
     Parameters
     ----------
     signal : array_like
-        Input signal.
+        Input signal, real or complex (I/Q).
     template : array_like
         Template signal to match.
     normalize : bool, optional
@@ -217,8 +220,8 @@ def matched_filter_frequency(
     For long signals, frequency-domain matched filtering is more efficient
     as it uses O(N log N) FFT operations instead of O(N^2) convolution.
     """
-    signal = np.asarray(signal, dtype=np.float64)
-    template = np.asarray(template, dtype=np.float64)
+    signal = _as_signal(signal)
+    template = _as_signal(template)
 
     n_signal = len(signal)
     n_template = len(template)
@@ -233,13 +236,16 @@ def matched_filter_frequency(
 
     # Matched filter in frequency domain
     output_fft = signal_fft * np.conj(template_fft)
-    output = scipy_fft.ifft(output_fft).real
+    # Real input correlates to a real output; drop the rounding imaginary part.
+    output = scipy_fft.ifft(output_fft)
+    if not (np.iscomplexobj(signal) or np.iscomplexobj(template)):
+        output = output.real
 
     # Trim to valid length
     output = output[:n_signal]
 
     if normalize:
-        template_energy = np.sum(template**2)
+        template_energy = np.sum(np.abs(template) ** 2)
         if template_energy > 0:
             output = output / template_energy
 
@@ -271,7 +277,7 @@ def optimal_filter(
     Parameters
     ----------
     signal : array_like
-        Input signal.
+        Input signal, real or complex (I/Q).
     template : array_like
         Template signal to match.
     noise_psd : array_like
@@ -313,8 +319,8 @@ def optimal_filter(
 
     where S(f) is the template spectrum and P_n(f) is the noise PSD.
     """
-    signal = np.asarray(signal, dtype=np.float64)
-    template = np.asarray(template, dtype=np.float64)
+    signal = _as_signal(signal)
+    template = _as_signal(template)
     noise_psd = np.asarray(noise_psd, dtype=np.float64)
 
     n_signal = len(signal)
@@ -354,7 +360,10 @@ def optimal_filter(
     eps = 1e-10 * np.max(psd_on_grid)
     filter_fft = np.conj(template_fft) / (psd_on_grid + eps)
 
-    output = scipy_fft.ifft(signal_fft * filter_fft).real
+    # Real input correlates to a real output; drop the rounding imaginary part.
+    output = scipy_fft.ifft(signal_fft * filter_fft)
+    if not (np.iscomplexobj(signal) or np.iscomplexobj(template)):
+        output = output.real
 
     return output[:n_signal]
 
@@ -397,7 +406,8 @@ def pulse_compression(
     Parameters
     ----------
     signal : array_like
-        Received signal (possibly containing the transmitted waveform).
+        Received signal (possibly containing the transmitted waveform), real
+        or complex (I/Q).
     reference : array_like
         Reference waveform (transmitted pulse, e.g., chirp).
     window : str, optional
@@ -425,8 +435,8 @@ def pulse_compression(
     The compression ratio is approximately equal to the time-bandwidth product
     of the chirp signal.
     """
-    signal = np.asarray(signal, dtype=np.float64)
-    reference = np.asarray(reference, dtype=np.float64)
+    signal = _as_signal(signal)
+    reference = _as_signal(reference)
 
     n_signal = len(signal)
     n_ref = len(reference)
@@ -443,7 +453,10 @@ def pulse_compression(
     ref_fft = scipy_fft.fft(reference, n=n_fft)
 
     output_fft = signal_fft * np.conj(ref_fft)
-    output = scipy_fft.ifft(output_fft).real
+    # Real input correlates to a real output; drop the rounding imaginary part.
+    output = scipy_fft.ifft(output_fft)
+    if not (np.iscomplexobj(signal) or np.iscomplexobj(reference)):
+        output = output.real
     output = output[:n_signal]
 
     # Normalize

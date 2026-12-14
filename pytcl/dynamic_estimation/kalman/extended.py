@@ -5,7 +5,7 @@ The EKF handles nonlinear dynamics and/or measurements by linearizing
 around the current state estimate using Jacobians.
 """
 
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -188,7 +188,7 @@ def ekf_update(
 def numerical_jacobian(
     f: Callable[[NDArray[Any]], NDArray[Any]],
     x: ArrayLike,
-    dx: float = 1e-7,
+    dx: Optional[float] = None,
 ) -> NDArray[np.floating]:
     """
     Compute Jacobian numerically using central differences.
@@ -200,7 +200,9 @@ def numerical_jacobian(
     x : array_like
         Point at which to evaluate Jacobian.
     dx : float, optional
-        Step size for finite differences.
+        Absolute step size for every coordinate. Default: scaled to each
+        coordinate, ``eps**(1/3) * max(|x_i|, 1)``; see
+        :func:`pytcl.coordinate_systems.jacobians.numerical_jacobian`.
 
     Returns
     -------
@@ -231,7 +233,7 @@ def ekf_predict_auto(
     P: ArrayLike,
     f: Callable[[NDArray[Any]], NDArray[Any]],
     Q: ArrayLike,
-    dx: float = 1e-7,
+    dx: Optional[float] = None,
 ) -> KalmanPrediction:
     """
     EKF prediction with automatic Jacobian computation.
@@ -247,7 +249,8 @@ def ekf_predict_auto(
     Q : array_like
         Process noise covariance.
     dx : float, optional
-        Step size for numerical Jacobian.
+        Absolute finite-difference step. Default: scaled to each state
+        coordinate (see :func:`numerical_jacobian`).
 
     Returns
     -------
@@ -282,7 +285,7 @@ def ekf_update_auto(
     z: ArrayLike,
     h: Callable[[NDArray[Any]], NDArray[Any]],
     R: ArrayLike,
-    dx: float = 1e-7,
+    dx: Optional[float] = None,
 ) -> KalmanUpdate:
     """
     EKF update with automatic Jacobian computation.
@@ -300,7 +303,8 @@ def ekf_update_auto(
     R : array_like
         Measurement noise covariance.
     dx : float, optional
-        Step size for numerical Jacobian.
+        Absolute finite-difference step. Default: scaled to each state
+        coordinate (see :func:`numerical_jacobian`).
 
     Returns
     -------

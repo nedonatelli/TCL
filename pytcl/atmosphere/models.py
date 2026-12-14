@@ -62,14 +62,92 @@ US76_LAYERS = [
 ]
 
 
-def _get_layer(altitude: float) -> Tuple[int, float, float, float]:
-    """Get layer parameters for given altitude."""
-    for i, (h, T, L) in enumerate(US76_LAYERS):
-        if i == len(US76_LAYERS) - 1:
-            return i, h, T, L
-        if altitude < US76_LAYERS[i + 1][0]:
-            return i, h, T, L
-    return len(US76_LAYERS) - 1, *US76_LAYERS[-1]
+ISA_MAX_GEOPOTENTIAL_M = 80000.0  # ISO 2533's defined ceiling (geopotential)
+
+
+def _layered_atmosphere(
+    h: NDArray[np.float64], temperature_offset: float
+) -> Tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Temperature and pressure of the US76 layer table at geopotential ``h``.
+
+    ``temperature_offset`` shifts every layer's temperature; pressure is
+    integrated hydrostatically through the shifted profile from ``P0`` at
+    ``h = 0``, so an offset of zero is the standard itself.
+    """
+    bases = np.array([layer[0] for layer in US76_LAYERS], dtype=np.float64)
+    T_bases = np.array([layer[1] for layer in US76_LAYERS]) + temperature_offset
+    lapses = np.array([layer[2] for layer in US76_LAYERS])
+
+    P_bases = np.empty(len(US76_LAYERS))
+    P_bases[0] = P0
+    for j in range(len(US76_LAYERS) - 1):
+        dh = bases[j + 1] - bases[j]
+        if lapses[j] != 0:
+            ratio = T_bases[j] / (T_bases[j] + lapses[j] * dh)
+            P_bases[j + 1] = P_bases[j] * ratio ** (G0 / (R * lapses[j]))
+        else:
+            P_bases[j + 1] = P_bases[j] * np.exp(-G0 * dh / (R * T_bases[j]))
+
+    # Below the first base the troposphere lapse rate applies.
+    idx = np.clip(np.searchsorted(bases, h, side="right") - 1, 0, None)
+    dh = h - bases[idx]
+    T_b, L, P_b = T_bases[idx], lapses[idx], P_bases[idx]
+    temperature = T_b + L * dh
+    gradient = L != 0
+    pressure = np.empty_like(h)
+    pressure[gradient] = P_b[gradient] * (T_b[gradient] / temperature[gradient]) ** (
+        G0 / (R * L[gradient])
+    )
+    pressure[~gradient] = P_b[~gradient] * np.exp(
+        -G0 * dh[~gradient] / (R * T_b[~gradient])
+    )
+    return temperature, pressure
+
+
+def _clamped_geopotential(
+    altitude: NDArray[np.float64], ceiling: float, model: str
+) -> NDArray[np.float64]:
+    """Geopotential height of ``altitude``, clamped (with a warning) to the
+    -5000 m geometric floor and the model's geopotential ``ceiling``."""
+    for z in altitude[altitude < US76_MIN_ALTITUDE_M]:
+        warnings.warn(
+            f"Altitude {z:.1f} m is below {model}'s validity floor of "
+            f"{US76_MIN_ALTITUDE_M:.0f} m; the result is the state at the "
+            "floor (clamped, not extrapolated).",
+            stacklevel=3,
+        )
+    z = np.maximum(altitude, US76_MIN_ALTITUDE_M)
+    h = R_EARTH_US76 * z / (R_EARTH_US76 + z)
+    for zi in z[h > ceiling]:
+        warnings.warn(
+            f"Altitude {zi:.1f} m is above {model}'s validity ceiling of "
+            f"{ceiling:.0f} m geopotential; the result is the state at the "
+            "ceiling (clamped, not extrapolated).",
+            stacklevel=3,
+        )
+    return np.minimum(h, ceiling)
+
+
+def _state(
+    temperature: NDArray[np.float64],
+    pressure: NDArray[np.float64],
+    scalar_input: bool,
+) -> AtmosphereState:
+    density = pressure / (R * temperature)
+    speed_of_sound = np.sqrt(GAMMA * R * temperature)
+    if scalar_input:
+        return AtmosphereState(
+            temperature=float(temperature[0]),
+            pressure=float(pressure[0]),
+            density=float(density[0]),
+            speed_of_sound=float(speed_of_sound[0]),
+        )
+    return AtmosphereState(
+        temperature=temperature,
+        pressure=pressure,
+        density=density,
+        speed_of_sound=speed_of_sound,
+    )
 
 
 def us_standard_atmosphere_1976(
@@ -82,8 +160,8 @@ def us_standard_atmosphere_1976(
     ----------
     altitude : array_like
         Geometric altitude in meters. Defined from -5000 m to ~86 km
-        (84852 m geopotential); outside that range the nearest layer's
-        lapse rate is extrapolated and a warning is raised.
+        (84852 m geopotential); outside that range the altitude is clamped
+        to the nearer limit, with a warning, and the state there returned.
 
     Returns
     -------
@@ -94,9 +172,10 @@ def us_standard_atmosphere_1976(
     Warns
     -----
     UserWarning
-        If `altitude` is below -5000 m or above the ~86 km ceiling,
-        since the standard's layer table does not extend past there
-        and the result is extrapolated from the nearest boundary.
+        If `altitude` is below -5000 m or above the ~86 km ceiling: the
+        standard's layer table does not extend past there, and the
+        returned state is the one at the limit (200 km returns the
+        84852 m geopotential state; -6000 m returns the -5000 m state).
 
     Examples
     --------
@@ -113,8 +192,7 @@ def us_standard_atmosphere_1976(
     It is defined from -5000 m to approximately 86 km altitude. The floor
     is geometric: Table I's ``Z = -5000 m`` entry sits at ``H = -5004 m``
     geopotential (-5003.94 m unrounded), so the troposphere lapse rate is
-    applied about 3.9 m below its -5000 m geopotential base. Inputs below
-    ``Z = -5000 m`` warn and are clamped to that entry.
+    applied about 3.9 m below its -5000 m geopotential base.
 
     References
     ----------
@@ -124,85 +202,11 @@ def us_standard_atmosphere_1976(
     altitude = np.asarray(altitude, dtype=np.float64)
     scalar_input = altitude.ndim == 0
     altitude = np.atleast_1d(altitude)
-
-    temperature = np.zeros_like(altitude)
-    pressure = np.zeros_like(altitude)
-
-    # Process each altitude point
-    for i, z in enumerate(altitude):
-        # The floor is the standard's geometric Z = -5000 m table entry.
-        if z < US76_MIN_ALTITUDE_M:
-            warnings.warn(
-                f"Altitude {z:.1f} m is below US Standard Atmosphere "
-                f"1976's validity floor of {US76_MIN_ALTITUDE_M:.0f} m; "
-                "the troposphere lapse rate is extrapolated downward "
-                "from the floor and the result will diverge from the "
-                "published model.",
-                stacklevel=2,
-            )
-            z = US76_MIN_ALTITUDE_M
-
-        h = R_EARTH_US76 * z / (R_EARTH_US76 + z)
-
-        if h > US76_MAX_GEOPOTENTIAL_M:
-            warnings.warn(
-                f"Altitude {z:.1f} m is above US Standard Atmosphere "
-                "1976's validity ceiling of ~86 km "
-                f"({US76_MAX_GEOPOTENTIAL_M:.0f} m geopotential); the "
-                "mesopause temperature is held constant above the "
-                "ceiling and the result will diverge from the "
-                "published model.",
-                stacklevel=2,
-            )
-            h = US76_MAX_GEOPOTENTIAL_M
-
-        # Find which layer we're in
-        layer_idx, h_base, T_base, L = _get_layer(h)
-
-        # Calculate pressure at base of current layer
-        P_base = P0
-        for j in range(layer_idx):
-            h_j, T_j, L_j = US76_LAYERS[j]
-            h_next = US76_LAYERS[j + 1][0]
-            dh = h_next - h_j
-
-            if L_j != 0:
-                # Gradient layer
-                P_base *= (T_j / (T_j + L_j * dh)) ** (G0 / (R * L_j))
-            else:
-                # Isothermal layer
-                P_base *= np.exp(-G0 * dh / (R * T_j))
-
-        # Calculate temperature and pressure at altitude h
-        dh = h - h_base
-
-        if L != 0:
-            # Gradient layer
-            temperature[i] = T_base + L * dh
-            pressure[i] = P_base * (T_base / temperature[i]) ** (G0 / (R * L))
-        else:
-            # Isothermal layer
-            temperature[i] = T_base
-            pressure[i] = P_base * np.exp(-G0 * dh / (R * T_base))
-
-    # Calculate derived quantities
-    density = pressure / (R * temperature)
-    speed_of_sound = np.sqrt(GAMMA * R * temperature)
-
-    if scalar_input:
-        return AtmosphereState(
-            temperature=float(temperature[0]),
-            pressure=float(pressure[0]),
-            density=float(density[0]),
-            speed_of_sound=float(speed_of_sound[0]),
-        )
-
-    return AtmosphereState(
-        temperature=temperature,
-        pressure=pressure,
-        density=density,
-        speed_of_sound=speed_of_sound,
+    h = _clamped_geopotential(
+        altitude, US76_MAX_GEOPOTENTIAL_M, "US Standard Atmosphere 1976"
     )
+    temperature, pressure = _layered_atmosphere(h, 0.0)
+    return _state(temperature, pressure, scalar_input)
 
 
 def isa_atmosphere(
@@ -212,80 +216,50 @@ def isa_atmosphere(
     """
     Compute atmospheric properties using International Standard Atmosphere (ISA).
 
-    This is essentially the troposphere portion of US Standard Atmosphere 1976
-    with an optional temperature offset for non-standard days.
+    ISA (ISO 2533:1975) uses the layer table of US Standard Atmosphere 1976
+    up to its 80 km geopotential ceiling, so with no offset this equals
+    :func:`us_standard_atmosphere_1976` over that range. An optional
+    temperature offset models a non-standard day.
 
     Parameters
     ----------
     altitude : array_like
-        Geometric altitude in meters.
+        Geometric altitude in meters. Valid from -5000 m (the floor pytcl
+        shares with US76) to 80000 m geopotential (80,000/0.98743 =
+        81,020 m geometric); outside that range the altitude is clamped to
+        the nearer limit, with a warning.
     temperature_offset : float, optional
         Temperature offset from ISA conditions in Kelvin (default: 0).
-        Positive values indicate warmer than standard day.
+        Positive values indicate warmer than standard day. Every layer's
+        temperature is shifted by it, and pressure is integrated
+        hydrostatically through the shifted profile from 101325 Pa at sea
+        level.
 
     Returns
     -------
     state : AtmosphereState
         Atmospheric state.
 
+    Warns
+    -----
+    UserWarning
+        If `altitude` is below -5000 m or above 80 km geopotential.
+
     Examples
     --------
-    >>> # Standard day at 5000m
-    >>> state = isa_atmosphere(5000)
-    >>> # Hot day (+15K) at 5000m
-    >>> state = isa_atmosphere(5000, temperature_offset=15)
+    >>> # Standard day at 30 km: the stratosphere's +1 K/km lapse applies
+    >>> round(isa_atmosphere(30000).temperature, 2)
+    226.51
+    >>> # Hot day (+15 K) at 5000 m
+    >>> round(isa_atmosphere(5000, temperature_offset=15).temperature, 2)
+    270.68
     """
     altitude = np.asarray(altitude, dtype=np.float64)
     scalar_input = altitude.ndim == 0
     altitude = np.atleast_1d(altitude)
-    # ISA lapse-rate formulas are defined in geopotential height
-    altitude = R_EARTH_US76 * altitude / (R_EARTH_US76 + altitude)
-
-    # Simple ISA model (troposphere + stratosphere)
-    L = -0.0065  # Lapse rate in troposphere (K/m)
-    h_trop = 11000  # Tropopause altitude (m)
-    T_trop = T0 + L * h_trop  # Temperature at tropopause
-
-    temperature = np.zeros_like(altitude)
-    pressure = np.zeros_like(altitude)
-
-    # Troposphere
-    trop_mask = altitude <= h_trop
-    temperature[trop_mask] = T0 + L * altitude[trop_mask] + temperature_offset
-    # Barometric formula for gradient layer: P = P0 * (T0/T)^(g0/(R*L))
-    # Since L is negative, g0/(R*L) is negative, so (T0/T)^negative = (T/T0)^positive
-    pressure[trop_mask] = P0 * ((T0 + temperature_offset) / temperature[trop_mask]) ** (
-        G0 / (R * L)
-    )
-
-    # Stratosphere (isothermal)
-    strat_mask = altitude > h_trop
-    temperature[strat_mask] = T_trop + temperature_offset
-    # Pressure at tropopause
-    P_trop = P0 * ((T0 + temperature_offset) / (T_trop + temperature_offset)) ** (
-        G0 / (R * L)
-    )
-    pressure[strat_mask] = P_trop * np.exp(
-        -G0 * (altitude[strat_mask] - h_trop) / (R * (T_trop + temperature_offset))
-    )
-
-    density = pressure / (R * temperature)
-    speed_of_sound = np.sqrt(GAMMA * R * temperature)
-
-    if scalar_input:
-        return AtmosphereState(
-            temperature=float(temperature[0]),
-            pressure=float(pressure[0]),
-            density=float(density[0]),
-            speed_of_sound=float(speed_of_sound[0]),
-        )
-
-    return AtmosphereState(
-        temperature=temperature,
-        pressure=pressure,
-        density=density,
-        speed_of_sound=speed_of_sound,
-    )
+    h = _clamped_geopotential(altitude, ISA_MAX_GEOPOTENTIAL_M, "ISA (ISO 2533)")
+    temperature, pressure = _layered_atmosphere(h, temperature_offset)
+    return _state(temperature, pressure, scalar_input)
 
 
 def altitude_from_pressure(

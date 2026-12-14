@@ -5,7 +5,7 @@ Geophysical Models Example
 This example demonstrates the geophysical models in PyTCL:
 
 Gravity Models:
-- Normal gravity (Somigliana formula and second-order height correction)
+- Normal gravity (Somigliana formula on the ellipsoid, closed form at height)
 - WGS84 normal gravity and the J2 gravity model
 - The J2 level surface, and EGM96 geoid heights when the coefficient file
   is installed
@@ -199,7 +199,7 @@ def demo_gravity_models():
             x=alts / 1000,
             y=g_values,
             mode="lines",
-            name="WGS84 normal gravity (2nd-order height series)",
+            name="WGS84 normal gravity (exact)",
             line=dict(color="blue", width=2),
         ),
         row=1,

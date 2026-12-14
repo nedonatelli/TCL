@@ -85,9 +85,11 @@ def weighted_var(
     variance = np.average((x - mean) ** 2, weights=weights, axis=axis)
 
     if ddof != 0:
-        # Reliability weights correction
-        sum_weights = np.sum(weights, axis=axis)
-        sum_weights_sq = np.sum(weights**2, axis=axis)
+        # Reliability weights correction. 1-D weights along ``axis`` of an
+        # N-D ``x`` (as np.average accepts) are summed whole.
+        w_axis = None if weights.ndim == 1 else axis
+        sum_weights = np.sum(weights, axis=w_axis)
+        sum_weights_sq = np.sum(weights**2, axis=w_axis)
         correction = sum_weights / (sum_weights - ddof * sum_weights_sq / sum_weights)
         variance = variance * correction
 

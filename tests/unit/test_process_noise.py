@@ -220,11 +220,16 @@ def test_zero_sigma_omega_without_omega_state_is_accepted(fn):
     np.testing.assert_array_equal(fn(1.0, 2.0, 0.0), fn(1.0, 2.0))
 
 
-# q_singer is QGaussMarkov at order 2 with q = 2*sigma_m^2/tau. The fixtures
-# hold T/tau >= 0.05 only: below that q_singer switches to a Taylor series and
-# QGaussMarkov's closed form loses digits to cancellation, so it is not an
-# oracle there (see the literal-value test below).
-SINGER_CASES = _polynomial_fixtures("qgaussmarkov_order2", 3)
+# q_singer is QGaussMarkov at order 2 with q = 2*sigma_m^2/tau. QGaussMarkov's
+# closed form loses digits to cancellation as T/tau shrinks (2.7e-9 relative
+# on Q[0, 0] at T/tau = 0.05, against 120-digit mpmath), so it is an oracle to
+# 1e-9 only above that; q_singer's own small-T/tau accuracy is tested against
+# mpmath in test_singer_model.py.
+SINGER_CASES = [
+    c
+    for c in _polynomial_fixtures("qgaussmarkov_order2", 3)
+    if c.values[0].params[0] / c.values[0].params[1] > 0.05
+]
 
 
 @pytest.mark.parametrize("case", SINGER_CASES)

@@ -757,7 +757,7 @@ class ParticleFilterTrackAdapter:
         from pytcl.dynamic_estimation.particle_filters import (
             bootstrap_pf_predict,
             bootstrap_pf_update,
-            gaussian_likelihood,
+            gaussian_log_likelihood,
             particle_covariance,
             particle_mean,
             resample_systematic,
@@ -780,10 +780,10 @@ class ParticleFilterTrackAdapter:
                 rng = np.random.default_rng()
             return rng.multivariate_normal(np.zeros(Q_mat.shape[0]), Q_mat, n)
 
-        # likelihood_func: evaluates p(z | x) for a single particle
+        # log p(z | x) for a single particle; the log domain keeps relative
+        # weights when every linear likelihood would underflow.
         def lik_func(z_obs: NDArray[np.float64], x: NDArray[np.float64]) -> float:
-            z_pred = h_func(x)
-            return float(gaussian_likelihood(z_obs, z_pred, R_mat))
+            return gaussian_log_likelihood(z_obs, h_func(x), R_mat)
 
         # Predict
         self._particles = bootstrap_pf_predict(  # ty: ignore[invalid-assignment]
@@ -798,6 +798,7 @@ class ParticleFilterTrackAdapter:
             self._weights,
             z,
             lik_func,
+            log_domain=True,
         )
 
         # Resample

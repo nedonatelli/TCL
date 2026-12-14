@@ -4,6 +4,7 @@ Tests Clenshaw summation, coefficient loading, geoid height computation,
 and gravity disturbance calculations.
 """
 
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -195,21 +196,69 @@ class TestClenshawGravity:
             assert isinstance(g, float)
             assert not np.isnan(g)
 
-    def test_full_gravity_magnitude_reasonable(self):
-        """Full gravity (including central term) is in reasonable range."""
-        coef = create_test_coefficients(n_max=10)
-        lat = np.radians(45)
-        lon = np.radians(0)
-        r = coef.R
+    def test_matches_closed_form_j2_in_geocentric_coordinates(self):
+        """The inputs are geocentric latitude and the true radius: a point
+        mass plus C20 matches its closed form there, at a geodetic point
+        converted with geodetic2ecef (the geodetic latitude would be off
+        by 1.6e-5 m/s^2 radially at 45 degrees)."""
+        GM, R = 3.986004415e14, 6378136.3
+        C20 = -4.84165143790815e-4
+        C = np.zeros((3, 3))
+        S = np.zeros((3, 3))
+        C[0, 0] = 1.0
+        C[2, 0] = C20
+        x = geodetic2ecef(np.radians(45.0), 0.3, 0.0)
+        r = float(np.linalg.norm(x))
+        lat_gc = float(np.arctan2(x[2], np.hypot(x[0], x[1])))
+        s = np.sin(lat_gc)
+        k = C20 * (R / r) ** 2 * np.sqrt(5.0)
+        V = GM / r * (1 + k * (3 * s * s - 1) / 2)
+        g_r = -GM / r**2 * (1 + 3 * k * (3 * s * s - 1) / 2)
+        g_lat = GM / r**2 * k * 3 * s * np.cos(lat_gc)
 
-        g_r, g_lat, g_lon = clenshaw_gravity(
-            lat, lon, r, coef.C, coef.S, coef.R, coef.GM, 10
+        assert clenshaw_potential(lat_gc, 0.3, r, C, S, R, GM) == pytest.approx(
+            V, rel=1e-14
         )
+        got = clenshaw_gravity(lat_gc, 0.3, r, C, S, R, GM)
+        assert got == pytest.approx((g_r, g_lat, 0.0), rel=1e-12, abs=1e-15)
 
-        # Full gravity includes the central term GM/r^2 which is about 9.8 m/s^2
-        # The sign depends on convention - we compute -dV/dr
-        magnitude = np.sqrt(g_r**2 + g_lat**2 + g_lon**2)
-        assert magnitude > 9.0  # At least 9 m/s^2
+    def test_point_mass_at_the_pole(self):
+        """Degree 0 only: GM / r^2 straight down, nothing east (the pole
+        branch with no order-1 terms)."""
+        GM, R, r = 3.986004415e14, 6378136.3, 6356752.0
+        C = np.array([[1.0]])
+        S = np.array([[0.0]])
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            g = clenshaw_gravity(np.pi / 2, 0.7, r, C, S, R, GM)
+        assert g == pytest.approx((-GM / r**2, 0.0, 0.0), rel=1e-14, abs=1e-18)
+
+    @pytest.mark.parametrize("lat", [np.pi / 2, -np.pi / 2])
+    @pytest.mark.parametrize("lon_deg", [0.0, 40.0, 200.0])
+    def test_finite_east_component_at_the_pole(self, lat, lon_deg):
+        """At a pole the east component is the limit along the meridian.
+
+        Oracle: a degree-1 sectoral field V = GM R sqrt(3) C11 x / r^3 has
+        the east component -GM R sqrt(3) C11 sin(lon) / r^3 everywhere;
+        C20 and C22 add none at the pole. Before the fix the exact north
+        pole divided by sin(colatitude) = 0: RuntimeWarning and NaN.
+        """
+        GM, R = 3.986004415e14, 6378136.3
+        C = np.zeros((3, 3))
+        S = np.zeros((3, 3))
+        C[0, 0] = 1.0
+        C[1, 1] = 1e-3
+        C[2, 0] = -4.84165143790815e-4
+        C[2, 2] = 2.43938357328313e-6
+        S[2, 2] = -1.40027370385934e-6
+        r = 6356752.0
+        lon = np.radians(lon_deg)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            g = clenshaw_gravity(lat, lon, r, C, S, R, GM)
+        expected = -GM * R * np.sqrt(3.0) * 1e-3 * np.sin(lon) / r**3
+        assert np.all(np.isfinite(g))
+        assert g[2] == pytest.approx(expected, rel=1e-12, abs=1e-18)
 
 
 class TestLegendreScalingFactors:

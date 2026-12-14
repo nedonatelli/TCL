@@ -44,7 +44,7 @@ from pytcl.dynamic_estimation.kalman.sqrt_cubature import (
     sqrt_ckf_predict,
     sqrt_ckf_update,
 )
-from pytcl.mathematical_functions.basic_matrix import tria_sqrt
+from pytcl.mathematical_functions.basic_matrix import tria
 from pytcl.mathematical_functions.numerical_integration.cubature_points import (
     spherical_radial_points,
     transform_cubature_points,
@@ -967,13 +967,13 @@ def sqrt_cub_kal_batch_smoother(
             state_diff_trans(x_fwd_points - x_upd[:, k][:, np.newaxis])
             * sqrt_w[np.newaxis, :]
         )
-        spp = tria_sqrt(np.hstack([x_prop_cen[:, :, k + 1], s_q[:, :, k + 1]]))
+        spp = tria(np.hstack([x_prop_cen[:, :, k + 1], s_q[:, :, k + 1]]))
         pfp = x_fwd_cen @ x_prop_cen[:, :, k + 1].T
         tmp = np.linalg.solve(spp, pfp.T).T
         g = np.linalg.solve(spp.T, tmp.T).T
         x_diff = state_diff_trans(x_smooth[:, k + 1] - x_pred[:, k + 1])
         x_smooth[:, k] = np.asarray(state_trans(x_upd[:, k] + g @ x_diff)).ravel()
-        s_smooth[:, :, k] = tria_sqrt(
+        s_smooth[:, :, k] = tria(
             np.hstack(
                 [
                     state_diff_trans(x_fwd_cen - g @ x_prop_cen[:, :, k + 1]),

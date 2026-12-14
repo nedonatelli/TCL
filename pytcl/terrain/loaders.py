@@ -286,6 +286,105 @@ def _find_earth2014_file(layer: str = "SUR") -> Path:
     )
 
 
+_TWO_PI = 2.0 * np.pi
+# Index rounding slack: a bound that lands on a grid node within float noise
+# selects that node, not an extra one beyond it.
+_INDEX_SLACK = 1e-9
+
+
+def _axis_window(
+    lo: float,
+    hi: float,
+    first: float,
+    step: float,
+    n: int,
+    periodic: bool,
+    pad_low: bool,
+    pad_high: bool,
+) -> tuple[NDArray[np.intp], float]:
+    """Indices of one grid axis covering ``[lo, hi]``, and the first node.
+
+    A periodic (global longitude) axis wraps: ``hi < lo`` is a box across
+    the antimeridian, bounds may lie outside [-pi, pi], and the window
+    holds at most ``n + 1`` nodes (one full turn, the first node repeated
+    one step past the last). Otherwise the window is clipped to the grid;
+    ``pad_low`` / ``pad_high`` allow one node beyond the end that repeats
+    the outermost row -- used at a pole, where the outermost cell extends
+    to the pole itself.
+    """
+    if periodic:
+        width = hi - lo
+        if width < 0:
+            width += _TWO_PI
+        width = min(width, _TWO_PI)
+        j_lo = int(np.floor((lo - first) / step + _INDEX_SLACK))
+        j_hi = int(np.ceil((lo + width - first) / step - _INDEX_SLACK))
+        count = min(j_hi - j_lo + 1, n + 1)
+        return (j_lo + np.arange(count)) % n, first + j_lo * step
+
+    j_lo = int(np.floor((lo - first) / step + _INDEX_SLACK))
+    j_hi = int(np.ceil((hi - first) / step - _INDEX_SLACK))
+    lowest = -1 if pad_low else 0
+    highest = n if pad_high else n - 1
+    j_lo = max(j_lo, lowest)
+    j_hi = min(j_hi, highest)
+    if j_lo > j_hi:
+        raise ValueError("Requested region is outside the grid's coverage")
+    return np.clip(np.arange(j_lo, j_hi + 1), 0, n - 1), first + j_lo * step
+
+
+def _runs(indices: NDArray[np.intp]) -> list[tuple[int, int, int]]:
+    """Split indices into contiguous ascending runs ``(start, stop, offset)``."""
+    breaks = np.flatnonzero(np.diff(indices) != 1) + 1
+    runs = []
+    for chunk_start, chunk in zip(
+        np.concatenate(([0], breaks)), np.split(indices, breaks), strict=True
+    ):
+        runs.append((int(chunk[0]), int(chunk[-1]) + 1, int(chunk_start)))
+    return runs
+
+
+def _windows(
+    lat_min: float,
+    lat_max: float,
+    lon_min: float,
+    lon_max: float,
+    lat_first: float,
+    lon_first: float,
+    d_lat: float,
+    d_lon: float,
+    n_lat: int,
+    n_lon: int,
+) -> tuple[NDArray[np.intp], float, NDArray[np.intp], float]:
+    """Row and column windows of a cell-centered grid for a request box."""
+    half_pi = np.pi / 2
+    # Pad only a cell-centered grid whose outermost row stops short of a
+    # pole; a row on the pole itself needs none.
+    lat_last = lat_first + (n_lat - 1) * d_lat
+    rows, lat_start = _axis_window(
+        lat_min,
+        lat_max,
+        lat_first,
+        d_lat,
+        n_lat,
+        periodic=False,
+        pad_low=-half_pi < lat_first < d_lat - half_pi,
+        pad_high=half_pi - d_lat < lat_last < half_pi,
+    )
+    global_lon = abs(n_lon * d_lon - _TWO_PI) < 0.5 * d_lon
+    cols, lon_start = _axis_window(
+        lon_min,
+        lon_max,
+        lon_first,
+        d_lon,
+        n_lon,
+        periodic=global_lon,
+        pad_low=False,
+        pad_high=False,
+    )
+    return rows, lat_start, cols, lon_start
+
+
 def parse_gebco_netcdf(
     filepath: Path,
     lat_min: Optional[float] = None,
@@ -307,7 +406,8 @@ def parse_gebco_netcdf(
     lon_min : float, optional
         Minimum longitude in radians (default: -180°).
     lon_max : float, optional
-        Maximum longitude in radians (default: +180°).
+        Maximum longitude in radians (default: +180°). Wraps as in
+        :func:`load_gebco`; the region covers the request (enclosing nodes).
     progress : bool, optional
         Log start/finish DEBUG markers around the read. The NetCDF
         elevation slice is read in a single shot (no natural chunk
@@ -352,49 +452,46 @@ def parse_gebco_netcdf(
         lon_max = np.radians(180.0)
 
     with nc.Dataset(filepath, "r") as dataset:
-        # Get coordinate arrays
-        lats = dataset.variables["lat"][:]
-        lons = dataset.variables["lon"][:]
+        lats = np.radians(np.asarray(dataset.variables["lat"][:], dtype=np.float64))
+        lons = np.radians(np.asarray(dataset.variables["lon"][:], dtype=np.float64))
+        n_lat, n_lon = len(lats), len(lons)
+        d_lat = (lats[-1] - lats[0]) / (n_lat - 1)
+        d_lon = (lons[-1] - lons[0]) / (n_lon - 1)
+        rows, lat_start, cols, lon_start = _windows(
+            lat_min,
+            lat_max,
+            lon_min,
+            lon_max,
+            float(lats[0]),
+            float(lons[0]),
+            d_lat,
+            d_lon,
+            n_lat,
+            n_lon,
+        )
+        r0, r1 = int(rows.min()), int(rows.max()) + 1
 
-        # Convert bounds to degrees for indexing
-        lat_min_deg = np.degrees(lat_min)
-        lat_max_deg = np.degrees(lat_max)
-        lon_min_deg = np.degrees(lon_min)
-        lon_max_deg = np.degrees(lon_max)
-
-        # Find index ranges
-        lat_indices = np.where((lats >= lat_min_deg) & (lats <= lat_max_deg))[0]
-        lon_indices = np.where((lons >= lon_min_deg) & (lons <= lon_max_deg))[0]
-
-        if len(lat_indices) == 0 or len(lon_indices) == 0:
-            raise ValueError("Requested region is outside GEBCO coverage")
-
-        i_start, i_end = lat_indices[0], lat_indices[-1] + 1
-        j_start, j_end = lon_indices[0], lon_indices[-1] + 1
-
-        # Extract elevation data
-        # GEBCO stores elevation in 'elevation' variable
-        # Single-shot read (no chunk loop): log start/finish instead of a bar.
+        # Single-shot read per contiguous column run (two across the
+        # antimeridian): log start/finish instead of a bar.
         if progress:
             logger.bind(site="data_files").debug(
-                "GEBCO read starting: {} x {} region", i_end - i_start, j_end - j_start
+                "GEBCO read starting: {} x {} region", len(rows), len(cols)
             )
-        elevation = dataset.variables["elevation"][i_start:i_end, j_start:j_end]
+        variable = dataset.variables["elevation"]
+        block = np.empty((r1 - r0, len(cols)), dtype=np.float64)
+        for c0, c1, offset in _runs(cols):
+            block[:, offset : offset + c1 - c0] = np.ma.filled(
+                variable[r0:r1, c0:c1], _GEBCO_NODATA_VALUE
+            )
         if progress:
             logger.bind(site="data_files").debug("GEBCO read finished")
 
-        # Get actual bounds
-        lat_min_actual = np.radians(float(lats[i_start]))
-        lat_max_actual = np.radians(float(lats[i_end - 1]))
-        lon_min_actual = np.radians(float(lons[j_start]))
-        lon_max_actual = np.radians(float(lons[j_end - 1]))
-
     return (
-        np.ma.filled(elevation, _GEBCO_NODATA_VALUE).astype(np.float64, copy=False),
-        lat_min_actual,
-        lat_max_actual,
-        lon_min_actual,
-        lon_max_actual,
+        block[rows - r0],
+        lat_start,
+        lat_start + (len(rows) - 1) * d_lat,
+        lon_start,
+        lon_start + (len(cols) - 1) * d_lon,
     )
 
 
@@ -422,7 +519,8 @@ def parse_earth2014_binary(
     lon_min : float, optional
         Minimum longitude in radians (default: -180°).
     lon_max : float, optional
-        Maximum longitude in radians (default: +180°).
+        Maximum longitude in radians (default: +180°). Wraps as in
+        :func:`load_gebco`; the region covers the request (enclosing nodes).
     progress : bool, optional
         Show an ASCII progress bar on stderr while reading rows.
 
@@ -449,66 +547,50 @@ def parse_earth2014_binary(
     if lon_max is None:
         lon_max = np.radians(180.0)
 
-    # Earth2014 grid parameters
-    # Grid is cell-centered, excluding poles and integer meridians
-    # First point: (-89.9917°, -179.9917°)
-    # Last point: (89.9917°, 179.9917°)
+    # Earth2014 grid: cell-centered, excluding poles and integer meridians.
+    # First point: (-89.9917 deg, -179.9917 deg); last: (89.9917, 179.9917).
     d_lat = np.radians(1.0 / 60.0)  # 1 arc-minute
     d_lon = np.radians(1.0 / 60.0)
-
-    # Cell centers start half a cell from -90/-180
-    lat_start = np.radians(-90.0 + 1.0 / 120.0)  # -89.9917°
-    lon_start = np.radians(-180.0 + 1.0 / 120.0)  # -179.9917°
-
-    # Convert requested bounds to indices
-    lat_min_deg = np.degrees(lat_min)
-    lat_max_deg = np.degrees(lat_max)
-    lon_min_deg = np.degrees(lon_min)
-    lon_max_deg = np.degrees(lon_max)
-
-    # Compute row/column indices
-    i_start = max(0, int(np.floor((np.radians(lat_min_deg) - lat_start) / d_lat)))
-    i_end = min(
-        EARTH2014_N_LAT, int(np.ceil((np.radians(lat_max_deg) - lat_start) / d_lat)) + 1
+    lat_first = np.radians(-90.0 + 1.0 / 120.0)
+    lon_first = np.radians(-180.0 + 1.0 / 120.0)
+    rows, lat_start, cols, lon_start = _windows(
+        lat_min,
+        lat_max,
+        lon_min,
+        lon_max,
+        lat_first,
+        lon_first,
+        d_lat,
+        d_lon,
+        EARTH2014_N_LAT,
+        EARTH2014_N_LON,
     )
-    j_start = max(0, int(np.floor((np.radians(lon_min_deg) - lon_start) / d_lon)))
-    j_end = min(
-        EARTH2014_N_LON, int(np.ceil((np.radians(lon_max_deg) - lon_start) / d_lon)) + 1
-    )
+    col_runs = _runs(cols)
 
-    # Read binary data
     # File is stored as int16 big-endian, rows from south to north
-    n_rows = i_end - i_start
-    n_cols = j_end - j_start
-
-    data = np.zeros((n_rows, n_cols), dtype=np.float64)
-
-    row_indices = range(i_start, i_end)
+    data = np.empty((len(rows), len(cols)), dtype=np.float64)
+    row_numbers = range(len(rows))
     if progress:
-        row_indices = progress_bar(
-            row_indices, description="Earth2014 rows", total=n_rows
+        row_numbers = progress_bar(
+            row_numbers, description="Earth2014 rows", total=len(rows)
         )
 
     with open(filepath, "rb") as f:
-        for i, row_idx in enumerate(row_indices):
-            # Seek to start of row
-            row_offset = row_idx * EARTH2014_N_LON * 2  # 2 bytes per int16
-            col_offset = j_start * 2
-            f.seek(row_offset + col_offset)
+        for i in row_numbers:
+            row_offset = int(rows[i]) * EARTH2014_N_LON * 2  # 2 bytes per int16
+            for c0, c1, offset in col_runs:
+                f.seek(row_offset + c0 * 2)
+                data[i, offset : offset + c1 - c0] = np.frombuffer(
+                    f.read((c1 - c0) * 2), dtype=">i2"
+                )
 
-            # Read row segment
-            row_data = np.frombuffer(
-                f.read(n_cols * 2), dtype=">i2"
-            )  # big-endian int16
-            data[i, :] = row_data.astype(np.float64)
-
-    # Compute actual bounds
-    lat_min_actual = lat_start + i_start * d_lat
-    lat_max_actual = lat_start + (i_end - 1) * d_lat
-    lon_min_actual = lon_start + j_start * d_lon
-    lon_max_actual = lon_start + (j_end - 1) * d_lon
-
-    return data, lat_min_actual, lat_max_actual, lon_min_actual, lon_max_actual
+    return (
+        data,
+        lat_start,
+        lat_start + (len(rows) - 1) * d_lat,
+        lon_start,
+        lon_start + (len(cols) - 1) * d_lon,
+    )
 
 
 def _build_gebco_grid(
@@ -623,7 +705,14 @@ def load_gebco(
     lon_min : float
         Minimum longitude in radians.
     lon_max : float
-        Maximum longitude in radians.
+        Maximum longitude in radians. Longitudes wrap: ``lon_max <
+        lon_min`` is a box across the antimeridian (178 to -178 degrees),
+        and bounds outside [-pi, pi] are taken modulo 2 pi. The returned
+        grid covers the box (it holds the grid nodes enclosing the bounds),
+        its longitudes run continuously past +-pi where needed, and its
+        ``get_elevation`` accepts longitudes in [-pi, pi]. Near a pole the
+        outermost row is repeated one spacing beyond, so the half cell
+        between the last row and the pole holds that row's value.
     version : str, optional
         GEBCO version ("GEBCO2025", "GEBCO2024", "GEBCO2023", "GEBCO2022").
         Default is "GEBCO2025".
@@ -706,7 +795,14 @@ def load_earth2014(
     lon_min : float
         Minimum longitude in radians.
     lon_max : float
-        Maximum longitude in radians.
+        Maximum longitude in radians. Longitudes wrap: ``lon_max <
+        lon_min`` is a box across the antimeridian (178 to -178 degrees),
+        and bounds outside [-pi, pi] are taken modulo 2 pi. The returned
+        grid covers the box (it holds the grid nodes enclosing the bounds),
+        its longitudes run continuously past +-pi where needed, and its
+        ``get_elevation`` accepts longitudes in [-pi, pi]. Near a pole the
+        outermost row is repeated one spacing beyond, so the half cell
+        between the last row and the pole holds that row's value.
     layer : str, optional
         Layer type. Options:
         - "SUR": Physical surface (topography, ice surface, 0 over oceans)

@@ -8,7 +8,30 @@ from abc import ABC, abstractmethod
 from types import TracebackType
 from typing import Any, Dict, List, Optional, Union
 
+import numpy as np
 from numpy.typing import ArrayLike, NDArray
+
+
+def _check_storable_dtype(arr: NDArray[Any]) -> None:
+    """Raise TypeError for an array no backend can store and read back.
+
+    Object arrays are storable only when every element is a ``str``; any
+    other object array, and a structured dtype with an object field, holds
+    Python references rather than data.
+    """
+    if arr.dtype == np.dtype(object):
+        if all(isinstance(item, str) for item in arr.flat):
+            return
+        raise TypeError(
+            "object arrays can be stored only when every element is a str; "
+            "convert the data to a numeric, bool, bytes, str or datetime64 "
+            "array first"
+        )
+    if arr.dtype.hasobject:
+        raise TypeError(
+            f"cannot store dtype {arr.dtype}: a structured dtype with an "
+            f"object field holds Python references, not data"
+        )
 
 
 class StorageBackend(ABC):
@@ -71,8 +94,21 @@ class StorageBackend(ABC):
             along with the array; metadata from a previous store under the same
             name does not survive.
 
+        Raises
+        ------
+        TypeError
+            If `data` is an object array whose elements are not all ``str``,
+            or has a structured dtype with an object field. Nothing is
+            written.
+
         Notes
         -----
+        Every backend reads back the shape, dtype and values that were
+        stored for bool, integer, float, complex, bytes (``S``), unicode
+        (``U``), ``datetime64`` and ``timedelta64`` arrays, structured arrays
+        of numeric fields, and object arrays of ``str`` (which read back as
+        object arrays of ``str``).
+
         The replace-on-collision rule is stated here because the backends used
         to disagree and neither said so: ``SQLStorage`` replaced, while
         ``HDF5Storage`` let h5py raise ``ValueError`` on an existing name
@@ -111,7 +147,9 @@ class StorageBackend(ABC):
         name : str
             Scalar name/key
         value : int, float, str, bool
-            Scalar value to store
+            Scalar value to store. A numpy scalar (``np.int64``,
+            ``np.float32``, ``np.bool_``, ...) is accepted and stored as the
+            equivalent Python value, which is what retrieval returns.
         metadata : dict, optional
             Associated metadata. Replaced wholesale along with the value.
 

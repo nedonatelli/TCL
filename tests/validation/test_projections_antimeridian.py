@@ -26,8 +26,9 @@ check alone would not have caught this class, hence the PROJ-oracle
 comparisons below rather than round-trip checks alone.
 
 Exactly +-180 degrees is a genuine ambiguity, not a defect: both signs name
-the same meridian, `wrap_to_pi`'s half-open [-pi, pi) convention picks one
-canonical answer (+pi wraps to -pi), and PROJ does not enforce the same
+the same meridian, `_wrap_longitude_difference`'s half-open [-pi, pi)
+convention (`wrap_to_range`) picks one canonical answer (+pi wraps to -pi),
+and PROJ does not enforce the same
 convention (it returns the literal, unwrapped input's projection, so a
 literal +180 and a literal -180 disagree in PROJ by a sign flip). The tests
 below pin pytcl's own self-consistency at that point rather than comparing

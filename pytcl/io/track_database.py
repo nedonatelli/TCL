@@ -11,7 +11,7 @@ import sqlite3
 import struct
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -730,6 +730,14 @@ class TrackDatabaseManager:
             ``np.isnan(residuals).any(axis=1)`` identifies them. It is ``None``
             only when no row in the range has a residual at all.
 
+            Every row reads back exactly as it was written, at its own
+            dimension. When the rows in the range do not all share one state
+            dimension (the track's state was resized, or tracks of different
+            dimensions were merged), ``states`` and ``covariances`` are lists
+            of per-row arrays instead of stacked arrays. Likewise, when the
+            stored residuals differ in length, ``residuals`` is a list holding
+            each row's residual array, or ``None`` for rows without one.
+
         Raises
         ------
         KeyError
@@ -771,23 +779,27 @@ class TrackDatabaseManager:
         if not rows:
             raise KeyError(f"No history found for track '{track_id}'")
 
-        state_dim = rows[0][2]
-        states = np.array([self._deserialize_vector(r[0], state_dim) for r in rows])
-        covariances = np.array(
-            [self._deserialize_matrix(r[1], state_dim) for r in rows]
-        )
+        state_list = [self._deserialize_vector(r[0], r[2]) for r in rows]
+        cov_list = [self._deserialize_matrix(r[1], r[2]) for r in rows]
         timestamps = np.array([r[3] for r in rows])
+        states: Union[NDArray[np.float64], List[NDArray[np.float64]]] = state_list
+        covariances: Union[NDArray[np.float64], List[NDArray[np.float64]]] = cov_list
+        if len({r[2] for r in rows}) == 1:
+            states = np.array(state_list)
+            covariances = np.array(cov_list)
 
         # Scan every row, not just the first: a window can begin with a
         # prediction and still contain residuals further in.
         stored = [
-            np.frombuffer(r[4], dtype=np.float64) if r[4] is not None else None
+            np.frombuffer(r[4], dtype=np.float64).copy() if r[4] is not None else None
             for r in rows
         ]
         present = [res for res in stored if res is not None]
 
-        residuals = None
-        if present:
+        residuals: Union[None, NDArray[np.float64], List[Any]] = None
+        if present and len({len(res) for res in present}) > 1:
+            residuals = stored
+        elif present:
             # One row per state, NaN where there is no residual, so the result
             # stays aligned with `timestamps` and keeps the documented shape.
             meas_dim = len(present[0])
@@ -1356,15 +1368,13 @@ class TrackDatabaseManager:
 
     @staticmethod
     def _deserialize_vector(data: bytes, dim: int) -> NDArray[np.float64]:
-        """Deserialize bytes to 1D ndarray."""
-        return np.frombuffer(data, dtype=np.float64)[:dim].copy()
+        """Deserialize bytes to a 1D ndarray of length ``dim``."""
+        return np.frombuffer(data, dtype=np.float64).reshape(dim).copy()
 
     @staticmethod
     def _deserialize_matrix(data: bytes, dim: int) -> NDArray[np.float64]:
-        """Deserialize bytes to 2D ndarray (dim x dim)."""
-        return (
-            np.frombuffer(data, dtype=np.float64)[: dim * dim].reshape(dim, dim).copy()
-        )
+        """Deserialize bytes to a (dim, dim) ndarray."""
+        return np.frombuffer(data, dtype=np.float64).reshape(dim, dim).copy()
 
     def _row_to_detection(self, row: tuple[Any, ...]) -> Dict[str, Any]:
         """Convert a detections table row to a dict."""

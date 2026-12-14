@@ -14,7 +14,7 @@ import h5py
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from pytcl.io.storage import StorageBackend
+from pytcl.io.storage import StorageBackend, _check_storable_dtype
 
 
 def _decodes_to_json_str(value: str) -> bool:
@@ -111,8 +111,21 @@ class HDF5Storage(StorageBackend):
         metadata : dict, optional
             Metadata stored as HDF5 attributes
 
+        Raises
+        ------
+        TypeError
+            If `data` is an object array whose elements are not all ``str``,
+            or has a structured dtype with an object field.
+
         Notes
         -----
+        Unicode (``U``), ``datetime64`` and ``timedelta64`` arrays are stored
+        as HDF5 opaque data tagged with their numpy dtype (h5py's mechanism
+        for types HDF5 lacks): they round-trip exactly through h5py, but
+        other HDF5 readers see opaque bytes. Object arrays of ``str`` are
+        stored as variable-length UTF-8 strings. Before v2.13.0 the first
+        three were refused, while ``SQLStorage`` accepted them.
+
         Storing over an existing name replaces it, which is the contract
         ``StorageBackend`` defines and what ``SQLStorage`` already did. This
         used to let h5py raise ``ValueError`` instead, so the same code worked
@@ -130,9 +143,20 @@ class HDF5Storage(StorageBackend):
         if name in self._file:
             del self._file[name]
 
-        # Store array
         arr = np.asarray(data)
-        dataset = self._file.create_dataset(name, data=arr)
+        _check_storable_dtype(arr)
+        if arr.dtype == np.dtype(object):
+            dataset = self._file.create_dataset(
+                name, data=arr, dtype=h5py.string_dtype()
+            )
+        elif arr.dtype.kind in "UMm":
+            # HDF5 has no type for these; h5py's opaque type tags the bytes
+            # with the numpy dtype and reads them back as that dtype.
+            dataset = self._file.create_dataset(
+                name, data=arr.astype(h5py.opaque_dtype(arr.dtype))
+            )
+        else:
+            dataset = self._file.create_dataset(name, data=arr)
 
         # Store metadata as attributes
         if metadata:
@@ -149,7 +173,8 @@ class HDF5Storage(StorageBackend):
         Returns
         -------
         ndarray
-            The stored array
+            The stored array. Variable-length string datasets read back as
+            object arrays of ``str`` (they used to come back as ``bytes``).
         """
         if self._file is None:
             raise RuntimeError("Storage file not open. Call open() first.")
@@ -157,7 +182,13 @@ class HDF5Storage(StorageBackend):
         if name not in self._file:
             raise KeyError(f"Dataset '{name}' not found in HDF5 file")
 
-        return np.array(self._file[name])
+        dataset = self._file[name]
+        string_info = h5py.check_string_dtype(dataset.dtype)
+        if string_info is not None and string_info.length is None:
+            # Variable-length strings: h5py returns bytes unless asked for
+            # str, which is what was stored.
+            return np.asarray(dataset.asstr()[()], dtype=object)
+        return np.array(dataset)
 
     def store_scalar(
         self,
@@ -188,6 +219,8 @@ class HDF5Storage(StorageBackend):
             del self._file[name]
 
         # Store as dataset with shape ()
+        if isinstance(value, np.generic):
+            value = value.item()
         dataset = self._file.create_dataset(name, data=value)
 
         if metadata:

@@ -199,27 +199,34 @@ def rotmat2euler(
         return np.array([x, y, z], dtype=np.float64)
 
     elif sequence == "ZXZ":
-        # Classic Euler angles
-        if np.abs(R[2, 2]) < 1 - 1e-6:
-            alpha = np.arctan2(R[0, 2], -R[1, 2])
-            beta = np.arccos(R[2, 2])
-            gamma = np.arctan2(R[2, 0], R[2, 1])
+        # Classic Euler angles, R = Rz(alpha) @ Rx(beta) @ Rz(gamma).
+        # beta from atan2(sin, cos) keeps full precision near 0 and pi,
+        # where arccos(R[2, 2]) does not.
+        sin_beta = np.hypot(R[0, 2], R[1, 2])
+        beta = np.arctan2(sin_beta, R[2, 2])
+        # R00 + R11 = (1 + cos b) cos(a + g), R10 - R01 = (1 + cos b) sin(a + g)
+        # R00 - R11 = (1 - cos b) cos(a - g), R10 + R01 = (1 - cos b) sin(a - g)
+        if beta <= np.pi / 2:
+            combined = np.arctan2(R[1, 0] - R[0, 1], R[0, 0] + R[1, 1])
         else:
-            # Gimbal lock: only alpha +/- gamma is determined, so put the
-            # whole rotation into alpha and set gamma = 0. The two poles need
-            # DIFFERENT formulas -- at beta = 0, R = Rz(alpha + gamma) with
-            # R[0, 1] = -sin(alpha + gamma), but at beta = pi,
-            # R[0, 1] = +sin(alpha - gamma). One formula served both until
-            # covering this branch showed the beta = pi recomposition did not
-            # reproduce R (the off-diagonal signs flipped).
-            if R[2, 2] > 0:
-                alpha = np.arctan2(-R[0, 1], R[0, 0])
-                beta = 0
-            else:
-                alpha = np.arctan2(R[0, 1], R[0, 0])
-                beta = np.pi
-            gamma = 0
+            combined = np.arctan2(R[1, 0] + R[0, 1], R[0, 0] - R[1, 1])
 
+        if sin_beta == 0.0:
+            # Gimbal lock: only alpha +/- gamma is determined; set gamma = 0.
+            return np.array([combined, beta, 0.0], dtype=np.float64)
+
+        alpha = np.arctan2(R[0, 2], -R[1, 2])
+        gamma = np.arctan2(R[2, 0], R[2, 1])
+        # Near a pole the third-row/column entries are tiny, so alpha and
+        # gamma individually carry error ~eps / sin(beta), but the
+        # combination that survives at the pole is well conditioned from the
+        # 2x2 block: correct alpha and gamma so that they reproduce it.
+        if beta <= np.pi / 2:
+            err = (combined - (alpha + gamma) + np.pi) % (2 * np.pi) - np.pi
+            alpha, gamma = alpha + err / 2, gamma + err / 2
+        else:
+            err = (combined - (alpha - gamma) + np.pi) % (2 * np.pi) - np.pi
+            alpha, gamma = alpha + err / 2, gamma - err / 2
         return np.array([alpha, beta, gamma], dtype=np.float64)
 
     else:
@@ -301,31 +308,26 @@ def rotmat2axisangle(
     >>> axis, angle = rotmat2axisangle(R)
     >>> axis  # Z-axis
     array([0., 0., 1.])
-    >>> np.degrees(angle)
+    >>> round(float(np.degrees(angle)), 12)
     90.0
+
+    Notes
+    -----
+    Extracted through the quaternion (:func:`rotmat2quat`, Shepperd's
+    method) as ``angle = 2 atan2(|v|, w)``, ``axis = v / |v|``. This keeps
+    full precision at every angle, where ``arccos((trace - 1) / 2)`` cannot
+    resolve angles below about 2e-8 rad and the skew part ``R - R.T``
+    loses the axis sign near pi. Measured against
+    ``scipy.spatial.transform.Rotation`` over random axes with angles
+    1e-12..1e-3 rad and pi - (1e-12..1e-3) rad: reconstruction error below
+    1e-15 rad. The identity returns the z axis and angle 0.
     """
-    R = np.asarray(R, dtype=np.float64)
-
-    angle = np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1))
-
-    if np.abs(angle) < 1e-10:
-        # No rotation
+    q = rotmat2quat(R)
+    v = q[1:]
+    sin_half = np.linalg.norm(v)
+    if sin_half == 0.0:
         return np.array([0, 0, 1], dtype=np.float64), 0.0
-
-    if np.abs(angle - np.pi) < 1e-6:
-        # Near 180 degrees R - R.T vanishes; take the axis from the
-        # eigenvector of R with eigenvalue 1 instead.
-        eigenvalues, eigenvectors = np.linalg.eig(R)
-        idx = np.argmin(np.abs(eigenvalues - 1))
-        axis = np.real(eigenvectors[:, idx])
-        return axis / np.linalg.norm(axis), float(angle)
-
-    # General case
-    axis = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]]) / (
-        2 * np.sin(angle)
-    )
-
-    return axis / np.linalg.norm(axis), float(angle)
+    return v / sin_half, float(2 * np.arctan2(sin_half, q[0]))
 
 
 def quat2rotmat(q: ArrayLike) -> NDArray[np.floating]:

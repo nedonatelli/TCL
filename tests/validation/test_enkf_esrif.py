@@ -72,7 +72,7 @@ class TestEnKFAgainstMatlab:
             pred.x_pred, np.mean(_load("enkf_pred_ensemble.csv"), axis=1), atol=ATOL
         )
 
-    @pytest.mark.parametrize("filter_type", [0, 2])
+    @pytest.mark.parametrize("filter_type", [0])
     def test_update_matches_matlab(self, filter_type):
         pred = self._predict()
         up = enkf_update(
@@ -93,6 +93,37 @@ class TestEnKFAgainstMatlab:
         np.testing.assert_allclose(
             up.gain, _load(f"enkf_up_W_ft{filter_type}.csv"), atol=ATOL
         )
+
+    def test_type2_matches_matlab_with_measurement_noise_restored(self):
+        """Deliberate deviation from MATLAB: type 2 includes R_e in Pzz.
+
+        MATLAB's EnKFUpdate.m type 2 leaves the measurement noise out of
+        the innovation covariance. The expectation here is MATLAB's own
+        type-2 output with that one line patched: Pzz gains the
+        perturbations' sample covariance, the cross-covariance
+        Pxz = W_matlab Pzz_matlab is unchanged, and the ensemble is
+        re-updated with the patched gain.
+        """
+        pred = self._predict()
+        up = enkf_update(pred.x_ensemble, Z, SR, lambda x: H @ x, 2, w_samp=W_SAMP)
+
+        pzz_matlab = _load("enkf_up_Pzz_ft2.csv")
+        pxz = _load("enkf_up_W_ft2.csv") @ pzz_matlab
+        pzz = pzz_matlab + W_SAMP @ W_SAMP.T / (W_SAMP.shape[1] - 1)
+        gain = pxz @ np.linalg.inv(pzz)
+        ens = pred.x_ensemble + gain @ (Z[:, None] + W_SAMP - H @ pred.x_ensemble)
+        x_up = ens.mean(axis=1)
+        cen = ens - x_up[:, None]
+
+        np.testing.assert_allclose(up.pzz, pzz, atol=ATOL)
+        np.testing.assert_allclose(up.gain, gain, atol=1e-10)
+        np.testing.assert_allclose(up.x_ensemble, ens, atol=1e-10)
+        np.testing.assert_allclose(up.x_update, x_up, atol=1e-10)
+        np.testing.assert_allclose(
+            up.p_update, cen @ cen.T / (ens.shape[1] - 1), atol=1e-10
+        )
+        # The unpatched MATLAB gain is far from this one.
+        assert np.max(np.abs(_load("enkf_up_W_ft2.csv") - gain)) > 0.1
 
     def test_invalid_filter_type_raises(self):
         with pytest.raises(ValueError, match="filter type"):
@@ -132,6 +163,38 @@ class TestEnKFConvergesToKalman:
         np.testing.assert_allclose(pred.p_pred, kf_pred.P, atol=0.05)
         np.testing.assert_allclose(up.x_update, kf_up.x, atol=0.05)
         np.testing.assert_allclose(up.p_update, kf_up.P, atol=0.05)
+
+    @pytest.mark.parametrize("filter_type", [0, 2])
+    def test_large_ensemble_gain_matches_kf(self, filter_type):
+        """Both additive-noise types converge to the Kalman gain.
+
+        x = (1, 0.5), P = [[2, .3], [.3, 1]], H = [1 0], R = 4: the Kalman
+        gain is (1/3, 0.05). MATLAB's type 2 (noise left out of Pzz) gave
+        gain 1.0.
+        """
+        x = np.array([1.0, 0.5])
+        p = np.array([[2.0, 0.3], [0.3, 1.0]])
+        h_mat = np.array([[1.0, 0.0]])
+        r = np.array([[4.0]])
+        z = np.array([3.0])
+        kf = kf_update(x, p, z, h_mat, r)
+
+        rng = np.random.default_rng(0)
+        ens = rng.multivariate_normal(x, p, size=200000).T
+        up = enkf_update(
+            ens,
+            z,
+            np.sqrt(r),
+            lambda s: h_mat @ s,
+            filter_type=filter_type,
+            rng=np.random.default_rng(1),
+        )
+        # Monte-Carlo error at N = 2e5 is a few 1e-3 (observed max 1e-3 on gain,
+        # 4.4e-3 on P at this seed).
+        np.testing.assert_allclose(up.gain, kf.K, atol=0.01)
+        np.testing.assert_allclose(up.x_update, kf.x, atol=0.01)
+        np.testing.assert_allclose(up.p_update, kf.P, atol=0.02)
+        np.testing.assert_allclose(up.pzz, kf.S, rtol=0.01)
 
 
 # The ESRIF scene from the capture script.
