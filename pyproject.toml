@@ -44,26 +44,37 @@ requires-python = ">=3.11"
 # Oldest releases with wheels for every CI Python (3.11-3.14), tested by
 # ci.yml's `floors` job. numpy 2.2 / scipy 1.15 (SPEC 0) have no cp314
 # wheels; numba 0.63.0 is the first with cp314 wheels and numpy 2.3 support,
-# and implies llvmlite 0.46.
+# and implies llvmlite 0.46. h5py 3.15.0's Linux wheels bundle a libhdf5_hl
+# with the same hashed soname as netCDF4's (1.7.2 abi3 through 1.7.4), so
+# with h5py imported first netCDF4 binds the wrong HDF5 and every netCDF
+# read fails ("NetCDF: HDF error") on Python 3.14; 3.16.0 bundles HDF5 2.0
+# under distinct names.
 dependencies = [
     "numpy>=2.3.2",
     "scipy>=1.16.1",
     "numba>=0.63.0",
-    "h5py>=3.15.0",
+    "h5py>=3.16.0",
     "loguru>=0.7",
     "msgspec>=0.20.0",
     "rich>=13",
 ]
 
 [project.optional-dependencies]
+# Extras in `all` follow the same rule, also tested by the `floors` job:
+# astropy 7.1.1, sgp4 2.25, pyproj 3.7.2, netCDF4 1.7.2 (cp311-abi3) and
+# pywavelets 1.9.0 are the first releases with wheels for 3.11-3.14; older
+# astropy pins numpy<2 or fails to build, and older pywavelets/netCDF4 wheels
+# fail to import under numpy 2. asdf 4.0.0 is the first that reads arrays
+# into memory by default: 3.x memory-maps them, and load_tracks_asdf reads
+# them after closing the file (a segfault under asdf 3.0.0).
 astronomy = [
-    "astropy>=5.0",
+    "astropy>=7.1.1",
     "jplephem>=2.18",
     # reference oracle for the SGP4 tests; without it they skip silently
-    "sgp4>=2.20",
+    "sgp4>=2.25",
 ]
 geodesy = [
-    "pyproj>=3.4.0",
+    "pyproj>=3.7.2",
     # reference oracle for the navigation validation tests
     "geographiclib>=2.0",
 ]
@@ -71,25 +82,30 @@ visualization = [
     "plotly>=5.15.0",
 ]
 terrain = [
-    "netCDF4>=1.6.0",
+    "netCDF4>=1.7.2",
 ]
 signal = [
-    "pywavelets>=1.4.0",
+    "pywavelets>=1.9.0",
 ]
 ais = [
-    # decodes AIS NMEA sentences for maritime track ingestion
-    "pyais>=2.5",
+    # decodes AIS NMEA sentences for maritime track ingestion. 3.1.0 is the
+    # first whose encode_dict takes sentence_type, which the AIS tests use to
+    # build their type-18/19 fixtures; below it those tests fail.
+    "pyais>=3.1.0",
 ]
 asdf = [
     # ASDF file format for archiving tracks alongside WCS/metadata
-    "asdf>=3.0",
+    "asdf>=4.0.0",
 ]
 dataframe = [
     # polars DataFrame export/import for tabular track results
     "polars>=1.0",
 ]
 gpu = [
-    "cupy-cuda12x>=12.0.0",
+    # Not tested by the `floors` job (no runner has a GPU). 14.0.0 is the
+    # first with cp314 wheels; cupy-cuda12x < 13.5 pins numpy < 2.3, below
+    # the core floor, and < 13 does not find the wheels below.
+    "cupy-cuda12x>=14.0.0",
     # CUDA 12 runtime libraries as pip wheels (CuPy >= 13 discovers them in
     # site-packages). Without these, cupy-cuda12x fails with ImportError
     # (libcublas.so.12) on hosts whose system CUDA is 13.x, and NVRTC < 12.8
@@ -163,11 +179,18 @@ dev = [
 # Extra oracles for tests/validation that are too heavy or too network-bound
 # to sit in dev: satkit downloads EOP/space-weather data at runtime. Not
 # installed by default -- `uv sync --group validation`; the tests skip
-# without it.
+# without it, except on the CI coverage cell, which installs this group and
+# sets PYTCL_REQUIRE_ORACLES=1 (conftest.py) so a missing oracle is an error.
+# Every package here must be listed in conftest.py's _ORACLE_MODULES.
 validation = [
     "satkit>=0.6",
-    # Oracle for tests/validation/test_tau_scale.py (scale_tau).
+    # Oracle for tests/validation/test_tau_scale.py (scale_tau) and
+    # test_robust_coverage.py (RLM).
     "statsmodels>=0.14",
+    # Oracle for the k-means/DBSCAN tests in
+    # tests/validation/test_containers_clustering_audit.py. 1.7.2 is the
+    # first release with wheels for every CI Python (3.11-3.14).
+    "scikit-learn>=1.7.2",
 ]
 
 [tool.uv]
