@@ -996,3 +996,9 @@ class TestRegularizedBeyondGammaRange:
             assert hyp1f1_regularized(1.0, b, z) == pytest.approx(
                 float(want), rel=tol(z), abs=0
             )
+
+    def test_scaled_series_length_limit_is_nan(self):
+        # 1F1(1; 200; 2e6) overflows and its scaled series would need more
+        # than 1e7 terms, so the documented result is NaN (mpmath: the
+        # quotient is 1.1e867335, beyond the double range either way).
+        assert np.isnan(hyp1f1_regularized(1.0, 200.0, 2e6))

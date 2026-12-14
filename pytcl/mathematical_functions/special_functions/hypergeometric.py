@@ -1154,8 +1154,9 @@ def hyp1f1_regularized(
     negative non-integer ``b``) or ``1F1`` itself overflows, the quotient is
     formed from logarithms: ``log abs(1F1) - gammaln(b)``, with an
     overflowed ``1F1`` summed in scaled form from its series (only where its
-    terms are positive: ``a, b > 0``, ``z >= 0``; elsewhere it stays NaN).
-    Before v2.13.0 ``(200, 200, 600)`` returned 0.0 for 9.57e-113 and
+    terms are positive: ``a, b > 0``, ``z >= 0``; elsewhere it stays NaN,
+    as it does when that series would need more than 1e7 terms, from about
+    ``2 max(a, b) + 6 z > 1e7``). Before v2.13.0 ``(200, 200, 600)`` returned 0.0 for 9.57e-113 and
     ``(400, 180, 800)`` NaN for 6.93e155. Against mpmath on
     ``1F1(b; b; z) = e^z`` and ``1F1(1; b; z)`` (an incomplete gamma) for
     ``b`` from 172 to 1e4 and values from e^-600 to e^600, the relative
