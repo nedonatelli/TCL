@@ -7,12 +7,21 @@ regularly updated plan lives in `ROADMAP.md
 history lives in `CHANGELOG.md
 <https://github.com/nedonatelli/TCL/blob/main/CHANGELOG.md>`_.
 
-Current State (v2.12.0)
+Current State (v2.13.0)
 -----------------------
 
-* **11,000+ tests** passing; coverage measured honestly (95.25% as CI's
+* **12,000+ tests** passing; coverage measured honestly (95.25% as CI's
   branch-coverage gate measures it, ubuntu-3.11 cell), docstring examples
   run in CI
+* **Ports and the pre-release audit** (v2.13.0): MATLAB ports of the
+  multiple-model estimators (IMM, AMM, GPB1, GPB2), the EGM geoid chain
+  (``geoid_height`` as ``getEGMGeoidHeight``, exact gravity disturbance
+  and deflections), ``spher_harmonic_eval``, ``state_cart2ruv`` and
+  ``matrix_permanent``, plus fixes for the 55 defects the pre-release
+  audit verified (assignment certificates, constrained EKF, log-domain
+  particle weights, full IAU 1980 nutation, exact rhumb lines, storage
+  round trips); it removes ``tria_sqrt``, renames ``gravity_disturbance``'s
+  fields and changes numerical results (see the CHANGELOG's numbered list)
 * **The audit carry-forward** (v2.12.0): the changes v2.11.1 announced
   (``'w'`` truncating, unknown schema versions rejected), the remaining
   silent-wrong-answer fixes (``marcum_q`` at large arguments, CFAR empty
@@ -100,7 +109,7 @@ Current State (v2.12.0)
 Next
 ----
 
-**v2.13.0, planned** (included from ROADMAP.md, so the two cannot drift):
+**v2.14.0, not yet planned** (included from ROADMAP.md, so the two cannot drift):
 
 .. include:: ../ROADMAP.md
    :parser: myst_parser.sphinx_

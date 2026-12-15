@@ -7,82 +7,118 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+## [2.13.0] - 2026-12-15
 
-- **`gaussian_log_likelihood`** (`pytcl.dynamic_estimation`,
-  `pytcl.dynamic_estimation.particle_filters`): log N(z; z_pred, R), finite
-  where `gaussian_likelihood` underflows; matches scipy
-  `multivariate_normal.logpdf` to 1e-13 relative. `bootstrap_pf_update`
-  gains `log_domain=False`; `rbpf_predict` gains `rng=None` (it drew from
-  the global `numpy.random` state) (#273).
+**This release changes behavior and numerical results.** It has two parts.
+The first is MATLAB ports: the multiple-model estimators, the EGM geoid
+chain, `spher_harmonic_eval`, `state_cart2ruv` and `matrix_permanent`.
+The second fixes the 55 defects the pre-release audit verified; most
+gave wrong answers without any error. Two API changes are breaking, and
+many results change because the old ones were wrong. Most likely to
+affect you first, in this order (their full entries are under Changed
+and Fixed):
 
-- **EGM geoid building blocks**, ports of MATLAB TCL:
-  `ellips_param_to_grav` (`ellipsParam2Grav`: the closed-form normal
-  potential and gravity vector of a level ellipsoid);
-  `cart2ellips_harmon` / `get_ellips_harm_axes` (`Cart2EllipsHarmon` /
-  `getEllipsHarmAxes`); `egm_wgs84_t_coeffs` (`getEGMWGS84TCoeffs`); and
-  `load_egm_zeta_to_n_coefficients` (`getEGMZeta2NCoeffs`, NGA's
-  `Zeta-to-N_to2160_egm2008` / `corrcoef` files). Each matches MATLAB
-  fixtures that run without coefficient files.
-  `ellips_param_to_grav` reproduces WGS84's published normal gravity to
-  1e-10 m/s^2.
+1. **`tria_sqrt` is removed and `tria` is MATLAB's `tria`.** `tria(A)`
+   now returns `S` with `S S' = A A'`; replace `tria_sqrt(A, B)` with
+   `tria(np.hstack([A, B]))`, and a `tria(P)` meant to factor `P` with
+   `chol_semi_def(P)`.
+2. **`gravity_disturbance` renames its fields** (`delta_g_east`,
+   `delta_g_north`, `delta_g_up`, `delta_g`) and returns `g - gamma` in
+   local east/north/up. `gravity_anomaly` is the free-air anomaly and
+   `deflection_of_vertical` gives exact angles.
+3. **`geoid_height`** adds the zero-degree term and NGA's zeta-to-N
+   correction, and needs the zeta-to-N coefficient file. Heights move by
+   about -0.41 m everywhere and by meters under high terrain.
+4. **`wrap_to_pi(pi)` returns pi**, not -pi, and `wrap_to_2pi` returns
+   2 pi for positive multiples of 2 pi, as MATLAB's `wrapToPi` /
+   `wrapTo2Pi` do. Use `wrap_to_range` for one canonical value per
+   direction.
+5. **`auction` raises `ConvergenceError`** instead of returning a partial
+   assignment, and its default `max_iter` grows with the cost range.
+6. **`MultiTargetTracker` assigns confirmed tracks first**, so tracks in
+   clutter change (mean OSPA 13.5 to 3.9 at 0.5 clutter returns per
+   scan).
+7. **Earth orientation.** `nutation_angles_iau80` evaluates all 106
+   terms (it kept 4), so everything built on the GCRF/ITRF chain moves,
+   by up to 25 m at geostationary radius.
+8. **`numerical_jacobian`'s default step is relative** (eps^(1/3)
+   max(|x_i|, 1)), so `ekf_predict_auto`, `ekf_update_auto` and the
+   estimators that difference without a step return different, more
+   accurate results; an explicit `dx` is unchanged.
+9. **Filters that lost every particle's weight.** Particle,
+   Gaussian-sum and RBPF updates normalize in the log domain instead of
+   resetting to uniform weights when every likelihood underflowed.
+   `enkf_update(filter_type=2)` includes the measurement noise
+   (a deliberate deviation from MATLAB). The constrained EKF solves all
+   inequality rows jointly.
+10. **Assignment and association.** `assign3d`, the N-D relaxation,
+    successive-shortest-path min-cost flow with negative costs,
+    `assign2d`'s maximize cost and `mot_metrics` (now CLEAR MOT as
+    published) return different, correct answers; `gnn_association`
+    leaves an ungated track unassigned instead of raising.
+11. **Gravity, atmosphere and terrain.** `gravity_acceleration` takes
+    geodetic latitude and evaluates at the true point (up to 0.67% in
+    |g|). `isa_atmosphere` follows ISA above 11 km (pressure was 15% low
+    at 40 km). `radar_coverage_map` defaults to the 4/3 Earth. The
+    visibility functions raise or stop a ray where the DEM has no
+    elevation instead of using 0 m.
+12. **Dependency floors.** h5py 3.16.0 in the core; astropy 7.1.1,
+    pywavelets 1.9.0, netCDF4 1.7.2, pyproj 3.7.2, sgp4 2.25, asdf 4.0.0,
+    pyais 3.1.0 and cupy-cuda12x 14.0.0 in the extras.
 
-- **`multiple_model_pred` / `multiple_model_update`**
-  (`pytcl.dynamic_estimation`), ports of MATLAB TCL `multipleModelPred` /
-  `multipleModelUpdate`: the IMM in MATLAB's order (predict each model
-  unmixed, mix the predictions inside the update), plus the AMM, GPB1 and
-  GPB2 estimators that pytcl lacked. IMM, AMM and GPB2 handle models of
-  unequal state dimension, where only the leading `num_mix_dims` elements
-  of each state mix, with the unbiased mixing of Glass, Blair and
-  Bar-Shalom. Matches MATLAB within 2.7e-14 over a 15-step,
-  three-model (4/5/6-state) scenario with two missed detections. Also checked
-  independently: with one model every algorithm reduces to `kf_predict` and
-  `kf_update`, and the IMM equals pytcl's IMM primitives composed in
-  MATLAB's order. **Deliberate deviation** (#256): on a missed detection the
-  IMM returns the propagated model probabilities, as MATLAB's GPB1 and GPB2
-  do, where MATLAB's IMM keeps the prior ones. It is pinned against a
-  one-line-corrected MATLAB copy.
+Smaller-audience numerical corrections follow in Fixed, among them rhumb
+lines, Euler and axis-angle conversions near their singular points,
+`mean_to_hyperbolic_anomaly`, Singer models at small T/tau, the
+hypergeometric functions, `marcum_q`'s deep tail, CFAR detection
+probabilities, the storage round trips and `parse_tle`.
 
-- **`reduce_mixture_runnalls` gains `gamma` and `k_max`**, MATLAB
-  `RunnalsGaussMixRed`'s `gammaBound` and `KMax`: reduction stops early
-  once the cheapest merge costs more than `gamma`, but only once no more
-  than `k_max` components remain. `gamma` is in `runnalls_merge_cost`'s
-  units, half of MATLAB's: `BDist` omits the 1/2 of Runnalls' bound, so
-  MATLAB `gammaBound = G` is `gamma = G / 2`. Matches 6 captured MATLAB
-  cases bit-for-bit or within 4.4e-16, including MATLAB's own example 2
-  (which reduces 10 components to 7, not the 6 its comment states).
+`simple_iri` is unchanged, but its docstring now states its measured
+error: its TEC is 0.51 to 12.4 times PyIRI's (#282). Do not use it for
+ionospheric values.
 
-- **`spher_harmonic_eval`** (`pytcl.gravity`), a port of MATLAB TCL
-  `spherHarmonicEval`: a spherical-harmonic potential with its gradient and
-  Hessian, in Cartesian or spherical coordinates, for real or complex
-  coefficients and for the terrain-height form. Legendre's method with
-  Horner summation (Holmes and Featherstone 2002) away from the poles and
-  Pines' singularity-free method within 2 degrees of them, as in MATLAB.
-  It reuses the per-order sums along a longitude sweep. Within 1.2e-14 of 26
-  captured MATLAB cases (225 points;
-  `tests/fixtures/matlab/spher_harmonic_eval.csv`). The two methods agree
-  with each other to 5e-15 away from the poles, and the derivatives match
-  finite differences. Its helpers are also ported: `na_legendre_cos_rat`
-  (`NALegendreCosRat`) and `norm_helmholtz` (`normHelmholtz`), checked
-  against `scipy.special.lpmv`.
+The CuPy code paths are still not hardware-validated: the last NVIDIA run
+recorded in `pytcl/gpu/VALIDATION.json` is at e919189. What to do: if you
+use the `gpu` extra, run `PYTCL_REQUIRE_CUPY=1 pytest tests/` on your
+hardware before relying on it.
 
-- **`state_cart2ruv`** (`pytcl.coordinate_systems`), a port of MATLAB TCL
-  `stateCart2Ruv`: Cartesian position, velocity and (optionally)
-  acceleration to monostatic r-u-v states with their first and second
-  derivatives, the inverse of the shipped `state_ruv2cart`. Bit-identical
-  to five captured MATLAB states (`tests/fixtures/matlab/state_cart2ruv.csv`)
-  and within 5.6e-16 relative of the derivatives of
-  `r = |p(t)|, u = x/r, v = y/r` taken in 50-digit arithmetic.
+Stability registry note (release checklist 3b):
+`scripts/check_release_stability.py v2.12.0` lists eight STABLE modules
+changed since v2.12.0. None removes or renames a function or argument.
+Each is a fix to a wrong answer, or an addition:
 
-- **`matrix_permanent`** (`pytcl.mathematical_functions.combinatorics`), a
-  port of MATLAB TCL `perm`: the matrix permanent of a real or complex
-  m x n matrix (of `A.T` when m > n), optionally of the submatrix left after
-  boolean row and column skip lists, as used for target-measurement
-  association probabilities. PERMAN (Nijenhuis and Wilf) for a square matrix
-  without skip lists, Ryser's formula otherwise, as in MATLAB. Matches 20
-  captured MATLAB cases (`tests/fixtures/matlab/perm.csv`; real square up to
-  8x8, rectangular, complex, and skip lists including `perm.m`'s own
-  example) to 7.1e-16 relative, and the defining sum over injections.
+- `assignment_algorithms.two_dimensional.assignment` -- **fixes silent
+  wrong answers.** `auction` raises `ConvergenceError` where it returned a
+  partial assignment, and its `max_iter` default changes from 1000 to
+  `None` (an integer is still accepted). `assign2d(..., maximize=True)`
+  reports the cost it optimized. Assignments that were complete and
+  optimal are unchanged.
+- `coordinate_systems.conversions.geodetic` -- **non-breaking, additive.**
+  `ecef2geodetic` gains `method='fukushima'` and routes interior points
+  to it; `cart2ellips_harmon` and `get_ellips_harm_axes` are new. The
+  default method's results outside the interior are unchanged.
+- `coordinate_systems.rotations.rotations` -- **non-breaking; accuracy.**
+  `rotmat2euler` / `quat2euler` with `"ZXZ"`, `rotmat2axisangle` and
+  `rotmat2rodrigues` are accurate near their singular points; elsewhere
+  results agree to rounding.
+- `core.array_utils` -- **boundary values change; treated as a fix.**
+  `wrap_to_pi` and `wrap_to_2pi` claimed MATLAB's behavior and now have
+  it at +pi and at positive multiples of 2 pi. `wrap_to_range` and its
+  wrappers stay inside their half-open interval. `is_positive_definite` /
+  `is_positive_semidefinite` judge symmetry relative to the matrix's
+  scale, and `nearest_positive_definite` returns a positive definite
+  matrix. Signatures are unchanged.
+- `dynamic_estimation.kalman.extended` -- **results change at the
+  default step.** The `*_auto` functions' `dx` default changes from `1e-7`
+  to `None` (relative step); an explicit `dx` is bit-identical.
+- `dynamic_estimation.kalman.matrix_utils` -- **non-breaking.** The
+  squared-Mahalanobis body is shared; results are bit-identical for
+  positive definite `S`, and a non-positive-definite `S` gives NaN with a
+  `RuntimeWarning`.
+- `dynamic_models.discrete_time.singer` -- **non-breaking; accuracy.**
+  `f_singer` matches 120-digit references at small T/tau; its Notes
+  formula is corrected.
+- `dynamic_models.process_noise.polynomial` -- **docstring only.** `q` is
+  documented as a power spectral density.
 
 ### Changed
 
@@ -1072,6 +1108,83 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   carried along the orbit, or to the orbital angular momentum of a pair
   orbiting a third body (the Earth-Moon system in the Sun's field); the
   returned values are unchanged. What to do: nothing.
+
+### Added
+
+- **`gaussian_log_likelihood`** (`pytcl.dynamic_estimation`,
+  `pytcl.dynamic_estimation.particle_filters`): log N(z; z_pred, R), finite
+  where `gaussian_likelihood` underflows; matches scipy
+  `multivariate_normal.logpdf` to 1e-13 relative. `bootstrap_pf_update`
+  gains `log_domain=False`; `rbpf_predict` gains `rng=None` (it drew from
+  the global `numpy.random` state) (#273).
+
+- **EGM geoid building blocks**, ports of MATLAB TCL:
+  `ellips_param_to_grav` (`ellipsParam2Grav`: the closed-form normal
+  potential and gravity vector of a level ellipsoid);
+  `cart2ellips_harmon` / `get_ellips_harm_axes` (`Cart2EllipsHarmon` /
+  `getEllipsHarmAxes`); `egm_wgs84_t_coeffs` (`getEGMWGS84TCoeffs`); and
+  `load_egm_zeta_to_n_coefficients` (`getEGMZeta2NCoeffs`, NGA's
+  `Zeta-to-N_to2160_egm2008` / `corrcoef` files). Each matches MATLAB
+  fixtures that run without coefficient files.
+  `ellips_param_to_grav` reproduces WGS84's published normal gravity to
+  1e-10 m/s^2.
+
+- **`multiple_model_pred` / `multiple_model_update`**
+  (`pytcl.dynamic_estimation`), ports of MATLAB TCL `multipleModelPred` /
+  `multipleModelUpdate`: the IMM in MATLAB's order (predict each model
+  unmixed, mix the predictions inside the update), plus the AMM, GPB1 and
+  GPB2 estimators that pytcl lacked. IMM, AMM and GPB2 handle models of
+  unequal state dimension, where only the leading `num_mix_dims` elements
+  of each state mix, with the unbiased mixing of Glass, Blair and
+  Bar-Shalom. Matches MATLAB within 2.7e-14 over a 15-step,
+  three-model (4/5/6-state) scenario with two missed detections. Also checked
+  independently: with one model every algorithm reduces to `kf_predict` and
+  `kf_update`, and the IMM equals pytcl's IMM primitives composed in
+  MATLAB's order. **Deliberate deviation** (#256): on a missed detection the
+  IMM returns the propagated model probabilities, as MATLAB's GPB1 and GPB2
+  do, where MATLAB's IMM keeps the prior ones. It is pinned against a
+  one-line-corrected MATLAB copy.
+
+- **`reduce_mixture_runnalls` gains `gamma` and `k_max`**, MATLAB
+  `RunnalsGaussMixRed`'s `gammaBound` and `KMax`: reduction stops early
+  once the cheapest merge costs more than `gamma`, but only once no more
+  than `k_max` components remain. `gamma` is in `runnalls_merge_cost`'s
+  units, half of MATLAB's: `BDist` omits the 1/2 of Runnalls' bound, so
+  MATLAB `gammaBound = G` is `gamma = G / 2`. Matches 6 captured MATLAB
+  cases bit-for-bit or within 4.4e-16, including MATLAB's own example 2
+  (which reduces 10 components to 7, not the 6 its comment states).
+
+- **`spher_harmonic_eval`** (`pytcl.gravity`), a port of MATLAB TCL
+  `spherHarmonicEval`: a spherical-harmonic potential with its gradient and
+  Hessian, in Cartesian or spherical coordinates, for real or complex
+  coefficients and for the terrain-height form. Legendre's method with
+  Horner summation (Holmes and Featherstone 2002) away from the poles and
+  Pines' singularity-free method within 2 degrees of them, as in MATLAB.
+  It reuses the per-order sums along a longitude sweep. Within 1.2e-14 of 26
+  captured MATLAB cases (225 points;
+  `tests/fixtures/matlab/spher_harmonic_eval.csv`). The two methods agree
+  with each other to 5e-15 away from the poles, and the derivatives match
+  finite differences. Its helpers are also ported: `na_legendre_cos_rat`
+  (`NALegendreCosRat`) and `norm_helmholtz` (`normHelmholtz`), checked
+  against `scipy.special.lpmv`.
+
+- **`state_cart2ruv`** (`pytcl.coordinate_systems`), a port of MATLAB TCL
+  `stateCart2Ruv`: Cartesian position, velocity and (optionally)
+  acceleration to monostatic r-u-v states with their first and second
+  derivatives, the inverse of the shipped `state_ruv2cart`. Bit-identical
+  to five captured MATLAB states (`tests/fixtures/matlab/state_cart2ruv.csv`)
+  and within 5.6e-16 relative of the derivatives of
+  `r = |p(t)|, u = x/r, v = y/r` taken in 50-digit arithmetic.
+
+- **`matrix_permanent`** (`pytcl.mathematical_functions.combinatorics`), a
+  port of MATLAB TCL `perm`: the matrix permanent of a real or complex
+  m x n matrix (of `A.T` when m > n), optionally of the submatrix left after
+  boolean row and column skip lists, as used for target-measurement
+  association probabilities. PERMAN (Nijenhuis and Wilf) for a square matrix
+  without skip lists, Ryser's formula otherwise, as in MATLAB. Matches 20
+  captured MATLAB cases (`tests/fixtures/matlab/perm.csv`; real square up to
+  8x8, rectangular, complex, and skip lists including `perm.m`'s own
+  example) to 7.1e-16 relative, and the defining sum over injections.
 
 ## [2.12.0] - 2026-11-27
 
