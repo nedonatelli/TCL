@@ -31,10 +31,9 @@ and git history.
 <!-- docs/roadmap.rst includes everything from here to the end marker. -->
 <!-- roadmap-next:start -->
 
-The one item still open for v2.13.0; the rest of the release's work is
-in the CHANGELOG's `[Unreleased]` section:
-
-- **`simple_iri` checked against IRI-2020** (pending IRI permission).
+The v2.13.0 work is complete and listed in the CHANGELOG's `[Unreleased]`
+section. `simple_iri` was checked against PyIRI instead of IRI-2020 and
+documents its measured error; replacing it is in the backlog below.
 
 <!-- roadmap-next:end -->
 
@@ -80,6 +79,15 @@ No dates are attached because none have been decided:
   the bit-exact round-trip contract; deferred unless a real need appears
   (v2.2.0 measured and shipped byte-shuffle at 4.73x instead — see the
   CHANGELOG for the closed measurement).
+
+### Ionosphere
+
+- **IRI via a PyIRI port** (#282), replacing `simple_iri`, whose TEC is
+  up to 12.4x off PyIRI. Port PyIRI's legacy CCIR/URSI path (MIT):
+  F2/F1/E/Es parameters, the Epstein electron density profile and
+  vertical TEC -- about 1,800 lines plus ~3 MB of ASCII coefficients;
+  modip comes from pytcl's existing IGRF-13. PyIRI's newer
+  spherical-harmonic models (netCDF coefficients) are a separate step.
 
 ### Modernization campaign — remaining
 

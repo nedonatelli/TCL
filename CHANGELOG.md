@@ -86,6 +86,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`simple_iri` documents its measured error against IRI** (#282). It
+  is pytcl's own closed-form fit (MATLAB TCL has no IRI), and it had no
+  oracle. Against PyIRI 0.1.7 at 60 points (latitudes -60 to 60 deg,
+  four local hours, two months, F10.7 70 and 150) the ratio of its TEC
+  to PyIRI's spans 0.51 to 12.4, foF2 0.58 to 2.78 and hmF2 0.60 to 1.33.
+  The docstring now states that table and drops its "order-of-magnitude"
+  claim. A validation test pins the ratios against PyIRI values captured
+  in `tests/fixtures/iri/`. Results are unchanged; a PyIRI port to
+  replace the function is on the roadmap.
+
 - **`wrap_to_pi` and `wrap_to_2pi` follow MATLAB `wrapToPi` / `wrapTo2Pi`,
   which they claimed to match** (#275). `wrap_to_pi` mapped +pi (and
   every positive odd multiple of pi) to -pi; it now returns pi there, passes
