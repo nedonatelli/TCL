@@ -564,9 +564,9 @@ re-measured on the v2.13.0 branch:
 - **Modules:** 220
 - **Tests:** 12,000+ (all passing; measured 12,714 via
   `pytest --collect-only`)
-- **Coverage:** 95.25% as CI's gate measures it (`NUMBA_DISABLE_JIT=1`,
+- **Coverage:** 95.72% as CI's gate measures it (`NUMBA_DISABLE_JIT=1`,
   `--cov-branch`, `--extra all`, no MLX -- the ubuntu-3.11 cell at commit
-  a476461, run 44834728521, the v2.12.0 release PR). CI gate is
+  583b651, run 49552823209, the v2.13.0 release PR). CI gate is
   `--cov-fail-under=92`
   (the measurement minus the house 3 points).
 

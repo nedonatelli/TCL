@@ -10,7 +10,7 @@ history lives in `CHANGELOG.md
 Current State (v2.13.0)
 -----------------------
 
-* **12,000+ tests** passing; coverage measured honestly (95.25% as CI's
+* **12,000+ tests** passing; coverage measured honestly (95.72% as CI's
   branch-coverage gate measures it, ubuntu-3.11 cell), docstring examples
   run in CI
 * **Ports and the pre-release audit** (v2.13.0): MATLAB ports of the
