@@ -489,7 +489,7 @@ When porting a function from the original MATLAB library:
 
 ## Current Development Status
 
-**Version:** v2.12.0 (released). See "Current metrics" under
+**Version:** v2.13.0 (released). See "Current metrics" under
 [Verify Current Metrics](#2-verify-current-metrics) below for up-to-date
 function/module/test/coverage numbers -- this section used to duplicate
 those and drift out of sync, so it now just points there.
@@ -557,16 +557,16 @@ pytest --collect-only -q | tail -1
 pytest --cov=pytcl --cov-report=term
 ```
 
-Current metrics (v2.12.0), with the function, module and test counts
-re-measured on the v2.12.0 branch:
-- **Functions:** 1,450+ (top-level `def`; measured 1,596 via
+Current metrics (v2.13.0), with the function, module and test counts
+re-measured on the v2.13.0 branch:
+- **Functions:** 1,650+ (top-level `def`; measured 1,670 via
   `grep -r "^def " pytcl/ | wc -l`)
 - **Modules:** 220
-- **Tests:** 12,000+ (all passing; measured 12,685 via
+- **Tests:** 12,000+ (all passing; measured 12,714 via
   `pytest --collect-only`)
-- **Coverage:** 95.25% as CI's gate measures it (`NUMBA_DISABLE_JIT=1`,
+- **Coverage:** 95.72% as CI's gate measures it (`NUMBA_DISABLE_JIT=1`,
   `--cov-branch`, `--extra all`, no MLX -- the ubuntu-3.11 cell at commit
-  a476461, run 44834728521, the v2.12.0 release PR). CI gate is
+  583b651, run 49552823209, the v2.13.0 release PR). CI gate is
   `--cov-fail-under=92`
   (the measurement minus the house 3 points).
 

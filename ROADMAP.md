@@ -1,7 +1,7 @@
 # TCL (Tracker Component Library) - Development Roadmap
 
-**Current Version:** v2.12.0, released 27 November 2026
-**Test Suite:** 11,000+ tests passing, ty-checked; every exported function is reached by a test with no standing exemptions (enforced by `tests/contract/test_public_api_coverage.py`, so the count tracks the surface automatically)
+**Current Version:** v2.13.0, released 15 December 2026
+**Test Suite:** 12,000+ tests passing, ty-checked; every exported function is reached by a test with no standing exemptions (enforced by `tests/contract/test_public_api_coverage.py`, so the count tracks the surface automatically)
 **Status:** On parity: the core tracking workflow is fully ported and
 oracle-validated, and the full MATLAB surface is covered at roughly a
 third by function count — see `docs/matlab_parity_inventory.rst`, which
@@ -26,14 +26,18 @@ and git history.
 
 ## Backlog
 
-### v2.13.0 -- planned
+### v2.14.0 -- not yet planned
 
 <!-- docs/roadmap.rst includes everything from here to the end marker. -->
 <!-- roadmap-next:start -->
 
-The v2.13.0 work is complete and listed in the CHANGELOG's `[Unreleased]`
-section. `simple_iri` was checked against PyIRI instead of IRI-2020 and
-documents its measured error; replacing it is in the backlog below.
+The v2.14.0 scope is not decided. Carried from v2.13.0:
+
+- **IRI via a PyIRI port** (#282), replacing `simple_iri`; see
+  Ionosphere below.
+- **Tiny-value test tolerances.** `pytest.approx(x, rel=r)` also allows
+  an absolute 1e-12, so a test comparing values far below 1 can pass
+  whatever the result; sweep the suite and add `abs=0` where it matters.
 
 <!-- roadmap-next:end -->
 
@@ -200,9 +204,8 @@ what is still open.
 | CuPy tests skip on machines without an NVIDIA GPU | By design; exercised manually on real NVIDIA hardware for 2.0.0 and 2.1.0 (see the CHANGELOG). The manual `GPU` workflow (`.github/workflows/gpu.yml`) has no default runner: `workflow_dispatch` requires a `runner` input, the label of a registered self-hosted runner on an NVIDIA machine, and the job runs on `runs-on: ${{ inputs.runner }}`. No GitHub-hosted GPU runner is provisioned for this repository and no self-hosted runner is registered, so the workflow cannot run yet; the one run against the old `gpu-t4-4-core` default queued and was canceled. Every hardware run to date remains ad hoc |
 | Debye functions are 20-30x slower on large arrays at large x | Open; not claimed by a release |
 | `lambert_w_real` is 1 ulp inside -1/e (2.9e-9 / 1.5e-8 relative) | Inherited from scipy; open |
-| pFq max-term convergence is fooled by series whose early terms are tiny | Open |
-| `hyp1f1_regularized` prefactor overflows at large `m` or `abs(z)` | At a non-positive integer `b = -m` the prefactor `(a)_{m+1} z^{m+1} / (m+1)!` is evaluated in double precision and returns NaN or `+-inf` for a finite value (`hyp1f1_regularized(0.5, -150, 3)` is `inf`, the value 1.01e72); open, unchanged in v2.12.0 |
-| `us_standard_atmosphere_1976` clamps above 86 km | Open |
+| `hyp1f1_regularized` prefactor overflows at large `m` or `abs(z)` | At a non-positive integer `b = -m` the prefactor `(a)_{m+1} z^{m+1} / (m+1)!` is evaluated in double precision and returns NaN or `+-inf` for a finite value (`hyp1f1_regularized(0.5, -150, 3)` is `inf`, the value 1.01e72); open, unchanged in v2.13.0 |
+| `us_standard_atmosphere_1976` clamps above 86 km | Open; documented as clamping since v2.13.0 |
 | NRLMSISE warnings are still `UserWarning` | Open |
 | AIS message type 27 | Open; carried from the audit, not claimed by a release |
 | State-ordering converter | Open; carried from the audit, not claimed by a release |
