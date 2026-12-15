@@ -323,10 +323,9 @@ def simple_iri(
     call signature that resembles a full IRI evaluation, but neither
     one affects the result -- a warning names both on every call. TEC
     is identical at 100 km and at 1000 km, and identical at any two
-    longitudes. For an altitude- or longitude-sensitive model, use the
-    full IRI-2020 model or an external service; making this one
-    genuinely altitude/longitude-dependent needs an IRI oracle this
-    repository does not have.
+    longitudes. It is also far from IRI where it does respond: see
+    Notes. For ionospheric values, use an IRI implementation such as
+    IRI-2020 or PyIRI.
 
     Parameters
     ----------
@@ -357,9 +356,25 @@ def simple_iri(
 
     Notes
     -----
-    This is a simplified empirical model suitable for educational
-    purposes and rough order-of-magnitude estimates only, not for
-    operational use.
+    The fit is pytcl's own; MATLAB TCL has no IRI. Measured against
+    PyIRI 0.1.7 (CCIR coefficients, TEC integrated from 60 to 2000 km)
+    at 60 points -- latitudes -60 to 60 deg, local hours 2, 8, 14 and
+    20, June and December at F10.7 150 and June at F10.7 70 -- the
+    ratio ``simple_iri / PyIRI`` spans:
+
+    ======  =====  ======  =====
+    Value   Min    Median  Max
+    ======  =====  ======  =====
+    foF2    0.58   1.08    2.78
+    hmF2    0.60   1.02    1.33
+    TEC     0.51   1.71    12.4
+    ======  =====  ======  =====
+
+    The TEC error is largest at night and at low solar flux: at 60 deg
+    S, 20:00 local, June, F10.7 70, PyIRI gives 0.95 TECU and this
+    function 11.8. The result is not reliable even to an order of
+    magnitude, and points outside that grid were not measured. A port
+    of PyIRI is planned to replace it.
 
     Examples
     --------
