@@ -7,9 +7,10 @@ MATLAB `Tracker Component Library
 pytcl. Companion to :doc:`matlab_parity_inventory`, which says *what* is
 ported; this says *how to call it*.
 
-Every pytcl target in the tables below was resolved by import when the tables
-were generated — none is asserted from memory. Signature examples are quoted
-from the sources of both libraries.
+Every pytcl target in the tables below imports, and every MATLAB function a
+pytcl docstring says it ports has a row: ``tests/contract/test_migration_map.py``
+checks both. Tables are grouped by the MATLAB library's top-level directory.
+Signature examples are quoted from the sources of both libraries.
 
 Calling conventions
 -------------------
@@ -117,6 +118,69 @@ Astronomical Code
    * - ``state2OrbEls``
      - ``pytcl.astronomical.orbital_mechanics.state_to_orbital_elements``
 
+Atmosphere and Refraction
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 66
+
+   * - MATLAB
+     - pytcl
+   * - ``absHumid2NumberDensH2O``
+     - ``pytcl.atmosphere.humidity.abs_humid_to_number_density``
+   * - ``absHumid2RelHumid``
+     - ``pytcl.atmosphere.humidity.abs_humid_to_rel_humid``
+   * - ``absHumid2SpecHumid``
+     - ``pytcl.atmosphere.humidity.abs_humid_to_spec_humid``
+   * - ``addAstroRefrac``
+     - ``pytcl.atmosphere.refraction.add_astro_refraction``
+   * - ``approxRefractivity``
+     - ``pytcl.atmosphere.refraction.approx_refractivity``
+   * - ``atmosExpDecayConst4Refrac``
+     - ``pytcl.atmosphere.refraction.atmos_exp_decay_const``
+   * - ``Cart2RuvStdRefrac``
+     - ``pytcl.atmosphere.refraction.cart2ruv_std_refrac``
+   * - ``Cart2RuvStdRefracCubature``
+     - ``pytcl.atmosphere.refraction.cart2ruv_std_refrac_cubature``
+   * - ``dewPointPres4Temp``
+     - ``pytcl.atmosphere.humidity.dew_point_pressure``
+   * - ``dewPointTemp4Pres``
+     - ``pytcl.atmosphere.humidity.dew_point_temperature``
+   * - ``jacchiaAtmosParam``
+     - ``pytcl.atmosphere.jacchia.jacchia_atmos_param``
+   * - ``NRLMSISE00Alt4Pres``
+     - ``pytcl.atmosphere.nrlmsise00.nrlmsise00_pressure_altitude``
+   * - ``NRLMSISE00GasTemp``
+     - ``pytcl.atmosphere.nrlmsise00.nrlmsise00_gas_temp``
+   * - ``numberDensH2O2AbsHumid``
+     - ``pytcl.atmosphere.humidity.number_density_to_abs_humid``
+   * - ``reduceStdRefrac2Spher``
+     - ``pytcl.atmosphere.refraction.reduce_std_refrac_to_sphere``
+   * - ``relHumid2AbsHumid``
+     - ``pytcl.atmosphere.humidity.rel_humid_to_abs_humid``
+   * - ``relHumid2SpecHumid``
+     - ``pytcl.atmosphere.humidity.rel_humid_to_spec_humid``
+   * - ``removeAstroRefrac``
+     - ``pytcl.atmosphere.refraction.remove_astro_refraction``
+   * - ``ruv2CartStdRefrac``
+     - ``pytcl.atmosphere.refraction.ruv2cart_std_refrac``
+   * - ``ruv2CartStdRefracCubature``
+     - ``pytcl.atmosphere.refraction.ruv2cart_std_refrac_cubature``
+   * - ``simpAstroRefParam``
+     - ``pytcl.atmosphere.refraction.simple_astro_ref_params``
+   * - ``SinclairAtmos``
+     - ``pytcl.atmosphere.refraction.sinclair_atmosphere``
+   * - ``specHumid2AbsHumid``
+     - ``pytcl.atmosphere.humidity.spec_humid_to_abs_humid``
+   * - ``specHumid2RelHumid``
+     - ``pytcl.atmosphere.humidity.spec_humid_to_rel_humid``
+   * - ``speedOfSoundInAir``
+     - ``pytcl.atmosphere.models.speed_of_sound_gas_table`` (algorithm 0) /
+       ``speed_of_sound_ideal_gas`` (1) / ``speed_of_sound_cramer`` (2)
+   * - ``stdRefracBiasApprox``
+     - ``pytcl.atmosphere.refraction.std_refrac_bias_approx``
+
 Clustering and Mixture Reduction
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -126,6 +190,8 @@ Clustering and Mixture Reduction
 
    * - MATLAB
      - pytcl
+   * - ``kMeanspp``
+     - ``pytcl.clustering.kmeans.kmeans``
    * - ``RunnalsGaussMixRed``
      - ``pytcl.clustering.gaussian_mixture.reduce_mixture_runnalls``
        (``gamma`` = ``gammaBound / 2``, ``k_max`` = ``KMax``; MATLAB's
@@ -134,8 +200,6 @@ Clustering and Mixture Reduction
      - ``pytcl.clustering.gaussian_mixture.reduce_mixture_west``
        (``distance="kl"|"ise"`` = ``distMeas``, ``enhanced`` =
        ``algorithm``, ``gamma`` = ``gammaVal``, ``k_max`` = ``KMax``)
-   * - ``kMeanspp``
-     - ``pytcl.clustering.kmeans.kmeans``
 
 Container Classes
 ^^^^^^^^^^^^^^^^^
@@ -166,187 +230,6 @@ Coordinate Systems
      - ``pytcl.astronomical.time_scales.besselian_epoch2tdb``
    * - ``Cal2UTC``
      - ``pytcl.astronomical.time_systems.cal_to_jd``
-   * - ``Cart2EllipsHarmon``
-     - ``pytcl.coordinate_systems.conversions.cart2ellips_harmon``
-   * - ``Cart2Ellipse``
-     - ``pytcl.coordinate_systems.conversions.ecef2geodetic``
-   * - ``Cart2Pol``
-     - ``pytcl.coordinate_systems.conversions.cart2pol``
-   * - ``Cart2Ruv``
-     - ``pytcl.coordinate_systems.conversions.cart2ruv``
-   * - ``Cart2Sphere``
-     - ``pytcl.coordinate_systems.conversions.cart2sphere``
-   * - ``ECEF2ENU``
-     - ``pytcl.coordinate_systems.conversions.ecef2enu``
-   * - ``ECEF2NED``
-     - ``pytcl.coordinate_systems.conversions.ecef2ned``
-   * - ``ENU2ECEF``
-     - ``pytcl.coordinate_systems.conversions.enu2ecef``
-   * - ``HessianChainRule``
-     - ``pytcl.coordinate_systems.hessians.measurement_hessians.hessian_chain_rule``
-   * - ``HessianOfAffineTransFun``
-     - ``pytcl.coordinate_systems.hessians.measurement_hessians.hessian_of_affine_trans_fun``
-   * - ``CartCD2ITRS``
-     - ``pytcl.magnetism.coordinates.cart_cd2itrs``
-   * - ``ITRS2CartCD``
-     - ``pytcl.magnetism.coordinates.itrs2cart_cd``
-   * - ``ITRS2MagneticApex``
-     - ``pytcl.magnetism.coordinates.itrs2magnetic_apex``
-   * - ``ITRS2QD``
-     - ``pytcl.magnetism.coordinates.itrs2qd``
-   * - ``JulDate2JulEpoch``
-     - ``pytcl.astronomical.time_scales.jul_date2jul_epoch``
-   * - ``JulEpoch2JulDate``
-     - ``pytcl.astronomical.time_scales.jul_epoch2jul_date``
-   * - ``MMOSPA2Tar2D``
-     - ``pytcl.performance_evaluation.mospa.mmospa2tar_2d``
-   * - ``MMOSPAApprox``
-     - ``pytcl.performance_evaluation.mospa.mmospa_approx``
-   * - ``NED2ECEF``
-     - ``pytcl.coordinate_systems.conversions.ned2ecef``
-   * - ``NRLMSISE00Alt4Pres``
-     - ``pytcl.atmosphere.nrlmsise00.nrlmsise00_pressure_altitude``
-   * - ``NRLMSISE00GasTemp``
-     - ``pytcl.atmosphere.nrlmsise00.nrlmsise00_gas_temp``
-   * - ``TAI2TT``
-     - ``pytcl.astronomical.time_systems.tai_to_tt``
-   * - ``TDOAGradient``
-     - ``pytcl.coordinate_systems.jacobians.component_gradients.tdoa_gradient``
-   * - ``TCB2TDB``
-     - ``pytcl.astronomical.time_scales.tcb2tdb``
-   * - ``TCG2TT``
-     - ``pytcl.astronomical.time_scales.tcg2tt``
-   * - ``TDB2BesselEpoch``
-     - ``pytcl.astronomical.time_scales.tdb2besselian_epoch``
-   * - ``TDB2TCB``
-     - ``pytcl.astronomical.time_scales.tdb2tcb``
-   * - ``TDB2TT``
-     - ``pytcl.astronomical.time_scales.tdb2tt``
-   * - ``TT2GAST``
-     - ``pytcl.astronomical.time_scales.tt2gast``
-   * - ``TT2GMST``
-     - ``pytcl.astronomical.time_scales.tt2gmst``
-   * - ``TT2LAST``
-     - ``pytcl.astronomical.time_scales.tt2last``
-   * - ``TT2LMST``
-     - ``pytcl.astronomical.time_scales.tt2lmst``
-   * - ``TT2TCG``
-     - ``pytcl.astronomical.time_scales.tt2tcg``
-   * - ``TT2TDB``
-     - ``pytcl.astronomical.time_scales.tt2tdb``
-   * - ``UKFUpdate``
-     - ``pytcl.dynamic_estimation.kalman.unscented.ukf_update``
-   * - ``UTC2TAI``
-     - ``pytcl.astronomical.time_systems.utc_to_tai``
-   * - ``discUKFPred``
-     - ``pytcl.dynamic_estimation.kalman.unscented.ukf_predict``
-   * - ``ellips2Cart``
-     - ``pytcl.coordinate_systems.conversions.geodetic2ecef``
-   * - ``findUTMZone``
-     - ``pytcl.coordinate_systems.projections.utm_central_meridian``
-   * - ``getEllipsHarmAxes``
-     - ``pytcl.coordinate_systems.conversions.get_ellips_harm_axes``
-   * - ``pol2Cart``
-     - ``pytcl.coordinate_systems.conversions.spherical.pol2cart``
-   * - ``quat2RotMat``
-     - ``pytcl.coordinate_systems.rotations.rotations.quat2rotmat``
-   * - ``rotMat2Quat``
-     - ``pytcl.coordinate_systems.rotations.rotations.rotmat2quat``
-   * - ``ruv2Cart``
-     - ``pytcl.coordinate_systems.conversions.spherical.ruv2cart`` (aligned
-       monostatic) / ``pytcl.coordinate_systems.conversions.uv.ruv2cart_bistatic``
-       (full bistatic)
-   * - ``Cart2Ruv``
-     - ``pytcl.coordinate_systems.conversions.uv.cart2ruv_bistatic``
-   * - ``ruv2Ruv``
-     - ``pytcl.coordinate_systems.conversions.uv.ruv2ruv``
-   * - ``uv2SpherAng``
-     - ``pytcl.coordinate_systems.conversions.uv.uv2spher_ang``
-   * - ``spherAng2Uv``
-     - ``pytcl.coordinate_systems.conversions.uv.spher_ang2uv``
-   * - ``stateRuv2Cart``
-     - ``pytcl.coordinate_systems.conversions.uv.state_ruv2cart``
-   * - ``stateCart2Ruv``
-     - ``pytcl.coordinate_systems.conversions.uv.state_cart2ruv``
-   * - ``cameraCoords2UVCoords``
-     - ``pytcl.coordinate_systems.conversions.uv.camera_coords2uv``
-
-Dynamic Estimation
-^^^^^^^^^^^^^^^^^^
-
-.. list-table::
-   :header-rows: 1
-   :widths: 34 66
-
-   * - MATLAB
-     - pytcl
-   * - ``EKFUpdate``
-     - ``pytcl.dynamic_estimation.kalman.extended.ekf_update``
-   * - ``EnKFDiscPred``
-     - ``pytcl.dynamic_estimation.kalman.ensemble.enkf_predict``
-   * - ``EnKFUpdate``
-     - ``pytcl.dynamic_estimation.kalman.ensemble.enkf_update``
-   * - ``ESRIFDiscPred``
-     - ``pytcl.dynamic_estimation.information_filter.esrif_predict``
-   * - ``ESRIFUpdate``
-     - ``pytcl.dynamic_estimation.information_filter.esrif_update``
-   * - ``discQMCKalPred``
-     - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_predict``
-   * - ``QMCKalUpdate``
-     - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_update``
-   * - ``QMCKalMeasPred``
-     - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_meas_pred``
-   * - ``QMCKalUpdateWithPred``
-     - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_update_with_pred``
-   * - ``calcQMCKalmanGain``
-     - ``pytcl.dynamic_estimation.kalman.qmc.calc_qmc_kalman_gain``
-   * - ``BLUEPolarMeasUpdateApprox``
-     - ``pytcl.dynamic_estimation.kalman.blue.blue_polar_meas_update``
-   * - ``BLUESpherMeasUpdateApprox``
-     - ``pytcl.dynamic_estimation.kalman.blue.blue_spher_meas_update``
-   * - ``batchLSLinMeasLinDyn``
-     - ``pytcl.dynamic_estimation.batch_estimation.batch_ls_lin_meas_lin_dyn``
-   * - ``batchLSNonlinMeasLinDyn``
-     - ``pytcl.dynamic_estimation.batch_estimation.batch_ls_nonlin_meas_lin_dyn``
-   * - ``batchLSNonlinMeasLinDynLM``
-     - ``pytcl.dynamic_estimation.batch_estimation.batch_ls_nonlin_meas_lin_dyn_lm``
-   * - ``batchLSNonlinMeasNonlinDyn``
-     - ``pytcl.dynamic_estimation.batch_estimation.batch_ls_nonlin_meas_nonlin_dyn``
-   * - ``batchLSNonlinMeasNonlinDynLM``
-     - ``pytcl.dynamic_estimation.batch_estimation.batch_ls_nonlin_meas_nonlin_dyn_lm``
-   * - ``twoPointDiffInit``
-     - ``pytcl.dynamic_estimation.batch_estimation.two_point_diff_init``
-   * - ``HInfinityUpdate``
-     - ``pytcl.dynamic_estimation.kalman.h_infinity.hinf_update``
-   * - ``KalmanBatchSmoother``
-     - ``pytcl.dynamic_estimation.batch_smoothers.kalman_batch_smoother``
-   * - ``FPInfoBatchSmoother``
-     - ``pytcl.dynamic_estimation.batch_smoothers.fp_info_batch_smoother``
-   * - ``EKalmanBatchSmoother``
-     - ``pytcl.dynamic_estimation.batch_smoothers.ekalman_batch_smoother``
-   * - ``sqrtCubKalBatchSmoother``
-     - ``pytcl.dynamic_estimation.batch_smoothers.sqrt_cub_kal_batch_smoother``
-   * - ``sqrtInfoBatchSmoother``
-     - ``pytcl.dynamic_estimation.batch_smoothers.sqrt_info_batch_smoother``
-   * - ``KalmanIntervalSmoother``
-     - ``pytcl.dynamic_estimation.batch_smoothers.kalman_interval_smoother``
-   * - ``FPInfoIntervalSmoother``
-     - ``pytcl.dynamic_estimation.batch_smoothers.fp_info_interval_smoother``
-   * - ``KalmanFIRSmoother``
-     - ``pytcl.dynamic_estimation.batch_smoothers.kalman_fir_smoother``
-   * - ``KalmanFIRSmootherCoeffs``
-     - ``pytcl.dynamic_estimation.batch_smoothers.kalman_fir_smoother_coeffs``
-   * - ``uv2SpherAngCubature``
-     - ``pytcl.coordinate_systems.conversions.covariance_conversions.uv2spher_ang_cubature``
-   * - ``ruv2RuvCubature``
-     - ``pytcl.coordinate_systems.conversions.covariance_conversions.ruv2ruv_cubature``
-   * - ``cameraCoords2UVCoordsCubature``
-     - ``pytcl.coordinate_systems.conversions.covariance_conversions.camera_coords2uv_cubature``
-   * - ``monostatRuv2CartTaylor``
-     - ``pytcl.coordinate_systems.conversions.covariance_conversions.monostat_ruv2cart_taylor``
-   * - ``speedOfSoundInAir``
-     - ``pytcl.atmosphere.models.speed_of_sound_gas_table`` (algorithm 0) /
-       ``speed_of_sound_ideal_gas`` (1) / ``speed_of_sound_cramer`` (2)
    * - ``calcCartRRJacob``
      - ``pytcl.coordinate_systems.jacobians.measurement_jacobians.calc_cart_rr_jacob``
    * - ``calcPolarConvJacob``
@@ -365,48 +248,148 @@ Dynamic Estimation
      - ``pytcl.coordinate_systems.jacobians.measurement_jacobians.calc_ruv_rr_conv_jacob``
    * - ``calcRuvRRJacob``
      - ``pytcl.coordinate_systems.jacobians.measurement_jacobians.calc_ruv_rr_jacob``
+   * - ``calcSpherConvHessian``
+     - ``pytcl.coordinate_systems.hessians.measurement_hessians.calc_spher_conv_hessian``
    * - ``calcSpherConvJacob``
      - ``pytcl.coordinate_systems.jacobians.measurement_jacobians.calc_spher_conv_jacob``
+   * - ``calcSpherHessian``
+     - ``pytcl.coordinate_systems.hessians.measurement_hessians.calc_spher_hessian``
+   * - ``calcSpherInvHessian``
+     - ``pytcl.coordinate_systems.hessians.measurement_hessians.calc_spher_inv_hessian``
    * - ``calcSpherInvJacob``
      - ``pytcl.coordinate_systems.jacobians.measurement_jacobians.calc_spher_inv_jacob``
    * - ``calcSpherJacob``
      - ``pytcl.coordinate_systems.jacobians.measurement_jacobians.calc_spher_jacob``
    * - ``calcSpherRRJacob``
      - ``pytcl.coordinate_systems.jacobians.measurement_jacobians.calc_spher_rr_jacob``
+   * - ``cameraCoords2UVCoords``
+     - ``pytcl.coordinate_systems.conversions.uv.camera_coords2uv``
+   * - ``cameraCoords2UVCoordsCubature``
+     - ``pytcl.coordinate_systems.conversions.covariance_conversions.camera_coords2uv_cubature``
+   * - ``Cart2Ellipse``
+     - ``pytcl.coordinate_systems.conversions.ecef2geodetic``
+   * - ``Cart2EllipsHarmon``
+     - ``pytcl.coordinate_systems.conversions.cart2ellips_harmon``
+   * - ``Cart2Pol``
+     - ``pytcl.coordinate_systems.conversions.cart2pol``
+   * - ``Cart2Ruv``
+     - ``pytcl.coordinate_systems.conversions.cart2ruv`` (aligned
+       monostatic) / ``pytcl.coordinate_systems.conversions.uv.cart2ruv_bistatic``
+       (full bistatic)
+   * - ``Cart2Sphere``
+     - ``pytcl.coordinate_systems.conversions.cart2sphere``
+   * - ``ECEF2ENU``
+     - ``pytcl.coordinate_systems.conversions.ecef2enu``
+   * - ``ECEF2NED``
+     - ``pytcl.coordinate_systems.conversions.ecef2ned``
+   * - ``ellips2Cart``
+     - ``pytcl.coordinate_systems.conversions.geodetic2ecef``
+   * - ``ENU2ECEF``
+     - ``pytcl.coordinate_systems.conversions.enu2ecef``
+   * - ``findUTMZone``
+     - ``pytcl.coordinate_systems.projections.utm_central_meridian``
+   * - ``getEllipsHarmAxes``
+     - ``pytcl.coordinate_systems.conversions.get_ellips_harm_axes``
+   * - ``GPS2TAI``
+     - ``pytcl.astronomical.time_systems.gps_to_tai``
+   * - ``GPS2UTC``
+     - ``pytcl.astronomical.time_systems.gps_to_utc``
+   * - ``HessianChainRule``
+     - ``pytcl.coordinate_systems.hessians.measurement_hessians.hessian_chain_rule``
+   * - ``HessianOfAffineTransFun``
+     - ``pytcl.coordinate_systems.hessians.measurement_hessians.hessian_of_affine_trans_fun``
+   * - ``JulDate2JulEpoch``
+     - ``pytcl.astronomical.time_scales.jul_date2jul_epoch``
+   * - ``JulEpoch2JulDate``
+     - ``pytcl.astronomical.time_scales.jul_epoch2jul_date``
+   * - ``monostatRuv2CartTaylor``
+     - ``pytcl.coordinate_systems.conversions.covariance_conversions.monostat_ruv2cart_taylor``
+   * - ``NED2ECEF``
+     - ``pytcl.coordinate_systems.conversions.ned2ecef``
    * - ``normVecJacob``
      - ``pytcl.coordinate_systems.jacobians.measurement_jacobians.norm_vec_jacob``
+   * - ``osculatingSpher4LatLon``
+     - ``pytcl.navigation.geodesy.osculating_sphere``
+   * - ``pol2Cart``
+     - ``pytcl.coordinate_systems.conversions.spherical.pol2cart``
    * - ``polAngGradient``
      - ``pytcl.coordinate_systems.jacobians.component_gradients.pol_ang_gradient``
-   * - ``rangeGradient``
-     - ``pytcl.coordinate_systems.jacobians.component_gradients.range_gradient``
-   * - ``rangeRateGradient``
-     - ``pytcl.coordinate_systems.jacobians.component_gradients.range_rate_gradient``
-   * - ``spherAngGradient``
-     - ``pytcl.coordinate_systems.jacobians.component_gradients.spher_ang_gradient``
-   * - ``uGradient2D``
-     - ``pytcl.coordinate_systems.jacobians.component_gradients.u_gradient_2d``
-   * - ``uGradient3D``
-     - ``pytcl.coordinate_systems.jacobians.component_gradients.u_gradient_3d``
-   * - ``uvGradient``
-     - ``pytcl.coordinate_systems.jacobians.component_gradients.uv_gradient``
-   * - ``calcSpherConvHessian``
-     - ``pytcl.coordinate_systems.hessians.measurement_hessians.calc_spher_conv_hessian``
-   * - ``calcSpherHessian``
-     - ``pytcl.coordinate_systems.hessians.measurement_hessians.calc_spher_hessian``
-   * - ``calcSpherInvHessian``
-     - ``pytcl.coordinate_systems.hessians.measurement_hessians.calc_spher_inv_hessian``
    * - ``polarU2DCrossGrad``
      - ``pytcl.coordinate_systems.hessians.cross_derivatives.polar_u_2d_cross_grad``
    * - ``polarU2DCrossHessian``
      - ``pytcl.coordinate_systems.hessians.cross_derivatives.polar_u_2d_cross_hessian``
+   * - ``quat2RotMat``
+     - ``pytcl.coordinate_systems.rotations.rotations.quat2rotmat``
+   * - ``rangeGradient``
+     - ``pytcl.coordinate_systems.jacobians.component_gradients.range_gradient``
    * - ``rangeHessian``
      - ``pytcl.coordinate_systems.hessians.component_hessians.range_hessian``
+   * - ``rangeRateGradient``
+     - ``pytcl.coordinate_systems.jacobians.component_gradients.range_rate_gradient``
+   * - ``rotAxis2Vec``
+     - ``pytcl.coordinate_systems.rotations.rot_axis_to_vec``
+   * - ``rotMat2Quat``
+     - ``pytcl.coordinate_systems.rotations.rotations.rotmat2quat``
+   * - ``ruv2Cart``
+     - ``pytcl.coordinate_systems.conversions.spherical.ruv2cart`` (aligned
+       monostatic) / ``pytcl.coordinate_systems.conversions.uv.ruv2cart_bistatic``
+       (full bistatic)
+   * - ``ruv2Ruv``
+     - ``pytcl.coordinate_systems.conversions.uv.ruv2ruv``
+   * - ``ruv2RuvCubature``
+     - ``pytcl.coordinate_systems.conversions.covariance_conversions.ruv2ruv_cubature``
+   * - ``spherAng2Uv``
+     - ``pytcl.coordinate_systems.conversions.uv.spher_ang2uv``
+   * - ``spherAngGradient``
+     - ``pytcl.coordinate_systems.jacobians.component_gradients.spher_ang_gradient``
    * - ``spherAngHessian``
      - ``pytcl.coordinate_systems.hessians.component_hessians.spher_ang_hessian``
    * - ``spherAngUvCrossGrad``
      - ``pytcl.coordinate_systems.hessians.cross_derivatives.spher_ang_uv_cross_grad``
    * - ``spherAngUvCrossHessian``
      - ``pytcl.coordinate_systems.hessians.cross_derivatives.spher_ang_uv_cross_hessian``
+   * - ``stateCart2Ruv``
+     - ``pytcl.coordinate_systems.conversions.uv.state_cart2ruv``
+   * - ``stateRuv2Cart``
+     - ``pytcl.coordinate_systems.conversions.uv.state_ruv2cart``
+   * - ``TAI2GPS``
+     - ``pytcl.astronomical.time_systems.tai_to_gps``
+   * - ``TAI2TT``
+     - ``pytcl.astronomical.time_systems.tai_to_tt``
+   * - ``TAI2UTC``
+     - ``pytcl.astronomical.time_systems.tai_to_utc``
+   * - ``TCB2TDB``
+     - ``pytcl.astronomical.time_scales.tcb2tdb``
+   * - ``TCG2TT``
+     - ``pytcl.astronomical.time_scales.tcg2tt``
+   * - ``TDB2BesselEpoch``
+     - ``pytcl.astronomical.time_scales.tdb2besselian_epoch``
+   * - ``TDB2TCB``
+     - ``pytcl.astronomical.time_scales.tdb2tcb``
+   * - ``TDB2TT``
+     - ``pytcl.astronomical.time_scales.tdb2tt``
+   * - ``TDOAGradient``
+     - ``pytcl.coordinate_systems.jacobians.component_gradients.tdoa_gradient``
+   * - ``TT2GAST``
+     - ``pytcl.astronomical.time_scales.tt2gast``
+   * - ``TT2GMST``
+     - ``pytcl.astronomical.time_scales.tt2gmst``
+   * - ``TT2LAST``
+     - ``pytcl.astronomical.time_scales.tt2last``
+   * - ``TT2LMST``
+     - ``pytcl.astronomical.time_scales.tt2lmst``
+   * - ``TT2TAI``
+     - ``pytcl.astronomical.time_systems.tt_to_tai``
+   * - ``TT2TCG``
+     - ``pytcl.astronomical.time_scales.tt2tcg``
+   * - ``TT2TDB``
+     - ``pytcl.astronomical.time_scales.tt2tdb``
+   * - ``TT2UTC``
+     - ``pytcl.astronomical.time_systems.tt_to_utc``
+   * - ``uGradient2D``
+     - ``pytcl.coordinate_systems.jacobians.component_gradients.u_gradient_2d``
+   * - ``uGradient3D``
+     - ``pytcl.coordinate_systems.jacobians.component_gradients.u_gradient_3d``
    * - ``uHessian2D``
      - ``pytcl.coordinate_systems.hessians.component_hessians.u_hessian_2d``
    * - ``uHessian3D``
@@ -415,70 +398,110 @@ Dynamic Estimation
      - ``pytcl.coordinate_systems.hessians.cross_derivatives.u_polar_2d_cross_grad``
    * - ``uPolar2DCrossHessian``
      - ``pytcl.coordinate_systems.hessians.cross_derivatives.u_polar_2d_cross_hessian``
+   * - ``UTC2GPS``
+     - ``pytcl.astronomical.time_systems.utc_to_gps``
+   * - ``UTC2TAI``
+     - ``pytcl.astronomical.time_systems.utc_to_tai``
+   * - ``UTC2TT``
+     - ``pytcl.astronomical.time_systems.utc_to_tt``
+   * - ``uv2SpherAng``
+     - ``pytcl.coordinate_systems.conversions.uv.uv2spher_ang``
+   * - ``uv2SpherAngCubature``
+     - ``pytcl.coordinate_systems.conversions.covariance_conversions.uv2spher_ang_cubature``
+   * - ``uvGradient``
+     - ``pytcl.coordinate_systems.jacobians.component_gradients.uv_gradient``
    * - ``uvHessian``
      - ``pytcl.coordinate_systems.hessians.component_hessians.uv_hessian``
    * - ``uvSpherAngCrossGrad``
      - ``pytcl.coordinate_systems.hessians.cross_derivatives.uv_spher_ang_cross_grad``
    * - ``uvSpherAngCrossHessian``
      - ``pytcl.coordinate_systems.hessians.cross_derivatives.uv_spher_ang_cross_hessian``
-   * - ``calcMOSPAError``
-     - ``pytcl.performance_evaluation.mospa.calc_mospa_error``
-   * - ``partitionIntervals``
-     - ``pytcl.scheduling.partition_intervals``
-   * - ``scheduleIntervals``
-     - ``pytcl.scheduling.schedule_intervals``
-   * - ``scheduleMinLatenessDense``
-     - ``pytcl.scheduling.schedule_min_lateness_dense``
-   * - ``scheduleWeightedIntervals``
-     - ``pytcl.scheduling.schedule_weighted_intervals``
-   * - ``geogHeading2Mag``
-     - ``pytcl.magnetism.coordinates.geog_heading2mag``
-   * - ``magHeading2Geog``
-     - ``pytcl.magnetism.coordinates.mag_heading2geog``
-   * - ``spherCD2SpherITRS``
-     - ``pytcl.magnetism.coordinates.spher_cd2spher_itrs``
-   * - ``spherITRS2SpherCD``
-     - ``pytcl.magnetism.coordinates.spher_itrs2spher_cd``
-   * - ``trace2EarthMagApex``
-     - ``pytcl.magnetism.coordinates.trace2earth_mag_apex``
-   * - ``RiccatiPredNoClutter``
-     - ``pytcl.dynamic_estimation.performance_prediction.riccati_pred_no_clutter``
-   * - ``RiccatiPostNoClutter``
-     - ``pytcl.dynamic_estimation.performance_prediction.riccati_post_no_clutter``
-   * - ``FIMPredNoClutter``
-     - ``pytcl.dynamic_estimation.performance_prediction.fim_pred_no_clutter``
-   * - ``FIMPostNoClutter``
-     - ``pytcl.dynamic_estimation.performance_prediction.fim_post_no_clutter``
-   * - ``PCRLBPredAdd``
-     - ``pytcl.dynamic_estimation.performance_prediction.pcrlb_pred_add``
-   * - ``PCRLBUpdateAddNoClutter``
-     - ``pytcl.dynamic_estimation.performance_prediction.pcrlb_update_add_no_clutter``
+
+Dynamic Estimation
+^^^^^^^^^^^^^^^^^^
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 66
+
+   * - MATLAB
+     - pytcl
+   * - ``batchLSLinMeasLinDyn``
+     - ``pytcl.dynamic_estimation.batch_estimation.batch_ls_lin_meas_lin_dyn``
+   * - ``batchLSNonlinMeasLinDyn``
+     - ``pytcl.dynamic_estimation.batch_estimation.batch_ls_nonlin_meas_lin_dyn``
+   * - ``batchLSNonlinMeasLinDynLM``
+     - ``pytcl.dynamic_estimation.batch_estimation.batch_ls_nonlin_meas_lin_dyn_lm``
+   * - ``batchLSNonlinMeasNonlinDyn``
+     - ``pytcl.dynamic_estimation.batch_estimation.batch_ls_nonlin_meas_nonlin_dyn``
+   * - ``batchLSNonlinMeasNonlinDynLM``
+     - ``pytcl.dynamic_estimation.batch_estimation.batch_ls_nonlin_meas_nonlin_dyn_lm``
+   * - ``BLUEPolarMeasUpdateApprox``
+     - ``pytcl.dynamic_estimation.kalman.blue.blue_polar_meas_update``
+   * - ``BLUESpherMeasUpdateApprox``
+     - ``pytcl.dynamic_estimation.kalman.blue.blue_spher_meas_update``
+   * - ``calcQMCKalmanGain``
+     - ``pytcl.dynamic_estimation.kalman.qmc.calc_qmc_kalman_gain``
    * - ``correctAssocProbApprox``
      - ``pytcl.dynamic_estimation.performance_prediction.correct_assoc_prob_approx``
-   * - ``trackPurityLinApprox``
-     - ``pytcl.dynamic_estimation.performance_prediction.track_purity_lin_approx``
-   * - ``linTargetIsUntrackable``
-     - ``pytcl.dynamic_estimation.performance_prediction.lin_target_is_untrackable``
-   * - ``DiscPriorPModel``
-     - ``pytcl.dynamic_estimation.performance_prediction.disc_prior_p_model``
-   * - ``sqrtDiscCubKalPred``
-     - ``pytcl.dynamic_estimation.kalman.sqrt_cubature.sqrt_ckf_predict``
-   * - ``sqrtCubKalUpdate``
-     - ``pytcl.dynamic_estimation.kalman.sqrt_cubature.sqrt_ckf_update``
-   * - ``KalmanUpdate``
-     - ``pytcl.dynamic_estimation.kalman.linear.kf_update``
    * - ``cubKalUpdate``
      - ``pytcl.dynamic_estimation.kalman.unscented.ckf_update``
+       (MATLAB has no separate UKF: ``cubKalUpdate`` with
+       ``thirdOrderCubPoints(numDim, 1)`` points is its unscented filter;
+       pytcl's ``ukf_update`` uses scaled ``alpha``/``beta``/``kappa`` sigma
+       points instead)
    * - ``discCubKalPred``
      - ``pytcl.dynamic_estimation.kalman.unscented.ckf_predict``
+       (MATLAB has no separate UKF: ``discCubKalPred`` with
+       ``thirdOrderCubPoints(numDim, 1)`` points is its unscented filter;
+       pytcl's ``ukf_predict`` uses scaled ``alpha``/``beta``/``kappa`` sigma
+       points instead)
    * - ``discEKFPred``
      - ``pytcl.dynamic_estimation.kalman.extended.ekf_predict``
    * - ``discKalPred``
      - ``pytcl.dynamic_estimation.kalman.linear.kf_predict``
+   * - ``DiscPriorPModel``
+     - ``pytcl.dynamic_estimation.performance_prediction.disc_prior_p_model``
+   * - ``discQMCKalPred``
+     - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_predict``
+   * - ``EKalmanBatchSmoother``
+     - ``pytcl.dynamic_estimation.batch_smoothers.ekalman_batch_smoother``
+   * - ``EKFUpdate``
+     - ``pytcl.dynamic_estimation.kalman.extended.ekf_update``
+   * - ``EnKFDiscPred``
+     - ``pytcl.dynamic_estimation.kalman.ensemble.enkf_predict``
+   * - ``EnKFUpdate``
+     - ``pytcl.dynamic_estimation.kalman.ensemble.enkf_update``
+   * - ``ESRIFDiscPred``
+     - ``pytcl.dynamic_estimation.information_filter.esrif_predict``
+   * - ``ESRIFUpdate``
+     - ``pytcl.dynamic_estimation.information_filter.esrif_update``
+   * - ``FIMPostNoClutter``
+     - ``pytcl.dynamic_estimation.performance_prediction.fim_post_no_clutter``
+   * - ``FIMPredNoClutter``
+     - ``pytcl.dynamic_estimation.performance_prediction.fim_pred_no_clutter``
+   * - ``FPInfoBatchSmoother``
+     - ``pytcl.dynamic_estimation.batch_smoothers.fp_info_batch_smoother``
+   * - ``FPInfoIntervalSmoother``
+     - ``pytcl.dynamic_estimation.batch_smoothers.fp_info_interval_smoother``
+   * - ``HInfinityUpdate``
+     - ``pytcl.dynamic_estimation.kalman.h_infinity.hinf_update``
    * - ``infoFilterDiscPred``
      - ``pytcl.dynamic_estimation.kalman.linear.information_filter_predict``
    * - ``infoFilterUpdate``
      - ``pytcl.dynamic_estimation.kalman.linear.information_filter_update``
+   * - ``KalmanBatchSmoother``
+     - ``pytcl.dynamic_estimation.batch_smoothers.kalman_batch_smoother``
+   * - ``KalmanFIRSmoother``
+     - ``pytcl.dynamic_estimation.batch_smoothers.kalman_fir_smoother``
+   * - ``KalmanFIRSmootherCoeffs``
+     - ``pytcl.dynamic_estimation.batch_smoothers.kalman_fir_smoother_coeffs``
+   * - ``KalmanIntervalSmoother``
+     - ``pytcl.dynamic_estimation.batch_smoothers.kalman_interval_smoother``
+   * - ``KalmanUpdate``
+     - ``pytcl.dynamic_estimation.kalman.linear.kf_update``
+   * - ``linTargetIsUntrackable``
+     - ``pytcl.dynamic_estimation.performance_prediction.lin_target_is_untrackable``
    * - ``multipleModelPred``
      - ``pytcl.dynamic_estimation.imm.multiple_model_pred`` (IMM, AMM,
        GPB1, GPB2; unequal state dimensions). ``imm_predict`` is pytcl's
@@ -488,10 +511,40 @@ Dynamic Estimation
      - ``pytcl.dynamic_estimation.imm.multiple_model_update`` (the IMM
        propagates the model probabilities on a missed detection, where
        MATLAB keeps them; see its Notes)
+   * - ``PCRLBPredAdd``
+     - ``pytcl.dynamic_estimation.performance_prediction.pcrlb_pred_add``
+   * - ``PCRLBUpdateAddNoClutter``
+     - ``pytcl.dynamic_estimation.performance_prediction.pcrlb_update_add_no_clutter``
+   * - ``QMCKalMeasPred``
+     - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_meas_pred``
+   * - ``QMCKalUpdate``
+     - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_update``
+   * - ``QMCKalUpdateWithPred``
+     - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_update_with_pred``
+   * - ``RiccatiPostNoClutter``
+     - ``pytcl.dynamic_estimation.performance_prediction.riccati_post_no_clutter``
+   * - ``RiccatiPredNoClutter``
+     - ``pytcl.dynamic_estimation.performance_prediction.riccati_pred_no_clutter``
+   * - ``sqrtCubKalBatchSmoother``
+     - ``pytcl.dynamic_estimation.batch_smoothers.sqrt_cub_kal_batch_smoother``
+   * - ``sqrtCubKalUpdate``
+     - ``pytcl.dynamic_estimation.kalman.sqrt_cubature.sqrt_ckf_update``
+   * - ``sqrtDiscCubKalPred``
+     - ``pytcl.dynamic_estimation.kalman.sqrt_cubature.sqrt_ckf_predict``
    * - ``sqrtDiscKalPred``
      - ``pytcl.dynamic_estimation.kalman.square_root.srkf_predict``
+   * - ``sqrtInfoBatchSmoother``
+     - ``pytcl.dynamic_estimation.batch_smoothers.sqrt_info_batch_smoother``
+   * - ``sqrtInfoFilterDiscPred``
+     - ``pytcl.dynamic_estimation.information_filter.srif_predict``
+   * - ``sqrtInfoFilterUpdate``
+     - ``pytcl.dynamic_estimation.information_filter.srif_update``
    * - ``sqrtKalmanUpdate``
      - ``pytcl.dynamic_estimation.kalman.square_root.srkf_update``
+   * - ``trackPurityLinApprox``
+     - ``pytcl.dynamic_estimation.performance_prediction.track_purity_lin_approx``
+   * - ``twoPointDiffInit``
+     - ``pytcl.dynamic_estimation.batch_estimation.two_point_diff_init``
 
 Dynamic Models
 ^^^^^^^^^^^^^^
@@ -534,6 +587,10 @@ Gravity
 
    * - MATLAB
      - pytcl
+   * - ``altEllipsParam2Flattening``
+     - ``pytcl.gravity.models.alt_ellips_param_to_flattening``
+   * - ``ellipsGravCoeffs``
+     - ``pytcl.gravity.models.ellips_grav_coeffs``
    * - ``ellipsParam2Grav``
      - ``pytcl.gravity.models.ellips_param_to_grav``
    * - ``getEGMGeoidHeight``
@@ -555,10 +612,28 @@ Magnetism
 
    * - MATLAB
      - pytcl
+   * - ``CartCD2ITRS``
+     - ``pytcl.magnetism.coordinates.cart_cd2itrs``
+   * - ``geogHeading2Mag``
+     - ``pytcl.magnetism.coordinates.geog_heading2mag``
    * - ``getIGRFCoeffs``
      - ``pytcl.magnetism.igrf.create_igrf14_coefficients``
    * - ``getWMMCoeffs``
      - ``pytcl.magnetism.wmm.wmm``
+   * - ``ITRS2CartCD``
+     - ``pytcl.magnetism.coordinates.itrs2cart_cd``
+   * - ``ITRS2MagneticApex``
+     - ``pytcl.magnetism.coordinates.itrs2magnetic_apex``
+   * - ``ITRS2QD``
+     - ``pytcl.magnetism.coordinates.itrs2qd``
+   * - ``magHeading2Geog``
+     - ``pytcl.magnetism.coordinates.mag_heading2geog``
+   * - ``spherCD2SpherITRS``
+     - ``pytcl.magnetism.coordinates.spher_cd2spher_itrs``
+   * - ``spherITRS2SpherCD``
+     - ``pytcl.magnetism.coordinates.spher_itrs2spher_cd``
+   * - ``trace2EarthMagApex``
+     - ``pytcl.magnetism.coordinates.trace2earth_mag_apex``
 
 Mathematical Functions
 ^^^^^^^^^^^^^^^^^^^^^^
@@ -569,52 +644,91 @@ Mathematical Functions
 
    * - MATLAB
      - pytcl
+   * - ``arbOrder2DSpherSurfCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.spherical_surface_cubature_points`` (odd ``degree >= 9``; a different
+       construction with the same exactness)
+   * - ``arbOrderGaussCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.spherical_radial_points`` (``beta`` = MATLAB ``beta``)
+   * - ``arbOrderSpherCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.ball_cubature_points`` (odd ``degree >= 9``,
+       ``degree = 2*order - 1``)
+   * - ``arbOrderSpherSurfCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.spherical_surface_cubature_points`` (odd ``degree >= 9``; a different
+       construction with the same exactness)
    * - ``BellNumber``
      - ``pytcl.mathematical_functions.combinatorics.combinatorics.bell_number``
    * - ``BetaD``
      - ``pytcl.mathematical_functions.statistics.distributions.Beta``
+   * - ``calcCubPointMoments``
+     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.cubature_point_moments`` (no ``innovTrans``/``meanFun``)
    * - ``CatalanNumber``
      - ``pytcl.mathematical_functions.combinatorics.combinatorics.catalan_number``
    * - ``ChiSquareD``
      - ``pytcl.mathematical_functions.statistics.distributions.ChiSquared``
-   * - ``Debye``
-     - ``pytcl.mathematical_functions.special_functions.debye.debye``
-   * - ``ExponentialD``
-     - ``pytcl.mathematical_functions.statistics.distributions.Exponential``
-   * - ``GammaD``
-     - ``pytcl.mathematical_functions.statistics.distributions.Gamma``
-   * - ``GaussianD``
-     - ``pytcl.mathematical_functions.statistics.distributions.Gaussian``
-   * - ``GaussianMixtureD``
-     - ``pytcl.clustering.gaussian_mixture.GaussianMixture``
-   * - ``MarcumQ``
-     - ``pytcl.mathematical_functions.special_functions.marcum_q.marcum_q``
-   * - ``NALegendreCosRat``
-     - ``pytcl.gravity.spherical_harmonics.na_legendre_cos_rat``
-   * - ``PoissonD``
-     - ``pytcl.mathematical_functions.statistics.distributions.Poisson``
-   * - ``StudentTD``
-     - ``pytcl.mathematical_functions.statistics.distributions.StudentT``
-   * - ``UniformD``
-     - ``pytcl.mathematical_functions.statistics.distributions.Uniform``
-   * - ``VonMisesD``
-     - ``pytcl.mathematical_functions.statistics.distributions.VonMises``
-   * - ``WishartD``
-     - ``pytcl.mathematical_functions.statistics.distributions.Wishart``
    * - ``cholSemiDef``
      - ``pytcl.mathematical_functions.basic_matrix.decompositions.chol_semi_def``
+   * - ``ClenshawCurtisPoints1D``
+     - ``pytcl.mathematical_functions.numerical_integration.quadrature.clenshaw_curtis_points_1d``
    * - ``commutationMatrix``
      - ``pytcl.mathematical_functions.basic_matrix.special_matrices.commutation_matrix``
+   * - ``conformMapQuadPts1D``
+     - ``pytcl.mathematical_functions.numerical_integration.quadrature.conform_map_quad_pts_1d``
+   * - ``Debye``
+     - ``pytcl.mathematical_functions.special_functions.debye.debye``
    * - ``duplicationMatrix``
      - ``pytcl.mathematical_functions.basic_matrix.special_matrices.duplication_matrix``
    * - ``eliminationMatrix``
      - ``pytcl.mathematical_functions.basic_matrix.special_matrices.elimination_matrix``
    * - ``erfI``
      - ``pytcl.mathematical_functions.special_functions.error_functions.erfi``
+   * - ``ExponentialD``
+     - ``pytcl.mathematical_functions.statistics.distributions.Exponential``
    * - ``fallingFactorial``
      - ``pytcl.mathematical_functions.special_functions.hypergeometric.falling_factorial``
+   * - ``FejerPoints1D``
+     - ``pytcl.mathematical_functions.numerical_integration.quadrature.fejer_points_1d``
+   * - ``fifthOrderCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.fifth_order_cubature_points``
+   * - ``fifthOrderNDimCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.cube_cubature_points`` (``degree=5``)
+   * - ``fifthOrderSimplexCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.simplex_cubature_points`` (``degree=5``)
+   * - ``fifthOrderSpherCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.ball_cubature_points`` (``degree=5``)
+   * - ``fifthOrderSpherSurfCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.spherical_surface_cubature_points`` (``degree=5``)
+   * - ``firstOrderNDimCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.cube_cubature_points`` (``degree=1``)
+   * - ``firstOrderSpherSurfCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.spherical_surface_cubature_points`` (``degree=1``)
+   * - ``fourteenthOrderCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.fourteenth_order_cubature_points``
+   * - ``fourteenthOrderSpherSurfCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.spherical_surface_cubature_points`` (``degree=14``, ``n=3``)
+   * - ``fourthOrderSimplexCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.simplex_cubature_points`` (``degree=4``)
+   * - ``GammaD``
+     - ``pytcl.mathematical_functions.statistics.distributions.Gamma``
+   * - ``GaussianD``
+     - ``pytcl.mathematical_functions.statistics.distributions.Gaussian``
+   * - ``GaussianLCDSamples``
+     - ``pytcl.mathematical_functions.numerical_integration.lcd_samples.gaussian_lcd_samples``
+   * - ``GaussianMixtureD``
+     - ``pytcl.clustering.gaussian_mixture.GaussianMixture``
+   * - ``GenzKeisterPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.genz_keister_points``
    * - ``getNextPermutation``
      - ``pytcl.mathematical_functions.combinatorics.next_permutation``
+   * - ``JacobiEllipticFuncVals``
+     - ``pytcl.mathematical_functions.special_functions.elliptic.jacobi_elliptic``
+   * - ``MarcumQ``
+     - ``pytcl.mathematical_functions.special_functions.marcum_q.marcum_q``
+   * - ``MMOSPAApprox``
+     - ``pytcl.performance_evaluation.mospa.mmospa_approx``
+   * - ``NALegendreCosRat``
+     - ``pytcl.gravity.spherical_harmonics.na_legendre_cos_rat``
+   * - ``ninthOrderNDimCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.cube_cubature_points`` (``degree=9``)
    * - ``normHelmholtz``
      - ``pytcl.gravity.spherical_harmonics.norm_helmholtz``
    * - ``nullspace``
@@ -623,24 +737,66 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.combinatorics.matrix_permanent``
        (the matrix **permanent**; ``gamma_functions.perm`` is the
        permutation coefficient nPk, a different function)
-   * - ``polyRootsMultiDim``
-     - ``pytcl.mathematical_functions.polynomials.poly_roots_multi_dim``
+   * - ``PoissonD``
+     - ``pytcl.mathematical_functions.statistics.distributions.Poisson``
    * - ``polygamma``
      - ``pytcl.mathematical_functions.special_functions.gamma_functions.polygamma``
+   * - ``polyRootsMultiDim``
+     - ``pytcl.mathematical_functions.polynomials.poly_roots_multi_dim``
+   * - ``secondOrderCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.second_order_cubature_points``
+   * - ``secondOrderNDimCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.cube_cubature_points`` (``degree=2``)
+   * - ``secondOrderSimplexCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.simplex_cubature_points`` (``degree=2``)
+   * - ``secondOrderSpherCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.ball_cubature_points`` (``degree=2``)
+   * - ``seventhOrderCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.seventh_order_cubature_points``
+   * - ``seventhOrderNDimCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.cube_cubature_points`` (``degree=7``)
+   * - ``seventhOrderSpherCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.ball_cubature_points`` (``degree=7``)
+   * - ``seventhOrderSpherSurfCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.spherical_surface_cubature_points`` (``degree=7``)
    * - ``spherHarmonicEval``
      - ``pytcl.gravity.spherical_harmonics.spher_harmonic_eval`` (potential,
        gradient and Hessian, Legendre's and Pines' methods;
        ``spherical_harmonic_sum`` is pytcl's own potential-only form)
+   * - ``spherSurfPoints2GaussPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.sphere_surface_to_gauss_points``
+   * - ``StudentTD``
+     - ``pytcl.mathematical_functions.statistics.distributions.StudentT``
    * - ``subfactorial``
      - ``pytcl.mathematical_functions.combinatorics.combinatorics.subfactorial``
+   * - ``thirdOrderNDimCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.cube_cubature_points`` (``degree=3``)
+   * - ``thirdOrderSimplexCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.simplex_cubature_points`` (``degree=3``)
+   * - ``thirdOrderSpherCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.ball_cubature_points`` (``degree=3``)
+   * - ``thirdOrderSpherSurfCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.region_cubature.spherical_surface_cubature_points`` (``degree=3``)
+   * - ``thirdOrderStudentTCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.student_t_cubature_points``
    * - ``totalLeastSquares``
      - ``pytcl.static_estimation.least_squares.total_least_squares``
+   * - ``transformCubPoints``
+     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.transform_cubature_points``
    * - ``tria``
      - ``pytcl.mathematical_functions.basic_matrix.decompositions.tria``
    * - ``triangleArea``
      - ``pytcl.mathematical_functions.geometry.geometry.triangle_area``
+   * - ``UniformD``
+     - ``pytcl.mathematical_functions.statistics.distributions.Uniform``
    * - ``vec``
      - ``pytcl.core.array_utils.vec``
+   * - ``VonMisesD``
+     - ``pytcl.mathematical_functions.statistics.distributions.VonMises``
+   * - ``WishartD``
+     - ``pytcl.mathematical_functions.statistics.distributions.Wishart``
+   * - ``wrapRange``
+     - ``pytcl.core.array_utils.wrap_to_range`` (``mirrorWrap=false`` only)
 
 Navigation
 ^^^^^^^^^^
@@ -681,6 +837,8 @@ Performance Evaluation
 
    * - MATLAB
      - pytcl
+   * - ``calcMOSPAError``
+     - ``pytcl.performance_evaluation.mospa.calc_mospa_error``
    * - ``calcNEES``
      - ``pytcl.performance_evaluation.estimation_metrics.nees`` (one sample,
        unnormalized). ``calcNEES = mean(nees over samples) / x_dim``, and
@@ -689,6 +847,26 @@ Performance Evaluation
        covariance has no NEES and a finite pseudo-inverse value hides it.
    * - ``calcRMSE``
      - ``pytcl.performance_evaluation.estimation_metrics.rmse``
+   * - ``MMOSPA2Tar2D``
+     - ``pytcl.performance_evaluation.mospa.mmospa2tar_2d``
+
+Scheduling
+^^^^^^^^^^
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 66
+
+   * - MATLAB
+     - pytcl
+   * - ``partitionIntervals``
+     - ``pytcl.scheduling.partition_intervals``
+   * - ``scheduleIntervals``
+     - ``pytcl.scheduling.schedule_intervals``
+   * - ``scheduleMinLatenessDense``
+     - ``pytcl.scheduling.schedule_min_lateness_dense``
+   * - ``scheduleWeightedIntervals``
+     - ``pytcl.scheduling.schedule_weighted_intervals``
 
 Static Estimation
 ^^^^^^^^^^^^^^^^^
@@ -699,23 +877,33 @@ Static Estimation
 
    * - MATLAB
      - pytcl
-   * - ``TDOAOnlyStaticLocEst``
-     - ``pytcl.static_estimation.localization.tdoa_only_static_loc_est``
-   * - ``rangeOnlyStaticLocEstNP``
-     - ``pytcl.static_estimation.localization.range_only_static_loc_est_np``
-   * - ``RROnlyStaticVelEst``
-     - ``pytcl.static_estimation.localization.rr_only_static_vel_est``
+   * - ``computePolyMeasFIM``
+     - ``pytcl.static_estimation.localization.poly_meas_fim``
+   * - ``directionOnlyStaticLocEst``
+     - ``pytcl.static_estimation.localization.direction_only_static_loc_est``
    * - ``getAdHocCartCov``
      - ``pytcl.static_estimation.localization.ad_hoc_cart_cov``
-   * - ``TDOA2Cart``
-     - ``pytcl.static_estimation.localization.tdoa_to_cart``
+   * - ``rangeOnlyStaticLocEstNP``
+     - ``pytcl.static_estimation.localization.range_only_static_loc_est_np``
    * - ``rangeRate2StaticPos``
      - ``pytcl.static_estimation.localization.range_rate_to_static_pos``
    * - ``rangeRateRatio2StaticPos2D``
      - ``pytcl.static_estimation.localization.range_rate_ratio_to_static_pos_2d``
-   * - ``rotAxis2Vec``
-     - ``pytcl.coordinate_systems.rotations.rot_axis_to_vec``
-   * - ``directionOnlyStaticLocEst``
-     - ``pytcl.static_estimation.localization.direction_only_static_loc_est``
-   * - ``computePolyMeasFIM``
-     - ``pytcl.static_estimation.localization.poly_meas_fim``
+   * - ``RROnlyStaticVelEst``
+     - ``pytcl.static_estimation.localization.rr_only_static_vel_est``
+   * - ``TDOA2Cart``
+     - ``pytcl.static_estimation.localization.tdoa_to_cart``
+   * - ``TDOAOnlyStaticLocEst``
+     - ``pytcl.static_estimation.localization.tdoa_only_static_loc_est``
+
+Transponders
+^^^^^^^^^^^^
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 66
+
+   * - MATLAB
+     - pytcl
+   * - ``NMEAChecksum``
+     - ``pytcl.transponders.ais.nmea_checksum``

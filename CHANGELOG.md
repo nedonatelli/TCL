@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The MATLAB migration map is complete again.** `docs/matlab_migration_map.rst`
+  gains 75 rows for ports that shipped without one: the refraction suite,
+  the humidity conversions, Jacchia, the GPS/TAI/TT/UTC conversions, the
+  square-root information filter, the Gaussian-weight and region cubature
+  rules, the 1-D quadrature rules, `ellipsGravCoeffs`,
+  `altEllipsParam2Flattening`, `osculatingSpher4LatLon`, `wrapRange`,
+  `NMEAChecksum` and `JacobiEllipticFuncVals`. Its tables are regrouped by
+  MATLAB directory, which moves 61 misfiled rows. The `UKFUpdate` and
+  `discUKFPred` rows are removed, from the map and the migration guide: MATLAB
+  has no such functions, and its unscented filter is `cubKalUpdate` /
+  `discCubKalPred` with `thirdOrderCubPoints(numDim, 1)` points. A contract
+  test now checks that every map target imports and that every MATLAB
+  function a docstring claims to port has a row.
+
 ## [2.13.0] - 2026-12-15
 
 **This release changes behavior and numerical results.** It has two parts.

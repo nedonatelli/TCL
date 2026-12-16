@@ -10,6 +10,9 @@ alongside the code actually work.
   console codepage
 - `test_docs_*.py` check that documented imports resolve, that the architecture
   page's counts match the package, and that its examples run
+- `test_migration_map.py` checks that every pytcl target in the MATLAB migration
+  map imports, and that every MATLAB function a docstring claims to port has a
+  row
 
 Every one of these was added after the thing it guards had already broken. The
 notebook CI gate ended in `|| echo`, the docs job only failed on ERROR, and
