@@ -527,13 +527,6 @@ def ckf_predict(
     >>> pred.x  # Should be approximately [1, 1]
     array([1., 1.])
 
-    Notes
-    -----
-    MATLAB's ``discCubKalPred`` defaults to ``fifthOrderCubPoints``,
-    while the default here is the 2n-point third-order rule (the same set as
-    MATLAB's ``thirdOrderCubPoints(n, 1)``). To match MATLAB's default, pass
-    the fifth-order points through ``points``/``weights``.
-
     See Also
     --------
     pytcl.mathematical_functions.numerical_integration.cubature_points :
@@ -545,6 +538,15 @@ def ckf_predict(
     ----------
     - Arasaratnam, I. and Haykin, S., "Cubature Kalman Filters",
       IEEE Trans. Automatic Control, 2009.
+
+    Notes
+    -----
+    MATLAB's ``discCubKalPred`` defaults to
+    ``fifthOrderCubPoints`` (algorithm 0 for n >= 3). The default here is the 2n-point third-order rule, the same set
+    as MATLAB's ``thirdOrderCubPoints(n, 1)``. ``fifth_order_cubature_points``
+    is a different fifth-order rule (MATLAB algorithm 3, 2n^2 + 1 points). To
+    reproduce MATLAB's default exactly, supply its points and weights through
+    ``points``/``weights``.
     """
     x = np.asarray(x, dtype=np.float64).flatten()
     P = np.asarray(P, dtype=np.float64)
@@ -644,19 +646,21 @@ def ckf_update(
     >>> upd.x.shape
     (2,)
 
-    Notes
-    -----
-    MATLAB's ``cubKalUpdate`` defaults to ``fifthOrderCubPoints``,
-    while the default here is the 2n-point third-order rule (the same set as
-    MATLAB's ``thirdOrderCubPoints(n, 1)``). To match MATLAB's default, pass
-    the fifth-order points through ``points``/``weights``.
-
     See Also
     --------
     pytcl.mathematical_functions.numerical_integration.cubature_points :
         Higher-degree Gaussian cubature rules (e.g.
         ``fifth_order_cubature_points``) that can be passed via
         ``points``/``weights``.
+
+    Notes
+    -----
+    MATLAB's ``cubKalUpdate`` defaults to
+    ``fifthOrderCubPoints`` (algorithm 0 for n >= 3). The default here is the 2n-point third-order rule, the same set
+    as MATLAB's ``thirdOrderCubPoints(n, 1)``. ``fifth_order_cubature_points``
+    is a different fifth-order rule (MATLAB algorithm 3, 2n^2 + 1 points). To
+    reproduce MATLAB's default exactly, supply its points and weights through
+    ``points``/``weights``.
     """
     x = np.asarray(x, dtype=np.float64).flatten()
     P = np.asarray(P, dtype=np.float64)

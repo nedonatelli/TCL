@@ -468,8 +468,9 @@ Dynamic Estimation
        pytcl's ``ukf_update`` uses scaled ``alpha``/``beta``/``kappa`` sigma
        points instead). Compared against MATLAB with the 2n-point rule
        (``thirdOrderCubPoints(numDim, 1)``, pytcl's default) and with
-       ``fifthOrderCubPoints`` (MATLAB's default, passed to pytcl through
-       ``points``/``weights``); the ``innovTrans``/``measAvgFun``/
+       ``fifthOrderCubPoints`` (MATLAB's default; its captured points are
+       passed to pytcl through ``points``/``weights``, since pytcl's
+       ``fifth_order_cubature_points`` is a different rule); the ``innovTrans``/``measAvgFun``/
        ``stateDiffTrans``/``stateTrans`` hooks have no pytcl counterpart)
    * - ``discCubKalPred``
      - ``pytcl.dynamic_estimation.kalman.unscented.ckf_predict``
