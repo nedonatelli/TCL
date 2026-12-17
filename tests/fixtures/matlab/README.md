@@ -336,3 +336,17 @@ height (m), T, the disturbance vector `g - gamma` east/north/up, the scalar
 disturbance `|g| - |gamma|` (m/s^2), the free-air anomaly `-dT/dr - 2T/r`
 without T's degree-0 term (m/s^2), and the exact deflections xi, eta
 (arcsec), `%.17g`. The degree-10 rows run without coefficient files.
+
+## assignment_2d.csv, assignment_hungarian.csv, assignment_kbest.csv, assignment_3d.csv
+
+Produced by `scripts/matlab_capture/capture_assignment.m` with MATLAB R2026a
+against commit `a9acd8f`. `assign2D`, `assign2DHungarian`, `assign3D` and
+`kBest2DAssign` (through `MurtyData`/`assign2DByCol`) ran their `.m`
+implementations; no MEX was compiled. Consumed by
+`tests/validation/test_assignment_matlab.py`. Inputs are seeded (`rng(20261217)`)
+and stored next to the outputs. One line per quantity, `case,key,nRow,nCol,v...`
+with values row-major, `%.17g`, `Inf`/`-Inf` as text. Keys: `C`, `maximize`,
+`col4row`, `row4col`, `gain` (and `k` for k-best, whose `col4row`/`row4col`
+have one column per solution; `dims`, `tuples`, `fStar`, `qStar`, `exitCode`
+for 3D, with `C` flattened to `n1 x (n2*n3)` over the (j, k) pairs). An empty
+`col4row` marks an infeasible problem (`gain` -1).

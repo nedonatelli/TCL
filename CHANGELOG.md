@@ -17,6 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   test references, and `tests/contract/test_matlab_parity.py` freezes that list
   (130 rows today) in `tests/contract/matlab_parity_baseline.txt` so it can only
   shrink unless a row is added deliberately.
+- **`assign2d`, `hungarian`, `assign3d` and `murty` are now compared against
+  MATLAB.** `scripts/matlab_capture/capture_assignment.m` captures `assign2D`,
+  `assign2DHungarian`, `assign3D` and `kBest2DAssign` (all `.m` paths, commit
+  `a9acd8f`) on rectangular, maximizing, `Inf`-forbidden, tied and infeasible
+  problems; `tests/validation/test_assignment_matlab.py` agrees on gain and
+  assignment (max cost disagreement 1.1e-13) and on the k-best cost list. The
+  two 3D solvers are both approximate, so only feasibility, the exact-optimum
+  bound and the cases where MATLAB's duality gap closes are compared. Closes
+  the four Assignment rows in the parity baseline (130 to 126).
 
 ### Changed
 

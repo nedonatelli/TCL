@@ -85,13 +85,30 @@ Assignment Algorithms
    * - MATLAB
      - pytcl
    * - ``assign2D``
-     - ``pytcl.assignment_algorithms.two_dimensional.assign2d``
+     - ``pytcl.assignment_algorithms.two_dimensional.assign2d`` (matches
+       MATLAB's assignment and gain, including ``Inf`` forbidden entries and
+       rectangular matrices in both orientations; an infeasible problem
+       raises ``ValueError`` where MATLAB returns empty outputs and gain -1;
+       no dual variables ``u``, ``v``)
    * - ``assign2DHungarian``
-     - ``pytcl.assignment_algorithms.two_dimensional.hungarian``
+     - ``pytcl.assignment_algorithms.two_dimensional.hungarian`` (compared
+       against MATLAB's O(n^4) Hungarian algorithm, same assignment and gain;
+       a scipy solver, not a transcription; infeasible raises ``ValueError``;
+       returns row/column index arrays and the cost, no ``row4col``)
    * - ``assign3D``
-     - ``pytcl.assignment_algorithms.three_dimensional.assign3d``
+     - ``pytcl.assignment_algorithms.three_dimensional.assign3d`` (both are
+       approximate solvers of an NP-hard problem, so only the overlap is
+       compared: on the captured tensors both return feasible tuples, neither
+       beats the exact optimum, and pytcl's cost is equal to or better than
+       MATLAB's. Tuples and cost are identical only where MATLAB's duality
+       gap closes. MATLAB's ``u``, ``qStar`` and ``exitCode`` have no
+       counterpart; pytcl reports ``gap``)
    * - ``kBest2DAssign``
-     - ``pytcl.assignment_algorithms.two_dimensional.murty``
+     - ``pytcl.assignment_algorithms.two_dimensional.murty`` (same ranked
+       costs for k = 1, 3 and k beyond the number of solutions, where both
+       truncate; order among equal-cost hypotheses may differ; an infeasible
+       problem gives ``n_found == 0`` where MATLAB returns empty outputs and
+       gain -1)
 
 Astronomical Code
 ^^^^^^^^^^^^^^^^^
