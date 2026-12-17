@@ -84,10 +84,13 @@ def hungarian(
     maximize: bool = False,
 ) -> Tuple[NDArray[np.intp], NDArray[np.intp], float]:
     """
-    Solve 2D assignment using Hungarian (Kuhn-Munkres) algorithm.
+    Solve 2D assignment for the minimum (or maximum) total cost.
 
-    The Hungarian algorithm finds the optimal assignment that minimizes
-    (or maximizes) the total cost.
+    This calls ``scipy.optimize.linear_sum_assignment``, a shortest
+    augmenting path (modified Jonker-Volgenant) method after Crouse (2016),
+    the same family as MATLAB's ``assign2D``. It returns the same optimum as
+    MATLAB's ``assign2DHungarian`` (an O(n^4) Hungarian implementation) but
+    is not a transcription of it.
 
     Parameters
     ----------
@@ -118,6 +121,8 @@ def hungarian(
 
     References
     ----------
+    - Crouse, D.F., "On Implementing 2D Rectangular Assignment Algorithms",
+      IEEE Trans. Aerospace and Electronic Systems, 2016.
     - Kuhn, H.W., "The Hungarian Method for the assignment problem",
       Naval Research Logistics Quarterly, 1955.
     """

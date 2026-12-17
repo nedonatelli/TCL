@@ -6,7 +6,8 @@
 %Captured with MATLAB R2026a against matlab-tcl a9acd8f. No MEX is built:
 %assign2D, assign2DHungarian, assign3D and kBest2DAssign (through
 %MurtyData/assign2DByCol) all run their .m implementations. rng seed
-%20261217 ('twister').
+%20261217 ('twister'). Upstream assign2DHungarian.m ran over 2 minutes on a
+%25x25 non-integer matrix, so the capture uses 12x12.
 %
 %Format (one file per function): one line per quantity,
 %  case,key,nRow,nCol,v1,v2,...   values row-major, %.17g, Inf/-Inf/NaN as text.

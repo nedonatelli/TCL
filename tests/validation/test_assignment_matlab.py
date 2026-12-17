@@ -71,9 +71,9 @@ def _gain_of(C, pairs):
     return sum(C[r, c] for r, c in pairs)
 
 
-# Cases whose optimum is not unique, so the index sets may legitimately
+# Cases whose optimum is not unique (tie3_max is unique: 6 vs 4), so the index sets may legitimately
 # differ between implementations; only the cost is compared.
-_TIES = {"tie3_min", "tie3_max"}
+_TIES = {"tie3_min"}
 
 
 def _check_2d(case, data, solve):
@@ -115,10 +115,9 @@ class TestAssign2DAgainstMatlab:
 
     @pytest.mark.matlab_validated
     def test_tie_compares_cost(self):
-        for case in sorted(_TIES):
-            data = _load("assignment_2d.csv")[case]
-            res = assign2d(data["C"], maximize=bool(data["maximize"][0, 0]))
-            assert abs(res.cost - data["gain"][0, 0]) <= COST_ATOL
+        data = _load("assignment_2d.csv")["tie3_min"]
+        res = assign2d(data["C"])
+        assert abs(res.cost - data["gain"][0, 0]) <= COST_ATOL
 
     @pytest.mark.matlab_validated
     def test_unassigned_markers(self):
@@ -243,11 +242,14 @@ def _certified_3d():
         c
         for c in sorted(data)
         if data[c]["exitCode"][0, 0] >= 0
+        # measured fStar - qStar: exactly 0.0 on the certified cases, at least
+        # 0.7 on every other case, so the threshold is far from either
         and abs(data[c]["fStar"][0, 0] - data[c]["qStar"][0, 0]) <= 1e-10
     ]
 
 
 _CERTIFIED_3D = _certified_3d()
+assert _CERTIFIED_3D == ["planted567_min", "rand345_min"]
 
 
 class TestAssign3DAgainstMatlab:

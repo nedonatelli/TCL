@@ -93,7 +93,8 @@ Assignment Algorithms
    * - ``assign2DHungarian``
      - ``pytcl.assignment_algorithms.two_dimensional.hungarian`` (compared
        against MATLAB's O(n^4) Hungarian algorithm, same assignment and gain;
-       a scipy solver, not a transcription; infeasible raises ``ValueError``;
+       a scipy solver, not a transcription; infeasible raises ``ValueError``,
+       MATLAB returns gain -1 although its header documents -4;
        returns row/column index arrays and the cost, no ``row4col``)
    * - ``assign3D``
      - ``pytcl.assignment_algorithms.three_dimensional.assign3d`` (both are
