@@ -174,3 +174,18 @@ def test_canonical_surfaces_missing_dependency(tmp_path, monkeypatch):
 
 def test_canonical_unknown_module_is_none():
     assert mpg.canonical("pytcl.no_such_module_xyz.func") is None
+
+
+def test_indirect_only_row_stays_a_gap_when_covered(monkeypatch):
+    row = mpg.MapRow("S", "wrapToPi", ("pytcl.core.array_utils.wrap_to_pi",))
+    covered = {mpg.canonical("pytcl.core.array_utils.wrap_to_pi")}
+    assert mpg.gaps([row], covered) == []
+    monkeypatch.setitem(mpg.INDIRECT_ONLY, "wrapToPi", "inputs only")
+    assert mpg.gaps([row], covered) == [row]
+
+
+def test_write_mode_writes_the_gap_list(tmp_path):
+    out = tmp_path / "baseline.txt"
+    assert mpg.main(["--write", str(out)]) == 0
+    rows = mpg.gaps(mpg.map_rows(), mpg.tagged_references(mpg.TESTS))
+    assert out.read_bytes() == mpg.format_gaps(rows).encode("utf-8")

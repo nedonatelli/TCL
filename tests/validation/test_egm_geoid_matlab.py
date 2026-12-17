@@ -58,7 +58,6 @@ class TestEllipsParamToGrav:
         W0, _ = ellips_param_to_grav(None, a=6378136.58, f=1 / 298.257686)
         assert W0 == pytest.approx(self._rows[-1, 4], rel=1e-15)
 
-    @pytest.mark.matlab_validated
     def test_single_point_shapes(self):
         U, g = ellips_param_to_grav(self._rows[0, :3])
         assert isinstance(U, float) and g.shape == (3,)

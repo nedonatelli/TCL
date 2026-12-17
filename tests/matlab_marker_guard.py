@@ -5,14 +5,22 @@ Opening anything under ``tests/fixtures/matlab/`` from an item without the
 ``matlab_validated`` marker raises ``RuntimeError``. Reads at import or
 collection time are allowed because no item is active then. Markdown files
 are documentation, and the docs fence test scans them.
+
+C-level opens (h5py, netCDF4) bypass the audit hook; MATLAB fixtures are CSV by
+policy. A class- or module-scoped fixture's read is attributed to the first
+test that triggers it.
 """
 
 import os
 import sys
+from pathlib import Path
 
 import pytest
 
-_FIXTURE_DIR = "tests/fixtures/matlab/"
+_FIXTURE_DIR = (
+    os.path.normcase(str(Path(__file__).resolve().parent / "fixtures" / "matlab"))
+    + os.sep
+)
 
 _current_item = None
 _hook_installed = False
@@ -23,8 +31,8 @@ def _is_matlab_fixture(path):
         path = os.fsdecode(path)
     if not isinstance(path, str):
         return False
-    path = path.replace("\\", "/")
-    return _FIXTURE_DIR in path and not path.endswith(".md")
+    path = os.path.normcase(os.path.abspath(path))
+    return path.startswith(_FIXTURE_DIR) and not path.endswith(".md")
 
 
 def _audit(event, args):

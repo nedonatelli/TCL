@@ -9,6 +9,7 @@ Usage::
 
     uv run python scripts/matlab_parity_gaps.py
     uv run python scripts/matlab_parity_gaps.py --check BASELINE
+    uv run python scripts/matlab_parity_gaps.py --write BASELINE
 """
 
 from __future__ import annotations
@@ -31,6 +32,13 @@ TESTS = ROOT / "tests"
 ROW = re.compile(r"^   \* - ``(\w+)``$")
 TARGET = re.compile(r"``(pytcl\.[A-Za-z0-9_.]+)``")
 MARKER = "matlab_validated"
+
+INDIRECT_ONLY: dict[str, str] = {
+    "fifthOrderCubPoints": (
+        "tagged tests use it only to build inputs; no test compares its "
+        "points/weights to MATLAB"
+    ),
+}
 
 
 class MapRow(NamedTuple):
@@ -209,8 +217,17 @@ def tagged_references(tests_root: Path) -> set[str]:
 
 
 def gaps(rows: list[MapRow], covered: set[str]) -> list[MapRow]:
+    """Rows whose pytcl targets no tagged test references.
+
+    Referenced is not compared: a tagged test may call a function only to build
+    inputs. ``INDIRECT_ONLY`` lists rows known to be referenced that way; they
+    are reported as gaps even when covered.
+    """
     uncovered = [
-        row for row in rows if not any(canonical(t) in covered for t in row.targets)
+        row
+        for row in rows
+        if row.matlab in INDIRECT_ONLY
+        or not any(canonical(t) in covered for t in row.targets)
     ]
     return sorted(uncovered, key=lambda r: (r.section, r.matlab.lower()))
 
@@ -222,9 +239,13 @@ def format_gaps(rows: list[MapRow]) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", metavar="BASELINE", type=Path)
+    parser.add_argument("--write", metavar="PATH", type=Path)
     args = parser.parse_args(argv)
 
     actual = format_gaps(gaps(map_rows(), tagged_references(TESTS)))
+    if args.write is not None:
+        args.write.write_text(actual, encoding="utf-8", newline="\n")
+        return 0
     if args.check is None:
         sys.stdout.write(actual)
         return 0

@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fails any test that opens a file under `tests/fixtures/matlab/` without the
   marker. `scripts/matlab_parity_gaps.py` lists the migration-map rows no tagged
   test references, and `tests/contract/test_matlab_parity.py` freezes that list
-  (129 rows today) in `tests/contract/matlab_parity_baseline.txt` so it can only
+  (130 rows today) in `tests/contract/matlab_parity_baseline.txt` so it can only
   shrink unless a row is added deliberately.
 
 ### Changed

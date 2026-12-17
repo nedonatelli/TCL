@@ -1,5 +1,6 @@
 """Tests for the matlab_validated fixture-read guard plugin."""
 
+import os
 import subprocess
 import sys
 import textwrap
@@ -29,6 +30,7 @@ def _run(tmp_path, source):
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
+        timeout=120,
     )
 
 
@@ -92,11 +94,25 @@ def test_class_fixture_read_is_checked(tmp_path):
     assert "without @pytest.mark.matlab_validated" in result.stdout + result.stderr
 
 
-def test_backslash_separators_are_matched(tmp_path):
+def test_paths_are_normalized_before_matching():
     from tests.matlab_marker_guard import _is_matlab_fixture
 
-    assert _is_matlab_fixture("C:\\repo\\tests\\fixtures\\matlab\\a.json")
-    assert _is_matlab_fixture(b"/repo/tests/fixtures/matlab/a.json")
+    fixtures = REPO_ROOT / "tests" / "fixtures" / "matlab"
+    assert _is_matlab_fixture(str(fixtures / "a.json"))
+    assert _is_matlab_fixture(
+        str(REPO_ROOT / "tests" / "x" / ".." / "fixtures" / "matlab" / "a.json")
+    )
+    assert _is_matlab_fixture(os.fsencode(fixtures / "a.json"))
     assert not _is_matlab_fixture(3)
-    assert not _is_matlab_fixture("/repo/tests/fixtures/other/a.json")
-    assert not _is_matlab_fixture("/repo/tests/fixtures/matlab/README.md")
+    assert not _is_matlab_fixture(
+        str(REPO_ROOT / "tests" / "fixtures" / "other" / "a.json")
+    )
+    assert not _is_matlab_fixture(str(fixtures / "README.md"))
+
+
+def test_relative_path_is_matched(monkeypatch):
+    from tests.matlab_marker_guard import _is_matlab_fixture
+
+    monkeypatch.chdir(REPO_ROOT)
+    assert _is_matlab_fixture("tests/fixtures/matlab/a.json")
+    assert _is_matlab_fixture("tests/x/../fixtures/matlab/a.json")
