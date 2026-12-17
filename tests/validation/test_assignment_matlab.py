@@ -26,7 +26,8 @@ FIXTURE_DIR = Path(__file__).parent.parent / "fixtures" / "matlab"
 # summation order.
 COST_ATOL = 1e-12
 # Measured max disagreement 5.7e-14 between MATLAB's fStar and the sum of its
-# own tuples, and 0 between pytcl and MATLAB on the certified cases.
+# own tuples. pytcl minus MATLAB, signed toward worse: measured max 0.0 (pytcl
+# equal on 6 cases, better by 2.6 and 17.8 on the other two).
 COST3D_ATOL = 1e-12
 
 
@@ -40,8 +41,21 @@ def _load(name):
     return out
 
 
+# A dropped capture case must fail here, not shrink the parametrization.
+_EXPECTED_CASES = {
+    "assignment_2d.csv": 25,
+    "assignment_hungarian.csv": 25,
+    "assignment_kbest.csv": 19,
+    "assignment_3d.csv": 8,
+}
+
+
 def _cases(name):
-    return sorted(_load(name))
+    cases = sorted(_load(name))
+    assert len(cases) == _EXPECTED_CASES[name], (
+        f"{name}: {len(cases)} cases, expected {_EXPECTED_CASES[name]}"
+    )
+    return cases
 
 
 def _pairs_matlab(col4row):
@@ -265,6 +279,8 @@ class TestAssign3DAgainstMatlab:
         assert _is_feasible(res.tuples, C.shape)
         assert abs(_tuple_cost(C, res.tuples) - res.cost) <= COST3D_ATOL
         assert sign * (res.cost - exact) >= -COST3D_ATOL
+        # pytcl is never worse than MATLAB (the migration-map claim)
+        assert sign * (res.cost - f_star) <= COST3D_ATOL
         # pytcl's own certificate is a genuine bound on the same optimum
         assert abs(res.cost - exact) <= res.gap + COST3D_ATOL
 

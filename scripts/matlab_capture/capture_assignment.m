@@ -77,12 +77,7 @@ for idx=1:size(cases2d,1)
     emit(fid1,name,'col4row',c4r(:));
     emit(fid1,name,'row4col',r4c(:));
     emit(fid1,name,'gain',g);
-    try
-        [c4r,r4c,g]=assign2DHungarian(C,mx);
-    catch ME
-        fprintf('Hungarian %s failed: %s\n',name,ME.message);
-        continue;
-    end
+    [c4r,r4c,g]=assign2DHungarian(C,mx);
     emit(fid2,name,'C',C);
     emit(fid2,name,'maximize',double(mx));
     emit(fid2,name,'col4row',c4r(:));
@@ -109,12 +104,7 @@ for idx=1:size(kcases,1)
     mx=kcases{idx,3};
     k=kcases{idx,4};
     name=sprintf('%s_%s_k%d',kcases{idx,1},ternary(mx,'max','min'),k);
-    try
-        [c4r,r4c,g]=kBest2DAssign(C,k,mx);
-    catch ME
-        fprintf('kBest %s failed: %s\n',name,ME.message);
-        continue;
-    end
+    [c4r,r4c,g]=kBest2DAssign(C,k,mx);
     emit(fid,name,'C',C);
     emit(fid,name,'maximize',double(mx));
     emit(fid,name,'k',k);
