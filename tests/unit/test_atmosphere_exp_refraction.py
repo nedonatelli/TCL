@@ -52,6 +52,7 @@ def z_tx():
 
 
 class TestOsculatingSphereMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         rows = _load("exp_osculating_sphere.csv")
         for lat, lon, r_ref, cx, cy, cz in rows:
@@ -74,6 +75,7 @@ class TestOsculatingSphereMatlab:
 
 
 class TestCart2RuvStdRefracMatlab:
+    @pytest.mark.matlab_validated
     def test_monostatic_matches_matlab(self, z_rx):
         rows = _load("exp_cart2ruv_mono.csv")
         for row in rows:
@@ -87,6 +89,7 @@ class TestCart2RuvStdRefracMatlab:
             np.testing.assert_allclose(res.u_tar_rx[:, 0], u_tar_rx, atol=ABS_UV)
             np.testing.assert_allclose(res.u_tar_tx[:, 0], u_tar_tx, atol=ABS_UV)
 
+    @pytest.mark.matlab_validated
     def test_bistatic_matches_matlab(self, z_rx, z_tx):
         rows = _load("exp_cart2ruv_bistatic.csv")
         for row in rows:
@@ -115,6 +118,7 @@ class TestCart2RuvStdRefracMatlab:
 
 
 class TestRuv2CartStdRefracMatlab:
+    @pytest.mark.matlab_validated
     def test_monostatic_matches_matlab(self, z_rx):
         rows = _load("exp_ruv2cart_mono.csv")
         for row in rows:
@@ -122,6 +126,7 @@ class TestRuv2CartStdRefracMatlab:
             back = ruv2cart_std_refrac(z_meas, True, z_rx, z_rx, np.eye(3), 313.0)
             np.testing.assert_allclose(back[:, 0], z_cart_ref, atol=ABS_CART)
 
+    @pytest.mark.matlab_validated
     def test_bistatic_matches_matlab(self, z_rx, z_tx):
         rows = _load("exp_ruv2cart_bistatic.csv")
         for row in rows:
@@ -145,6 +150,7 @@ class TestRuv2CartStdRefracMatlab:
 
 
 class TestStdRefracBiasApproxMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         rows = _load("exp_bias_approx.csv")
         for alg, path_len, el, h, dr_ref, dt_ref in rows:
@@ -174,6 +180,7 @@ class TestStdRefracBiasApproxMatlab:
 
 
 class TestReduceStdRefracMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         rows = np.vstack(
             [
@@ -198,6 +205,7 @@ class TestReduceStdRefracMatlab:
         assert vals[0] == pytest.approx(300.0, abs=1e-3)
 
 
+@pytest.mark.matlab_validated
 class TestCubatureConversionsMatlab:
     def test_cart2ruv_cubature_matches_matlab(self, z_rx):
         row = _load("exp_cubature_c2r.csv")[0]

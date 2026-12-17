@@ -71,6 +71,7 @@ RUNNALLS_CASES = [("r1", 6), ("w1", 6), ("mv2", 4), ("mv3", 3), ("mv4", 3)]
 WEST_CASES = [("w1", 6), ("mv2", 4), ("mv3", 3), ("mv4", 3)]
 
 
+@pytest.mark.matlab_validated
 class TestRunnallsMatlab:
     @pytest.mark.parametrize("stem,k", RUNNALLS_CASES)
     def test_matches_matlab(self, stem, k):
@@ -92,6 +93,7 @@ RUNNALLS_BOUND_CASES = [
 ]
 
 
+@pytest.mark.matlab_validated
 class TestRunnallsBoundsMatlab:
     @pytest.mark.parametrize("stem,suffix,k,gamma_bound,k_max", RUNNALLS_BOUND_CASES)
     def test_matches_matlab(self, stem, suffix, k, gamma_bound, k_max):
@@ -124,6 +126,7 @@ class TestRunnallsBoundsMatlab:
         assert min(costs) > gamma * scale * (1 - 1e-12)
 
 
+@pytest.mark.matlab_validated
 class TestRunnallsTiesMatlab:
     """Equal weights and variances, equally spaced means: every adjacent
     pair costs the same, so the result depends on the tie-break."""
@@ -134,6 +137,7 @@ class TestRunnallsTiesMatlab:
         _assert_same_mixture(result, f"tie_runnalls{suffix}", ordered=True)
 
 
+@pytest.mark.matlab_validated
 class TestWestMatlab:
     @pytest.mark.parametrize("stem,k", WEST_CASES)
     def test_kl_matches_matlab(self, stem, k):

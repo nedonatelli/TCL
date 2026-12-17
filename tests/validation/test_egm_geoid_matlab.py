@@ -42,12 +42,14 @@ def _load(name):
 class TestEllipsParamToGrav:
     _rows = _load("egm_ellips_param_to_grav.csv")
 
+    @pytest.mark.matlab_validated
     def test_potential_and_gravity_at_points(self):
         pts = self._rows[:-1, :3].T
         U, g = ellips_param_to_grav(pts)
         np.testing.assert_allclose(U, self._rows[:-1, 3], rtol=1e-15, atol=0)
         np.testing.assert_allclose(g, self._rows[:-1, 4:7].T, rtol=0, atol=2e-15)
 
+    @pytest.mark.matlab_validated
     def test_surface_potentials(self):
         """U0 of WGS84 and W0 of the EGM2008 geoid ellipsoid."""
         U0, g = ellips_param_to_grav()
@@ -56,6 +58,7 @@ class TestEllipsParamToGrav:
         W0, _ = ellips_param_to_grav(None, a=6378136.58, f=1 / 298.257686)
         assert W0 == pytest.approx(self._rows[-1, 4], rel=1e-15)
 
+    @pytest.mark.matlab_validated
     def test_single_point_shapes(self):
         U, g = ellips_param_to_grav(self._rows[0, :3])
         assert isinstance(U, float) and g.shape == (3,)
@@ -69,6 +72,7 @@ class TestEllipsParamToGrav:
         assert np.linalg.norm(g_p) == pytest.approx(9.8321849378, abs=1e-10)
 
 
+@pytest.mark.matlab_validated
 class TestEllipsoidalHarmonicCoordinates:
     _rows = _load("egm_ellips_harmon.csv")
 
@@ -103,6 +107,7 @@ class TestEllipsoidalHarmonicCoordinates:
         assert np.all(np.abs(back - self._rows[:, :3].T) <= 1e-14 * radius)
 
 
+@pytest.mark.matlab_validated
 class TestWgs84TCoeffs:
     _rows = _load("egm_wgs84_t_coeffs.csv")
 
@@ -164,6 +169,7 @@ _CASES += [(0, 1, nga, 1) for nga in (0, 1)]
 _CASES += [(1, 0, nga, 0) for nga in (0, 1)]
 
 
+@pytest.mark.matlab_validated
 class TestGeoidHeightMatchesMatlab:
     @pytest.mark.parametrize(("model", "tide", "nga", "patched"), _CASES)
     def test_matches_matlab(self, models, model, tide, nga, patched):

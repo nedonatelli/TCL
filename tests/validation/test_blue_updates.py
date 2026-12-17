@@ -9,6 +9,7 @@ here. Both updates are deterministic closed forms.
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from pytcl.dynamic_estimation.kalman import (
     blue_polar_meas_update,
@@ -51,6 +52,7 @@ R_SPHER = np.diag([25.0, 1e-4, 1e-4])
 
 
 class TestBluePolarAgainstMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         res = blue_polar_meas_update(X_POLAR, P_POLAR, Z_POLAR, R_POLAR)
         np.testing.assert_allclose(res.x, _load("blue_polar_x.csv").ravel(), atol=ATOL)
@@ -95,6 +97,7 @@ class TestBluePolarAgainstMatlab:
 
 
 class TestBlueSpherAgainstMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         res = blue_spher_meas_update(X_SPHER, P_SPHER, Z_SPHER, R_SPHER)
         np.testing.assert_allclose(res.x, _load("blue_spher_x.csv").ravel(), atol=ATOL)

@@ -75,6 +75,7 @@ PARTICLES = np.vstack(
 )
 
 
+@pytest.mark.matlab_validated
 class TestSchedulingAgainstMatlab:
     def test_schedule_intervals(self):
         got = schedule_intervals(INTERVALS)
@@ -95,6 +96,7 @@ class TestSchedulingAgainstMatlab:
         np.testing.assert_allclose(t_starts, FIX["min_lateness_starts"], rtol=1e-14)
 
 
+@pytest.mark.matlab_validated
 class TestMospaAgainstMatlab:
     def test_calc_mospa_error(self):
         got = calc_mospa_error(X_EST, X_HYP, W_HYP)

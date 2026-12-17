@@ -301,6 +301,7 @@ def test_fukushima_equatorial_plane_is_exact(point):
     assert h == np.hypot(point[0], point[1]) - WGS84.a
 
 
+@pytest.mark.matlab_validated
 class TestFukushimaMatlabFixtures:
     """REFERENCE: MATLAB Cart2Ellipse algorithm 2 at commit a9acd8f
     (scripts/matlab_capture/capture_cart2ellipse.m). 182 of 270 rows are

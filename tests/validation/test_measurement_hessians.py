@@ -88,6 +88,7 @@ def _check(label: str, got: np.ndarray) -> None:
     np.testing.assert_allclose(got, ref, rtol=RTOL, atol=1e-300, err_msg=label)
 
 
+@pytest.mark.matlab_validated
 class TestComponentHessiansAgainstMatlab:
     @pytest.mark.parametrize("uhr", [False, True])
     def test_range_hessian(self, uhr):
@@ -110,6 +111,7 @@ class TestComponentHessiansAgainstMatlab:
         _check("uHessian3D", u_hessian_3d(T, L_RX, M))
 
 
+@pytest.mark.matlab_validated
 class TestMeasurementHessiansAgainstMatlab:
     @pytest.mark.parametrize("st", [0, 1, 2, 3])
     def test_spher_family(self, st):
@@ -142,6 +144,7 @@ class TestMeasurementHessiansAgainstMatlab:
         _check("HessianChainRule", hessian_chain_rule(hf, hg, jf, jg))
 
 
+@pytest.mark.matlab_validated
 class TestCrossDerivativesAgainstMatlab:
     @pytest.mark.parametrize("st", [0, 1, 2, 3])
     def test_uv_spher_family(self, st):

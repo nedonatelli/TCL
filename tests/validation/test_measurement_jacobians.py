@@ -112,6 +112,7 @@ def _num_jac(f, x, h=1e-4):
     return j
 
 
+@pytest.mark.matlab_validated
 class TestComponentGradientsAgainstMatlab:
     @pytest.mark.parametrize("uhr", [False, True])
     def test_range_gradient(self, uhr):
@@ -151,6 +152,7 @@ class TestComponentGradientsAgainstMatlab:
         _check("normVecJacob", norm_vec_jacob(T))
 
 
+@pytest.mark.matlab_validated
 class TestMeasurementJacobiansAgainstMatlab:
     @pytest.mark.parametrize("st", [0, 1, 2, 3])
     def test_spher_family(self, st):

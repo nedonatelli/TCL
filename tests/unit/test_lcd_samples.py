@@ -530,6 +530,7 @@ class _FixedStandardNormal:
         return self._s_init
 
 
+@pytest.mark.matlab_validated
 class TestGaussianLCDSamplesMatlabFixtures:
     """Cross-check against real MATLAB ``GaussianLCDSamples`` output
     (``scripts/matlab_capture/capture_lcd.m``), per the design spec's

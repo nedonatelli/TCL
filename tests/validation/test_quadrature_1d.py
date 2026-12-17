@@ -32,6 +32,7 @@ def _load(name):
     return data[0], data[1]  # xi row, w row
 
 
+@pytest.mark.matlab_validated
 class TestClenshawCurtisMatlab:
     @pytest.mark.parametrize("n", [2, 5, 8, 16, 33, 64])
     def test_matches_matlab(self, n):
@@ -44,6 +45,7 @@ class TestClenshawCurtisMatlab:
         np.testing.assert_allclose(w, w_ref, atol=5e-14)
 
 
+@pytest.mark.matlab_validated
 class TestFejerMatlab:
     @pytest.mark.parametrize("n", [5, 16, 31])
     @pytest.mark.parametrize("rule", [1, 2])
@@ -54,6 +56,7 @@ class TestFejerMatlab:
         np.testing.assert_allclose(w, w_ref, atol=1e-15)
 
 
+@pytest.mark.matlab_validated
 class TestConformMapMatlab:
     CASES = [
         (0, 0, None),

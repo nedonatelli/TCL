@@ -156,6 +156,7 @@ _REF = _load("multiple_model.csv")
 _REF_IMM_PATCHED = _load("multiple_model_imm_patched.csv")
 
 
+@pytest.mark.matlab_validated
 class TestMatchesMatlab:
     @pytest.mark.parametrize("alg_id", [2, 3, 4], ids=["AMM", "GPB1", "GPB2"])
     def test_amm_gpb1_gpb2(self, alg_id):

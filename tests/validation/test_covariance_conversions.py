@@ -23,6 +23,7 @@ single calls.
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from pytcl.coordinate_systems import (
     camera_coords2uv_cubature,
@@ -76,6 +77,7 @@ M_UV = np.array(
 
 
 class TestUv2SpherAngCubature:
+    @pytest.mark.matlab_validated
     def test_matches_matlab_all_system_types(self):
         for sys_type in range(4):
             xi, w = _shared_points(2)
@@ -113,6 +115,7 @@ M2_ROT = np.array(
 class TestRuv2RuvCubature:
     Z_RUV1 = cart2ruv_bistatic(POINT_CART, False, X_TX1, X_RX1, None).ravel()
 
+    @pytest.mark.matlab_validated
     def test_matches_matlab_all_include_w_modes(self):
         for include_w in range(3):
             d = 4 if include_w else 3
@@ -139,6 +142,7 @@ class TestRuv2RuvCubature:
             )
             assert res.z.shape == (d, 1)
 
+    @pytest.mark.matlab_validated
     def test_batch_with_channel_range_conventions_matches_matlab(self):
         z2 = cart2ruv_bistatic(
             1e4 * np.array([0.5, -2.1, 1.7]), False, X_TX1, X_RX1, None
@@ -173,6 +177,7 @@ class TestRuv2RuvCubature:
         np.testing.assert_allclose(np.linalg.norm(res.z[1:, 0]), 1.0, atol=1e-12)
 
 
+@pytest.mark.matlab_validated
 class TestCameraCoords2UvCubature:
     def test_matches_matlab(self):
         a = np.diag([35e-3, 35e-3, 1.0])
@@ -199,6 +204,7 @@ Z_RX = np.array([100.0, -200.0, 50.0])
 
 
 class TestMonostatRuv2CartTaylor:
+    @pytest.mark.matlab_validated
     def test_matches_matlab_all_algorithms_one_way(self):
         for alg in range(4):
             res = monostat_ruv2cart_taylor(Z_RUV_M, R_M, True, Z_RX, M_ROT, alg)
@@ -209,6 +215,7 @@ class TestMonostatRuv2CartTaylor:
                 res.R, _load_stack(f"cc_ruv2cart_R{alg}.csv", 3), atol=ATOL
             )
 
+    @pytest.mark.matlab_validated
     def test_two_way_batch_matches_stacked_single_matlab_calls(self):
         # The original corrupts measurements 2..N when
         # useHalfRange=false (it halves only the first range); the

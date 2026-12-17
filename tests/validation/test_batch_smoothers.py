@@ -23,6 +23,7 @@ differently:
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from pytcl.dynamic_estimation import (
     ekalman_batch_smoother,
@@ -73,16 +74,19 @@ def _load_stack(name, x_dim=2):
 
 
 class TestKalmanBatchSmoother:
+    @pytest.mark.matlab_validated
     def test_fp_delegation_matches_matlab(self):
         res = kalman_batch_smoother(X_INIT, P_INIT, Z, U, H, F, R, Q)
         np.testing.assert_allclose(res.x, _load("sm_kbs_fp_x.csv"), atol=ATOL)
         np.testing.assert_allclose(res.P, _load_stack("sm_kbs_fp_P.csv"), atol=ATOL)
 
+    @pytest.mark.matlab_validated
     def test_rts_form_matches_matlab(self):
         res = kalman_batch_smoother(X_INIT, P_INIT, Z, U, H, F, R, Q, use_fp=False)
         np.testing.assert_allclose(res.x, _load("sm_kbs_rts_x.csv"), atol=ATOL)
         np.testing.assert_allclose(res.P, _load_stack("sm_kbs_rts_P.csv"), atol=ATOL)
 
+    @pytest.mark.matlab_validated
     def test_single_step_matches_matlab(self):
         # MATLAB kD=2 is the port's k_d=1.
         res = kalman_batch_smoother(
@@ -99,6 +103,7 @@ class TestKalmanBatchSmoother:
 
 
 class TestFPInfoBatchSmoother:
+    @pytest.mark.matlab_validated
     def test_uninformative_prior_matches_matlab(self):
         res = fp_info_batch_smoother(None, None, Z, U, H, F, R, Q)
         np.testing.assert_allclose(res.y, _load("sm_fp_y.csv"), atol=ATOL)
@@ -126,6 +131,7 @@ class TestEKalmanBatchSmoother:
     def _hj(x):
         return np.array([[2.0 * x[0], 0.0]])
 
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         res = ekalman_batch_smoother(
             self.X_INIT_E,
@@ -142,6 +148,7 @@ class TestEKalmanBatchSmoother:
         np.testing.assert_allclose(res.P, _load_stack("sm_ekbs_P.csv"), atol=ATOL)
         np.testing.assert_allclose(res.x_upd, _load("sm_ekbs_xupd.csv"), atol=ATOL)
 
+    @pytest.mark.matlab_validated
     def test_iterated_matches_matlab(self):
         res = ekalman_batch_smoother(
             self.X_INIT_E,
@@ -196,6 +203,7 @@ class TestSqrtCubatureSteps:
     def _f(x):
         return np.array([x[0] + x[1] + 0.01 * x[0] ** 2, x[1] - 0.02 * x[0]])
 
+    @pytest.mark.matlab_validated
     def test_predict_matches_matlab(self):
         xi, w = fifth_order_cubature_points(2)
         pred = sqrt_ckf_predict(X_INIT, self.S_INIT, self._f, self.S_Q, xi, w)
@@ -206,6 +214,7 @@ class TestSqrtCubatureSteps:
             pred.S @ pred.S.T, _load("sm_sckf_Ppred.csv"), atol=ATOL
         )
 
+    @pytest.mark.matlab_validated
     def test_update_matches_matlab(self):
         xi, w = fifth_order_cubature_points(2)
         pred = sqrt_ckf_predict(X_INIT, self.S_INIT, self._f, self.S_Q, xi, w)
@@ -213,6 +222,7 @@ class TestSqrtCubatureSteps:
         np.testing.assert_allclose(up.x, _load("sm_sckf_xupd.csv").ravel(), atol=ATOL)
         np.testing.assert_allclose(up.S @ up.S.T, _load("sm_sckf_Pupd.csv"), atol=ATOL)
 
+    @pytest.mark.matlab_validated
     def test_batch_smoother_matches_matlab(self):
         xi, w = fifth_order_cubature_points(2)
         res = sqrt_cub_kal_batch_smoother(
@@ -270,6 +280,7 @@ class TestSqrtInfoBatchSmoother:
 
 
 class TestKalmanIntervalSmoother:
+    @pytest.mark.matlab_validated
     def test_grow_then_slide_matches_matlab(self):
         x_fwd_pred = None
         p_fwd_pred = None
@@ -330,6 +341,7 @@ class TestKalmanIntervalSmoother:
             np.testing.assert_allclose(res.P[:, :, -1], p_kf, atol=1e-12)
 
 
+@pytest.mark.matlab_validated
 class TestFPInfoIntervalSmoother:
     def test_grow_then_slide_matches_matlab(self):
         y_prev, p_inv_prev = _info_filter_update(
@@ -367,6 +379,7 @@ class TestKalmanFIRSmoother:
     R_STACK = np.repeat(R[:, :, np.newaxis], N, axis=2)
     Q_STACK = np.repeat(Q[:, :, np.newaxis], N - 1, axis=2)
 
+    @pytest.mark.matlab_validated
     def test_matches_matlab_at_each_kd(self):
         for kd_matlab in (1, 2, 4):
             res = kalman_fir_smoother(

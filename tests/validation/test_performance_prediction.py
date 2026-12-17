@@ -24,6 +24,7 @@ Two ports deliberately diverge from upstream:
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from pytcl.dynamic_estimation import (
     correct_assoc_prob_approx,
@@ -66,20 +67,24 @@ def _load(name):
 
 
 class TestRiccati:
+    @pytest.mark.matlab_validated
     def test_pred_pd1_matches_matlab(self):
         res = riccati_pred_no_clutter(H3, F6, R3, Q6, 1.0)
         assert res.converged
         np.testing.assert_allclose(res.P, _load("pp_ricpred_pd1.csv"), atol=ATOL_DARE)
 
+    @pytest.mark.matlab_validated
     def test_pred_pd05_matches_matlab(self):
         res = riccati_pred_no_clutter(H3, F6, R3, Q6, 0.5)
         assert res.converged
         np.testing.assert_allclose(res.P, _load("pp_ricpred_pd05.csv"), atol=ATOL_DARE)
 
+    @pytest.mark.matlab_validated
     def test_post_pd1_matches_matlab(self):
         res = riccati_post_no_clutter(H3, F6, R3, Q6, 1.0)
         np.testing.assert_allclose(res.P, _load("pp_ricpost_pd1.csv"), atol=ATOL_DARE)
 
+    @pytest.mark.matlab_validated
     def test_post_pd05_matches_matlab(self):
         res = riccati_post_no_clutter(H3, F6, R3, Q6, 0.5)
         np.testing.assert_allclose(res.P, _load("pp_ricpost_pd05.csv"), atol=ATOL_DARE)
@@ -105,18 +110,22 @@ class TestRiccati:
 
 
 class TestFIM:
+    @pytest.mark.matlab_validated
     def test_post_pd1_matches_matlab(self):
         j = fim_post_no_clutter(H3, F6, R3, Q6, 1.0)
         np.testing.assert_allclose(j, _load("pp_fimpost_pd1.csv"), atol=ATOL_DARE)
 
+    @pytest.mark.matlab_validated
     def test_post_pd05_matches_matlab(self):
         j = fim_post_no_clutter(H3, F6, R3, Q6, 0.5)
         np.testing.assert_allclose(j, _load("pp_fimpost_pd05.csv"), atol=ATOL_DARE)
 
+    @pytest.mark.matlab_validated
     def test_pred_pd05_matches_matlab(self):
         j = fim_pred_no_clutter(H3, F6, R3, Q6, 0.5)
         np.testing.assert_allclose(j, _load("pp_fimpred_pd05.csv"), atol=ATOL_DARE)
 
+    @pytest.mark.matlab_validated
     def test_singular_q_iterative_branch_matches_matlab(self):
         q_sing = 0.5 * np.array([[1 / 4, 1 / 2], [1 / 2, 1.0]])
         j = fim_post_no_clutter(H2, F2, R2, q_sing, 0.9)
@@ -129,6 +138,7 @@ class TestFIM:
 
 
 class TestPCRLBRecursion:
+    @pytest.mark.matlab_validated
     def test_constant_matrices_match_matlab(self):
         j = np.zeros((2, 2))
         for _ in range(3):
@@ -147,16 +157,19 @@ class TestPCRLBRecursion:
     def _hj(x):
         return np.array([[2.0 * x[0], 0.2]])
 
+    @pytest.mark.matlab_validated
     def test_cubature_averaged_prediction_matches_matlab(self):
         j = pcrlb_pred_add(0.5 * np.eye(2), self.X_PRIOR, self.P_PRIOR, Q2, self._fj)
         np.testing.assert_allclose(j, _load("pp_pcrlb_cubpred.csv"), atol=ATOL)
 
+    @pytest.mark.matlab_validated
     def test_cubature_averaged_update_matches_matlab(self):
         j = pcrlb_update_add_no_clutter(
             0.5 * np.eye(2), self.X_PRIOR, self.P_PRIOR, R2, 0.8, self._hj
         )
         np.testing.assert_allclose(j, _load("pp_pcrlb_cubupd.csv"), atol=ATOL)
 
+    @pytest.mark.matlab_validated
     def test_jacobian_at_mean_matches_matlab(self):
         j = pcrlb_update_add_no_clutter(
             0.5 * np.eye(2), self.X_PRIOR, np.zeros((2, 2)), R2, 0.8, self._hj
@@ -179,6 +192,7 @@ class TestPCRLBRecursion:
         np.testing.assert_allclose(j_pts, j_ref, atol=1e-12)
 
 
+@pytest.mark.matlab_validated
 class TestAssociationMetrics:
     def test_correct_assoc_prob_matches_matlab(self):
         pc = correct_assoc_prob_approx(3, 1e-4, float(np.linalg.det(R3)))
@@ -215,6 +229,7 @@ class TestAssociationMetrics:
         assert lin_target_is_untrackable((H2, F2, R2, Q2), 0.5, 1e-6) == expected[2]
 
 
+@pytest.mark.matlab_validated
 class TestDiscPriorPModel:
     def test_generic_form_matches_matlab(self):
         res = disc_prior_p_model(3, [0.0, 1.0], f=F2, q=Q2)
