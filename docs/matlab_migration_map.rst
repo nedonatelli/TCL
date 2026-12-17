@@ -576,8 +576,9 @@ Dynamic Estimation
        stacked as ``(xDim, numSamples, numComp)``. The covariance is factored
        as MATLAB's ``cholSemiDef(P, 'lower', 1)`` does, ``L*sqrt(D)`` from
        ``ldl`` without triangularization, so the draws reproduce its run
-       including when ``ldl`` pivots (``P = [0.1 0.2; 0.2 1]``), and on a
-       rank-deficient ``P``. An indefinite ``P`` raises ``LinAlgError`` where
+       including when ``ldl`` pivots (``P = [0.1 0.2; 0.2 1]`` and a 3x3 case),
+       provided SciPy's and MATLAB's ``ldl`` choose the same pivots (they do on
+       every captured case), and on a rank-deficient ``P``. An indefinite ``P`` raises ``LinAlgError`` where
        MATLAB floors it, as ``chol_semi_def`` does.)
    * - ``QMCKalUpdate``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_update``
@@ -586,7 +587,9 @@ Dynamic Estimation
        covariance is factored as MATLAB's ``cholSemiDef(P, 'lower', 1)`` does,
        ``L*sqrt(D)`` from ``ldl`` without triangularization, so the draws
        reproduce its run including when ``ldl`` pivots
-       (``P = [0.1 0.2; 0.2 1]``), and on a rank-deficient ``P``. Compared
+       (``P = [0.1 0.2; 0.2 1]`` and a 3x3 case), provided SciPy's and MATLAB's
+       ``ldl`` choose the same pivots (they do on every captured case), and on
+       a rank-deficient ``P``. Compared
        with range/bearing and circular innovation, measurement-average and
        state hooks. An indefinite ``P`` raises ``LinAlgError`` where MATLAB
        floors it, as ``chol_semi_def`` does.)

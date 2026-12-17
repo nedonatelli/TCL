@@ -298,7 +298,8 @@ def qmc_kf_update(
         covariance is factored as MATLAB's ``cholSemiDef(P, 'lower', 1)``
         does (``L @ sqrt(D)`` from ``ldl``, not triangular when ``ldl``
         pivots), so passing the matrix MATLAB drew reproduces its run
-        exactly.
+        when SciPy's and MATLAB's ``ldl`` choose the same pivots (they do on
+        every captured case).
         Mutually exclusive with ``rng``.
 
     Returns
@@ -408,7 +409,8 @@ def qmc_kf_meas_pred(
         component. The covariance is factored as MATLAB's
         ``cholSemiDef(P, 'lower', 1)`` does (``L @ sqrt(D)`` from ``ldl``, not
         triangular when ``ldl`` pivots), so passing MATLAB's draws reproduces
-        its run exactly. Mutually exclusive with
+        its run when SciPy's and MATLAB's ``ldl`` choose the same pivots (they
+        do on every captured case). Mutually exclusive with
         ``rng``.
 
     Returns

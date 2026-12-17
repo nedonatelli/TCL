@@ -31,7 +31,8 @@
 %qmc_samplers_factors.csv:   every covariance above (case predict_*, update_*,
 %                            meas_pred_<case>_<k>, pivot) with S0=cholSemiDef(P,'lower')
 %                            and S1=cholSemiDef(P,'lower',1)
-%qmc_samplers_pivot.csv:     update_pivot / meas_pred_pivot, a P for which ldl
+%qmc_samplers_pivot.csv:     update_pivot / meas_pred_pivot (2x2) and
+%                            update_pivot3 / meas_pred_pivot3 (3x3), a P for which ldl
 %                            pivots; S is cholSemiDef(P,'lower',1)
 
 if(~exist('OUTPUT_DIR','var'))
@@ -208,8 +209,39 @@ end
 emit(fid,nm,'xPred',xPiv);emit(fid,nm,'PPred',Ppiv);emit(fid,nm,'zDim',1);
 emit(fid,nm,'N',N);emit(fid,nm,'U',U);emit(fid,nm,'S',S);
 emit(fid,nm,'zPred',zPred);emit(fid,nm,'PzPred',PzPred);emit(fid,nm,'Pxz',otherInfo.Pxz);
+%Three-state pivoting covariance, also non-triangular under ldl.
+Bpiv=[0.2,0,0;1.0,0.1,0;0.3,0.5,0.2];
+Ppiv3=Bpiv*Bpiv';
+xPiv3=[0.3;0.5;0.2];
+hPiv3=@(x)x(1)+x(2)*x(3);
+S3=cholSemiDef(Ppiv3,'lower',1);
+if(isequal(S3,tril(S3)))
+    error('The 3x3 pivot case did not pivot.');
+end
+nm='update_pivot3';seed=4003;
+rng(seed,'twister');U=randn(3,N);nextExpected=randn(1);
+rng(seed,'twister');
+[xUpdate,PUpdate,innov,Pzz,W]=QMCKalUpdate(xPiv3,Ppiv3,0.9,0.2,hPiv3,N);
+if(randn(1)~=nextExpected)
+    error('%s: QMCKalUpdate did not consume exactly one randn(xDim,N).',nm);
+end
+emit(fid,nm,'xPred',xPiv3);emit(fid,nm,'PPred',Ppiv3);emit(fid,nm,'z',0.9);
+emit(fid,nm,'R',0.2);emit(fid,nm,'N',N);emit(fid,nm,'U',U);emit(fid,nm,'S',S3);
+emit(fid,nm,'xUpdate',xUpdate);emit(fid,nm,'PUpdate',PUpdate);
+emit(fid,nm,'innov',innov);emit(fid,nm,'Pzz',Pzz);emit(fid,nm,'W',W);
+nm='meas_pred_pivot3';seed=4004;
+rng(seed,'twister');U=randn(3,N);nextExpected=randn(1);
+rng(seed,'twister');
+[zPred,PzPred,otherInfo]=QMCKalMeasPred(xPiv3,Ppiv3,1,hPiv3,N);
+if(randn(1)~=nextExpected)
+    error('%s: QMCKalMeasPred did not consume exactly one randn(xDim,N).',nm);
+end
+emit(fid,nm,'xPred',xPiv3);emit(fid,nm,'PPred',Ppiv3);emit(fid,nm,'zDim',1);
+emit(fid,nm,'N',N);emit(fid,nm,'U',U);emit(fid,nm,'S',S3);
+emit(fid,nm,'zPred',zPred);emit(fid,nm,'PzPred',PzPred);emit(fid,nm,'Pxz',otherInfo.Pxz);
 fclose(fid);
 facs(end+1,:)={'pivot',Ppiv};
+facs(end+1,:)={'pivot3',Ppiv3};
 fid=fopen(fullfile(OUTPUT_DIR,'qmc_samplers_factors.csv'),'w');
 for idx=1:size(facs,1)
     emit(fid,facs{idx,1},'P',facs{idx,2});

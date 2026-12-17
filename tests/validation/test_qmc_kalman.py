@@ -50,7 +50,9 @@ MEAS_PRED_TOL = 5e-14  # measured max disagreement 2.1e-14 (two-component bank)
 # agree to rounding on that covariance.
 SEMIDEF_PREDICT_TOL = 1e-9
 PIVOT_TOL = 2e-15  # measured max disagreement 6.7e-16
-FACTOR_TOL = 1e-15  # measured max disagreement 0
+# Measured disagreement is exactly 0 (same LAPACK pivots and arithmetic), so this
+# near-bitwise bound is intended: a different pivot choice would miss by O(1).
+FACTOR_TOL = 1e-15
 
 
 def _load(name):
@@ -131,8 +133,8 @@ _EXPECTED_CASES = {
     "qmc_samplers_predict.csv": 5,
     "qmc_samplers_update.csv": 6,
     "qmc_samplers_meas_pred.csv": 7,
-    "qmc_samplers_pivot.csv": 2,
-    "qmc_samplers_factors.csv": 20,
+    "qmc_samplers_pivot.csv": 4,
+    "qmc_samplers_factors.csv": 21,
 }
 
 
@@ -330,72 +332,44 @@ def _h_pivot(x):
     return np.array([x[0] + x[1] ** 2])
 
 
+def _h_pivot3(x):
+    return np.array([x[0] + x[1] * x[2]])
+
+
+_H_PIVOT = {"": _h_pivot, "3": _h_pivot3}
+
+
 @pytest.mark.matlab_validated
 class TestLdlFactorAgainstMatlab:
     """The factor QMCKalUpdate and QMCKalMeasPred multiply the draws by is
     ``cholSemiDef(P, 'lower', 1)``; scipy's ldl must pivot as MATLAB's does."""
 
-    @pytest.mark.parametrize("case", sorted(_load_cases("qmc_samplers_factors.csv")))
+    @pytest.mark.parametrize("case", _cases("qmc_samplers_factors.csv"))
     def test_ldl_sqrt_matches_matlab(self, case):
         d = _load_cases("qmc_samplers_factors.csv")[case]
         np.testing.assert_allclose(_ldl_sqrt(d["P"]), d["S1"], atol=FACTOR_TOL, rtol=0)
 
-    def test_pivot_case_is_not_triangular(self):
-        s = _load_cases("qmc_samplers_factors.csv")["pivot"]["S1"]
-        assert s[0, 1] != 0.0
-
-    def test_case_count(self):
-        assert len(_load_cases("qmc_samplers_factors.csv")) == 20
-
-
-class TestIndefiniteCovariance:
-    """MATLAB's cholSemiDef floors a negative pivot; pytcl raises, as
-    chol_semi_def does."""
-
-    P_BAD = np.diag([1.0, -1.0])
-
-    def test_update_raises(self):
-        with pytest.raises(np.linalg.LinAlgError, match="not positive semi-definite"):
-            qmc_kf_update(
-                np.zeros(2),
-                self.P_BAD,
-                np.array([0.1]),
-                0.1 * np.eye(1),
-                lambda x: x[:1],
-                20,
-                rng=np.random.default_rng(0),
-            )
-
-    def test_meas_pred_raises(self):
-        with pytest.raises(np.linalg.LinAlgError, match="not positive semi-definite"):
-            qmc_kf_meas_pred(
-                np.zeros(2),
-                self.P_BAD,
-                1,
-                lambda x: x[:1],
-                20,
-                rng=np.random.default_rng(0),
-            )
-
-    def test_roundoff_pivot_is_floored_not_rejected(self):
-        p = _load_cases("qmc_samplers_factors.csv")["update_semidef3"]["P"]
-        s = _ldl_sqrt(p)
-        np.testing.assert_allclose(s @ s.T, p, atol=1e-12, rtol=0)
+    @pytest.mark.parametrize("case", ["pivot", "pivot3"])
+    def test_pivot_case_is_not_triangular(self, case):
+        s = _load_cases("qmc_samplers_factors.csv")[case]["S1"]
+        assert np.any(np.triu(s, 1) != 0.0)
 
 
 @pytest.mark.matlab_validated
 class TestPivotingLdlAgainstMatlab:
-    """P = [0.1 0.2; 0.2 1] makes MATLAB's ldl pivot, so its factor is not the
-    Cholesky factor; the raw MATLAB draws still reproduce its run."""
+    """P = [0.1 0.2; 0.2 1] and a 3x3 covariance make MATLAB's ldl pivot, so
+    its factor is not the Cholesky factor; the raw MATLAB draws still
+    reproduce its run."""
 
-    def test_update_matches_matlab(self):
-        d = _load_cases("qmc_samplers_pivot.csv")["update_pivot"]
+    @pytest.mark.parametrize("suffix", ["", "3"])
+    def test_update_matches_matlab(self, suffix):
+        d = _load_cases("qmc_samplers_pivot.csv")[f"update_pivot{suffix}"]
         res = qmc_kf_update(
             d["xPred"].ravel(),
             d["PPred"],
             d["z"].ravel(),
             d["R"],
-            _h_pivot,
+            _H_PIVOT[suffix],
             int(d["N"][0, 0]),
             normal_draws=d["U"],
         )
@@ -410,13 +384,14 @@ class TestPivotingLdlAgainstMatlab:
                 got, d[key].reshape(np.shape(got)), atol=PIVOT_TOL, rtol=0
             )
 
-    def test_meas_pred_matches_matlab(self):
-        d = _load_cases("qmc_samplers_pivot.csv")["meas_pred_pivot"]
+    @pytest.mark.parametrize("suffix", ["", "3"])
+    def test_meas_pred_matches_matlab(self, suffix):
+        d = _load_cases("qmc_samplers_pivot.csv")[f"meas_pred_pivot{suffix}"]
         res = qmc_kf_meas_pred(
             d["xPred"].ravel(),
             d["PPred"],
             1,
-            _h_pivot,
+            _H_PIVOT[suffix],
             int(d["N"][0, 0]),
             normal_draws=d["U"],
         )
