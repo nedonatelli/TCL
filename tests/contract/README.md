@@ -13,6 +13,9 @@ alongside the code actually work.
 - `test_migration_map.py` checks that every pytcl target in the MATLAB migration
   map imports, and that every MATLAB function a docstring claims to port has a
   row
+- `test_matlab_parity.py` freezes the migration-map rows with no
+  `@pytest.mark.matlab_validated` test in `matlab_parity_baseline.txt`; the list
+  may only shrink
 
 Every one of these was added after the thing it guards had already broken. The
 notebook CI gate ended in `|| echo`, the docs job only failed on ERROR, and

@@ -6,7 +6,9 @@ import textwrap
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-FIXTURE = (REPO_ROOT / "tests" / "fixtures" / "matlab" / "README.md").as_posix()
+FIXTURE = (
+    REPO_ROOT / "tests" / "fixtures" / "matlab" / "astro_ref_params.csv"
+).as_posix()
 
 
 def _run(tmp_path, source):
@@ -97,3 +99,4 @@ def test_backslash_separators_are_matched(tmp_path):
     assert _is_matlab_fixture(b"/repo/tests/fixtures/matlab/a.json")
     assert not _is_matlab_fixture(3)
     assert not _is_matlab_fixture("/repo/tests/fixtures/other/a.json")
+    assert not _is_matlab_fixture("/repo/tests/fixtures/matlab/README.md")

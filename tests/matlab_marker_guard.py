@@ -3,7 +3,8 @@
 An audit hook watches file opens during each test's setup and call phases.
 Opening anything under ``tests/fixtures/matlab/`` from an item without the
 ``matlab_validated`` marker raises ``RuntimeError``. Reads at import or
-collection time are allowed because no item is active then.
+collection time are allowed because no item is active then. Markdown files
+are documentation, and the docs fence test scans them.
 """
 
 import os
@@ -22,7 +23,8 @@ def _is_matlab_fixture(path):
         path = os.fsdecode(path)
     if not isinstance(path, str):
         return False
-    return _FIXTURE_DIR in path.replace("\\", "/")
+    path = path.replace("\\", "/")
+    return _FIXTURE_DIR in path and not path.endswith(".md")
 
 
 def _audit(event, args):

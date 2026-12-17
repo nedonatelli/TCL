@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A CI gate that tracks which MATLAB ports have no MATLAB comparison.** Tests
+  that compare pytcl to MATLAB output now carry `@pytest.mark.matlab_validated`
+  (applied across 37 test files). A guard plugin, `tests/matlab_marker_guard.py`,
+  fails any test that opens a file under `tests/fixtures/matlab/` without the
+  marker. `scripts/matlab_parity_gaps.py` lists the migration-map rows no tagged
+  test references, and `tests/contract/test_matlab_parity.py` freezes that list
+  (129 rows today) in `tests/contract/matlab_parity_baseline.txt` so it can only
+  shrink unless a row is added deliberately.
+
 ### Changed
 
 - **The MATLAB migration map is complete again.** `docs/matlab_migration_map.rst`
