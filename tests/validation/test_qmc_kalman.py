@@ -355,6 +355,41 @@ class TestLdlFactorAgainstMatlab:
         assert np.any(np.triu(s, 1) != 0.0)
 
 
+class TestIndefiniteCovariance:
+    """MATLAB's cholSemiDef floors a negative pivot; pytcl raises, as
+    chol_semi_def does."""
+
+    P_BAD = np.diag([1.0, -1.0])
+
+    def test_update_raises(self):
+        with pytest.raises(np.linalg.LinAlgError, match="not positive semi-definite"):
+            qmc_kf_update(
+                np.zeros(2),
+                self.P_BAD,
+                np.array([0.1]),
+                0.1 * np.eye(1),
+                lambda x: x[:1],
+                20,
+                rng=np.random.default_rng(0),
+            )
+
+    def test_meas_pred_raises(self):
+        with pytest.raises(np.linalg.LinAlgError, match="not positive semi-definite"):
+            qmc_kf_meas_pred(
+                np.zeros(2),
+                self.P_BAD,
+                1,
+                lambda x: x[:1],
+                20,
+                rng=np.random.default_rng(0),
+            )
+
+    def test_roundoff_pivot_is_floored_not_rejected(self):
+        p = _load_cases("qmc_samplers_factors.csv")["update_semidef3"]["P"]
+        s = _ldl_sqrt(p)
+        np.testing.assert_allclose(s @ s.T, p, atol=1e-12, rtol=0)
+
+
 @pytest.mark.matlab_validated
 class TestPivotingLdlAgainstMatlab:
     """P = [0.1 0.2; 0.2 1] and a 3x3 covariance make MATLAB's ldl pivot, so
