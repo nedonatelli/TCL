@@ -400,5 +400,9 @@ consumed, re-checked at capture time to be the only draw; the tests pass it as
   bank (`bank2`). `PzPred_k`, `Pxz_k` are per-component slices.
 - `qmc_samplers_pivot.csv`: `QMCKalUpdate` and `QMCKalMeasPred` on
   `P = [0.1 0.2; 0.2 1]`, where `ldl` pivots. `S` is
-  `cholSemiDef(P, 'lower', 1)`, not triangular; the tests pass
-  `solve(chol(P), S*U)` as `normal_draws`.
+  `cholSemiDef(P, 'lower', 1)`, not triangular; the tests pass the raw `U` as
+  `normal_draws`.
+- `qmc_samplers_factors.csv`: every covariance in the files above (case
+  `predict_*`, `update_*`, `meas_pred_<case>_<k>`, `pivot`) with
+  `S0 = cholSemiDef(P, 'lower')` and `S1 = cholSemiDef(P, 'lower', 1)`, which
+  pin scipy's `ldl` pivoting to MATLAB's.

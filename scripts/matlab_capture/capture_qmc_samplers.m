@@ -28,6 +28,9 @@
 %qmc_samplers_update.csv:    xPred,PPred,z,R,N,U -> xUpdate,PUpdate,innov,Pzz,W
 %qmc_samplers_meas_pred.csv: xPred,PPred,zDim,N,U_k (one per component) ->
 %                            zPred,PzPred_k,Pxz_k
+%qmc_samplers_factors.csv:   every covariance above (case predict_*, update_*,
+%                            meas_pred_<case>_<k>, pivot) with S0=cholSemiDef(P,'lower')
+%                            and S1=cholSemiDef(P,'lower',1)
 %qmc_samplers_pivot.csv:     update_pivot / meas_pred_pivot, a P for which ldl
 %                            pivots; S is cholSemiDef(P,'lower',1)
 
@@ -49,6 +52,7 @@ F2=[1,0.5;0,1];
 F3=[1,0.5,0.125;0,1,0.5;0,0,1];
 Pdef3=[1,0;0,1;1,1]*[1,0;0,1;1,1]'*0.4;
 
+facs={};
 %% discQMCKalPred
 fid=fopen(fullfile(OUTPUT_DIR,'qmc_samplers_predict.csv'),'w');
 cases={ ...
@@ -76,6 +80,7 @@ for idx=1:size(cases,1)
     if(~isequal(xPred,xPred2)||~isequal(PPred,PPred2))
         error('%s: discQMCKalPred is not reproducible from the seed.',nm);
     end
+    facs(end+1,:)={['predict_' nm],PPrev};
     emit(fid,nm,'xPrev',xPrev);emit(fid,nm,'PPrev',PPrev);emit(fid,nm,'Q',Q);
     emit(fid,nm,'N',nDraw);emit(fid,nm,'U',U);
     emit(fid,nm,'xPred',xPred);emit(fid,nm,'PPred',PPred);
@@ -110,6 +115,7 @@ for idx=1:size(cases,1)
     if(~isequal(xUpdate,xUpdate2)||~isequal(PUpdate,PUpdate2))
         error('%s: QMCKalUpdate is not reproducible from the seed.',nm);
     end
+    facs(end+1,:)={['update_' nm],PPred};
     emit(fid,nm,'xPred',xPred);emit(fid,nm,'PPred',PPred);emit(fid,nm,'z',z);
     emit(fid,nm,'R',R);emit(fid,nm,'N',nDraw);emit(fid,nm,'U',U);
     emit(fid,nm,'xUpdate',xUpdate);emit(fid,nm,'PUpdate',PUpdate);
@@ -156,6 +162,9 @@ for idx=1:size(cases,1)
     if(~isequal(zPred,zPred2)||~isequal(PzPred,PzPred2))
         error('%s: QMCKalMeasPred is not reproducible from the seed.',nm);
     end
+    for k=1:numComp
+        facs(end+1,:)={sprintf('meas_pred_%s_%d',nm,k),PPred(:,:,k)};
+    end
     emit(fid,nm,'xPred',xPred);emit3(fid,nm,'PPred',PPred);emit(fid,nm,'zDim',zDim);
     emit(fid,nm,'N',nDraw);
     for k=1:numComp
@@ -168,7 +177,7 @@ fclose(fid);
 %% Pivoting ldl (QMCKalUpdate, QMCKalMeasPred)
 %With a small diagonal entry beside large off-diagonals, the two-output ldl in
 %cholSemiDef(P,'lower',1) pivots, so its factor S is permuted rather than
-%triangular and is not chol(P). S is saved; the tests rotate U onto chol(P).
+%triangular and is not chol(P). S is saved so the tests can pin the factor.
 fid=fopen(fullfile(OUTPUT_DIR,'qmc_samplers_pivot.csv'),'w');
 Ppiv=[0.1,0.2;0.2,1.0];
 xPiv=[0.3;0.5];
@@ -199,6 +208,14 @@ end
 emit(fid,nm,'xPred',xPiv);emit(fid,nm,'PPred',Ppiv);emit(fid,nm,'zDim',1);
 emit(fid,nm,'N',N);emit(fid,nm,'U',U);emit(fid,nm,'S',S);
 emit(fid,nm,'zPred',zPred);emit(fid,nm,'PzPred',PzPred);emit(fid,nm,'Pxz',otherInfo.Pxz);
+fclose(fid);
+facs(end+1,:)={'pivot',Ppiv};
+fid=fopen(fullfile(OUTPUT_DIR,'qmc_samplers_factors.csv'),'w');
+for idx=1:size(facs,1)
+    emit(fid,facs{idx,1},'P',facs{idx,2});
+    emit(fid,facs{idx,1},'S0',cholSemiDef(facs{idx,2},'lower'));
+    emit(fid,facs{idx,1},'S1',cholSemiDef(facs{idx,2},'lower',1));
+end
 fclose(fid);
 disp('capture_qmc_samplers done');
 
