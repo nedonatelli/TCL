@@ -466,17 +466,29 @@ Dynamic Estimation
        (MATLAB has no separate UKF: ``cubKalUpdate`` with
        ``thirdOrderCubPoints(numDim, 1)`` points is its unscented filter;
        pytcl's ``ukf_update`` uses scaled ``alpha``/``beta``/``kappa`` sigma
-       points instead)
+       points instead). Compared against MATLAB with the 2n-point rule
+       (``thirdOrderCubPoints(numDim, 1)``, pytcl's default) and with
+       ``fifthOrderCubPoints`` (MATLAB's default; its captured points are
+       passed to pytcl through ``points``/``weights``, since pytcl's
+       ``fifth_order_cubature_points`` is a different rule); the ``innovTrans``/``measAvgFun``/
+       ``stateDiffTrans``/``stateTrans`` hooks have no pytcl counterpart)
    * - ``discCubKalPred``
      - ``pytcl.dynamic_estimation.kalman.unscented.ckf_predict``
        (MATLAB has no separate UKF: ``discCubKalPred`` with
        ``thirdOrderCubPoints(numDim, 1)`` points is its unscented filter;
        pytcl's ``ukf_predict`` uses scaled ``alpha``/``beta``/``kappa`` sigma
-       points instead)
+       points instead). Compared with the same two point sets as
+       ``cubKalUpdate``; the ``stateDiffTrans``/``stateAvgFun``/
+       ``stateTrans`` hooks have no pytcl counterpart)
    * - ``discEKFPred``
      - ``pytcl.dynamic_estimation.kalman.extended.ekf_predict``
+       (compared with an explicit Jacobian; MATLAB's ``FHessian``
+       second-order terms and numerical-Jacobian default are not ported
+       here)
    * - ``discKalPred``
      - ``pytcl.dynamic_estimation.kalman.linear.kf_predict``
+       (MATLAB's ``u`` is added directly; pytcl takes ``B`` and ``u``, so
+       ``B=I`` reproduces it)
    * - ``DiscPriorPModel``
      - ``pytcl.dynamic_estimation.performance_prediction.disc_prior_p_model``
    * - ``discQMCKalPred``
@@ -485,6 +497,10 @@ Dynamic Estimation
      - ``pytcl.dynamic_estimation.batch_smoothers.ekalman_batch_smoother``
    * - ``EKFUpdate``
      - ``pytcl.dynamic_estimation.kalman.extended.ekf_update``
+       (compared at ``numIter=0`` with an explicit Jacobian; MATLAB's
+       iteration, ``HHessian`` terms and ``innovTrans``/``measPredTrans``/
+       ``stateDiffTrans``/``stateTrans`` hooks are not part of this
+       function)
    * - ``EnKFDiscPred``
      - ``pytcl.dynamic_estimation.kalman.ensemble.enkf_predict``
    * - ``EnKFUpdate``
@@ -503,8 +519,18 @@ Dynamic Estimation
      - ``pytcl.dynamic_estimation.batch_smoothers.fp_info_interval_smoother``
    * - ``HInfinityUpdate``
      - ``pytcl.dynamic_estimation.kalman.h_infinity.hinf_update``
+       (equivalent under ``gammaVal = 1/gamma^2`` and ``QBar = L'L``;
+       MATLAB takes ``RInv``, pytcl takes ``R``. Where
+       ``inv(PPred) - gammaVal*QBar + H'*RInv*H`` is not positive definite
+       MATLAB inverts it regardless and returns an indefinite covariance,
+       while pytcl reports ``feasible=False`` and regularizes -- only the
+       feasible branch matches)
    * - ``infoFilterDiscPred``
      - ``pytcl.dynamic_estimation.kalman.linear.information_filter_predict``
+       (no control input: MATLAB's ``yPred = DInv\yPrev + PInvPred*u``
+       equals the pytcl prediction plus ``PInvPred*u``; pytcl also
+       inverts ``Y``, so the singular-information cases belong to
+       ``pytcl.dynamic_estimation.information_filter``)
    * - ``infoFilterUpdate``
      - ``pytcl.dynamic_estimation.kalman.linear.information_filter_update``
    * - ``KalmanBatchSmoother``
@@ -517,6 +543,8 @@ Dynamic Estimation
      - ``pytcl.dynamic_estimation.batch_smoothers.kalman_interval_smoother``
    * - ``KalmanUpdate``
      - ``pytcl.dynamic_estimation.kalman.linear.kf_update``
+       (MATLAB's ``condIssue`` pseudo-inverse option has no pytcl
+       counterpart; pytcl also returns the innovation likelihood)
    * - ``linTargetIsUntrackable``
      - ``pytcl.dynamic_estimation.performance_prediction.lin_target_is_untrackable``
    * - ``multipleModelPred``
@@ -550,14 +578,23 @@ Dynamic Estimation
      - ``pytcl.dynamic_estimation.kalman.sqrt_cubature.sqrt_ckf_predict``
    * - ``sqrtDiscKalPred``
      - ``pytcl.dynamic_estimation.kalman.square_root.srkf_predict``
+       (compared through ``S*S'``; accepts a rank-deficient ``SPrev`` like
+       MATLAB, but ``S_Q`` must be square)
    * - ``sqrtInfoBatchSmoother``
      - ``pytcl.dynamic_estimation.batch_smoothers.sqrt_info_batch_smoother``
+       (deliberately not a transcription: the shipped file reads
+       ``Rw``/``Rwx`` one index low, so its first smoothed step is NaN, and
+       injects ``u`` into the smoothing QR. Validated against MATLAB runs
+       of two shims generated from the shipped text, one fixing each
+       defect)
    * - ``sqrtInfoFilterDiscPred``
      - ``pytcl.dynamic_estimation.information_filter.srif_predict``
    * - ``sqrtInfoFilterUpdate``
      - ``pytcl.dynamic_estimation.information_filter.srif_update``
    * - ``sqrtKalmanUpdate``
      - ``pytcl.dynamic_estimation.kalman.square_root.srkf_update``
+       (compared through ``S*S'``; a rank-deficient ``SPred`` returns a
+       rank-deficient factor as in MATLAB)
    * - ``trackPurityLinApprox``
      - ``pytcl.dynamic_estimation.performance_prediction.track_purity_lin_approx``
    * - ``twoPointDiffInit``

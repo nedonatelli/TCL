@@ -123,7 +123,9 @@ def srkf_update(
     """
     Square-root Kalman filter update step.
 
-    Uses the Potter square-root filter formulation for the measurement update.
+    The updated factor is the QR triangularization of the Joseph form
+    ``[(I - K H) S, K S_R]`` (the ``sqrtKalmanUpdate`` formulation), so a
+    rank-deficient ``S`` is accepted and yields a rank-deficient factor.
 
     Parameters
     ----------
@@ -191,13 +193,10 @@ def srkf_update(
     # Updated state
     x_upd = x + K @ y
 
-    # Updated covariance square root
-    # P_upd = P - K @ S_y @ S_y.T @ K.T
-    # Use sequential rank-1 downdates
-    S_upd = S.copy()
-    KS_y = K @ S_y
-    for j in range(m):
-        S_upd = cholesky_update(S_upd, KS_y[:, j], sign=-1.0)
+    # Updated covariance square root as the triangularization of the Joseph
+    # form, [(I - K H) S, K S_R]. Unlike a rank-1 Cholesky downdate it needs
+    # no positive-definite intermediate, so a rank-deficient S is legal.
+    S_upd = qr_update(S, K @ S_R, np.eye(len(x)) - K @ H)
 
     # Compute likelihood
     det_S_y = np.prod(np.diag(S_y)) ** 2  # det(S_y @ S_y.T) = det(S_y)^2

@@ -26,6 +26,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   two 3D solvers are both approximate, so only feasibility, the exact-optimum
   bound and the cases where MATLAB's duality gap closes are compared. Closes
   the four Assignment rows in the parity baseline (130 to 126).
+- **The Kalman-family filters are now compared against MATLAB.**
+  `scripts/matlab_capture/capture_filters.m` captures `KalmanUpdate`,
+  `discKalPred`, `EKFUpdate`, `discEKFPred`, `sqrtKalmanUpdate`,
+  `sqrtDiscKalPred`, `infoFilterUpdate`, `infoFilterDiscPred`,
+  `HInfinityUpdate`, `cubKalUpdate`, `discCubKalPred`,
+  `KalmanFIRSmootherCoeffs` and `sqrtInfoBatchSmoother` (all `.m` paths,
+  commit `a9acd8f`); `tests/validation/test_filters_matlab.py` agrees to
+  1.4e-13 or better on every output (square-root factors through `S S'`).
+  The `sqrtInfoBatchSmoother` comparison runs MATLAB on two shims generated
+  from the shipped file at capture time, since the shipped file returns NaN
+  at its first smoothed step. `HInfinityUpdate` matches only where its
+  information matrix is positive definite: MATLAB inverts an indefinite one
+  and returns an indefinite covariance, where `hinf_update` reports
+  `feasible=False` and regularizes. Closes 13 rows in the parity baseline
+  (126 to 113).
 
 ### Changed
 
@@ -44,6 +59,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which is plain JPDA, not MATLAB's Set JPDA. A contract
   test now checks that every map target imports and that every MATLAB
   function a docstring claims to port has a row.
+
+### Fixed
+
+- **`srkf_update` accepts a rank-deficient covariance factor** (#288). It downdated the
+  Cholesky factor one rank-1 column at a time and raised `ZeroDivisionError` or
+  `ValueError` whenever the prior factor had a zero diagonal, a legitimate state
+  after a perfect-information step or with a constrained state. MATLAB's
+  `sqrtKalmanUpdate` returns a factor there. The update now triangularizes the
+  Joseph form `[(I - K H) S, K S_R]`, which agrees with MATLAB to 1.1e-16 on
+  rank-1 and rank-2 priors and with the old result on full-rank ones.
 
 ## [2.13.0] - 2026-12-15
 

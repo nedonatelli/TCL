@@ -4,13 +4,8 @@
 %pytcl/dynamic_estimation/kalman/sqrt_cubature.py. All algorithms here are
 %deterministic given the inputs, so fixtures are machine-precision except
 %where square-root factors are compared (S*S' on the Python side, since QR
-%sign conventions differ). sqrtInfoBatchSmoother is NOT captured: its
-%backward pass reads the stored Rw/Rwx factors one index below where the
-%forward pass stores them (the first smoothed step consumes never-written
-%zeros), and it also injects the control input into the residual-domain
-%smoothing step where the control cancels identically; the port fixes both
-%defects, validating instead against the exact RTS optimum. EKalman
-%capture needs a DiscEKFPred->discEKFPred case shim on the path (the
+%sign conventions differ). sqrtInfoBatchSmoother is captured by capture_filters.m.
+%EKalman capture needs a DiscEKFPred->discEKFPred case shim on the path (the
 %library ships the lowercase file but the smoother calls the capitalized
 %name, so it cannot run unshimmed). MATLAB's 1-based kD maps to the port's
 %k_d = kD - 1. Inputs are mirrored verbatim in
