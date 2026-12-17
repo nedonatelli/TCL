@@ -65,7 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **`qmc_kf_update` and `qmc_kf_meas_pred` factor the covariance as MATLAB's
-  `cholSemiDef(P, 'lower', 1)` does.** `QMCKalUpdate.m` and `QMCKalMeasPred.m`
+  `cholSemiDef(P, 'lower', 1)` does** (#291). `QMCKalUpdate.m` and `QMCKalMeasPred.m`
   multiply their draws by `L*sqrt(D)` from the two-output `ldl`, with no
   triangularization, which is not the Cholesky factor when `ldl` pivots (a
   small diagonal entry beside large off-diagonals, e.g. `[0.1 0.2; 0.2 1]`).
