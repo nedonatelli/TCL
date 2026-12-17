@@ -2,6 +2,8 @@
 
 import textwrap
 
+import pytest
+
 from scripts import matlab_parity_gaps as mpg
 
 
@@ -142,3 +144,33 @@ def test_check_mode_reports_diff(tmp_path, capsys):
     rows = mpg.gaps(mpg.map_rows(), mpg.tagged_references(mpg.TESTS))
     baseline.write_text(mpg.format_gaps(rows))
     assert mpg.main(["--check", str(baseline)]) == 0
+
+
+def test_class_body_pytestmark(tmp_path):
+    refs = _refs(
+        tmp_path,
+        """
+        import pytest
+        from pytcl.core.array_utils import wrap_to_pi
+
+        class TestA:
+            pytestmark = pytest.mark.matlab_validated
+
+            def test_it(self):
+                wrap_to_pi(1.0)
+        """,
+    )
+    assert "pytcl.core.array_utils.wrap_to_pi" in refs
+
+
+def test_canonical_surfaces_missing_dependency(tmp_path, monkeypatch):
+    pkg = tmp_path / "fakepkg_parity"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text("import not_a_real_dependency_xyz\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    with pytest.raises(ModuleNotFoundError, match="not_a_real_dependency_xyz"):
+        mpg.canonical("fakepkg_parity.func")
+
+
+def test_canonical_unknown_module_is_none():
+    assert mpg.canonical("pytcl.no_such_module_xyz.func") is None

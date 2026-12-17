@@ -67,9 +67,16 @@ def map_rows(path: Path = MAP) -> list[MapRow]:
 def canonical(dotted: str) -> str | None:
     parts = dotted.split(".")
     for split in range(len(parts), 0, -1):
+        prefix = ".".join(parts[:split])
         try:
-            obj = importlib.import_module(".".join(parts[:split]))
-        except ImportError:
+            obj = importlib.import_module(prefix)
+        except ModuleNotFoundError as err:
+            # A missing dependency of an existing module must surface, not
+            # turn the row into a gap that differs between machines.
+            if err.name is None or not (
+                prefix == err.name or prefix.startswith(err.name + ".")
+            ):
+                raise
             continue
         try:
             for attr in parts[split:]:
@@ -123,8 +130,8 @@ def _dotted(node: ast.expr) -> list[str] | None:
     return None
 
 
-def _module_marked(tree: ast.Module) -> bool:
-    for node in tree.body:
+def _body_marked(body: list[ast.stmt]) -> bool:
+    for node in body:
         if isinstance(node, ast.Assign) and any(
             isinstance(t, ast.Name) and t.id == "pytestmark" for t in node.targets
         ):
@@ -139,7 +146,7 @@ def _file_references(tree: ast.Module) -> set[str]:
         for n in tree.body
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
-    module_marked = _module_marked(tree)
+    module_marked = _body_marked(tree.body)
 
     entries: list[tuple[ast.FunctionDef | ast.AsyncFunctionDef, dict]] = []
     for node in tree.body:
@@ -154,8 +161,10 @@ def _file_references(tree: ast.Module) -> set[str]:
                 for n in node.body
                 if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
             }
-            class_marked = module_marked or any(
-                _is_marker(d) for d in node.decorator_list
+            class_marked = (
+                module_marked
+                or _body_marked(node.body)
+                or any(_is_marker(d) for d in node.decorator_list)
             )
             for method in methods.values():
                 if method.name.startswith("test") and (
