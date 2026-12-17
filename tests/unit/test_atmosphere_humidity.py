@@ -41,6 +41,7 @@ def _load(name):
 
 
 class TestDewPointMatlab:
+    @pytest.mark.matlab_validated
     def test_pressure_and_temperature_match_matlab(self):
         rows = _load("humidity_dew_point.csv")
         for alg, T, p_ref, T_back_ref in rows:
@@ -72,6 +73,7 @@ class TestDewPointMatlab:
 
 
 class TestRelAbsHumidMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         rows = _load("humidity_rel_abs.csv")
         for alg, rh, T, ah_ref, rh_back_ref in rows:
@@ -93,6 +95,7 @@ class TestRelAbsHumidMatlab:
 
 
 class TestAbsSpecHumidMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         rows = _load("humidity_abs_spec.csv")
         for def_choice, ah, rho, sh_ref, ah_back_ref in rows:
@@ -116,6 +119,7 @@ class TestAbsSpecHumidMatlab:
 
 
 class TestRelSpecHumidMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         rows = _load("humidity_rel_spec.csv")
         for alg, def_choice, rh, T, rho, sh_ref, rh_back_ref in rows:
@@ -134,6 +138,7 @@ class TestRelSpecHumidMatlab:
 
 
 class TestNumberDensityMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         rows = _load("humidity_number_density.csv")
         for ah, nd_ref, ah_back_ref in rows:
@@ -150,6 +155,7 @@ class TestNumberDensityMatlab:
 
 
 class TestApproxRefractivityMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         rows = _load("refrac_approx_refractivity.csv")
         for T, P, Pw, n_ref in rows:
@@ -166,6 +172,7 @@ class TestApproxRefractivityMatlab:
 
 
 class TestExpDecayConstMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         rows = _load("refrac_exp_decay_const.csv")
         for ns, ce_ref, dn_ref in rows:

@@ -1798,6 +1798,7 @@ def _load_matlab_fixture(name):
     return data[:, :-1], data[:, -1]
 
 
+@pytest.mark.matlab_validated
 class TestCubeMatlabFixtures:
     """Cross-check against real MATLAB output (capture_region_rules.m).
 
@@ -1900,6 +1901,7 @@ class TestCubeMatlabFixtures:
         assert_allclose(w[oa], ref_w[ob], atol=1e-5)
 
 
+@pytest.mark.matlab_validated
 class TestGaussLegendre1DMatlabFixture:
     """Spot check against real MATLAB ``GaussLegendrePoints1D`` output
     (capture_region_rules.m), per the region-cubature design spec's overlap
@@ -1923,6 +1925,7 @@ class TestGaussLegendre1DMatlabFixture:
         assert w.sum() == pytest.approx(2.0, rel=1e-12)
 
 
+@pytest.mark.matlab_validated
 class TestSimplexMatlabFixtures:
     """Cross-check against real MATLAB output (capture_region_rules.m).
 
@@ -1989,6 +1992,7 @@ class TestSimplexMatlabFixtures:
         assert_allclose(w[oa], ref_w[ob], atol=1e-7)
 
 
+@pytest.mark.matlab_validated
 class TestBallMatlabFixtures:
     """Cross-check against real MATLAB output (capture_region_rules.m).
 
@@ -2124,6 +2128,7 @@ class TestBallMatlabFixtures:
         self._assert_matches_as_weighted_point_set(pts, w, ref_pts, ref_w)
 
 
+@pytest.mark.matlab_validated
 class TestSpherSurfMatlabFixtures:
     """Cross-check against real MATLAB output (capture_region_rules.m).
 

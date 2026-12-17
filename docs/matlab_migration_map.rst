@@ -175,7 +175,8 @@ Atmosphere and Refraction
      - ``pytcl.atmosphere.humidity.spec_humid_to_rel_humid``
    * - ``speedOfSoundInAir``
      - ``pytcl.atmosphere.models.speed_of_sound_gas_table`` (algorithm 0) /
-       ``speed_of_sound_ideal_gas`` (1) / ``speed_of_sound_cramer`` (2)
+       ``pytcl.atmosphere.models.speed_of_sound_ideal_gas`` (1) /
+       ``pytcl.atmosphere.models.speed_of_sound_cramer`` (2)
    * - ``stdRefracBiasApprox``
      - ``pytcl.atmosphere.refraction.std_refrac_bias_approx``
 
@@ -592,7 +593,7 @@ Gravity
    * - ``ellipsParam2Grav``
      - ``pytcl.gravity.models.ellips_param_to_grav``
    * - ``getEGMGeoidHeight``
-     - ``pytcl.gravity.egm.geoid_height`` / ``geoid_heights`` (the mean-tide
+     - ``pytcl.gravity.egm.geoid_height`` / ``pytcl.gravity.egm.geoid_heights`` (the mean-tide
        conversion uses 29.6 where MATLAB has 26.9; see its Notes)
    * - ``getEGMWGS84TCoeffs``
      - ``pytcl.gravity.egm.egm_wgs84_t_coeffs``

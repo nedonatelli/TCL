@@ -12,6 +12,7 @@ moments must converge to the exact Kalman filter's.
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from pytcl.dynamic_estimation.kalman import (
     QMCMeasPredInfo,
@@ -66,6 +67,7 @@ Z = np.array([1.15, -0.25])
 R = 0.2 * np.eye(2)
 
 
+@pytest.mark.matlab_validated
 class TestDeterministicPartsAgainstMatlab:
     def test_update_with_pred_matches_matlab(self):
         up = qmc_kf_update_with_pred(Z, R, INFO)

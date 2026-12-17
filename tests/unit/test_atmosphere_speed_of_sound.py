@@ -29,6 +29,7 @@ def _load(name):
 
 
 class TestIdealGasMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         for T, rh, c_ref in _load("sos_ideal_gas.csv"):
             c = speed_of_sound_ideal_gas(T, rh)
@@ -45,6 +46,7 @@ class TestIdealGasMatlab:
 
 
 class TestCramerMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         for T, P, xw, xc, c_ref in _load("sos_cramer.csv"):
             c = speed_of_sound_cramer(T, P, xw, xc)

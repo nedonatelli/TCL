@@ -31,6 +31,7 @@ def _load(name):
     return np.loadtxt(path, delimiter=",", ndmin=2)
 
 
+@pytest.mark.matlab_validated
 class TestAltEllipsParamMatlab:
     def test_matches_matlab(self):
         rows = _load("grav_alt_ellips_flattening.csv")
@@ -42,6 +43,7 @@ class TestAltEllipsParamMatlab:
             np.testing.assert_allclose(f, f_ref, rtol=1e-11)
 
 
+@pytest.mark.matlab_validated
 class TestEllipsGravCoeffsMatlab:
     def test_matches_matlab(self):
         rows = _load("grav_ellips_coeffs.csv")

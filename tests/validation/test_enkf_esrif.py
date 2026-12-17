@@ -60,6 +60,7 @@ class TestEnKFAgainstMatlab:
     def _predict(self):
         return enkf_predict(X_ENS, lambda x: F @ x, SQ, 0, None, V_SAMP)
 
+    @pytest.mark.matlab_validated
     def test_predict_matches_matlab(self):
         pred = self._predict()
         np.testing.assert_allclose(
@@ -72,6 +73,7 @@ class TestEnKFAgainstMatlab:
             pred.x_pred, np.mean(_load("enkf_pred_ensemble.csv"), axis=1), atol=ATOL
         )
 
+    @pytest.mark.matlab_validated
     @pytest.mark.parametrize("filter_type", [0])
     def test_update_matches_matlab(self, filter_type):
         pred = self._predict()
@@ -94,6 +96,7 @@ class TestEnKFAgainstMatlab:
             up.gain, _load(f"enkf_up_W_ft{filter_type}.csv"), atol=ATOL
         )
 
+    @pytest.mark.matlab_validated
     def test_type2_matches_matlab_with_measurement_noise_restored(self):
         """Deliberate deviation from MATLAB: type 2 includes R_e in Pzz.
 
@@ -208,6 +211,7 @@ class TestESRIFAgainstMatlab:
     def _r_info(self):
         return np.linalg.cholesky(np.linalg.inv(P0)).T
 
+    @pytest.mark.matlab_validated
     def test_predict_matches_matlab_invariants(self):
         r_info = self._r_info()
         pred = esrif_predict(
@@ -219,6 +223,7 @@ class TestESRIFAgainstMatlab:
         )
         np.testing.assert_allclose(pred.R.T @ pred.R, ref[1:], atol=ATOL)
 
+    @pytest.mark.matlab_validated
     def test_update_matches_matlab_invariants(self):
         r_info = self._r_info()
         pred = esrif_predict(

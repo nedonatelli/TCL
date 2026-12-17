@@ -64,6 +64,7 @@ _COMPOSITIONS = {
 
 
 class TestGasPropertiesAgainstMatlab:
+    @pytest.mark.matlab_validated
     def test_all_gases_over_their_valid_ranges(self):
         by_gas = defaultdict(list)
         with open(FIXTURE_DIR / "gasprop.csv") as f:
@@ -100,6 +101,7 @@ class TestGasPropertiesAgainstMatlab:
 
 
 class TestSpeedOfSoundGasTableAgainstMatlab:
+    @pytest.mark.matlab_validated
     def test_all_fixture_cases(self):
         with open(FIXTURE_DIR / "speed_of_sound_gas_table.csv") as f:
             for row in csv.DictReader(f):

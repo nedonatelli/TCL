@@ -64,6 +64,7 @@ FIX = _fixtures()
 
 
 class TestCenteredDipoleAgainstMatlab:
+    @pytest.mark.matlab_validated
     def test_cart_transforms_explicit(self):
         np.testing.assert_allclose(
             itrs2cart_cd(Z_TEST, G10, G11, H11),
@@ -76,6 +77,7 @@ class TestCenteredDipoleAgainstMatlab:
             rtol=1e-13,
         )
 
+    @pytest.mark.matlab_validated
     def test_spher_transforms_explicit(self):
         np.testing.assert_allclose(
             spher_itrs2spher_cd(Z_SPH, G10, G11, H11),
@@ -93,6 +95,7 @@ class TestCenteredDipoleAgainstMatlab:
             rtol=1e-13,
         )
 
+    @pytest.mark.matlab_validated
     def test_igrf_default_matches_matlab_coefficients(self):
         # MATLAB works in Tesla; pytcl's IGRF14 tables are nT. The
         # degree-1 terms must agree after scaling, and the resulting
@@ -115,6 +118,7 @@ class TestCenteredDipoleAgainstMatlab:
 
 
 class TestHeadingsAgainstMatlab:
+    @pytest.mark.matlab_validated
     def test_geog_to_mag(self):
         # With the IGRF the two chains agree to 1e-6 rad (worst at the
         # weak-horizontal-field Antarctic point), proving the pipeline.
@@ -130,6 +134,7 @@ class TestHeadingsAgainstMatlab:
                 got_i, FIX["geog_heading2mag_igrf"][k], atol=2e-6
             )
 
+    @pytest.mark.matlab_validated
     def test_mag_to_geog(self):
         for k in range(3):
             got = mag_heading2geog(POINTS[:, k], HEADINGS[k], WMM2025)
@@ -141,6 +146,7 @@ class TestHeadingsAgainstMatlab:
         np.testing.assert_allclose(back, 0.5, atol=1e-14)
 
 
+@pytest.mark.matlab_validated
 class TestApexTracingAgainstMatlab:
     @pytest.mark.parametrize("k", [0, 1, 2])
     def test_traced_apex_points(self, k):

@@ -11,6 +11,7 @@ compared at optimizer tolerance.
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from pytcl.dynamic_estimation import (
     batch_ls_lin_meas_lin_dyn,
@@ -61,6 +62,7 @@ def _folded():
 
 
 class TestLinearBatch:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         res = batch_ls_lin_meas_lin_dyn(Z_LIN, H, F, R, 1, Q)
         np.testing.assert_allclose(res.x, _load("batchls_lin_x.csv").ravel(), atol=ATOL)
@@ -80,11 +82,13 @@ class TestLinearBatch:
 
 
 class TestGaussNewtonBatches:
+    @pytest.mark.matlab_validated
     def test_nonlin_meas_lin_dyn_matches_matlab(self):
         res = batch_ls_nonlin_meas_lin_dyn(X_INIT, Z_NONLIN, _h, F, R, 0, _hj, 10)
         np.testing.assert_allclose(res.x, _load("batchls_nlm_x.csv").ravel(), atol=ATOL)
         np.testing.assert_allclose(res.P, _load("batchls_nlm_P.csv"), atol=ATOL)
 
+    @pytest.mark.matlab_validated
     def test_nonlin_meas_nonlin_dyn_matches_matlab(self):
         hs, hjs = _folded()
         res = batch_ls_nonlin_meas_nonlin_dyn(X_INIT, Z_NONLIN, hs, R, hjs, 10)
@@ -98,6 +102,7 @@ class TestGaussNewtonBatches:
 
 
 class TestLevenbergMarquardtBatches:
+    @pytest.mark.matlab_validated
     def test_lm_matches_matlab_optimum(self):
         # MATLAB's two-output form of this function crashes upstream
         # (its covariance block reads a variable only built for three
@@ -109,6 +114,7 @@ class TestLevenbergMarquardtBatches:
         )
         np.testing.assert_allclose(res.P, _load("batchls_lm_P.csv"), atol=ATOL_LM)
 
+    @pytest.mark.matlab_validated
     def test_lm_trajectory_mode_matches_matlab(self):
         res = batch_ls_nonlin_meas_lin_dyn_lm(X_INIT, Z_NONLIN, _h, F, R, 0, Q, _hj)
         assert res.success
@@ -119,6 +125,7 @@ class TestLevenbergMarquardtBatches:
             res.x_batch, _load("batchls_lmq_xbatch.csv"), atol=ATOL_LM
         )
 
+    @pytest.mark.matlab_validated
     def test_nonlin_dyn_lm_matches_matlab_optimum(self):
         hs, hjs = _folded()
         res = batch_ls_nonlin_meas_nonlin_dyn_lm(X_INIT, Z_NONLIN, hs, R, 0, hjs)
@@ -148,6 +155,7 @@ class TestTwoPointDiffInit:
     )
     R_TP = np.array([[0.04, 0.01], [0.01, 0.09]])
 
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         res = two_point_diff_init(2.0, self.Z_PAIRS, self.R_TP, 0.5)
         np.testing.assert_allclose(res.x, _load("twopoint_x.csv"), atol=ATOL)
@@ -157,6 +165,7 @@ class TestTwoPointDiffInit:
             atol=ATOL,
         )
 
+    @pytest.mark.matlab_validated
     def test_single_pair_form(self):
         res = two_point_diff_init(2.0, self.Z_PAIRS[:, :, 0], self.R_TP, 0.5)
         np.testing.assert_allclose(res.x, _load("twopoint_x.csv")[:, 0], atol=ATOL)

@@ -7,6 +7,13 @@ loaded only by the `Test*MatlabFixtures` test classes that pair with each
 capture script, which skip gracefully when the corresponding CSV is absent
 (and fail loudly instead if `PYTCL_REQUIRE_MATLAB_FIXTURES=1` is set).
 
+Tests that compare against these fixtures carry `@pytest.mark.matlab_validated`.
+The `tests/matlab_marker_guard.py` plugin (registered in the root `conftest.py`)
+fails any test that opens a file here without it; reads at module import are
+allowed. `tests/contract/test_matlab_parity.py` keeps the list of migration-map
+rows with no such test in `tests/contract/matlab_parity_baseline.txt`, which may
+only shrink unless a row is added deliberately.
+
 This directory holds no golden byte blobs -- every fixture here is a plain
 CSV of floating-point values, diffable and regenerable from a documented
 MATLAB run.

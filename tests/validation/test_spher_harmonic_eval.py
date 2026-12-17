@@ -60,6 +60,7 @@ def _random_field(M, seed, scale=1e-3):
     return C, S
 
 
+@pytest.mark.matlab_validated
 class TestMatchesMatlab:
     @pytest.mark.parametrize("rows", _CASES, ids=lambda R: f"case{int(R[0, 0])}")
     def test_case(self, rows):

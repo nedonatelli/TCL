@@ -85,6 +85,7 @@ def _check_matlab_rows(coef, rows):
 
 
 class TestMatchesMatlabComposition:
+    @pytest.mark.matlab_validated
     def test_degree_10(self):
         _check_matlab_rows(_degree10(), _MATLAB[_MATLAB[:, 0] == 10])
 

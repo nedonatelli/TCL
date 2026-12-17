@@ -585,6 +585,7 @@ class TestMatrixPermanent:
                 skip = (r, c)
             yield A, skip, want
 
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         """REFERENCE: scripts/matlab_capture/capture_perm.m (a9acd8f): square
         (PERMAN) and rectangular (Ryser) real matrices up to 8x8, complex

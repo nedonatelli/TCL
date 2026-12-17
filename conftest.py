@@ -9,6 +9,8 @@ from typing import Iterator
 import numpy as np
 import pytest
 
+pytest_plugins = ["tests.matlab_marker_guard"]
+
 _BACKENDS_KEY = pytest.StashKey[list]()
 
 

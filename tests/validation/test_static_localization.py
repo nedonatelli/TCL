@@ -77,6 +77,7 @@ def _tdoa(target, rx, ref, c):
 class TestTdoaOnlyStaticLocEst:
     RX = np.column_stack([S2, S3, S4, S5])
 
+    @pytest.mark.matlab_validated
     def test_single_reference_matches_matlab(self):
         delays = _tdoa(T_TRUE, self.RX, S1, C_SOUND)
         loc = tdoa_only_static_loc_est(delays, S1, self.RX, C_SOUND)
@@ -89,6 +90,7 @@ class TestTdoaOnlyStaticLocEst:
         loc = tdoa_only_static_loc_est(delays, S1, self.RX, C_SOUND)
         np.testing.assert_allclose(loc, T_TRUE, atol=1e-9)
 
+    @pytest.mark.matlab_validated
     def test_perturbed_delays_match_matlab(self):
         delays = _tdoa(T_TRUE, self.RX, S1, C_SOUND) + np.array(
             [2e-4, -1e-4, 3e-4, -2e-4]
@@ -98,6 +100,7 @@ class TestTdoaOnlyStaticLocEst:
             loc, _load("se_tdoa_only_case2.csv").ravel(), rtol=RTOL_EXACT
         )
 
+    @pytest.mark.matlab_validated
     def test_two_references_match_matlab(self):
         non_ref1 = np.column_stack([S2, S3, S4])
         non_ref2 = np.column_stack([S2, S3])
@@ -160,6 +163,7 @@ def _estimator_jacobian_fd(r, z_tx, z_rx, step=1e-2):
 
 
 class TestRangeOnlyStaticLocEstNP:
+    @pytest.mark.matlab_validated
     def test_spherical_intersection_matches_matlab(self):
         result = range_only_static_loc_est_np(R_B5, Z_TX5, Z_RX, 1)
         np.testing.assert_allclose(
@@ -168,12 +172,14 @@ class TestRangeOnlyStaticLocEstNP:
         np.testing.assert_allclose(result.x_est, T_LOC, rtol=1e-9)
         assert result.p_taylor is None and result.p_crlb is None
 
+    @pytest.mark.matlab_validated
     def test_spherical_interpolation_matches_matlab(self):
         result = range_only_static_loc_est_np(R_B5, Z_TX5, Z_RX, 0)
         np.testing.assert_allclose(
             result.x_est, _load("se_range_only_case2.csv").ravel(), rtol=RTOL_EXACT
         )
 
+    @pytest.mark.matlab_validated
     def test_minimal_system_returns_both_solutions(self):
         result = range_only_static_loc_est_np(R_B5[:3], Z_TX5[:, :3], Z_RX, 1)
         ref = _load("se_range_only_case3.csv")
@@ -182,6 +188,7 @@ class TestRangeOnlyStaticLocEstNP:
         # The true target is the second solution in this geometry.
         np.testing.assert_allclose(result.x_est[:, 1], T_LOC, rtol=1e-6)
 
+    @pytest.mark.matlab_validated
     def test_noisy_estimate_matches_matlab_covariances_diverge_by_design(self):
         r_noisy = R_B5 + np.array([3.0, -5.0, 2.0, -1.0, 4.0])
         r_cov = np.diag([9.0, 25.0, 4.0, 1.0, 16.0])
@@ -199,6 +206,7 @@ class TestRangeOnlyStaticLocEstNP:
             rtol=1e-9,
         )
 
+    @pytest.mark.matlab_validated
     @pytest.mark.parametrize("row", range(4))
     def test_coplanar_estimate_matches_matlab(self, row):
         """Outside MATLAB's documented domain, but MATLAB does not check:
@@ -213,6 +221,7 @@ class TestRangeOnlyStaticLocEstNP:
             result = range_only_static_loc_est_np(r, tx, rx, int(method))
         np.testing.assert_allclose(result.x_est, x_ref, rtol=0, atol=2e-12)
 
+    @pytest.mark.matlab_validated
     def test_matlab_covariances_diverge_by_the_documented_factors(self):
         # The fixture's PTaylor (ref[3:12]) and PCRLB (ref[12:21]) carry the
         # upstream defects. Pin the ratios quoted in the docstring/CHANGELOG
@@ -347,6 +356,7 @@ class TestRROnlyStaticVelEst:
         ]
     )
 
+    @pytest.mark.matlab_validated
     def test_3d_bistatic_matches_matlab_and_recovers_velocity(self):
         row = _load("se_rr_only_case1.csv").ravel()
         rr, ref = row[:3], row[3:]
@@ -354,6 +364,7 @@ class TestRROnlyStaticVelEst:
         np.testing.assert_allclose(v, ref, rtol=RTOL_EXACT)
         np.testing.assert_allclose(v, self.V_TAR, rtol=1e-9)
 
+    @pytest.mark.matlab_validated
     def test_half_range_doubles_the_rates(self):
         row = _load("se_rr_only_case1.csv").ravel()
         ref = _load("se_rr_only_case2.csv").ravel()
@@ -367,6 +378,7 @@ class TestRROnlyStaticVelEst:
         np.testing.assert_allclose(v, ref, rtol=RTOL_EXACT)
         np.testing.assert_allclose(v, row[3:], rtol=RTOL_EXACT)
 
+    @pytest.mark.matlab_validated
     def test_2d_matches_matlab(self):
         row = _load("se_rr_only_case3.csv").ravel()
         tx = np.column_stack(
@@ -387,6 +399,7 @@ class TestRROnlyStaticVelEst:
         np.testing.assert_allclose(v, row[3:], rtol=RTOL_EXACT)
         np.testing.assert_allclose(v, [400.0, -200.0], rtol=1e-9)
 
+    @pytest.mark.matlab_validated
     def test_target_is_transmitter_matches_matlab(self):
         row = _load("se_rr_only_case4.csv").ravel()
         x_rx = np.array(
@@ -415,16 +428,19 @@ class TestRROnlyStaticVelEst:
 
 
 class TestAdHocCartCov:
+    @pytest.mark.matlab_validated
     def test_3d_two_beamwidths_matches_matlab(self):
         V = ad_hoc_cart_cov(
             5e6, [np.deg2rad(2.0), np.deg2rad(10.0)], 10.0, [1e3, 1e3, 1e3]
         )
         np.testing.assert_allclose(V, _load("se_adhoc_cov_case1.csv"), rtol=RTOL_EXACT)
 
+    @pytest.mark.matlab_validated
     def test_3d_scalar_beamwidth_matches_matlab(self):
         V = ad_hoc_cart_cov(2e6, np.deg2rad(3.0), 15.0, [-2e3, 500.0, 1e3])
         np.testing.assert_allclose(V, _load("se_adhoc_cov_case2.csv"), rtol=RTOL_EXACT)
 
+    @pytest.mark.matlab_validated
     def test_2d_matches_matlab(self):
         V = ad_hoc_cart_cov(5e6, np.deg2rad(2.0), 10.0, [3e3, -4e3])
         np.testing.assert_allclose(V, _load("se_adhoc_cov_case3.csv"), rtol=RTOL_EXACT)
@@ -444,22 +460,26 @@ class TestAdHocCartCov:
 class TestRotAxisToVec:
     U3 = np.array([1.0, 2.0, 3.0])
 
+    @pytest.mark.matlab_validated
     @pytest.mark.parametrize("axis", [0, 1, 2])
     def test_3d_matches_matlab(self, axis):
         R = rot_axis_to_vec(self.U3, axis)
         ref = _load(f"rot_axis2vec_3d_ax{axis + 1}.csv")
         np.testing.assert_allclose(R, ref, rtol=0, atol=1e-14)
 
+    @pytest.mark.matlab_validated
     def test_negative_leading_component_matches_matlab(self):
         R = rot_axis_to_vec(np.array([-1.0, 0.5, -2.0]), 0)
         np.testing.assert_allclose(
             R, _load("rot_axis2vec_3d_neg.csv"), rtol=0, atol=1e-14
         )
 
+    @pytest.mark.matlab_validated
     def test_2d_matches_matlab(self):
         R = rot_axis_to_vec(np.array([3.0, -4.0]), 1)
         np.testing.assert_allclose(R, _load("rot_axis2vec_2d.csv"), rtol=0, atol=1e-14)
 
+    @pytest.mark.matlab_validated
     def test_8d_matches_matlab(self):
         u = np.array([53.0, 183.0, -225.0, 86.0, 31.0, -130.0, -43.0, 34.0])
         R = rot_axis_to_vec(u, 4)
@@ -508,6 +528,7 @@ class TestRotAxisToVec:
 class TestTdoaToCart:
     """TDOA2Cart: minimal TDOA sets through the polynomial solver."""
 
+    @pytest.mark.matlab_validated
     def test_3d_matches_matlab_and_recovers_target(self):
         c = 341.0
 
@@ -522,6 +543,7 @@ class TestTdoaToCart:
         _assert_same_solution_set(res.z_cart, _load("se_tdoa2cart_3d.csv"), 1e-9)
         assert np.min(np.linalg.norm(res.z_cart - T_TRUE[:, None], axis=0)) < 1e-6
 
+    @pytest.mark.matlab_validated
     def test_2d_shared_reference_matches_matlab(self):
         c = 341.0
         t2 = np.array([350.0, -125.0])
@@ -559,6 +581,7 @@ class TestRangeRateToStaticPos:
             ]
         )
 
+    @pytest.mark.matlab_validated
     def test_2d_matches_matlab_and_recovers_emitter(self):
         rr = self._rr(self.U2, self.S2D, self.SD2D)
         res = range_rate_to_static_pos(rr, np.vstack([self.S2D, self.SD2D]))
@@ -566,6 +589,7 @@ class TestRangeRateToStaticPos:
         _assert_same_solution_set(res.z_cart, _load("se_rr2pos_2d.csv"), 1e-6)
         assert np.min(np.linalg.norm(res.z_cart - self.U2[:, None], axis=0)) < 1e-3
 
+    @pytest.mark.matlab_validated
     def test_3d_matches_matlab_and_recovers_emitter(self):
         u3 = np.array([1e3, 5e3, 2e3])
         s3 = np.array(
@@ -586,6 +610,7 @@ class TestRangeRateToStaticPos:
             range_rate_to_static_pos(np.zeros(4), np.zeros((8, 4)))
 
 
+@pytest.mark.matlab_validated
 class TestRangeRateRatioToStaticPos2D:
     """rangeRateRatio2StaticPos2D: Doppler-ratio-only localization."""
 
@@ -622,6 +647,7 @@ class TestPolyMeasFim:
     )
     C = 299792458.0
 
+    @pytest.mark.matlab_validated
     def test_tdoa_and_range_matches_matlab(self):
         from pytcl.mathematical_functions.numerical_integration.cubature_points import (
             fifth_order_cubature_points,
@@ -643,6 +669,7 @@ class TestPolyMeasFim:
         np.testing.assert_allclose(fim, ref, rtol=1e-12)
         assert np.all(np.linalg.eigvalsh(fim) > 0)
 
+    @pytest.mark.matlab_validated
     def test_range_rate_and_frequency_matches_matlab(self):
         from pytcl.mathematical_functions.numerical_integration.cubature_points import (
             fifth_order_cubature_points,
@@ -708,6 +735,7 @@ class TestDirectionOnlyStaticLocEst:
         u = self.T_TRUE[:, None] - self.L_RX
         return u / np.linalg.norm(u, axis=0)
 
+    @pytest.mark.matlab_validated
     def test_alg0_matches_matlab_and_recovers_target(self):
         res = direction_only_static_loc_est(self.u, self.L_RX, 0)
         assert res.exit_code == 0
@@ -716,6 +744,7 @@ class TestDirectionOnlyStaticLocEst:
         )
         np.testing.assert_allclose(res.t, self.T_TRUE, atol=1e-8)
 
+    @pytest.mark.matlab_validated
     def test_alg0_weighted_ls_matches_matlab(self):
         w = np.stack([np.diag([1.0, 2.0, 4.0]) * (k + 1) for k in range(4)], axis=2)
         res = direction_only_static_loc_est(self.u, self.L_RX, 0, w=w, num_iter=0)
@@ -723,6 +752,7 @@ class TestDirectionOnlyStaticLocEst:
             res.t, _load("se_dironly_alg0_weighted.csv").ravel(), atol=1e-9
         )
 
+    @pytest.mark.matlab_validated
     def test_alg0_constrained_matches_matlab(self):
         # The port substitutes a bounds-constrained SciPy solve for
         # convexQuadProg; the convex objective has one minimum.
@@ -733,6 +763,7 @@ class TestDirectionOnlyStaticLocEst:
             res.t, _load("se_dironly_alg0_const.csv").ravel(), atol=1e-6
         )
 
+    @pytest.mark.matlab_validated
     def test_alg2_known_ranges_matches_matlab(self):
         r = np.linalg.norm(self.T_TRUE[:, None] - self.L_RX, axis=0)
         res = direction_only_static_loc_est(self.u, self.L_RX, 2, r=r)
@@ -740,6 +771,7 @@ class TestDirectionOnlyStaticLocEst:
             res.t, _load("se_dironly_alg2.csv").ravel(), atol=1e-9
         )
 
+    @pytest.mark.matlab_validated
     def test_alg1_converges_at_least_as_deep_as_matlab(self):
         # SciPy BFGS replaces quasiNetwonBFGS: same cost surface, so
         # the port must land within the same shallow bowl (meters on a
@@ -762,6 +794,7 @@ class TestDirectionOnlyStaticLocEst:
         )
         np.testing.assert_allclose(res.t, self.T_TRUE, atol=1e-5)
 
+    @pytest.mark.matlab_validated
     def test_known_r_honors_weights_unlike_the_original(self):
         # The MATLAB triangulateKnownR overwrites RInv with eye(3);
         # the port honors it, so unequal weights must move the estimate

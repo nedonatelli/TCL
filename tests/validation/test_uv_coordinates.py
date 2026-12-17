@@ -40,6 +40,7 @@ MUV = rot_axis_to_vec(_n2 / np.linalg.norm(_n2), "z")
 
 
 class TestUvSpherAng:
+    @pytest.mark.matlab_validated
     @pytest.mark.parametrize("system_type", [0, 1, 2, 3])
     def test_uv2spher_matches_matlab(self, system_type):
         az_el = uv2spher_ang(UV_IN, system_type, MS, MUV)
@@ -47,6 +48,7 @@ class TestUvSpherAng:
             az_el, _load(f"uv2spher_st{system_type}.csv"), atol=ATOL
         )
 
+    @pytest.mark.matlab_validated
     @pytest.mark.parametrize("system_type", [0, 1, 2, 3])
     def test_spher2uv_matches_matlab(self, system_type):
         az_el = _load(f"uv2spher_st{system_type}.csv")
@@ -77,21 +79,25 @@ Z_RX = np.array([-15.0, 8.0, 2.0])
 
 
 class TestBistaticRuv:
+    @pytest.mark.matlab_validated
     def test_cart2ruv_matches_matlab(self):
         z = cart2ruv_bistatic(Z_CART, False, Z_TX, Z_RX, M_RX, include_w=True)
         np.testing.assert_allclose(z, _load("cart2ruv_bistatic.csv"), atol=ATOL)
 
+    @pytest.mark.matlab_validated
     def test_ruv2cart_matches_matlab(self):
         z_c = ruv2cart_bistatic(_load("cart2ruv_bistatic.csv"), False, Z_TX, Z_RX, M_RX)
         np.testing.assert_allclose(z_c, _load("ruv2cart_bistatic.csv"), atol=ATOL)
         np.testing.assert_allclose(z_c, Z_CART, atol=1e-9)
 
+    @pytest.mark.matlab_validated
     def test_half_range_monostatic_matches_matlab(self):
         z = cart2ruv_bistatic(Z_CART, True, Z_RX, Z_RX, M_RX)
         np.testing.assert_allclose(z, _load("cart2ruv_half.csv"), atol=ATOL)
         z_c = ruv2cart_bistatic(_load("cart2ruv_half.csv"), True, Z_RX, Z_RX, M_RX)
         np.testing.assert_allclose(z_c, _load("ruv2cart_half.csv"), atol=ATOL)
 
+    @pytest.mark.matlab_validated
     def test_ruv2ruv_matches_matlab(self):
         m2 = rot_axis_to_vec(np.array([0.5, 0.5, 0.7071]), "z")
         z_tx2 = np.array([-30.0, 12.0, 9.0])
@@ -118,12 +124,14 @@ class TestBistaticRuv:
 
 
 class TestStateRuv2Cart:
+    @pytest.mark.matlab_validated
     def test_6_state_matches_matlab(self):
         x = np.array([1000.0, 0.3, -0.4, 12.0, 1e-3, -2e-3])
         np.testing.assert_allclose(
             state_ruv2cart(x), _load("state_ruv2cart_6.csv"), atol=ATOL
         )
 
+    @pytest.mark.matlab_validated
     def test_9_state_matches_matlab(self):
         x = np.array([1000.0, 0.3, -0.4, 12.0, 1e-3, -2e-3, 0.5, 1e-5, 2e-5])
         np.testing.assert_allclose(
@@ -144,6 +152,7 @@ class TestCameraCoords2Uv:
     A = np.array([[500.0, 2.0, 320.0], [0.0, 480.0, 240.0], [0.0, 0.0, 1.0]])
     Z_CAM = np.array([[320.0, 100.0, 500.0], [240.0, 50.0, 400.0]])
 
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         m_cam = rot_axis_to_vec(np.array([0.1, 0.2, 0.97]), "z")
         d = camera_coords2uv(self.Z_CAM, self.A, m_cam, True)
@@ -167,6 +176,7 @@ class TestCameraCoords2Uv:
 class TestStateCart2Ruv:
     """``state_cart2ruv``: port of MATLAB TCL ``stateCart2Ruv.m``."""
 
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         """REFERENCE: scripts/matlab_capture/capture_state_cart2ruv.m
         (a9acd8f), five 9-element states; bit-identical when captured."""

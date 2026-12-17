@@ -177,6 +177,7 @@ class TestSingularYPredictionMatchesMatlab:
     included.
     """
 
+    @pytest.mark.matlab_validated
     @pytest.mark.parametrize("name", list(_INFO_PRED_CASES))
     def test_one_prediction_matches_matlab(self, name):
         path = FIXTURE_DIR / f"info_pred_{name}.csv"
@@ -475,6 +476,7 @@ class TestSRIFUpdateCorrelatedMeasurement:
     with ``SR\\H``, i.e. ``inv(L)``.
     """
 
+    @pytest.mark.matlab_validated
     @pytest.mark.parametrize("name", list(_SRIF_CASES))
     def test_matches_matlab(self, name):
         path = FIXTURE_DIR / f"srif_update_{name}.csv"

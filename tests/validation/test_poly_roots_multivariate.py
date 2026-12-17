@@ -16,6 +16,7 @@ than agreement anyway.
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from pytcl.mathematical_functions.polynomials import poly_roots_multi_dim
 
@@ -77,6 +78,7 @@ def _dreesen_3var():
 
 
 class TestTwoVariableSystem:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         roots, exit_code = poly_roots_multi_dim(_dreesen_2var())
         assert exit_code == 0
@@ -91,6 +93,7 @@ class TestTwoVariableSystem:
         assert found == [[0.0, -1.0], [1.0, 0.0], [3.0, -2.0], [4.0, -5.0]]
         assert np.max(np.abs(roots.imag)) < 1e-8
 
+    @pytest.mark.matlab_validated
     def test_motzkin_null_space_matches_matlab(self):
         roots, exit_code = poly_roots_multi_dim(_dreesen_2var(), use_motzkin_null=True)
         assert exit_code == 0
@@ -99,6 +102,7 @@ class TestTwoVariableSystem:
 
 
 class TestThreeVariableSystem:
+    @pytest.mark.matlab_validated
     def test_finds_all_18_roots_where_matlab_fails(self):
         # The upstream original returns exit code 2 on this same system
         # (R2026a, recorded in the fixture); the deviated tolerance
@@ -161,6 +165,7 @@ class TestRangeRateLocalizationSystem:
             mats.append(cm)
         return mats
 
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         roots, exit_code = poly_roots_multi_dim(self._system())
         assert exit_code == 0

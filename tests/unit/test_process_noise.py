@@ -74,6 +74,7 @@ def _derivative_major_to_interleaved(Q, num_dims):
     return Q[np.ix_(p, p)]
 
 
+@pytest.mark.matlab_validated
 @pytest.mark.parametrize("order", [0, 1, 2, 3])
 def test_q_poly_kal_matches_qpolykal(order):
     for case in [
@@ -88,6 +89,7 @@ def test_q_poly_kal_matches_qpolykal(order):
         )
 
 
+@pytest.mark.matlab_validated
 @pytest.mark.parametrize("order", [1, 2, 3])
 def test_q_continuous_white_noise_matches_qpolykal(order):
     for case in [
@@ -102,6 +104,7 @@ def test_q_continuous_white_noise_matches_qpolykal(order):
         )
 
 
+@pytest.mark.matlab_validated
 @pytest.mark.parametrize("order", [1, 2, 3])
 def test_q_discrete_white_noise_matches_qpolykaldirectdisc(order):
     for case in [
@@ -116,6 +119,7 @@ def test_q_discrete_white_noise_matches_qpolykaldirectdisc(order):
         )
 
 
+@pytest.mark.matlab_validated
 def test_q_constant_velocity_matches_qpolykaldirectdisc():
     for case in [
         c.values[0] for c in _polynomial_fixtures("qpolykaldirectdisc_order1", 2)
@@ -129,6 +133,7 @@ def test_q_constant_velocity_matches_qpolykaldirectdisc():
         )
 
 
+@pytest.mark.matlab_validated
 def test_q_constant_acceleration_matches_qpolykaldirectdisc():
     for case in [
         c.values[0] for c in _polynomial_fixtures("qpolykaldirectdisc_order2", 2)
@@ -152,6 +157,7 @@ def _to_matlab_order(Q):
     return Q[np.ix_(p, p)]
 
 
+@pytest.mark.matlab_validated
 @pytest.mark.parametrize("case", _qcoordturn_fixtures("case5"))
 def test_2d_matches_qcoordturn(case):
     got = q_coord_turn_2d(
@@ -163,12 +169,14 @@ def test_2d_matches_qcoordturn(case):
     np.testing.assert_allclose(got, _to_interleaved(case.Q), rtol=1e-15, atol=0)
 
 
+@pytest.mark.matlab_validated
 @pytest.mark.parametrize("case", _qcoordturn_fixtures("case5"))
 def test_2d_position_velocity_is_leading_block(case):
     got = q_coord_turn_2d(case.T, np.sqrt(case.sigmaV2))
     np.testing.assert_allclose(got, _to_interleaved(case.Q)[:4, :4], rtol=1e-15, atol=0)
 
 
+@pytest.mark.matlab_validated
 @pytest.mark.parametrize("case", _qcoordturn_fixtures("case7"))
 def test_3d_matches_qcoordturn(case):
     got = q_coord_turn_3d(
@@ -180,6 +188,7 @@ def test_3d_matches_qcoordturn(case):
     np.testing.assert_allclose(got, _to_interleaved(case.Q), rtol=1e-15, atol=0)
 
 
+@pytest.mark.matlab_validated
 @pytest.mark.parametrize("case", _qcoordturn_fixtures("case7"))
 def test_3d_position_velocity_is_leading_block(case):
     got = q_coord_turn_3d(case.T, np.sqrt(case.sigmaV2))
@@ -232,6 +241,7 @@ SINGER_CASES = [
 ]
 
 
+@pytest.mark.matlab_validated
 @pytest.mark.parametrize("case", SINGER_CASES)
 def test_q_singer_2d_matches_qgaussmarkov(case):
     T, tau, sigma_m = case.params
@@ -243,6 +253,7 @@ def test_q_singer_2d_matches_qgaussmarkov(case):
     )
 
 
+@pytest.mark.matlab_validated
 @pytest.mark.parametrize("case", SINGER_CASES)
 def test_q_singer_matches_qgaussmarkov_per_dimension(case):
     T, tau, sigma_m = case.params

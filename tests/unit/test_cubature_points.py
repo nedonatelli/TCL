@@ -1810,6 +1810,7 @@ def _load_matlab_fixture(name):
     return data[:, :-1], data[:, -1]
 
 
+@pytest.mark.matlab_validated
 class TestSeventhOrderMatlabFixtures:
     # Algorithms 3 and 8 are excluded: this port's _e2_7_2 and _e4_7_1
     # deliberately do NOT reproduce MATLAB's seventhOrderCubPoints output

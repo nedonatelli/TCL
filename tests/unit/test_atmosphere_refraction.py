@@ -36,6 +36,7 @@ def _load(name):
 
 
 class TestSimpleAstroRefParamsMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab_mex(self):
         rows = _load("astro_ref_params.csv")
         for rh, P, T, wl, a_ref, b_ref in rows:
@@ -67,6 +68,7 @@ class TestSimpleAstroRefParamsMatlab:
 
 
 class TestSinclairAtmosphereMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         rows = _load("astro_sinclair.csv")
         for lat, h0, h, rh, n_ref, dndr_ref, t_ref, p_ref in rows:
@@ -94,6 +96,7 @@ class TestSinclairAtmosphereMatlab:
 
 
 class TestRemoveAddAstroRefractionMatlab:
+    @pytest.mark.matlab_validated
     def test_matches_matlab_all_algorithms(self):
         rows = _load("astro_remove_add.csv")
         obs = [0.61, 0.0, 100.0]
@@ -106,6 +109,7 @@ class TestRemoveAddAstroRefractionMatlab:
             assert zb == pytest.approx(zb_ref, rel=1e-12, abs=1e-9)
             assert dzb == pytest.approx(dzb_ref, rel=rtol)
 
+    @pytest.mark.matlab_validated
     def test_matches_matlab_alt_observer(self):
         rows = _load("astro_remove_alt_observer.csv")
         obs = [-33 * np.pi / 180, 1.1, 2500.0]

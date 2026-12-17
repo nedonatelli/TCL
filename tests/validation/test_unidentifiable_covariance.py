@@ -314,6 +314,7 @@ _SRIF_PREDICT_CASES = {
 class TestSrifPredictSingular:
     """The singular-R branch is MATLAB sqrtInfoFilterDiscPred (QR)."""
 
+    @pytest.mark.matlab_validated
     @pytest.mark.parametrize("name", list(_SRIF_PREDICT_CASES))
     def test_matches_matlab(self, name):
         """REFERENCE: scripts/matlab_capture/capture_srif_predict.m, a9acd8f;

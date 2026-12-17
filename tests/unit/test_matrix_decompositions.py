@@ -83,6 +83,7 @@ def _tria_fixture_cases():
 class TestTria:
     """tria is MATLAB TCL tria: lower triangular S with S @ S.T = A @ A.T."""
 
+    @pytest.mark.matlab_validated
     def test_matches_matlab(self):
         # scripts/matlab_capture/capture_tria.m, MATLAB R2026a, TCL a9acd8f.
         # Before v2.13.0 tria(A) factored A itself: for [[2, 5], [1, 3]] it

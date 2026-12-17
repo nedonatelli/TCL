@@ -24,6 +24,7 @@ FIXTURES = Path(__file__).parent.parent / "fixtures" / "matlab"
 REQUIRE = os.environ.get("PYTCL_REQUIRE_MATLAB_FIXTURES") == "1"
 
 
+@pytest.mark.matlab_validated
 class TestJacchiaMatlabFixtures:
     @pytest.fixture(scope="class")
     def rows(self):
