@@ -21,6 +21,7 @@ from typing import Callable, NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
+from scipy.linalg import ldl
 
 from pytcl.mathematical_functions.basic_matrix import chol_semi_def
 
@@ -100,6 +101,18 @@ class QMCMeasPredInfo(NamedTuple):
 
 def _weighted_mean(points, w):
     return points @ np.asarray(w).ravel()
+
+
+def _ldl_sqrt(a):
+    """MATLAB ``cholSemiDef(A, 'lower', 1)``: ``L @ sqrt(D)`` from ``ldl``.
+
+    ``L`` is the permuted factor of the two-output ``[L, D] = ldl(A)`` (both
+    call LAPACK ``?sytrf``), with ``diag(D)`` floored at zero and no
+    triangularization, so the result is not triangular when ``ldl`` pivots.
+    """
+    a = np.asarray(a, dtype=np.float64)
+    lu, d, _ = ldl((a + a.T) / 2.0, lower=True)
+    return lu * np.sqrt(np.maximum(np.diag(d), 0.0))
 
 
 def _standard_normal_draws(x_dim, num_samples, rng, normal_draws):
@@ -265,12 +278,11 @@ def qmc_kf_update(
         Sample source.
     normal_draws : array_like, optional
         (x_dim, num_samples) standard-normal draws used in place of the
-        internal draw; this is MATLAB's ``randn(xDim, numSamples)``.
-        MATLAB's factor here is ``L @ sqrt(D)`` from ``ldl`` without
-        triangularization, which is not the Cholesky factor when ``ldl``
-        pivots (a small diagonal entry next to large off-diagonals).
-        Passing MATLAB's draws reproduces its run exactly only when it does
-        not pivot; otherwise pass ``numpy.linalg.solve(chol(P), S_ldl @ U)``.
+        internal draw; this is MATLAB's ``randn(xDim, numSamples)``, and the
+        covariance is factored as MATLAB's ``cholSemiDef(P, 'lower', 1)``
+        does (``L @ sqrt(D)`` from ``ldl``, not triangular when ``ldl``
+        pivots), so passing the matrix MATLAB drew reproduces its run
+        exactly.
         Mutually exclusive with ``rng``.
 
     Returns
@@ -309,7 +321,7 @@ def qmc_kf_update(
     z_dim = len(z)
 
     draws = _standard_normal_draws(x_dim, num_samples, rng, normal_draws)
-    s = chol_semi_def(p_pred)
+    s = _ldl_sqrt(p_pred)
     x_samples = x_pred[:, np.newaxis] + s @ draws
     w = 1.0 / num_samples
 
@@ -376,12 +388,10 @@ def qmc_kf_meas_pred(
         of the internal draws; slice ``[:, :, c]`` is component ``c``'s
         MATLAB ``randn(xDim, numSamples)``, drawn in component order. A 2-D
         (x_dim, num_samples) matrix is accepted only for a single
-        component. MATLAB's factor for the measurement prediction is
-        ``L @ sqrt(D)`` from ``ldl`` without triangularization, which is
-        not the Cholesky factor when ``ldl`` pivots (a small diagonal entry
-        next to large off-diagonals). Passing MATLAB's draws reproduces its
-        run exactly only when it does not pivot; otherwise pass
-        ``numpy.linalg.solve(chol(P), S_ldl @ U)``. Mutually exclusive with
+        component. The covariance is factored as MATLAB's
+        ``cholSemiDef(P, 'lower', 1)`` does (``L @ sqrt(D)`` from ``ldl``, not
+        triangular when ``ldl`` pivots), so passing MATLAB's draws reproduces
+        its run exactly. Mutually exclusive with
         ``rng``.
 
     Returns
@@ -429,7 +439,7 @@ def qmc_kf_meas_pred(
     bank_draws = _bank_normal_draws(x_dim, num_samples, num_comp, rng, normal_draws)
     for c in range(num_comp):
         draws = bank_draws[:, :, c]
-        s = chol_semi_def(p_pred[:, :, c])
+        s = _ldl_sqrt(p_pred[:, :, c])
         x_samples = x_pred[:, c : c + 1] + s @ draws
         z_points = np.zeros((z_dim, num_samples))
         for k in range(num_samples):
