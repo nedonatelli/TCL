@@ -383,3 +383,18 @@ to the outputs; only the `h`/`f` function handles are mirrored in the test.
   fixed and the control dropped from the smoothing step (`idxu_*`). The
   shipped file returns NaN at its first smoothed step. `y` is `xDim x N` (or
   `xDim x 1` with `kD`), `PInv_k` the `k`-th information root.
+
+## QMC Kalman samplers
+
+Produced by `scripts/matlab_capture/capture_qmc_samplers.m` with MATLAB R2026a
+against commit `a9acd8f`; every function ran its `.m` implementation. Consumed
+by `tests/validation/test_qmc_kalman.py`. One line per quantity,
+`case,key,nRow,nCol,v...`, row-major, `%.17g`; a hypermatrix is one key per
+slice. `U` (`U_k` per component) is the `randn(xDim, N)` matrix the MATLAB call
+consumed, re-checked at capture time to be the only draw; the tests pass it as
+`normal_draws`. Only the `f`/`h` handles and the hooks are mirrored in the test.
+
+- `qmc_samplers_predict.csv`: `discQMCKalPred`.
+- `qmc_samplers_update.csv`: `QMCKalUpdate`.
+- `qmc_samplers_meas_pred.csv`: `QMCKalMeasPred`, including a two-component
+  bank (`bank2`). `PzPred_k`, `Pxz_k` are per-component slices.

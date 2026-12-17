@@ -470,7 +470,8 @@ Dynamic Estimation
        (``thirdOrderCubPoints(numDim, 1)``, pytcl's default) and with
        ``fifthOrderCubPoints`` (MATLAB's default; its captured points are
        passed to pytcl through ``points``/``weights``, since pytcl's
-       ``fifth_order_cubature_points`` is a different rule); the ``innovTrans``/``measAvgFun``/
+       ``fifth_order_cubature_points`` is a different rule); the
+       ``innovTrans``/``measAvgFun``/
        ``stateDiffTrans``/``stateTrans`` hooks have no pytcl counterpart)
    * - ``discCubKalPred``
      - ``pytcl.dynamic_estimation.kalman.unscented.ckf_predict``
@@ -493,6 +494,13 @@ Dynamic Estimation
      - ``pytcl.dynamic_estimation.performance_prediction.disc_prior_p_model``
    * - ``discQMCKalPred``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_predict``
+       (compared sample for sample against MATLAB: MATLAB draws one
+       ``randn(xDim, numSamples)`` per component and multiplies it by the lower
+       ``cholSemiDef`` factor; ``normal_draws`` takes that matrix. Compared with
+       linear, nonlinear and circular-state hooks, a rank-deficient prior and
+       the default ``numSamples``; the rank-deficient case agrees only to 3e-10
+       because MATLAB's ``ldl`` keeps a roundoff pivot that pytcl's
+       ``chol_semi_def`` floors to zero.)
    * - ``EKalmanBatchSmoother``
      - ``pytcl.dynamic_estimation.batch_smoothers.ekalman_batch_smoother``
    * - ``EKFUpdate``
@@ -562,8 +570,19 @@ Dynamic Estimation
      - ``pytcl.dynamic_estimation.performance_prediction.pcrlb_update_add_no_clutter``
    * - ``QMCKalMeasPred``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_meas_pred``
+       (compared sample for sample against MATLAB: MATLAB draws one
+       ``randn(xDim, numSamples)`` per component and multiplies it by the lower
+       ``cholSemiDef`` factor; ``normal_draws`` takes that matrix. With several
+       components MATLAB draws a fresh matrix per component while pytcl reuses
+       the one ``normal_draws``, so each component is compared on its own draw;
+       the rank-deficient case agrees to 1.3e-10.)
    * - ``QMCKalUpdate``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_update``
+       (compared sample for sample against MATLAB: MATLAB draws one
+       ``randn(xDim, numSamples)`` per component and multiplies it by the lower
+       ``cholSemiDef`` factor; ``normal_draws`` takes that matrix. Compared with
+       range/bearing and circular innovation, measurement-average and state
+       hooks; the rank-deficient case agrees to 5.3e-10.)
    * - ``QMCKalUpdateWithPred``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_update_with_pred``
    * - ``RiccatiPostNoClutter``

@@ -4,11 +4,18 @@ The deterministic parts (update-with-prediction, gain) are validated
 against MATLAB fixtures captured via
 scripts/matlab_capture/capture_qmc_parts.m with a hand-built
 measurement-prediction struct (mirrored verbatim here). The sampling
-functions draw from MATLAB's global RNG with no injection point, so
-they are validated statistically: on a linear-Gaussian problem their
-moments must converge to the exact Kalman filter's.
+functions are validated against MATLAB two ways. The fixtures from
+scripts/matlab_capture/capture_qmc_samplers.m hold the exact
+``randn(xDim, numSamples)`` matrix each MATLAB call consumed, which is passed
+to pytcl as ``normal_draws``, so the outputs are compared sample for sample.
+Separately, on a linear-Gaussian problem their moments must converge to the
+exact Kalman filter's.
+
+Fixture format: one line per quantity, ``case,key,nRow,nCol,v1,v2,...`` with
+values row-major; a hypermatrix is one key per slice (``PPred_1``, ...).
 """
 
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +36,16 @@ FIXTURE_DIR = Path(__file__).parent.parent / "fixtures" / "matlab"
 # Literal transcriptions of the deterministic parts: measured max
 # disagreement 3.1e-15.
 ATOL = 1e-12
+
+# Sampling functions on MATLAB's own draws, absolute tolerance (rtol=0).
+PREDICT_TOL = 2e-15  # measured max disagreement 6.7e-16
+UPDATE_TOL = 1e-13  # measured max disagreement 3.6e-14 (range/bearing)
+MEAS_PRED_TOL = 5e-14  # measured max disagreement 2.1e-14 (two-component bank)
+# The rank-2 3x3 covariance: MATLAB's ldl keeps the roundoff pivot (~1e-17)
+# and takes its square root (~3e-9), pytcl's chol_semi_def floors it to exactly
+# zero, so the factors differ by that much. Measured max disagreement 3.2e-10
+# (predict), 5.3e-10 (update), 1.3e-10 (measurement prediction).
+SEMIDEF_TOL = 1e-9
 
 
 def _load(name):
@@ -92,6 +109,234 @@ class TestDeterministicPartsAgainstMatlab:
     def test_gain_matches_matlab(self):
         g = calc_qmc_kalman_gain(R, PZ_PRED[:, :, 0], INFO)
         np.testing.assert_allclose(g, _load("qmc_gain.csv"), atol=ATOL)
+
+
+@lru_cache(maxsize=None)
+def _load_cases(name):
+    out = {}
+    for line in (FIXTURE_DIR / name).read_text().splitlines():
+        case, key, nrow, ncol, *vals = line.split(",")
+        arr = np.array([float(v) for v in vals], dtype=np.float64)
+        out.setdefault(case, {})[key] = arr.reshape(int(nrow), int(ncol))
+    return out
+
+
+# A dropped capture case must fail here, not shrink the parametrization.
+_EXPECTED_CASES = {
+    "qmc_samplers_predict.csv": 5,
+    "qmc_samplers_update.csv": 6,
+    "qmc_samplers_meas_pred.csv": 7,
+}
+
+
+def _cases(name):
+    cases = sorted(_load_cases(name))
+    assert len(cases) == _EXPECTED_CASES[name], (
+        f"{name}: {len(cases)} cases, expected {_EXPECTED_CASES[name]}"
+    )
+    return cases
+
+
+def _wrap(a):
+    return (a + np.pi) % (2 * np.pi) - np.pi
+
+
+def _wrap_row1(x):
+    x = np.array(x, dtype=np.float64)
+    x[0] = _wrap(x[0])
+    return x
+
+
+def _circ_mean(points, w):
+    w = np.asarray(w).ravel()
+    return np.concatenate(
+        [[np.arctan2(np.sin(points[0]) @ w, np.cos(points[0]) @ w)], points[1:] @ w]
+    )
+
+
+def _bearing_avg(points, w):
+    w = np.asarray(w).ravel()
+    return np.array(
+        [points[0] @ w, np.arctan2(np.sin(points[1]) @ w, np.cos(points[1]) @ w)]
+    )
+
+
+def _bearing_innov(a, b):
+    out = np.array(a - b, dtype=np.float64)
+    out[1] = _wrap(out[1])
+    return out
+
+
+def _h_rb(x):
+    return np.array([np.hypot(x[0], x[2]), np.arctan2(x[2], x[0])])
+
+
+def _h_wrap(x):
+    return np.array([np.sin(x[0]), x[1]])
+
+
+_F2 = np.array([[1.0, 0.5], [0.0, 1.0]])
+_F3 = np.array([[1.0, 0.5, 0.125], [0.0, 1.0, 0.5], [0.0, 0.0, 1.0]])
+
+
+def _f_n4(x):
+    return np.array(
+        [x[0] + 0.5 * x[1] * np.cos(x[2]), 0.98 * x[1], x[2] + 0.1 * x[3], x[3]]
+    )
+
+
+def _f_wrap(x):
+    return np.array([x[0] + 0.5 * x[1] + 0.1 * np.sin(x[0]), 0.95 * x[1]])
+
+
+# Function handles and hooks of each fixture case, mirroring the capture
+# script. Hooks are keyword names of the pytcl functions.
+_PREDICT = {
+    "lin2": dict(f=lambda x: _F2 @ x),
+    "nonlin4": dict(f=_f_n4),
+    "wrap2": dict(
+        f=_f_wrap,
+        state_diff_trans=_wrap_row1,
+        state_avg_fun=_circ_mean,
+        state_trans=_wrap_row1,
+    ),
+    "semidef3": dict(f=lambda x: _F3 @ x),
+    "default100": dict(f=lambda x: _F2 @ x),
+}
+_UPDATE = {
+    "lin2": dict(h=lambda x: np.array([x[0]])),
+    "rb4": dict(h=_h_rb),
+    "rbwrap": dict(h=_h_rb, innov_trans=_bearing_innov, meas_avg_fun=_bearing_avg),
+    "wrap2": dict(h=_h_wrap, state_diff_trans=_wrap_row1, state_trans=_wrap_row1),
+    "semidef3": dict(h=lambda x: np.array([x[0], x[1]])),
+    "default100": dict(h=lambda x: np.array([x[0] + x[1] ** 2])),
+}
+_MEAS_PRED = {
+    "lin2": dict(h=lambda x: np.array([x[0]])),
+    "rb4": dict(h=_h_rb),
+    "rbwrap": dict(h=_h_rb, innov_trans=_bearing_innov, meas_avg_fun=_bearing_avg),
+    "wrap2": dict(h=_h_wrap, state_diff_trans=_wrap_row1, state_trans=_wrap_row1),
+    "semidef3": dict(h=lambda x: np.array([x[0], x[1]])),
+    "bank2": dict(h=_h_rb),
+    "default100": dict(h=lambda x: np.array([x[0] + x[1] ** 2])),
+}
+# `default100` omits numSamples in MATLAB, which then uses 100; pytcl's default
+# is 100 too, so it is left out of the call there as well.
+_DEFAULT_N = {"default100"}
+
+
+def _num_samples_kwargs(case, n):
+    return {} if case in _DEFAULT_N else {"num_samples": int(n)}
+
+
+def _tol(case, tol):
+    return SEMIDEF_TOL if case == "semidef3" else tol
+
+
+def _slices(d, key):
+    out = []
+    while f"{key}_{len(out) + 1}" in d:
+        out.append(d[f"{key}_{len(out) + 1}"])
+    return out
+
+
+@pytest.mark.matlab_validated
+class TestDiscQMCKalPredAgainstMatlab:
+    @pytest.mark.parametrize("case", _cases("qmc_samplers_predict.csv"))
+    def test_matches_matlab(self, case):
+        d = _load_cases("qmc_samplers_predict.csv")[case]
+        hooks = dict(_PREDICT[case])
+        f = hooks.pop("f")
+        res = qmc_kf_predict(
+            d["xPrev"].ravel(),
+            d["PPrev"],
+            f,
+            d["Q"],
+            **_num_samples_kwargs(case, d["N"][0, 0]),
+            normal_draws=d["U"],
+            **hooks,
+        )
+        np.testing.assert_allclose(
+            res.x, d["xPred"].ravel(), atol=_tol(case, PREDICT_TOL), rtol=0
+        )
+        np.testing.assert_allclose(
+            res.P, d["PPred"], atol=_tol(case, PREDICT_TOL), rtol=0
+        )
+
+
+@pytest.mark.matlab_validated
+class TestQMCKalUpdateAgainstMatlab:
+    @pytest.mark.parametrize("case", _cases("qmc_samplers_update.csv"))
+    def test_matches_matlab(self, case):
+        d = _load_cases("qmc_samplers_update.csv")[case]
+        hooks = dict(_UPDATE[case])
+        h = hooks.pop("h")
+        res = qmc_kf_update(
+            d["xPred"].ravel(),
+            d["PPred"],
+            d["z"].ravel(),
+            d["R"],
+            h,
+            **_num_samples_kwargs(case, d["N"][0, 0]),
+            normal_draws=d["U"],
+            **hooks,
+        )
+        np.testing.assert_allclose(
+            res.x, d["xUpdate"].ravel(), atol=_tol(case, UPDATE_TOL), rtol=0
+        )
+        np.testing.assert_allclose(
+            res.P, d["PUpdate"], atol=_tol(case, UPDATE_TOL), rtol=0
+        )
+        np.testing.assert_allclose(
+            res.innov, d["innov"].ravel(), atol=_tol(case, UPDATE_TOL), rtol=0
+        )
+        np.testing.assert_allclose(
+            res.pzz, d["Pzz"], atol=_tol(case, UPDATE_TOL), rtol=0
+        )
+        np.testing.assert_allclose(
+            res.gain, d["W"], atol=_tol(case, UPDATE_TOL), rtol=0
+        )
+
+
+@pytest.mark.matlab_validated
+class TestQMCKalMeasPredAgainstMatlab:
+    @pytest.mark.parametrize("case", _cases("qmc_samplers_meas_pred.csv"))
+    def test_matches_matlab(self, case):
+        d = _load_cases("qmc_samplers_meas_pred.csv")[case]
+        hooks = dict(_MEAS_PRED[case])
+        h = hooks.pop("h")
+        z_dim = int(d["zDim"][0, 0])
+        p_slices = _slices(d, "PPred")
+        draws = _slices(d, "U")
+        pz_slices = _slices(d, "PzPred")
+        pxz_slices = _slices(d, "Pxz")
+        # MATLAB draws a fresh matrix per component; pytcl reuses one, so
+        # each component is run on its own with the draw MATLAB gave it.
+        for c, u in enumerate(draws):
+            res = qmc_kf_meas_pred(
+                d["xPred"][:, c],
+                p_slices[c],
+                z_dim,
+                h,
+                **_num_samples_kwargs(case, d["N"][0, 0]),
+                normal_draws=u,
+                **hooks,
+            )
+            np.testing.assert_allclose(
+                res.z_pred[:, 0],
+                d["zPred"][:, c],
+                atol=_tol(case, MEAS_PRED_TOL),
+                rtol=0,
+            )
+            np.testing.assert_allclose(
+                res.pz_pred[:, :, 0],
+                pz_slices[c],
+                atol=_tol(case, MEAS_PRED_TOL),
+                rtol=0,
+            )
+            np.testing.assert_allclose(
+                res.pxz[:, :, 0], pxz_slices[c], atol=_tol(case, MEAS_PRED_TOL), rtol=0
+            )
 
 
 class TestSamplingFunctionsConvergeToKalman:

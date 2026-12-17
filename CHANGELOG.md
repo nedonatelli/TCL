@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`qmc_kf_predict`, `qmc_kf_update` and `qmc_kf_meas_pred` take
+  `normal_draws`, and all three are now compared against MATLAB.** The new
+  `(x_dim, num_samples)` argument replaces the internal standard-normal draw
+  (MATLAB's `randn(xDim, numSamples)`) and conflicts with `rng`. Their MATLAB
+  originals take no random-number argument, so
+  `scripts/matlab_capture/capture_qmc_samplers.m` records the matrix each call
+  consumed (asserting it was the only draw) and
+  `tests/validation/test_qmc_kalman.py` replays it: linear and nonlinear
+  models, circular-state hooks, a rank-deficient prior, the default
+  `numSamples` and a two-component bank agree to 5e-14 (3.6e-14 measured at
+  most), or 1e-9 for the rank-deficient prior, where MATLAB's `ldl` keeps a
+  roundoff pivot that `chol_semi_def` floors to zero. Closes the three QMC rows
+  in the parity baseline.
 - **A CI gate that tracks which MATLAB ports have no MATLAB comparison.** Tests
   that compare pytcl to MATLAB output now carry `@pytest.mark.matlab_validated`
   (applied across 37 test files). A guard plugin, `tests/matlab_marker_guard.py`,
