@@ -1,7 +1,3 @@
-Assignment Algorithms | assign2D
-Assignment Algorithms | assign2DHungarian
-Assignment Algorithms | assign3D
-Assignment Algorithms | kBest2DAssign
 Astronomical Code | orbEls2State
 Astronomical Code | propagateOrbitKepler
 Astronomical Code | propagateOrbitSGP4
