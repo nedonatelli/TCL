@@ -495,12 +495,13 @@ Dynamic Estimation
    * - ``discQMCKalPred``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_predict``
        (compared sample for sample against MATLAB: MATLAB draws one
-       ``randn(xDim, numSamples)`` per component and multiplies it by the lower
-       ``cholSemiDef`` factor; ``normal_draws`` takes that matrix. Compared with
-       linear, nonlinear and circular-state hooks, a rank-deficient prior and
-       the default ``numSamples``; the rank-deficient case agrees only to 3e-10
-       because MATLAB's ``ldl`` keeps a roundoff pivot that pytcl's
-       ``chol_semi_def`` floors to zero.)
+       ``randn(xDim, numSamples)`` and multiplies it by the lower Cholesky
+       factor (``cholSemiDef(P, 'lower')``, which triangularizes);
+       ``normal_draws`` takes that matrix. Compared with linear, nonlinear and
+       circular-state hooks, a rank-deficient prior and the default
+       ``numSamples``. The rank-deficient case agrees only to 3e-10: MATLAB's
+       ``ldl`` gives an exact zero pivot, while pytcl's ``chol_semi_def`` keeps
+       the square root of a ~2e-18 roundoff pivot (1.4e-9).)
    * - ``EKalmanBatchSmoother``
      - ``pytcl.dynamic_estimation.batch_smoothers.ekalman_batch_smoother``
    * - ``EKFUpdate``
@@ -570,19 +571,26 @@ Dynamic Estimation
      - ``pytcl.dynamic_estimation.performance_prediction.pcrlb_update_add_no_clutter``
    * - ``QMCKalMeasPred``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_meas_pred``
-       (compared sample for sample against MATLAB: MATLAB draws one
-       ``randn(xDim, numSamples)`` per component and multiplies it by the lower
-       ``cholSemiDef`` factor; ``normal_draws`` takes that matrix. With several
-       components MATLAB draws a fresh matrix per component while pytcl reuses
-       the one ``normal_draws``, so each component is compared on its own draw;
-       the rank-deficient case agrees to 1.3e-10.)
+       (compared sample for sample against MATLAB. MATLAB draws one
+       ``randn(xDim, numSamples)`` per component; ``normal_draws`` takes them
+       stacked as ``(xDim, numSamples, numComp)``. Its factor is
+       ``cholSemiDef(P, 'lower', 1)``, i.e. ``L*sqrt(D)`` from ``ldl`` without
+       triangularization, which is the Cholesky factor only when ``ldl`` does
+       not pivot; when it does (a small diagonal entry beside large
+       off-diagonals) pass ``solve(chol(P), S_ldl @ U)``, which the tests do
+       for ``P = [0.1 0.2; 0.2 1]``. The rank-deficient case agrees to 1.3e-10
+       (zero pivot in MATLAB, a ~2e-18 roundoff pivot kept by pytcl).)
    * - ``QMCKalUpdate``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_update``
-       (compared sample for sample against MATLAB: MATLAB draws one
-       ``randn(xDim, numSamples)`` per component and multiplies it by the lower
-       ``cholSemiDef`` factor; ``normal_draws`` takes that matrix. Compared with
-       range/bearing and circular innovation, measurement-average and state
-       hooks; the rank-deficient case agrees to 5.3e-10.)
+       (compared sample for sample against MATLAB. MATLAB draws one
+       ``randn(xDim, numSamples)``; ``normal_draws`` takes that matrix. Its
+       factor is ``cholSemiDef(P, 'lower', 1)``, i.e. ``L*sqrt(D)`` from
+       ``ldl`` without triangularization, which is the Cholesky factor only
+       when ``ldl`` does not pivot; when it does pass
+       ``solve(chol(P), S_ldl @ U)``, which the tests do for
+       ``P = [0.1 0.2; 0.2 1]``. Compared with range/bearing and circular
+       innovation, measurement-average and state hooks; the rank-deficient
+       case agrees to 5.3e-10.)
    * - ``QMCKalUpdateWithPred``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_update_with_pred``
    * - ``RiccatiPostNoClutter``

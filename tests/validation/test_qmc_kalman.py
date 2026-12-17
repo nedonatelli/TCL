@@ -41,11 +41,13 @@ ATOL = 1e-12
 PREDICT_TOL = 2e-15  # measured max disagreement 6.7e-16
 UPDATE_TOL = 1e-13  # measured max disagreement 3.6e-14 (range/bearing)
 MEAS_PRED_TOL = 5e-14  # measured max disagreement 2.1e-14 (two-component bank)
-# The rank-2 3x3 covariance: MATLAB's ldl keeps the roundoff pivot (~1e-17)
-# and takes its square root (~3e-9), pytcl's chol_semi_def floors it to exactly
-# zero, so the factors differ by that much. Measured max disagreement 3.2e-10
-# (predict), 5.3e-10 (update), 1.3e-10 (measurement prediction).
+# The rank-2 3x3 covariance: MATLAB's ldl gives an exact zero pivot, while
+# pytcl's chol_semi_def goes through scipy's cholesky, which succeeds on the
+# ~2e-18 roundoff pivot (the eigenvalue floor is never reached) and keeps its
+# square root, L[2, 2] = 1.4e-9. Measured max disagreement 3.2e-10 (predict),
+# 5.3e-10 (update), 1.3e-10 (measurement prediction).
 SEMIDEF_TOL = 1e-9
+PIVOT_TOL = 2e-15  # measured max disagreement 6.7e-16
 
 
 def _load(name):
@@ -126,6 +128,7 @@ _EXPECTED_CASES = {
     "qmc_samplers_predict.csv": 5,
     "qmc_samplers_update.csv": 6,
     "qmc_samplers_meas_pred.csv": 7,
+    "qmc_samplers_pivot.csv": 2,
 }
 
 
@@ -327,6 +330,69 @@ class TestQMCKalMeasPredAgainstMatlab:
         np.testing.assert_allclose(
             res.pxz, np.stack(pxz_slices, axis=2), atol=tol, rtol=0
         )
+
+
+def _h_pivot(x):
+    return np.array([x[0] + x[1] ** 2])
+
+
+def _rotated_draws(d):
+    """Draws that make pytcl's Cholesky factor reproduce MATLAB's samples.
+
+    MATLAB's ldl pivoted, so its sample matrix is ``S @ U`` with ``S`` not the
+    Cholesky factor; ``chol(P) @ solve(chol(P), S @ U)`` is that same matrix.
+    """
+    chol = np.linalg.cholesky(d["PPred"])
+    return np.linalg.solve(chol, d["S"] @ d["U"])
+
+
+@pytest.mark.matlab_validated
+class TestPivotingLdlAgainstMatlab:
+    """QMCKalUpdate and QMCKalMeasPred factor with ldl and no tria, which is
+    not the Cholesky factor when ldl pivots, so plain MATLAB draws do not
+    reproduce the run but the rotated draws do."""
+
+    def test_update_matches_matlab_on_rotated_draws(self):
+        d = _load_cases("qmc_samplers_pivot.csv")["update_pivot"]
+        kwargs = dict(
+            x_pred=d["xPred"].ravel(),
+            p_pred=d["PPred"],
+            z=d["z"].ravel(),
+            r=d["R"],
+            h=_h_pivot,
+            num_samples=int(d["N"][0, 0]),
+        )
+        res = qmc_kf_update(**kwargs, normal_draws=_rotated_draws(d))
+        for got, key in [
+            (res.x, "xUpdate"),
+            (res.P, "PUpdate"),
+            (res.innov, "innov"),
+            (res.pzz, "Pzz"),
+            (res.gain, "W"),
+        ]:
+            np.testing.assert_allclose(
+                got, d[key].reshape(np.shape(got)), atol=PIVOT_TOL, rtol=0
+            )
+        raw = qmc_kf_update(**kwargs, normal_draws=d["U"])
+        assert np.max(np.abs(raw.gain - d["W"])) > 1e-3
+
+    def test_meas_pred_matches_matlab_on_rotated_draws(self):
+        d = _load_cases("qmc_samplers_pivot.csv")["meas_pred_pivot"]
+        kwargs = dict(
+            x_pred=d["xPred"].ravel(),
+            p_pred=d["PPred"],
+            z_dim=1,
+            h=_h_pivot,
+            num_samples=int(d["N"][0, 0]),
+        )
+        res = qmc_kf_meas_pred(**kwargs, normal_draws=_rotated_draws(d))
+        np.testing.assert_allclose(res.z_pred, d["zPred"], atol=PIVOT_TOL, rtol=0)
+        np.testing.assert_allclose(
+            res.pz_pred[:, :, 0], d["PzPred"], atol=PIVOT_TOL, rtol=0
+        )
+        np.testing.assert_allclose(res.pxz[:, :, 0], d["Pxz"], atol=PIVOT_TOL, rtol=0)
+        raw = qmc_kf_meas_pred(**kwargs, normal_draws=d["U"])
+        assert np.max(np.abs(raw.pxz[:, :, 0] - d["Pxz"])) > 1e-3
 
 
 class TestSamplingFunctionsConvergeToKalman:

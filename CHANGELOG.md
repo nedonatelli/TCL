@@ -11,17 +11,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`qmc_kf_predict`, `qmc_kf_update` and `qmc_kf_meas_pred` take
   `normal_draws`, and all three are now compared against MATLAB.** The new
-  `(x_dim, num_samples)` argument replaces the internal standard-normal draw
-  (MATLAB's `randn(xDim, numSamples)`) and conflicts with `rng`. Their MATLAB
-  originals take no random-number argument, so
+  argument replaces the internal standard-normal draw (MATLAB's
+  `randn(xDim, numSamples)`) and conflicts with `rng`: `(x_dim, num_samples)`
+  for predict and update, and `(x_dim, num_samples, num_comp)` for
+  `qmc_kf_meas_pred`, whose MATLAB original draws a fresh matrix per component
+  (a 2-D matrix is accepted only for one component). Their MATLAB originals
+  take no random-number argument, so
   `scripts/matlab_capture/capture_qmc_samplers.m` records the matrix each call
   consumed (asserting it was the only draw) and
   `tests/validation/test_qmc_kalman.py` replays it: linear and nonlinear
-  models, circular-state hooks, a rank-deficient prior, the default
-  `numSamples` and a two-component bank agree to 5e-14 (3.6e-14 measured at
-  most), or 1e-9 for the rank-deficient prior, where MATLAB's `ldl` keeps a
-  roundoff pivot that `chol_semi_def` floors to zero. Closes the three QMC rows
-  in the parity baseline.
+  models, circular-state hooks, the default `numSamples` and a two-component
+  bank agree to 2e-15 (predict), 1e-13 (update) and 5e-14 (measurement
+  prediction); the measured maxima are 6.7e-16, 3.6e-14 and 2.1e-14. A
+  rank-deficient prior agrees to 1e-9: MATLAB's `ldl` gives an exact zero
+  pivot, while `chol_semi_def` keeps the square root of a roundoff pivot.
+  `QMCKalUpdate` and `QMCKalMeasPred` factor with `ldl` and no
+  triangularization, which is not the Cholesky factor when `ldl` pivots; the
+  docstrings give the equivalent draws, `solve(chol(P), S_ldl @ U)`, and a
+  captured pivoting case agrees to 2e-15. Closes the three QMC rows in the
+  parity baseline.
 - **A CI gate that tracks which MATLAB ports have no MATLAB comparison.** Tests
   that compare pytcl to MATLAB output now carry `@pytest.mark.matlab_validated`
   (applied across 37 test files). A guard plugin, `tests/matlab_marker_guard.py`,

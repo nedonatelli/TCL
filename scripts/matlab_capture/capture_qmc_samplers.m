@@ -28,6 +28,8 @@
 %qmc_samplers_update.csv:    xPred,PPred,z,R,N,U -> xUpdate,PUpdate,innov,Pzz,W
 %qmc_samplers_meas_pred.csv: xPred,PPred,zDim,N,U_k (one per component) ->
 %                            zPred,PzPred_k,Pxz_k
+%qmc_samplers_pivot.csv:     update_pivot / meas_pred_pivot, a P for which ldl
+%                            pivots; S is cholSemiDef(P,'lower',1)
 
 if(~exist('OUTPUT_DIR','var'))
     error('Set OUTPUT_DIR before running.');
@@ -162,6 +164,41 @@ for idx=1:size(cases,1)
     emit(fid,nm,'zPred',zPred);emit3(fid,nm,'PzPred',PzPred);
     emit3(fid,nm,'Pxz',otherInfo.Pxz);
 end
+fclose(fid);
+%% Pivoting ldl (QMCKalUpdate, QMCKalMeasPred)
+%With a small diagonal entry beside large off-diagonals, the two-output ldl in
+%cholSemiDef(P,'lower',1) pivots, so its factor S is permuted rather than
+%triangular and is not chol(P). S is saved; the tests rotate U onto chol(P).
+fid=fopen(fullfile(OUTPUT_DIR,'qmc_samplers_pivot.csv'),'w');
+Ppiv=[0.1,0.2;0.2,1.0];
+xPiv=[0.3;0.5];
+hPiv=@(x)x(1)+x(2)^2;
+N=40;
+S=cholSemiDef(Ppiv,'lower',1);
+if(isequal(S,tril(S)))
+    error('The pivot case did not pivot.');
+end
+nm='update_pivot';seed=4001;
+rng(seed,'twister');U=randn(2,N);nextExpected=randn(1);
+rng(seed,'twister');
+[xUpdate,PUpdate,innov,Pzz,W]=QMCKalUpdate(xPiv,Ppiv,0.9,0.2,hPiv,N);
+if(randn(1)~=nextExpected)
+    error('%s: QMCKalUpdate did not consume exactly one randn(xDim,N).',nm);
+end
+emit(fid,nm,'xPred',xPiv);emit(fid,nm,'PPred',Ppiv);emit(fid,nm,'z',0.9);
+emit(fid,nm,'R',0.2);emit(fid,nm,'N',N);emit(fid,nm,'U',U);emit(fid,nm,'S',S);
+emit(fid,nm,'xUpdate',xUpdate);emit(fid,nm,'PUpdate',PUpdate);
+emit(fid,nm,'innov',innov);emit(fid,nm,'Pzz',Pzz);emit(fid,nm,'W',W);
+nm='meas_pred_pivot';seed=4002;
+rng(seed,'twister');U=randn(2,N);nextExpected=randn(1);
+rng(seed,'twister');
+[zPred,PzPred,otherInfo]=QMCKalMeasPred(xPiv,Ppiv,1,hPiv,N);
+if(randn(1)~=nextExpected)
+    error('%s: QMCKalMeasPred did not consume exactly one randn(xDim,N).',nm);
+end
+emit(fid,nm,'xPred',xPiv);emit(fid,nm,'PPred',Ppiv);emit(fid,nm,'zDim',1);
+emit(fid,nm,'N',N);emit(fid,nm,'U',U);emit(fid,nm,'S',S);
+emit(fid,nm,'zPred',zPred);emit(fid,nm,'PzPred',PzPred);emit(fid,nm,'Pxz',otherInfo.Pxz);
 fclose(fid);
 disp('capture_qmc_samplers done');
 
