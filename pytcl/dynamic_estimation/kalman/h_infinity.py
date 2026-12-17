@@ -223,6 +223,13 @@ def hinf_update(
     level. Typical values range from 1 to 100. Lower values provide more
     robustness but are more restrictive.
 
+    MATLAB's ``HInfinityUpdate`` maps onto this function with
+    ``gammaVal = 1/gamma^2`` and ``QBar = L^T L``; it takes ``RInv`` where
+    this function takes ``R``. On the infeasible branch MATLAB inverts the
+    indefinite matrix anyway and returns an indefinite result, while this
+    function returns ``feasible=False`` and a regularized positive-definite
+    result.
+
     Examples
     --------
     >>> import numpy as np

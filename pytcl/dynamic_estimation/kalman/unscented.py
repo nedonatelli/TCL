@@ -527,6 +527,13 @@ def ckf_predict(
     >>> pred.x  # Should be approximately [1, 1]
     array([1., 1.])
 
+    Notes
+    -----
+    MATLAB's ``discCubKalPred`` defaults to ``fifthOrderCubPoints``,
+    while the default here is the 2n-point third-order rule (the same set as
+    MATLAB's ``thirdOrderCubPoints(n, 1)``). To match MATLAB's default, pass
+    the fifth-order points through ``points``/``weights``.
+
     See Also
     --------
     pytcl.mathematical_functions.numerical_integration.cubature_points :
@@ -636,6 +643,13 @@ def ckf_update(
     >>> upd = ckf_update(x, P, z, h, R)
     >>> upd.x.shape
     (2,)
+
+    Notes
+    -----
+    MATLAB's ``cubKalUpdate`` defaults to ``fifthOrderCubPoints``,
+    while the default here is the 2n-point third-order rule (the same set as
+    MATLAB's ``thirdOrderCubPoints(n, 1)``). To match MATLAB's default, pass
+    the fifth-order points through ``points``/``weights``.
 
     See Also
     --------

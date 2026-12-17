@@ -38,8 +38,9 @@ from pytcl.dynamic_estimation.kalman.unscented import (
 
 FIXTURE_DIR = Path(__file__).parent.parent / "fixtures" / "matlab"
 
-# Tolerances sit a few times above the measured max disagreement (pytcl minus
-# MATLAB, absolute, all outputs of a function over all cases).
+# Tolerances sit a few ULPs above the measured max disagreement (pytcl minus
+# MATLAB, absolute, all outputs of a function over all cases), leaving
+# headroom for other BLAS builds.
 KF_UPDATE_TOL = 2e-15  # measured max disagreement 4.4e-16
 KF_PREDICT_TOL = 2e-15  # measured max disagreement 4.4e-16
 EKF_UPDATE_TOL = 1e-13  # measured max disagreement 1.8e-14 (range/bearing)
