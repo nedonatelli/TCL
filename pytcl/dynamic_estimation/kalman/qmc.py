@@ -102,6 +102,21 @@ def _weighted_mean(points, w):
     return points @ np.asarray(w).ravel()
 
 
+def _standard_normal_draws(x_dim, num_samples, rng, normal_draws):
+    if rng is not None and normal_draws is not None:
+        raise ValueError("pass rng or normal_draws, not both")
+    if normal_draws is None:
+        if rng is None:
+            rng = np.random.default_rng()
+        return rng.standard_normal((x_dim, num_samples))
+    draws = np.asarray(normal_draws, dtype=np.float64)
+    if draws.shape != (x_dim, num_samples):
+        raise ValueError(
+            f"normal_draws must have shape ({x_dim}, {num_samples}), got {draws.shape}"
+        )
+    return draws
+
+
 def qmc_kf_predict(
     x_prev: ArrayLike,
     p_prev: ArrayLike,
@@ -112,6 +127,7 @@ def qmc_kf_predict(
     state_avg_fun: Optional[Callable] = None,
     state_trans: Optional[Callable] = None,
     rng: Optional[np.random.Generator] = None,
+    normal_draws: Optional[ArrayLike] = None,
 ) -> QMCKFPrediction:
     """
     Monte-Carlo Kalman filter prediction step.
@@ -138,6 +154,11 @@ def qmc_kf_predict(
     rng : numpy.random.Generator, optional
         Sample source (the MATLAB original uses the global RNG; a
         Generator argument replaces that for reproducibility).
+    normal_draws : array_like, optional
+        (x_dim, num_samples) standard-normal draws used in place of the
+        internal draw; this is MATLAB's ``randn(xDim, numSamples)``, so
+        passing the matrix MATLAB drew reproduces its run exactly. Mutually
+        exclusive with ``rng``.
 
     Returns
     -------
@@ -157,8 +178,6 @@ def qmc_kf_predict(
     -----
     Port of ``discQMCKalPred.m``.
     """
-    if rng is None:
-        rng = np.random.default_rng()
     if state_diff_trans is None:
         state_diff_trans = lambda x: x  # noqa: E731
     if state_avg_fun is None:
@@ -171,10 +190,9 @@ def qmc_kf_predict(
     q = np.asarray(q, dtype=np.float64)
     x_dim = len(x_prev)
 
+    draws = _standard_normal_draws(x_dim, num_samples, rng, normal_draws)
     s = chol_semi_def(p_prev)
-    x_samples = state_trans(
-        x_prev[:, np.newaxis] + s @ rng.standard_normal((x_dim, num_samples))
-    )
+    x_samples = state_trans(x_prev[:, np.newaxis] + s @ draws)
     x_samples = np.asarray(x_samples, dtype=np.float64)
     for k in range(num_samples):
         x_samples[:, k] = f(x_samples[:, k])
@@ -199,6 +217,7 @@ def qmc_kf_update(
     state_diff_trans: Optional[Callable] = None,
     state_trans: Optional[Callable] = None,
     rng: Optional[np.random.Generator] = None,
+    normal_draws: Optional[ArrayLike] = None,
 ) -> QMCKFUpdateResult:
     """
     Monte-Carlo Kalman filter measurement update.
@@ -221,6 +240,11 @@ def qmc_kf_update(
         Hooks for circular components, as in :func:`qmc_kf_predict`.
     rng : numpy.random.Generator, optional
         Sample source.
+    normal_draws : array_like, optional
+        (x_dim, num_samples) standard-normal draws used in place of the
+        internal draw; this is MATLAB's ``randn(xDim, numSamples)``, so
+        passing the matrix MATLAB drew reproduces its run exactly. Mutually
+        exclusive with ``rng``.
 
     Returns
     -------
@@ -241,8 +265,6 @@ def qmc_kf_update(
     Port of ``QMCKalUpdate.m``. The updated covariance is symmetrized
     as in the original.
     """
-    if rng is None:
-        rng = np.random.default_rng()
     if innov_trans is None:
         innov_trans = lambda a, b: a - b  # noqa: E731
     if meas_avg_fun is None:
@@ -259,8 +281,9 @@ def qmc_kf_update(
     x_dim = len(x_pred)
     z_dim = len(z)
 
+    draws = _standard_normal_draws(x_dim, num_samples, rng, normal_draws)
     s = chol_semi_def(p_pred)
-    x_samples = x_pred[:, np.newaxis] + s @ rng.standard_normal((x_dim, num_samples))
+    x_samples = x_pred[:, np.newaxis] + s @ draws
     w = 1.0 / num_samples
 
     z_points = np.zeros((z_dim, num_samples))
@@ -295,6 +318,7 @@ def qmc_kf_meas_pred(
     state_diff_trans: Optional[Callable] = None,
     state_trans: Optional[Callable] = None,
     rng: Optional[np.random.Generator] = None,
+    normal_draws: Optional[ArrayLike] = None,
 ) -> QMCMeasPredInfo:
     """
     Monte-Carlo measurement prediction, separated from the update.
@@ -320,6 +344,13 @@ def qmc_kf_meas_pred(
         Hooks as in :func:`qmc_kf_update`.
     rng : numpy.random.Generator, optional
         Sample source.
+    normal_draws : array_like, optional
+        (x_dim, num_samples) standard-normal draws used in place of the
+        internal draw; this is MATLAB's ``randn(xDim, numSamples)``, so
+        passing the matrix MATLAB drew reproduces its run exactly. Mutually
+        exclusive with ``rng``.
+        With a bank of components the same matrix is reused for each
+        component (MATLAB draws a fresh one per component).
 
     Returns
     -------
@@ -339,8 +370,6 @@ def qmc_kf_meas_pred(
     -----
     Port of ``QMCKalMeasPred.m``.
     """
-    if rng is None:
-        rng = np.random.default_rng()
     if innov_trans is None:
         innov_trans = lambda a, b: a - b  # noqa: E731
     if meas_avg_fun is None:
@@ -363,9 +392,18 @@ def qmc_kf_meas_pred(
     pxz = np.zeros((x_dim, z_dim, num_comp))
     w = 1.0 / num_samples
 
+    fixed_draws = None
+    if normal_draws is not None:
+        fixed_draws = _standard_normal_draws(x_dim, num_samples, rng, normal_draws)
+    elif rng is None:
+        rng = np.random.default_rng()
     for c in range(num_comp):
+        if fixed_draws is None:
+            draws = _standard_normal_draws(x_dim, num_samples, rng, None)
+        else:
+            draws = fixed_draws
         s = chol_semi_def(p_pred[:, :, c])
-        x_samples = x_pred[:, c : c + 1] + s @ rng.standard_normal((x_dim, num_samples))
+        x_samples = x_pred[:, c : c + 1] + s @ draws
         z_points = np.zeros((z_dim, num_samples))
         for k in range(num_samples):
             z_points[:, k] = np.atleast_1d(h(x_samples[:, k]))

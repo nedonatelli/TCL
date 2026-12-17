@@ -196,3 +196,107 @@ class TestDefaultRngPaths:
 
         info = qmc_kf_meas_pred(self.X0, self.P0, 2, lambda x: self.H @ x, 40000)
         np.testing.assert_allclose(np.ravel(info.z_pred), self.H @ self.X0, atol=0.1)
+
+
+class TestNormalDraws:
+    """``normal_draws`` replaces the internal standard-normal draw."""
+
+    F = np.array([[1.0, 0.5], [0.0, 1.0]])
+    H = np.array([[1.0, 0.0]])
+    X0 = np.array([1.0, -0.5])
+    P0 = np.array([[0.6, 0.1], [0.1, 0.3]])
+    Q = 0.01 * np.eye(2)
+    R1 = 0.04 * np.eye(1)
+    N = 50
+
+    def _draws(self):
+        return np.random.default_rng(3).standard_normal((2, self.N))
+
+    def test_normal_draws_reproduce_rng_path(self):
+        u = self._draws()
+        f = lambda x: self.F @ x  # noqa: E731
+        h = lambda x: self.H @ x  # noqa: E731
+
+        a = qmc_kf_predict(
+            self.X0, self.P0, f, self.Q, self.N, rng=np.random.default_rng(3)
+        )
+        b = qmc_kf_predict(self.X0, self.P0, f, self.Q, self.N, normal_draws=u)
+        np.testing.assert_array_equal(a.x, b.x)
+        np.testing.assert_array_equal(a.P, b.P)
+
+        a = qmc_kf_update(
+            self.X0,
+            self.P0,
+            np.array([1.2]),
+            self.R1,
+            h,
+            self.N,
+            rng=np.random.default_rng(3),
+        )
+        b = qmc_kf_update(
+            self.X0, self.P0, np.array([1.2]), self.R1, h, self.N, normal_draws=u
+        )
+        for got, want in zip(b, a, strict=True):
+            np.testing.assert_array_equal(got, want)
+
+        a = qmc_kf_meas_pred(
+            self.X0, self.P0, 1, h, self.N, rng=np.random.default_rng(3)
+        )
+        b = qmc_kf_meas_pred(self.X0, self.P0, 1, h, self.N, normal_draws=u)
+        np.testing.assert_array_equal(a.z_pred, b.z_pred)
+        np.testing.assert_array_equal(a.pz_pred, b.pz_pred)
+        np.testing.assert_array_equal(a.pxz, b.pxz)
+
+    def test_rng_and_draws_conflict(self):
+        u = self._draws()
+        rng = np.random.default_rng(3)
+        f = lambda x: self.F @ x  # noqa: E731
+        h = lambda x: self.H @ x  # noqa: E731
+        with pytest.raises(ValueError, match="pass rng or normal_draws, not both"):
+            qmc_kf_predict(self.X0, self.P0, f, self.Q, self.N, rng=rng, normal_draws=u)
+        with pytest.raises(ValueError, match="pass rng or normal_draws, not both"):
+            qmc_kf_update(
+                self.X0,
+                self.P0,
+                np.array([1.2]),
+                self.R1,
+                h,
+                self.N,
+                rng=rng,
+                normal_draws=u,
+            )
+        with pytest.raises(ValueError, match="pass rng or normal_draws, not both"):
+            qmc_kf_meas_pred(self.X0, self.P0, 1, h, self.N, rng=rng, normal_draws=u)
+
+    @pytest.mark.parametrize("shape", [(3, 50), (2, 49), (50, 2), (2,)])
+    def test_draws_wrong_shape(self, shape):
+        bad = np.zeros(shape)
+        f = lambda x: self.F @ x  # noqa: E731
+        h = lambda x: self.H @ x  # noqa: E731
+        with pytest.raises(ValueError, match=r"normal_draws must have shape \(2, 50\)"):
+            qmc_kf_predict(self.X0, self.P0, f, self.Q, self.N, normal_draws=bad)
+        with pytest.raises(ValueError, match=r"normal_draws must have shape \(2, 50\)"):
+            qmc_kf_update(
+                self.X0,
+                self.P0,
+                np.array([1.2]),
+                self.R1,
+                h,
+                self.N,
+                normal_draws=bad,
+            )
+        with pytest.raises(ValueError, match=r"normal_draws must have shape \(2, 50\)"):
+            qmc_kf_meas_pred(self.X0, self.P0, 1, h, self.N, normal_draws=bad)
+
+    def test_meas_pred_bank_reuses_draws_per_component(self):
+        u = self._draws()
+        h = lambda x: self.H @ x  # noqa: E731
+        x_bank = np.column_stack([self.X0, self.X0 + 0.5])
+        p_bank = np.stack([self.P0, 2.0 * self.P0], axis=2)
+        bank = qmc_kf_meas_pred(x_bank, p_bank, 1, h, self.N, normal_draws=u)
+        for c in range(2):
+            single = qmc_kf_meas_pred(
+                x_bank[:, c], p_bank[:, :, c], 1, h, self.N, normal_draws=u
+            )
+            np.testing.assert_array_equal(bank.z_pred[:, c], single.z_pred[:, 0])
+            np.testing.assert_array_equal(bank.pxz[:, :, c], single.pxz[:, :, 0])
