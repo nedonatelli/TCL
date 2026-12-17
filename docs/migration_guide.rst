@@ -50,9 +50,6 @@ Function names follow Python conventions (snake_case) instead of MATLAB's mixed 
    * - ``EKFUpdate``
      - ``ekf_update``
      - ``dynamic_estimation``
-   * - ``UKFUpdate``
-     - ``ukf_update``
-     - ``dynamic_estimation``
    * - ``cubKalUpdate``
      - ``ckf_update``
      - ``dynamic_estimation``
