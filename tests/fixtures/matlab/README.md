@@ -350,3 +350,36 @@ with values row-major, `%.17g`, `Inf`/`-Inf` as text. Keys: `C`, `maximize`,
 have one column per solution; `dims`, `tuples`, `fStar`, `qStar`, `exitCode`
 for 3D, with `C` flattened to `n1 x (n2*n3)` over the (j, k) pairs). An empty
 `col4row` marks an infeasible problem (`gain` -1).
+
+## filters_*.csv
+
+Produced by `scripts/matlab_capture/capture_filters.m` with MATLAB R2026a
+against commit `a9acd8f` (rng seed 20261218); every function ran its `.m`
+implementation, no MEX. Consumed by `tests/validation/test_filters_matlab.py`.
+One file per function, one line per quantity, `case,key,nRow,nCol,v...`
+with values row-major and `%.17g`; a hypermatrix is one key per slice
+(`H_1`, `H_2`, ...) and an empty matrix has `nRow=0`. Inputs are stored next
+to the outputs; only the `h`/`f` function handles are mirrored in the test.
+
+- `filters_kf_update.csv`, `filters_kf_predict.csv`: `KalmanUpdate`,
+  `discKalPred`.
+- `filters_ekf_update.csv`, `filters_ekf_predict.csv`: `EKFUpdate` (numIter
+  0, analytic Jacobian), `discEKFPred`.
+- `filters_sqrt_update.csv`, `filters_sqrt_predict.csv`: `sqrtKalmanUpdate`,
+  `sqrtDiscKalPred`, including cases whose `SPred`/`SPrev` is rank-deficient
+  (names starting `rank`).
+- `filters_info_update.csv`, `filters_info_predict.csv`: `infoFilterUpdate`,
+  `infoFilterDiscPred` (with and without the control `u`).
+- `filters_hinf.csv`: `HInfinityUpdate`, including an `infeasible` case
+  where its information matrix is indefinite.
+- `filters_cub_update.csv`, `filters_cub_predict.csv`: `cubKalUpdate`,
+  `discCubKalPred` with `thirdOrderCubPoints(n, 1)` (`third_*`) and with
+  MATLAB's default `fifthOrderCubPoints` (`fifth_*`); `xi`/`w` are the points
+  used.
+- `filters_fir_coeffs.csv`: `KalmanFIRSmootherCoeffs`, `A`, `B`, `PkN` at
+  several `kD`.
+- `filters_sqrt_info_smoother.csv`: `sqrtInfoBatchSmoother` as shipped
+  (`shipped_*`), with the Rw/Rwx index fixed (`idx_*`) and with the index
+  fixed and the control dropped from the smoothing step (`idxu_*`). The
+  shipped file returns NaN at its first smoothed step. `y` is `xDim x N` (or
+  `xDim x 1` with `kD`), `PInv_k` the `k`-th information root.

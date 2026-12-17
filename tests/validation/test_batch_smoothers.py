@@ -14,7 +14,9 @@ differently:
   Rw/Rwx factors one index below where its forward pass stores them,
   so its first smoothed step consumes never-written zeros. The port
   corrects the index and is validated against the RTS optimum at
-  machine precision instead of against MATLAB output.
+  machine precision here; tests/validation/test_filters_matlab.py also
+  compares it with MATLAB runs of the shipped file and of two shims that
+  fix the defects.
 - ekalman_batch_smoother: the MATLAB original cannot run as shipped
   (it calls DiscEKFPred while the library ships discEKFPred.m); its
   fixtures were captured with a case shim.
