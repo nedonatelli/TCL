@@ -71,7 +71,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   small diagonal entry beside large off-diagonals, e.g. `[0.1 0.2; 0.2 1]`).
   pytcl used `chol_semi_def` there. Results seeded through `rng` change when
   `ldl` pivots; otherwise they change only at rounding level (about 1e-15 on
-  positive-definite covariances that do not pivot). `qmc_kf_predict` keeps
+  positive-definite covariances that do not pivot). An indefinite covariance
+  raises `LinAlgError`, as `chol_semi_def` does, where MATLAB's `cholSemiDef`
+  floors it. `qmc_kf_predict` keeps
   `chol_semi_def`, which matches MATLAB's method-0 factor for positive-definite
   covariances.
 - **The MATLAB migration map is complete again.** `docs/matlab_migration_map.rst`

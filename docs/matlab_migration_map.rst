@@ -577,7 +577,8 @@ Dynamic Estimation
        as MATLAB's ``cholSemiDef(P, 'lower', 1)`` does, ``L*sqrt(D)`` from
        ``ldl`` without triangularization, so the draws reproduce its run
        including when ``ldl`` pivots (``P = [0.1 0.2; 0.2 1]``), and on a
-       rank-deficient ``P``.)
+       rank-deficient ``P``. An indefinite ``P`` raises ``LinAlgError`` where
+       MATLAB floors it, as ``chol_semi_def`` does.)
    * - ``QMCKalUpdate``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_update``
        (compared sample for sample against MATLAB. MATLAB draws one
@@ -587,7 +588,8 @@ Dynamic Estimation
        reproduce its run including when ``ldl`` pivots
        (``P = [0.1 0.2; 0.2 1]``), and on a rank-deficient ``P``. Compared
        with range/bearing and circular innovation, measurement-average and
-       state hooks.)
+       state hooks. An indefinite ``P`` raises ``LinAlgError`` where MATLAB
+       floors it, as ``chol_semi_def`` does.)
    * - ``QMCKalUpdateWithPred``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_update_with_pred``
    * - ``RiccatiPostNoClutter``

@@ -103,16 +103,32 @@ def _weighted_mean(points, w):
     return points @ np.asarray(w).ravel()
 
 
+_LDL_NEGATIVE_REL_TOL = 1e-10
+
+
 def _ldl_sqrt(a):
     """MATLAB ``cholSemiDef(A, 'lower', 1)``: ``L @ sqrt(D)`` from ``ldl``.
 
-    ``L`` is the permuted factor of the two-output ``[L, D] = ldl(A)`` (both
-    call LAPACK ``?sytrf``), with ``diag(D)`` floored at zero and no
-    triangularization, so the result is not triangular when ``ldl`` pivots.
+    ``L`` is the permuted factor of the two-output ``[L, D] = ldl(A)``, with
+    ``diag(D)`` floored at zero and no triangularization, so the result is not
+    triangular when ``ldl`` pivots.
+
+    Deliberate deviation from MATLAB: a ``D`` entry below ``-1e-10`` times the
+    largest ``abs(diag(D))`` raises ``numpy.linalg.LinAlgError`` instead of
+    being floored, as :func:`~pytcl.mathematical_functions.basic_matrix.chol_semi_def`
+    does for an indefinite matrix; smaller negative entries are roundoff and
+    are floored.
     """
     a = np.asarray(a, dtype=np.float64)
     lu, d, _ = ldl((a + a.T) / 2.0, lower=True)
-    return lu * np.sqrt(np.maximum(np.diag(d), 0.0))
+    diag_d = np.diag(d)
+    max_abs = np.max(np.abs(diag_d))
+    if np.min(diag_d) < -_LDL_NEGATIVE_REL_TOL * max_abs:
+        raise np.linalg.LinAlgError(
+            "Matrix is not positive semi-definite: smallest pivot "
+            f"{np.min(diag_d):.6g} (largest magnitude {max_abs:.6g})"
+        )
+    return lu * np.sqrt(np.maximum(diag_d, 0.0))
 
 
 def _standard_normal_draws(x_dim, num_samples, rng, normal_draws):
@@ -302,7 +318,8 @@ def qmc_kf_update(
     Notes
     -----
     Port of ``QMCKalUpdate.m``. The updated covariance is symmetrized
-    as in the original.
+    as in the original. An indefinite ``p_pred`` raises
+    ``numpy.linalg.LinAlgError`` (MATLAB's ``cholSemiDef`` would floor it).
     """
     if innov_trans is None:
         innov_trans = lambda a, b: a - b  # noqa: E731
@@ -410,7 +427,8 @@ def qmc_kf_meas_pred(
 
     Notes
     -----
-    Port of ``QMCKalMeasPred.m``.
+    Port of ``QMCKalMeasPred.m``. An indefinite ``p_pred`` raises
+    ``numpy.linalg.LinAlgError`` (MATLAB's ``cholSemiDef`` would floor it).
     """
     if innov_trans is None:
         innov_trans = lambda a, b: a - b  # noqa: E731
