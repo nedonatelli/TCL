@@ -310,33 +310,23 @@ class TestQMCKalMeasPredAgainstMatlab:
         draws = _slices(d, "U")
         pz_slices = _slices(d, "PzPred")
         pxz_slices = _slices(d, "Pxz")
-        # MATLAB draws a fresh matrix per component; pytcl reuses one, so
-        # each component is run on its own with the draw MATLAB gave it.
-        for c, u in enumerate(draws):
-            res = qmc_kf_meas_pred(
-                d["xPred"][:, c],
-                p_slices[c],
-                z_dim,
-                h,
-                **_num_samples_kwargs(case, d["N"][0, 0]),
-                normal_draws=u,
-                **hooks,
-            )
-            np.testing.assert_allclose(
-                res.z_pred[:, 0],
-                d["zPred"][:, c],
-                atol=_tol(case, MEAS_PRED_TOL),
-                rtol=0,
-            )
-            np.testing.assert_allclose(
-                res.pz_pred[:, :, 0],
-                pz_slices[c],
-                atol=_tol(case, MEAS_PRED_TOL),
-                rtol=0,
-            )
-            np.testing.assert_allclose(
-                res.pxz[:, :, 0], pxz_slices[c], atol=_tol(case, MEAS_PRED_TOL), rtol=0
-            )
+        res = qmc_kf_meas_pred(
+            d["xPred"],
+            np.stack(p_slices, axis=2),
+            z_dim,
+            h,
+            **_num_samples_kwargs(case, d["N"][0, 0]),
+            normal_draws=np.stack(draws, axis=2),
+            **hooks,
+        )
+        tol = _tol(case, MEAS_PRED_TOL)
+        np.testing.assert_allclose(res.z_pred, d["zPred"], atol=tol, rtol=0)
+        np.testing.assert_allclose(
+            res.pz_pred, np.stack(pz_slices, axis=2), atol=tol, rtol=0
+        )
+        np.testing.assert_allclose(
+            res.pxz, np.stack(pxz_slices, axis=2), atol=tol, rtol=0
+        )
 
 
 class TestSamplingFunctionsConvergeToKalman:
@@ -530,18 +520,45 @@ class TestNormalDraws:
                 self.N,
                 normal_draws=bad,
             )
-        with pytest.raises(ValueError, match=r"normal_draws must have shape \(2, 50\)"):
+        with pytest.raises(
+            ValueError, match=r"normal_draws must have shape \(2, 50, 1\)"
+        ):
             qmc_kf_meas_pred(self.X0, self.P0, 1, h, self.N, normal_draws=bad)
 
-    def test_meas_pred_bank_reuses_draws_per_component(self):
+    def test_meas_pred_bank_draws_reproduce_rng_path(self):
+        h = lambda x: self.H @ x  # noqa: E731
+        x_bank = np.column_stack([self.X0, self.X0 + 0.5, self.X0 - 0.2])
+        p_bank = np.stack([self.P0, 2.0 * self.P0, 0.5 * self.P0], axis=2)
+        rng = np.random.default_rng(3)
+        u = np.stack([rng.standard_normal((2, self.N)) for _ in range(3)], axis=2)
+        a = qmc_kf_meas_pred(x_bank, p_bank, 1, h, self.N, rng=np.random.default_rng(3))
+        b = qmc_kf_meas_pred(x_bank, p_bank, 1, h, self.N, normal_draws=u)
+        np.testing.assert_array_equal(a.z_pred, b.z_pred)
+        np.testing.assert_array_equal(a.pz_pred, b.pz_pred)
+        np.testing.assert_array_equal(a.pxz, b.pxz)
+
+    def test_meas_pred_single_component_accepts_2d_or_3d(self):
         u = self._draws()
+        h = lambda x: self.H @ x  # noqa: E731
+        a = qmc_kf_meas_pred(self.X0, self.P0, 1, h, self.N, normal_draws=u)
+        b = qmc_kf_meas_pred(
+            self.X0, self.P0, 1, h, self.N, normal_draws=u[:, :, np.newaxis]
+        )
+        np.testing.assert_array_equal(a.pxz, b.pxz)
+
+    def test_meas_pred_bank_rejects_wrong_draw_shapes(self):
         h = lambda x: self.H @ x  # noqa: E731
         x_bank = np.column_stack([self.X0, self.X0 + 0.5])
         p_bank = np.stack([self.P0, 2.0 * self.P0], axis=2)
-        bank = qmc_kf_meas_pred(x_bank, p_bank, 1, h, self.N, normal_draws=u)
-        for c in range(2):
-            single = qmc_kf_meas_pred(
-                x_bank[:, c], p_bank[:, :, c], 1, h, self.N, normal_draws=u
+        match = r"normal_draws must have shape \(2, 50, 2\)"
+        with pytest.raises(ValueError, match=match):
+            qmc_kf_meas_pred(x_bank, p_bank, 1, h, self.N, normal_draws=self._draws())
+        with pytest.raises(ValueError, match=match):
+            qmc_kf_meas_pred(
+                x_bank,
+                p_bank,
+                1,
+                h,
+                self.N,
+                normal_draws=np.zeros((2, self.N, 3)),
             )
-            np.testing.assert_array_equal(bank.z_pred[:, c], single.z_pred[:, 0])
-            np.testing.assert_array_equal(bank.pxz[:, :, c], single.pxz[:, :, 0])

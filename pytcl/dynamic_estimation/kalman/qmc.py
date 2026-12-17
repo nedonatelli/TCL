@@ -117,6 +117,28 @@ def _standard_normal_draws(x_dim, num_samples, rng, normal_draws):
     return draws
 
 
+def _bank_normal_draws(x_dim, num_samples, num_comp, rng, normal_draws):
+    if normal_draws is None:
+        return np.stack(
+            [
+                _standard_normal_draws(x_dim, num_samples, rng, None)
+                for _ in range(num_comp)
+            ],
+            axis=2,
+        )
+    if rng is not None:
+        raise ValueError("pass rng or normal_draws, not both")
+    draws = np.asarray(normal_draws, dtype=np.float64)
+    if draws.ndim == 2 and num_comp == 1:
+        draws = draws[:, :, np.newaxis]
+    if draws.shape != (x_dim, num_samples, num_comp):
+        raise ValueError(
+            f"normal_draws must have shape ({x_dim}, {num_samples}, {num_comp}) "
+            f"(one matrix per component), got {draws.shape}"
+        )
+    return draws
+
+
 def qmc_kf_predict(
     x_prev: ArrayLike,
     p_prev: ArrayLike,
@@ -156,9 +178,10 @@ def qmc_kf_predict(
         Generator argument replaces that for reproducibility).
     normal_draws : array_like, optional
         (x_dim, num_samples) standard-normal draws used in place of the
-        internal draw; this is MATLAB's ``randn(xDim, numSamples)``, so
-        passing the matrix MATLAB drew reproduces its run exactly. Mutually
-        exclusive with ``rng``.
+        internal draw; this is MATLAB's ``randn(xDim, numSamples)``, and the
+        factor is the unique Cholesky factor for a positive definite prior,
+        so passing the matrix MATLAB drew reproduces its run exactly.
+        Mutually exclusive with ``rng``.
 
     Returns
     -------
@@ -242,9 +265,13 @@ def qmc_kf_update(
         Sample source.
     normal_draws : array_like, optional
         (x_dim, num_samples) standard-normal draws used in place of the
-        internal draw; this is MATLAB's ``randn(xDim, numSamples)``, so
-        passing the matrix MATLAB drew reproduces its run exactly. Mutually
-        exclusive with ``rng``.
+        internal draw; this is MATLAB's ``randn(xDim, numSamples)``.
+        MATLAB's factor here is ``L @ sqrt(D)`` from ``ldl`` without
+        triangularization, which is not the Cholesky factor when ``ldl``
+        pivots (a small diagonal entry next to large off-diagonals).
+        Passing MATLAB's draws reproduces its run exactly only when it does
+        not pivot; otherwise pass ``numpy.linalg.solve(chol(P), S_ldl @ U)``.
+        Mutually exclusive with ``rng``.
 
     Returns
     -------
@@ -345,12 +372,17 @@ def qmc_kf_meas_pred(
     rng : numpy.random.Generator, optional
         Sample source.
     normal_draws : array_like, optional
-        (x_dim, num_samples) standard-normal draws used in place of the
-        internal draw; this is MATLAB's ``randn(xDim, numSamples)``, so
-        passing the matrix MATLAB drew reproduces its run exactly. Mutually
-        exclusive with ``rng``.
-        With a bank of components the same matrix is reused for each
-        component (MATLAB draws a fresh one per component).
+        (x_dim, num_samples, num_comp) standard-normal draws used in place
+        of the internal draws; slice ``[:, :, c]`` is component ``c``'s
+        MATLAB ``randn(xDim, numSamples)``, drawn in component order. A 2-D
+        (x_dim, num_samples) matrix is accepted only for a single
+        component. MATLAB's factor for the measurement prediction is
+        ``L @ sqrt(D)`` from ``ldl`` without triangularization, which is
+        not the Cholesky factor when ``ldl`` pivots (a small diagonal entry
+        next to large off-diagonals). Passing MATLAB's draws reproduces its
+        run exactly only when it does not pivot; otherwise pass
+        ``numpy.linalg.solve(chol(P), S_ldl @ U)``. Mutually exclusive with
+        ``rng``.
 
     Returns
     -------
@@ -392,16 +424,11 @@ def qmc_kf_meas_pred(
     pxz = np.zeros((x_dim, z_dim, num_comp))
     w = 1.0 / num_samples
 
-    fixed_draws = None
-    if normal_draws is not None:
-        fixed_draws = _standard_normal_draws(x_dim, num_samples, rng, normal_draws)
-    elif rng is None:
+    if normal_draws is None and rng is None:
         rng = np.random.default_rng()
+    bank_draws = _bank_normal_draws(x_dim, num_samples, num_comp, rng, normal_draws)
     for c in range(num_comp):
-        if fixed_draws is None:
-            draws = _standard_normal_draws(x_dim, num_samples, rng, None)
-        else:
-            draws = fixed_draws
+        draws = bank_draws[:, :, c]
         s = chol_semi_def(p_pred[:, :, c])
         x_samples = x_pred[:, c : c + 1] + s @ draws
         z_points = np.zeros((z_dim, num_samples))
