@@ -856,6 +856,21 @@ class TestSRKFUpdate:
         np.testing.assert_allclose(sr_upd.x, kf_upd.x, rtol=1e-6)
         np.testing.assert_allclose(P_sr, kf_upd.P, rtol=1e-5)
 
+    def test_srkf_update_rank_deficient_covariance(self):
+        """A singular prior covariance is legal; the factor stays rank-deficient."""
+        x = np.array([1.0, 0.5])
+        S = np.array([[1.0, 0.0], [0.5, 0.0]])
+        z = np.array([1.3])
+        H = np.array([[1.0, 0.0]])
+        S_R = np.array([[0.3]])
+
+        upd = srkf_update(x, S, z, H, S_R)
+        kf_upd = kf_update(x, S @ S.T, z, H, S_R @ S_R.T)
+
+        np.testing.assert_allclose(upd.x, kf_upd.x, atol=1e-14)
+        np.testing.assert_allclose(upd.S @ upd.S.T, kf_upd.P, atol=1e-14)
+        assert np.linalg.matrix_rank(upd.S, tol=1e-12) == 1
+
 
 class TestSRKFPredictUpdate:
     """Tests for combined SR-KF predict-update."""
