@@ -19,7 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MATLAB directory, which moves 61 misfiled rows. The `UKFUpdate` and
   `discUKFPred` rows are removed, from the map and the migration guide: MATLAB
   has no such functions, and its unscented filter is `cubKalUpdate` /
-  `discCubKalPred` with `thirdOrderCubPoints(numDim, 1)` points. A contract
+  `discCubKalPred` with `thirdOrderCubPoints(numDim, 1)` points. The
+  `calcSetJPDAUpdate` row is removed too: it pointed at `jpda_update`,
+  which is plain JPDA, not MATLAB's Set JPDA. A contract
   test now checks that every map target imports and that every MATLAB
   function a docstring claims to port has a row.
 

@@ -90,8 +90,6 @@ Assignment Algorithms
      - ``pytcl.assignment_algorithms.two_dimensional.hungarian``
    * - ``assign3D``
      - ``pytcl.assignment_algorithms.three_dimensional.assign3d``
-   * - ``calcSetJPDAUpdate``
-     - ``pytcl.assignment_algorithms.jpda.jpda_update``
    * - ``kBest2DAssign``
      - ``pytcl.assignment_algorithms.two_dimensional.murty``
 
