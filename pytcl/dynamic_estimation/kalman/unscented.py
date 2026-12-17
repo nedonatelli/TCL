@@ -541,12 +541,11 @@ def ckf_predict(
 
     Notes
     -----
-    MATLAB's ``discCubKalPred`` defaults to
-    ``fifthOrderCubPoints`` (algorithm 0 for n >= 3). The default here is the 2n-point third-order rule, the same set
-    as MATLAB's ``thirdOrderCubPoints(n, 1)``. ``fifth_order_cubature_points``
-    is a different fifth-order rule (MATLAB algorithm 3, 2n^2 + 1 points). To
-    reproduce MATLAB's default exactly, supply its points and weights through
-    ``points``/``weights``.
+    MATLAB's ``discCubKalPred`` defaults to ``fifthOrderCubPoints`` (algorithm 0 for n
+    >= 3). The default here is the 2n-point third-order rule, the same set as MATLAB's
+    ``thirdOrderCubPoints(n, 1)``. ``fifth_order_cubature_points`` is a different
+    fifth-order rule (MATLAB algorithm 3, 2n^2 + 1 points). To reproduce MATLAB's
+    default exactly, supply its points and weights through ``points``/``weights``.
     """
     x = np.asarray(x, dtype=np.float64).flatten()
     P = np.asarray(P, dtype=np.float64)
@@ -655,12 +654,11 @@ def ckf_update(
 
     Notes
     -----
-    MATLAB's ``cubKalUpdate`` defaults to
-    ``fifthOrderCubPoints`` (algorithm 0 for n >= 3). The default here is the 2n-point third-order rule, the same set
-    as MATLAB's ``thirdOrderCubPoints(n, 1)``. ``fifth_order_cubature_points``
-    is a different fifth-order rule (MATLAB algorithm 3, 2n^2 + 1 points). To
-    reproduce MATLAB's default exactly, supply its points and weights through
-    ``points``/``weights``.
+    MATLAB's ``cubKalUpdate`` defaults to ``fifthOrderCubPoints`` (algorithm 0 for n >=
+    3). The default here is the 2n-point third-order rule, the same set as MATLAB's
+    ``thirdOrderCubPoints(n, 1)``. ``fifth_order_cubature_points`` is a different
+    fifth-order rule (MATLAB algorithm 3, 2n^2 + 1 points). To reproduce MATLAB's
+    default exactly, supply its points and weights through ``points``/``weights``.
     """
     x = np.asarray(x, dtype=np.float64).flatten()
     P = np.asarray(P, dtype=np.float64)
