@@ -80,12 +80,16 @@ def f_coord_turn_2d(
     s_over_w = T * np.sinc(omega * T / np.pi)
     c_minus_1_over_w = T * np.sin(half) * np.sinc(half / np.pi)
 
+    # 0.0 - x rather than -x keeps the omega == 0 entries +0.0
+    neg_c = 0.0 - c_minus_1_over_w
+    neg_sin = 0.0 - sin_wT
+
     if state_type == "position_velocity_omega":
         # State: [x, vx, y, vy, omega]
         F = np.array(
             [
-                [1, s_over_w, 0, -c_minus_1_over_w, 0],
-                [0, cos_wT, 0, -sin_wT, 0],
+                [1, s_over_w, 0, neg_c, 0],
+                [0, cos_wT, 0, neg_sin, 0],
                 [0, c_minus_1_over_w, 1, s_over_w, 0],
                 [0, sin_wT, 0, cos_wT, 0],
                 [0, 0, 0, 0, 1],
@@ -96,8 +100,8 @@ def f_coord_turn_2d(
         # State: [x, vx, y, vy]
         F = np.array(
             [
-                [1, s_over_w, 0, -c_minus_1_over_w],
-                [0, cos_wT, 0, -sin_wT],
+                [1, s_over_w, 0, neg_c],
+                [0, cos_wT, 0, neg_sin],
                 [0, c_minus_1_over_w, 1, s_over_w],
                 [0, sin_wT, 0, cos_wT],
             ],
