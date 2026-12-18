@@ -1133,7 +1133,8 @@ def spherical_radial_points(
     (pre-``beta``-parameter) implementation, so existing callers are
     unaffected.
 
-    This is not the same point set as MATLAB's ``arbOrderGaussCubPoints(n, (degree + 1) / 2, beta)``
+    This is not the same point set as MATLAB's
+    ``arbOrderGaussCubPoints(n, (degree + 1) / 2, beta)``
     (``n^numDim`` points from a Gauss-Gegenbauer angular product with signed
     radii): both integrate every polynomial through ``degree`` against
     ``N(0, I) * |x|^beta``, and are compared on that. MATLAB's algorithm 1

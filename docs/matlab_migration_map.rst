@@ -644,8 +644,8 @@ Dynamic Models
        (``TurnRate`` with ``discPoint=0`` and ``tauTurn=Inf`` only; the
        state is ``[x, vx, y, vy(, omega)]``, MATLAB's ``[x; y; xdot; ydot;
        omega]``; pytcl evaluates ``sin(wT)/w`` and ``(1-cos(wT))/w`` without the
-       cancellation MATLAB has at small ``wT``. ``TransAccel``, the turn-rate time constant, the other
-       ``discPoint`` linearizations and the linear-acceleration state have no
+       cancellation MATLAB has at small ``wT``. ``TransAccel``, the turn-rate
+       time constant, the other ``discPoint`` linearizations and the linear-acceleration state have no
        counterpart)
    * - ``FGaussMarkov``
      - ``pytcl.dynamic_models.discrete_time.singer.f_singer`` -- **order 2
@@ -741,7 +741,8 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.numerical_integration.region_cubature.spherical_surface_cubature_points`` (odd ``degree >= 9``; a different
        construction with the same exactness)
    * - ``arbOrderGaussCubPoints``
-     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.spherical_radial_points`` (``beta`` = MATLAB ``beta``;
+     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.spherical_radial_points``
+       (``beta`` = MATLAB ``beta``;
        ``degree = 2*n - 1``. Algorithms 0 and 1 only, and **not the same
        points**: both integrate every polynomial through ``degree`` against
        ``N(0, I) * |x|^beta``, which is what is compared. Algorithm 1 is
@@ -759,7 +760,8 @@ Mathematical Functions
    * - ``BetaD``
      - ``pytcl.mathematical_functions.statistics.distributions.Beta``
    * - ``calcCubPointMoments``
-     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.cubature_point_moments`` (no ``innovTrans``/``meanFun``;
+     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.cubature_point_moments``
+       (no ``innovTrans``/``meanFun``;
        MATLAB's default points are ``fifthOrderCubPoints(numDim)``, pytcl
        requires its points)
    * - ``CatalanNumber``
