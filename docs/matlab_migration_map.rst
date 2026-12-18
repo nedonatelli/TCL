@@ -878,7 +878,7 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.numerical_integration.cubature_points.sphere_surface_to_gauss_points``
        (surface weights sum to 1 here, to the sphere's area in MATLAB;
        no ``randomize``. **MATLAB is wrong when** ``ceil((order + 1)/2)`` **is
-       odd** (``order`` 4, 5, 8, 9, ...): its radial rule has a node at zero
+       odd** (``order`` 1, 4, 5, 8, 9, ...): its radial rule has a node at zero
        that it keeps at full weight or drops, so the weights do not sum to
        the weighting function's mass, and pytcl is correct there. Compared
        where the count is even)

@@ -2120,9 +2120,10 @@ def _w(ref, key="w"):
 def _set_order(points):
     """Row order that sorts lexicographically after rounding to 1e-9.
 
-    Coarser than the 1e-12 the point sets agree to, so a coordinate within
-    rounding error of a grid boundary cannot reorder one set against the
-    other.
+    Coarser than the 1e-12 the point sets agree to, so a straddle of a
+    rounding boundary by two nearly equal coordinates is unlikely. If one
+    happens, the rows swap between the sets and the comparison fails loudly;
+    it never produces a false pass.
     """
     return np.lexsort(np.round(points, 9).T[::-1])
 
@@ -2232,7 +2233,7 @@ class TestFifthOrderAgainstMatlab:
         assert len(w) == 2 * n * n + 1
         assert max(set_disagreement(pts, w, _xi(ref), _w(ref))) < self.TOL
 
-    def test_matlab_default_is_a_different_rule(self):
+    def test_fixture_holds_algorithm_3_point_count(self):
         # 2^3 + 2*3 = 14 points for MATLAB's default at numDim=3, versus
         # 2*3^2 + 1 = 19 here; the fixture holds algorithm 3's 19.
         assert _xi(_ref("cubature_fifth_order.csv", "fo3")).shape[0] == 19
@@ -2476,7 +2477,7 @@ class TestGenzKeisterPointsAgainstMatlab:
         pts, w = genz_keister_points(3, 3)
         assert max(set_disagreement(pts, w, _xi(ref), _w(ref))) < self.TOL
 
-    def test_eps_prunes_the_same_points(self):
+    def test_fixture_point_counts_reflect_eps_pruning(self):
         counts = {
             c: _xi(_ref("cubature_genz_keister.csv", c)).shape[0]
             for c in ("gk6", "gk20", "gk22")

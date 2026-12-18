@@ -1002,8 +1002,9 @@ def sphere_surface_to_gauss_points(
     quadrature nodes/weights from ``scipy.special.roots_genlaguerre`` match
     the same target radial moments
     ``integral_0^inf r^(n-1+beta) exp(-r^2/2) r^(2k) dr`` for every ``k``
-    needed up to ``degree``, so it reproduces the identical family of rules
-    while additionally allowing non-integer ``beta`` (MATLAB's
+    needed up to ``degree``, so it integrates the same weighting exactly (the
+    rule is the same where the radial node count is even, see the
+    Differences section) while additionally allowing non-integer ``beta`` (MATLAB's
     three-term-recursion route cannot). Both routes implement the same
     "spherical shell plus a 1-D \\|x\\|^beta * exp(-x^2)-type formula"
     construction described in Chapter 2.8 of Stroud (1971), cited by the

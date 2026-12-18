@@ -39,10 +39,10 @@ COORD_TURN_TOL = 8e-16
 COORD_TURN_SMALL_OMEGA_TOL = 1e-8
 SMALL_OMEGA = 1e-6
 POLY_KAL_TOL = 4e-16  # measured max disagreement 0.0 (same Taylor terms)
-# MATLAB evaluates F(1,3) as tau^2*(exp(-b)-1+b), which cancels
-# catastrophically for small b = T/tau; pytcl uses a series there. The
-# disagreement is MATLAB's rounding, so it grows with tau^2 / b and peaks at
-# T/tau = 0.05 (tau=20): measured max disagreement 2.0e-14.
+# MATLAB evaluates F(1,3) as tau^2*(exp(-b)-1+b), which cancels for small
+# b = T/tau; pytcl uses a series there. The disagreement is MATLAB's rounding,
+# about eps*tau^2 in absolute terms. Measured max disagreement 2.0e-14, at
+# F(1,3) for T=1, tau=20 (b=0.05); T=0.01, tau=20 gives 1.4e-14.
 GAUSS_MARKOV_TOL = 5e-14
 
 
