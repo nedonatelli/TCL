@@ -844,8 +844,8 @@ Mathematical Functions
        (equivalent: pytcl returns the exact integer, MATLAB a double. MATLAB's
        values for ``n <= 218`` are the nearest doubles to the exact integers
        and agree with ``float(bell_number(n))`` exactly; from ``n = 219`` MATLAB
-       returns ``Inf``. Compared for ``n`` 0 to 40, 60, 100, 150, 200 and 219
-       to 250)
+       returns ``Inf``. Compared for ``n`` 0 to 40, 60, 100, 150 and 200, and at
+       ``n`` = 219, 220, 221 and 250)
    * - ``BetaD``
      - ``pytcl.mathematical_functions.statistics.distributions.Beta``
    * - ``calcCubPointMoments``
@@ -1018,9 +1018,9 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.combinatorics.combinatorics.subfactorial``
        (pytcl returns the exact integer. MATLAB evaluates
        ``round(exp(gammaln(n+1)-1))`` (``subfactorial.m`` line 26): exact for
-       ``n`` 1 to 17, off by up to 2.6e-14 relative from ``n = 18`` (already
-       wrong at ``n = 19``, 44750731559645136 for 44750731559645106), a genuine
-       defect. ``n = 0`` is outside MATLAB's documented domain (``n >= 1``),
+       ``n`` 1 to 17, off by up to 2.6e-14 relative from ``n = 18``
+       (2355301661033951 for 2355301661033953, still below ``2^53``), a
+       genuine defect. ``n = 0`` is outside MATLAB's documented domain (``n >= 1``),
        where it returns 0; pytcl returns the standard value 1)
    * - ``thirdOrderNDimCubPoints``
      - ``pytcl.mathematical_functions.numerical_integration.region_cubature.cube_cubature_points`` (``degree=3``)
@@ -1113,7 +1113,7 @@ Performance Evaluation
    * - ``calcNEES``
      - ``pytcl.performance_evaluation.estimation_metrics.nees`` (one sample,
        unnormalized). ``calcNEES = mean(nees over samples) / x_dim`` per run
-       (agreement 5.5e-16 relative for constant, per-sample and per-run
+       (agreement 1.5e-15 relative for constant, per-sample and per-run
        covariances), and
        MATLAB uses ``pinv``; pytcl uses ``inv`` and raises
        ``LinAlgError`` on a singular covariance, because a singular
@@ -1122,7 +1122,7 @@ Performance Evaluation
      - ``pytcl.performance_evaluation.estimation_metrics.rmse`` (``axis=None``
        on a ``(samples, x_dim)`` array; MATLAB sums the mean squared error
        over the state dimension, so ``calcRMSE = rmse * sqrt(x_dim)``, agreeing
-       to 3e-16 relative; MATLAB takes ``(x_dim, samples)`` or
+       to 2.2e-16 relative; MATLAB takes ``(x_dim, samples)`` or
        ``(x_dim, runs, samples)``)
    * - ``MMOSPA2Tar2D``
      - ``pytcl.performance_evaluation.mospa.mmospa2tar_2d``
@@ -1188,7 +1188,7 @@ Transponders
        captured sentences, including a trailing ``*``, text and markers after
        the checksum, and reserved characters in the body. Both stop at the
        first ``*``; before v2.14 pytcl used the last, see #298. MATLAB returns
-       ``[]`` for a sentence without a leading marker, without a ``*``, or
-       behind a TAG block; pytcl computes the checksum in each case, skipping
+       ``[]`` for a sentence without a leading marker, without a ``*``, shorter
+       than 3 characters, or behind a TAG block; pytcl computes the checksum in each case, skipping
        a TAG block. Non-ASCII text is XORed by code point where MATLAB XORs
        the UTF-8 bytes)

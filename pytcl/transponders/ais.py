@@ -177,11 +177,13 @@ def nmea_checksum(sentence: str) -> str:
 
     The checksum is the XOR of every character strictly between the leading
     ``!``/``$`` and the first ``*``, rendered as two uppercase hex digits.
-    A leading NMEA 4.10 TAG block is skipped, and anything after the first
-    ``*`` (the ``hh``, a line ending, trailing text) is ignored.
+    A leading NMEA 4.10 TAG block is skipped and the first ``!``/``$`` after
+    it (or after a receiver prefix) starts the sentence; anything after the
+    first ``*`` (the ``hh``, a line ending, trailing text) is ignored.
 
     Unlike MATLAB's ``NMEAChecksum``, which returns ``[]`` for a sentence
-    without a leading ``$``/``!`` or a ``*`` or behind a TAG block, this
+    without a leading ``$``/``!`` or a ``*``, under 3 characters, or behind a
+    TAG block, this
     always returns a checksum: without a marker the whole text is hashed,
     and without a ``*`` the text to the end.
 

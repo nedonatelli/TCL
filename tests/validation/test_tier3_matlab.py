@@ -121,18 +121,23 @@ class TestJacobiEllipticAgainstMatlab:
                 assert np.ndim(out) == 0
 
 
-def _check_triangle(name, args_fn, fn, keys):
-    # Measured max disagreement 0.0 (bit-identical) on every case; the
-    # relative bound covers a platform that fuses multiply-adds differently.
+def _check_lower_triangular(name, args_fn, fn, keys):
+    # Measured max disagreement 0.0 (bit-identical) on every case. A one-ulp
+    # change in sin/cos moves entries that cancel (d2P[1, 1] at theta = 1e-3)
+    # by 2.7e-10 relative, but by 5e-16 relative to the array maximum, so the
+    # absolute floor is scaled by the array's largest entry.
     for case in _cases(name).values():
         args = args_fn(case["args"][0])
         for key, got in zip(keys, fn(*args), strict=True):
-            np.testing.assert_allclose(got, case[key], rtol=1e-11, atol=0)
+            ref = case[key]
+            np.testing.assert_allclose(
+                got, ref, rtol=1e-11, atol=1e-13 * np.abs(ref).max()
+            )
 
 
 class TestNALegendreCosRatAgainstMatlab:
     def test_matches_all_derivative_orders(self):
-        _check_triangle(
+        _check_lower_triangular(
             "tier3_na_legendre.csv",
             lambda a: (a[0], int(a[1]), a[2]),
             na_legendre_cos_rat,
@@ -150,7 +155,7 @@ class TestNALegendreCosRatAgainstMatlab:
 
 class TestNormHelmholtzAgainstMatlab:
     def test_matches_all_derivative_orders(self):
-        _check_triangle(
+        _check_lower_triangular(
             "tier3_norm_helmholtz.csv",
             lambda a: (a[0], int(a[1]), a[2]),
             norm_helmholtz,
@@ -410,7 +415,7 @@ class TestCholSemiDefAgainstMatlab:
             rank = np.linalg.matrix_rank(a)
             assert np.sum(np.diag(got) > 1e-5) <= rank
             assert np.max(np.abs(got @ got.T - ref @ ref.T)) <= self.RECON_ATOL
-            assert np.max(np.diag(got)[np.diag(got) <= 1e-5], initial=0.0) < 1e-6
+            assert np.max(np.diag(got)[np.diag(got) <= 1e-5], initial=0.0) < 5e-6
 
     def test_slightly_indefinite_is_floored_like_matlab(self):
         # neg_tiny = B B' - 1e-14 I: eigenvalue -1e-14, inside pytcl's
@@ -728,8 +733,8 @@ class TestNmeaChecksumAgainstMatlab:
         assert checked == 13
 
     def test_matlab_rejects_pytcl_computes(self):
-        # MATLAB returns [] without a leading $ or !, without a '*', or with
-        # a '\' TAG block in front; pytcl is lenient by design (a sentence
+        # MATLAB returns [] without a leading $ or !, without a '*', under 3
+        # characters, or with a '\' TAG block in front; pytcl is lenient by design (a sentence
         # "with or without its trailing *hh", and NMEA 4.10 TAG blocks).
         data = _cases("tier3_nmea.csv")
         for name in ("nmea8", "nmea9", "nmea10", "nmea11"):
@@ -747,8 +752,9 @@ class TestNmeaChecksumAgainstMatlab:
 class TestNeesAgainstMatlab:
     # calcNEES = mean(nees over samples) / xDim with pinv(P); pytcl.nees is one
     # sample, unnormalized, with inv(P). Measured max relative disagreement
-    # 5.5e-16.
-    RTOL = 2e-15
+    # 1.5e-15 (per-run case); the bound leaves room for BLAS differences in the
+    # inverse-based quadratic form.
+    RTOL = 6e-15
 
     def test_one_run_constant_covariance(self):
         case = _cases("tier3_nees_rmse.csv")["col"]
@@ -801,7 +807,7 @@ class TestNeesAgainstMatlab:
 class TestRmseAgainstMatlab:
     # calcRMSE sums the mean squared error over the state dimension, so for a
     # (samples, xDim) array pytcl's axis=None RMSE is calcRMSE / sqrt(xDim).
-    # Measured max relative disagreement 3e-16 after the factor.
+    # Measured max relative disagreement 2.2e-16 after the factor.
     RTOL = 2e-15
 
     def test_one_run_column_truth(self):

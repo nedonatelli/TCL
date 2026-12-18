@@ -374,8 +374,9 @@ def jacobi_elliptic(
 
     Returns
     -------
-    sn, cn, dn : ndarray
-        The three Jacobi elliptic function values.
+    sn, cn, dn : ndarray or numpy.float64
+        The three Jacobi elliptic function values; NumPy scalars for scalar
+        inputs.
 
     Notes
     -----

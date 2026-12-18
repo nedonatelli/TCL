@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Special functions, the Legendre and Helmholtz polynomials and a dozen matrix
+- **Special functions, the Legendre and Helmholtz polynomials and six matrix
   routines are now compared against MATLAB.**
   `scripts/matlab_capture/capture_tier3.m` ran no MEX file: `wrapRange`,
   `NALegendreCosRat`, `normHelmholtz` and `matrixRank` have C++ sources but no
@@ -220,7 +220,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `JacobiEllipticFuncVals` evaluates every real `m`. The reciprocal-modulus
   (`m > 1`) and imaginary-modulus (`m < 0`) transformations now map the
   parameter into range first; the results agree with MATLAB to 3e-15 at
-  `m` in {-3, -0.5, 1.5, 4}. Values for `0 <= m <= 1` are unchanged.
+  `m` in {-3, -0.5, 1.5, 4}. Values for `0 <= m <= 1` are unchanged. Scalar
+  inputs return NumPy scalars.
 
 - **`f_coord_turn_2d` is accurate for small `omega*T` (#292).** A hard
   `|omega| < 1e-10` cutoff returned the constant-velocity matrix, omitting the
