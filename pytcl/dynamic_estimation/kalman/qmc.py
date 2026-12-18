@@ -21,8 +21,7 @@ from typing import Callable, NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
-
-from pytcl.mathematical_functions.basic_matrix import chol_semi_def
+from scipy.linalg import ldl
 
 
 class QMCKFPrediction(NamedTuple):
@@ -102,6 +101,79 @@ def _weighted_mean(points, w):
     return points @ np.asarray(w).ravel()
 
 
+_LDL_NEGATIVE_REL_TOL = 1e-10
+
+
+def _ldl_sqrt(a, triangularize=False):
+    """MATLAB ``cholSemiDef(A, 'lower', method)`` built on ``ldl``.
+
+    ``L`` is the permuted factor of the two-output ``[L, D] = ldl(A)``, with
+    ``diag(D)`` floored at zero. ``triangularize=False`` is method 1
+    (``L @ sqrt(D)``, not triangular when ``ldl`` pivots); ``True`` is the
+    default method 0, which applies MATLAB's ``tria`` (QR of the transpose, then
+    flipping columns with a negative diagonal) to give the lower factor with a
+    non-negative diagonal.
+
+    Deliberate deviation from MATLAB: a ``D`` entry below ``-1e-10`` times the
+    largest ``abs(diag(D))`` raises ``numpy.linalg.LinAlgError`` instead of
+    being floored, as :func:`~pytcl.mathematical_functions.basic_matrix.chol_semi_def`
+    does for an indefinite matrix; smaller negative entries are roundoff and
+    are floored.
+    """
+    a = np.asarray(a, dtype=np.float64)
+    lu, d, _ = ldl((a + a.T) / 2.0, lower=True)
+    diag_d = np.diag(d)
+    max_abs = np.max(np.abs(diag_d))
+    if np.min(diag_d) < -_LDL_NEGATIVE_REL_TOL * max_abs:
+        raise np.linalg.LinAlgError(
+            "Matrix is not positive semi-definite: smallest pivot "
+            f"{np.min(diag_d):.6g} (largest magnitude {max_abs:.6g})"
+        )
+    factor = lu * np.sqrt(np.maximum(diag_d, 0.0))
+    if not triangularize:
+        return factor
+    r = np.linalg.qr(factor.T, mode="reduced")[1]
+    tri = r.T
+    return tri * np.where(np.diag(tri) < 0.0, -1.0, 1.0)
+
+
+def _standard_normal_draws(x_dim, num_samples, rng, normal_draws):
+    if rng is not None and normal_draws is not None:
+        raise ValueError("pass rng or normal_draws, not both")
+    if normal_draws is None:
+        if rng is None:
+            rng = np.random.default_rng()
+        return rng.standard_normal((x_dim, num_samples))
+    draws = np.asarray(normal_draws, dtype=np.float64)
+    if draws.shape != (x_dim, num_samples):
+        raise ValueError(
+            f"normal_draws must have shape ({x_dim}, {num_samples}), got {draws.shape}"
+        )
+    return draws
+
+
+def _bank_normal_draws(x_dim, num_samples, num_comp, rng, normal_draws):
+    if normal_draws is None:
+        return np.stack(
+            [
+                _standard_normal_draws(x_dim, num_samples, rng, None)
+                for _ in range(num_comp)
+            ],
+            axis=2,
+        )
+    if rng is not None:
+        raise ValueError("pass rng or normal_draws, not both")
+    draws = np.asarray(normal_draws, dtype=np.float64)
+    if draws.ndim == 2 and num_comp == 1:
+        draws = draws[:, :, np.newaxis]
+    if draws.shape != (x_dim, num_samples, num_comp):
+        raise ValueError(
+            f"normal_draws must have shape ({x_dim}, {num_samples}, {num_comp}) "
+            f"(one matrix per component), got {draws.shape}"
+        )
+    return draws
+
+
 def qmc_kf_predict(
     x_prev: ArrayLike,
     p_prev: ArrayLike,
@@ -112,6 +184,7 @@ def qmc_kf_predict(
     state_avg_fun: Optional[Callable] = None,
     state_trans: Optional[Callable] = None,
     rng: Optional[np.random.Generator] = None,
+    normal_draws: Optional[ArrayLike] = None,
 ) -> QMCKFPrediction:
     """
     Monte-Carlo Kalman filter prediction step.
@@ -138,6 +211,14 @@ def qmc_kf_predict(
     rng : numpy.random.Generator, optional
         Sample source (the MATLAB original uses the global RNG; a
         Generator argument replaces that for reproducibility).
+    normal_draws : array_like, optional
+        (x_dim, num_samples) standard-normal draws used in place of the
+        internal draw; this is MATLAB's ``randn(xDim, numSamples)``, and the
+        covariance is factored as MATLAB's ``cholSemiDef(P, 'lower')`` does
+        (method 0: ``ldl``, then ``tria``), so passing the matrix MATLAB drew
+        reproduces its run when SciPy's and MATLAB's ``ldl`` choose the same
+        pivots (they do on every captured case). Mutually exclusive with
+        ``rng``.
 
     Returns
     -------
@@ -155,10 +236,9 @@ def qmc_kf_predict(
 
     Notes
     -----
-    Port of ``discQMCKalPred.m``.
+    Port of ``discQMCKalPred.m``. An indefinite ``p_prev`` raises
+    ``numpy.linalg.LinAlgError`` (MATLAB's ``cholSemiDef`` would floor it).
     """
-    if rng is None:
-        rng = np.random.default_rng()
     if state_diff_trans is None:
         state_diff_trans = lambda x: x  # noqa: E731
     if state_avg_fun is None:
@@ -171,10 +251,9 @@ def qmc_kf_predict(
     q = np.asarray(q, dtype=np.float64)
     x_dim = len(x_prev)
 
-    s = chol_semi_def(p_prev)
-    x_samples = state_trans(
-        x_prev[:, np.newaxis] + s @ rng.standard_normal((x_dim, num_samples))
-    )
+    draws = _standard_normal_draws(x_dim, num_samples, rng, normal_draws)
+    s = _ldl_sqrt(p_prev, triangularize=True)
+    x_samples = state_trans(x_prev[:, np.newaxis] + s @ draws)
     x_samples = np.asarray(x_samples, dtype=np.float64)
     for k in range(num_samples):
         x_samples[:, k] = f(x_samples[:, k])
@@ -199,6 +278,7 @@ def qmc_kf_update(
     state_diff_trans: Optional[Callable] = None,
     state_trans: Optional[Callable] = None,
     rng: Optional[np.random.Generator] = None,
+    normal_draws: Optional[ArrayLike] = None,
 ) -> QMCKFUpdateResult:
     """
     Monte-Carlo Kalman filter measurement update.
@@ -221,6 +301,15 @@ def qmc_kf_update(
         Hooks for circular components, as in :func:`qmc_kf_predict`.
     rng : numpy.random.Generator, optional
         Sample source.
+    normal_draws : array_like, optional
+        (x_dim, num_samples) standard-normal draws used in place of the
+        internal draw; this is MATLAB's ``randn(xDim, numSamples)``, and the
+        covariance is factored as MATLAB's ``cholSemiDef(P, 'lower', 1)``
+        does (``L @ sqrt(D)`` from ``ldl``, not triangular when ``ldl``
+        pivots), so passing the matrix MATLAB drew reproduces its run
+        when SciPy's and MATLAB's ``ldl`` choose the same pivots (they do on
+        every captured case).
+        Mutually exclusive with ``rng``.
 
     Returns
     -------
@@ -239,10 +328,9 @@ def qmc_kf_update(
     Notes
     -----
     Port of ``QMCKalUpdate.m``. The updated covariance is symmetrized
-    as in the original.
+    as in the original. An indefinite ``p_pred`` raises
+    ``numpy.linalg.LinAlgError`` (MATLAB's ``cholSemiDef`` would floor it).
     """
-    if rng is None:
-        rng = np.random.default_rng()
     if innov_trans is None:
         innov_trans = lambda a, b: a - b  # noqa: E731
     if meas_avg_fun is None:
@@ -259,8 +347,9 @@ def qmc_kf_update(
     x_dim = len(x_pred)
     z_dim = len(z)
 
-    s = chol_semi_def(p_pred)
-    x_samples = x_pred[:, np.newaxis] + s @ rng.standard_normal((x_dim, num_samples))
+    draws = _standard_normal_draws(x_dim, num_samples, rng, normal_draws)
+    s = _ldl_sqrt(p_pred)
+    x_samples = x_pred[:, np.newaxis] + s @ draws
     w = 1.0 / num_samples
 
     z_points = np.zeros((z_dim, num_samples))
@@ -295,6 +384,7 @@ def qmc_kf_meas_pred(
     state_diff_trans: Optional[Callable] = None,
     state_trans: Optional[Callable] = None,
     rng: Optional[np.random.Generator] = None,
+    normal_draws: Optional[ArrayLike] = None,
 ) -> QMCMeasPredInfo:
     """
     Monte-Carlo measurement prediction, separated from the update.
@@ -320,6 +410,17 @@ def qmc_kf_meas_pred(
         Hooks as in :func:`qmc_kf_update`.
     rng : numpy.random.Generator, optional
         Sample source.
+    normal_draws : array_like, optional
+        (x_dim, num_samples, num_comp) standard-normal draws used in place
+        of the internal draws; slice ``[:, :, c]`` is component ``c``'s
+        MATLAB ``randn(xDim, numSamples)``, drawn in component order. A 2-D
+        (x_dim, num_samples) matrix is accepted only for a single
+        component. The covariance is factored as MATLAB's
+        ``cholSemiDef(P, 'lower', 1)`` does (``L @ sqrt(D)`` from ``ldl``, not
+        triangular when ``ldl`` pivots), so passing MATLAB's draws reproduces
+        its run when SciPy's and MATLAB's ``ldl`` choose the same pivots (they
+        do on every captured case). Mutually exclusive with
+        ``rng``.
 
     Returns
     -------
@@ -337,10 +438,9 @@ def qmc_kf_meas_pred(
 
     Notes
     -----
-    Port of ``QMCKalMeasPred.m``.
+    Port of ``QMCKalMeasPred.m``. An indefinite ``p_pred`` raises
+    ``numpy.linalg.LinAlgError`` (MATLAB's ``cholSemiDef`` would floor it).
     """
-    if rng is None:
-        rng = np.random.default_rng()
     if innov_trans is None:
         innov_trans = lambda a, b: a - b  # noqa: E731
     if meas_avg_fun is None:
@@ -363,9 +463,13 @@ def qmc_kf_meas_pred(
     pxz = np.zeros((x_dim, z_dim, num_comp))
     w = 1.0 / num_samples
 
+    if normal_draws is None and rng is None:
+        rng = np.random.default_rng()
+    bank_draws = _bank_normal_draws(x_dim, num_samples, num_comp, rng, normal_draws)
     for c in range(num_comp):
-        s = chol_semi_def(p_pred[:, :, c])
-        x_samples = x_pred[:, c : c + 1] + s @ rng.standard_normal((x_dim, num_samples))
+        draws = bank_draws[:, :, c]
+        s = _ldl_sqrt(p_pred[:, :, c])
+        x_samples = x_pred[:, c : c + 1] + s @ draws
         z_points = np.zeros((z_dim, num_samples))
         for k in range(num_samples):
             z_points[:, k] = np.atleast_1d(h(x_samples[:, k]))

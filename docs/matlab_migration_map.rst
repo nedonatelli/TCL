@@ -470,7 +470,8 @@ Dynamic Estimation
        (``thirdOrderCubPoints(numDim, 1)``, pytcl's default) and with
        ``fifthOrderCubPoints`` (MATLAB's default; its captured points are
        passed to pytcl through ``points``/``weights``, since pytcl's
-       ``fifth_order_cubature_points`` is a different rule); the ``innovTrans``/``measAvgFun``/
+       ``fifth_order_cubature_points`` is a different rule); the
+       ``innovTrans``/``measAvgFun``/
        ``stateDiffTrans``/``stateTrans`` hooks have no pytcl counterpart)
    * - ``discCubKalPred``
      - ``pytcl.dynamic_estimation.kalman.unscented.ckf_predict``
@@ -493,6 +494,15 @@ Dynamic Estimation
      - ``pytcl.dynamic_estimation.performance_prediction.disc_prior_p_model``
    * - ``discQMCKalPred``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_predict``
+       (compared sample for sample against MATLAB: MATLAB draws one
+       ``randn(xDim, numSamples)``; ``normal_draws`` takes that matrix. The
+       covariance is factored as
+       MATLAB's ``cholSemiDef(P, 'lower')`` does (method 0: ``ldl`` then
+       ``tria``), provided SciPy's and MATLAB's ``ldl`` choose the same pivots
+       (they do on every captured case). Compared with linear, nonlinear and
+       circular-state hooks, a rank-deficient prior and the default
+       ``numSamples``. An indefinite ``P`` raises ``LinAlgError`` where MATLAB
+       floors it.)
    * - ``EKalmanBatchSmoother``
      - ``pytcl.dynamic_estimation.batch_smoothers.ekalman_batch_smoother``
    * - ``EKFUpdate``
@@ -562,8 +572,28 @@ Dynamic Estimation
      - ``pytcl.dynamic_estimation.performance_prediction.pcrlb_update_add_no_clutter``
    * - ``QMCKalMeasPred``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_meas_pred``
+       (compared sample for sample against MATLAB. MATLAB draws one
+       ``randn(xDim, numSamples)`` per component; ``normal_draws`` takes them
+       stacked as ``(xDim, numSamples, numComp)``. The covariance is factored
+       as MATLAB's ``cholSemiDef(P, 'lower', 1)`` does, ``L*sqrt(D)`` from
+       ``ldl`` without triangularization, so the draws reproduce its run
+       including when ``ldl`` pivots (``P = [0.1 0.2; 0.2 1]`` and a 3x3 case),
+       provided SciPy's and MATLAB's ``ldl`` choose the same pivots (they do on
+       every captured case), and on a rank-deficient ``P``. An indefinite ``P`` raises ``LinAlgError`` where
+       MATLAB floors it, as ``chol_semi_def`` does.)
    * - ``QMCKalUpdate``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_update``
+       (compared sample for sample against MATLAB. MATLAB draws one
+       ``randn(xDim, numSamples)``; ``normal_draws`` takes that matrix. The
+       covariance is factored as MATLAB's ``cholSemiDef(P, 'lower', 1)`` does,
+       ``L*sqrt(D)`` from ``ldl`` without triangularization, so the draws
+       reproduce its run including when ``ldl`` pivots
+       (``P = [0.1 0.2; 0.2 1]`` and a 3x3 case), provided SciPy's and MATLAB's
+       ``ldl`` choose the same pivots (they do on every captured case), and on
+       a rank-deficient ``P``. Compared
+       with range/bearing and circular innovation, measurement-average and
+       state hooks. An indefinite ``P`` raises ``LinAlgError`` where MATLAB
+       floors it, as ``chol_semi_def`` does.)
    * - ``QMCKalUpdateWithPred``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_update_with_pred``
    * - ``RiccatiPostNoClutter``

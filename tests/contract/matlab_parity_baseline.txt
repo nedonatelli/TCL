@@ -47,9 +47,6 @@ Coordinate Systems | TT2UTC
 Coordinate Systems | UTC2GPS
 Coordinate Systems | UTC2TAI
 Coordinate Systems | UTC2TT
-Dynamic Estimation | discQMCKalPred
-Dynamic Estimation | QMCKalMeasPred
-Dynamic Estimation | QMCKalUpdate
 Dynamic Models | FCoordTurn2D
 Dynamic Models | FGaussMarkov
 Dynamic Models | FPolyKal
