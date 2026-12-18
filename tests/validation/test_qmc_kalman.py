@@ -39,20 +39,14 @@ FIXTURE_DIR = Path(__file__).parent.parent / "fixtures" / "matlab"
 ATOL = 1e-12
 
 # Sampling functions on MATLAB's own draws, absolute tolerance (rtol=0).
-PREDICT_TOL = 2e-15  # measured max disagreement 6.7e-16
+PREDICT_TOL = 2e-15  # measured max disagreement 6.7e-16 (3.3e-16 rank-deficient)
 UPDATE_TOL = 1e-13  # measured max disagreement 3.6e-14 (range/bearing)
 MEAS_PRED_TOL = 5e-14  # measured max disagreement 2.1e-14 (two-component bank)
-# Predict on the rank-2 3x3 covariance: MATLAB's method-0 factor has an exact
-# zero pivot, while pytcl's chol_semi_def goes through scipy's cholesky, which
-# succeeds on the ~2e-18 roundoff pivot (the eigenvalue floor is never reached)
-# and keeps its square root, L[2, 2] = 1.4e-9. Measured max disagreement
-# 3.2e-10. Update and measurement prediction factor with ldl as MATLAB does and
-# agree to rounding on that covariance.
-SEMIDEF_PREDICT_TOL = 1e-9
 PIVOT_TOL = 2e-15  # measured max disagreement 6.7e-16
 # Measured disagreement is exactly 0 (same LAPACK pivots and arithmetic), so this
 # near-bitwise bound is intended: a different pivot choice would miss by O(1).
 FACTOR_TOL = 1e-15
+TRIA_FACTOR_TOL = 1e-15  # method 0 (ldl then tria), measured 0 as well
 
 
 def _load(name):
@@ -238,10 +232,6 @@ def _num_samples_kwargs(case, n):
     return {} if case in _DEFAULT_N else {"num_samples": int(n)}
 
 
-def _predict_tol(case):
-    return SEMIDEF_PREDICT_TOL if case == "semidef3" else PREDICT_TOL
-
-
 def _slices(d, key):
     out = []
     while f"{key}_{len(out) + 1}" in d:
@@ -265,10 +255,8 @@ class TestDiscQMCKalPredAgainstMatlab:
             normal_draws=d["U"],
             **hooks,
         )
-        np.testing.assert_allclose(
-            res.x, d["xPred"].ravel(), atol=_predict_tol(case), rtol=0
-        )
-        np.testing.assert_allclose(res.P, d["PPred"], atol=_predict_tol(case), rtol=0)
+        np.testing.assert_allclose(res.x, d["xPred"].ravel(), atol=PREDICT_TOL, rtol=0)
+        np.testing.assert_allclose(res.P, d["PPred"], atol=PREDICT_TOL, rtol=0)
 
 
 @pytest.mark.matlab_validated
@@ -349,6 +337,16 @@ class TestLdlFactorAgainstMatlab:
         d = _load_cases("qmc_samplers_factors.csv")[case]
         np.testing.assert_allclose(_ldl_sqrt(d["P"]), d["S1"], atol=FACTOR_TOL, rtol=0)
 
+    @pytest.mark.parametrize("case", _cases("qmc_samplers_factors.csv"))
+    def test_ldl_sqrt_method0_matches_matlab(self, case):
+        d = _load_cases("qmc_samplers_factors.csv")[case]
+        np.testing.assert_allclose(
+            _ldl_sqrt(d["P"], triangularize=True),
+            d["S0"],
+            atol=TRIA_FACTOR_TOL,
+            rtol=0,
+        )
+
     @pytest.mark.parametrize("case", ["pivot", "pivot3"])
     def test_pivot_case_is_not_triangular(self, case):
         s = _load_cases("qmc_samplers_factors.csv")[case]["S1"]
@@ -360,6 +358,17 @@ class TestIndefiniteCovariance:
     chol_semi_def does."""
 
     P_BAD = np.diag([1.0, -1.0])
+
+    def test_predict_raises(self):
+        with pytest.raises(np.linalg.LinAlgError, match="not positive semi-definite"):
+            qmc_kf_predict(
+                np.zeros(2),
+                self.P_BAD,
+                lambda x: x,
+                0.1 * np.eye(2),
+                20,
+                rng=np.random.default_rng(0),
+            )
 
     def test_update_raises(self):
         with pytest.raises(np.linalg.LinAlgError, match="not positive semi-definite"):

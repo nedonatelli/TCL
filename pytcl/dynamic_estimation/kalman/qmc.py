@@ -23,8 +23,6 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from scipy.linalg import ldl
 
-from pytcl.mathematical_functions.basic_matrix import chol_semi_def
-
 
 class QMCKFPrediction(NamedTuple):
     """Result of :func:`qmc_kf_predict`.
@@ -106,12 +104,15 @@ def _weighted_mean(points, w):
 _LDL_NEGATIVE_REL_TOL = 1e-10
 
 
-def _ldl_sqrt(a):
-    """MATLAB ``cholSemiDef(A, 'lower', 1)``: ``L @ sqrt(D)`` from ``ldl``.
+def _ldl_sqrt(a, triangularize=False):
+    """MATLAB ``cholSemiDef(A, 'lower', method)`` built on ``ldl``.
 
     ``L`` is the permuted factor of the two-output ``[L, D] = ldl(A)``, with
-    ``diag(D)`` floored at zero and no triangularization, so the result is not
-    triangular when ``ldl`` pivots.
+    ``diag(D)`` floored at zero. ``triangularize=False`` is method 1
+    (``L @ sqrt(D)``, not triangular when ``ldl`` pivots); ``True`` is the
+    default method 0, which applies MATLAB's ``tria`` (QR of the transpose, then
+    flipping columns with a negative diagonal) to give the lower factor with a
+    non-negative diagonal.
 
     Deliberate deviation from MATLAB: a ``D`` entry below ``-1e-10`` times the
     largest ``abs(diag(D))`` raises ``numpy.linalg.LinAlgError`` instead of
@@ -128,7 +129,12 @@ def _ldl_sqrt(a):
             "Matrix is not positive semi-definite: smallest pivot "
             f"{np.min(diag_d):.6g} (largest magnitude {max_abs:.6g})"
         )
-    return lu * np.sqrt(np.maximum(diag_d, 0.0))
+    factor = lu * np.sqrt(np.maximum(diag_d, 0.0))
+    if not triangularize:
+        return factor
+    r = np.linalg.qr(factor.T, mode="reduced")[1]
+    tri = r.T
+    return tri * np.where(np.diag(tri) < 0.0, -1.0, 1.0)
 
 
 def _standard_normal_draws(x_dim, num_samples, rng, normal_draws):
@@ -208,9 +214,11 @@ def qmc_kf_predict(
     normal_draws : array_like, optional
         (x_dim, num_samples) standard-normal draws used in place of the
         internal draw; this is MATLAB's ``randn(xDim, numSamples)``, and the
-        factor is the unique Cholesky factor for a positive definite prior,
-        so passing the matrix MATLAB drew reproduces its run exactly.
-        Mutually exclusive with ``rng``.
+        covariance is factored as MATLAB's ``cholSemiDef(P, 'lower')`` does
+        (method 0: ``ldl``, then ``tria``), so passing the matrix MATLAB drew
+        reproduces its run when SciPy's and MATLAB's ``ldl`` choose the same
+        pivots (they do on every captured case). Mutually exclusive with
+        ``rng``.
 
     Returns
     -------
@@ -228,7 +236,8 @@ def qmc_kf_predict(
 
     Notes
     -----
-    Port of ``discQMCKalPred.m``.
+    Port of ``discQMCKalPred.m``. An indefinite ``p_prev`` raises
+    ``numpy.linalg.LinAlgError`` (MATLAB's ``cholSemiDef`` would floor it).
     """
     if state_diff_trans is None:
         state_diff_trans = lambda x: x  # noqa: E731
@@ -243,7 +252,7 @@ def qmc_kf_predict(
     x_dim = len(x_prev)
 
     draws = _standard_normal_draws(x_dim, num_samples, rng, normal_draws)
-    s = chol_semi_def(p_prev)
+    s = _ldl_sqrt(p_prev, triangularize=True)
     x_samples = state_trans(x_prev[:, np.newaxis] + s @ draws)
     x_samples = np.asarray(x_samples, dtype=np.float64)
     for k in range(num_samples):

@@ -495,13 +495,14 @@ Dynamic Estimation
    * - ``discQMCKalPred``
      - ``pytcl.dynamic_estimation.kalman.qmc.qmc_kf_predict``
        (compared sample for sample against MATLAB: MATLAB draws one
-       ``randn(xDim, numSamples)`` and multiplies it by the lower Cholesky
-       factor (``cholSemiDef(P, 'lower')``, which triangularizes);
-       ``normal_draws`` takes that matrix. Compared with linear, nonlinear and
+       ``randn(xDim, numSamples)``; ``normal_draws`` takes that matrix. The
+       covariance is factored as
+       MATLAB's ``cholSemiDef(P, 'lower')`` does (method 0: ``ldl`` then
+       ``tria``), provided SciPy's and MATLAB's ``ldl`` choose the same pivots
+       (they do on every captured case). Compared with linear, nonlinear and
        circular-state hooks, a rank-deficient prior and the default
-       ``numSamples``. The rank-deficient case agrees only to 3e-10: MATLAB's
-       factor has an exact zero pivot, while pytcl's ``chol_semi_def`` keeps
-       the square root of a ~2e-18 roundoff pivot (1.4e-9).)
+       ``numSamples``. An indefinite ``P`` raises ``LinAlgError`` where MATLAB
+       floors it.)
    * - ``EKalmanBatchSmoother``
      - ``pytcl.dynamic_estimation.batch_smoothers.ekalman_batch_smoother``
    * - ``EKFUpdate``

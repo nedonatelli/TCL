@@ -23,12 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   models, circular-state hooks, the default `numSamples` and a two-component
   bank agree to 2e-15 (predict), 1e-13 (update) and 5e-14 (measurement
   prediction); the measured maxima are 6.7e-16, 3.6e-14 and 2.1e-14. A
-  rank-deficient prior agrees to rounding in update and measurement
-  prediction, and to 1e-9 in predict (3.2e-10 measured): MATLAB's method-0
-  factor has an exact zero pivot, while `chol_semi_def` keeps the square root
-  of a roundoff pivot (1.4e-9). Covariances for which MATLAB's `ldl` pivots
-  (`[0.1 0.2; 0.2 1]` and a 3x3 one) agree to 2e-15 from the raw draws. Closes the three
-  QMC rows in the parity baseline.
+  rank-deficient prior agrees to rounding in all three, and covariances for
+  which MATLAB's `ldl` pivots (`[0.1 0.2; 0.2 1]` and a 3x3 one) agree to 2e-15
+  from the raw draws. Closes the three QMC rows in the parity baseline.
 - **A CI gate that tracks which MATLAB ports have no MATLAB comparison.** Tests
   that compare pytcl to MATLAB output now carry `@pytest.mark.matlab_validated`
   (applied across 37 test files). A guard plugin, `tests/matlab_marker_guard.py`,
@@ -64,19 +61,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **`qmc_kf_update` and `qmc_kf_meas_pred` factor the covariance as MATLAB's
-  `cholSemiDef(P, 'lower', 1)` does** (#291). `QMCKalUpdate.m` and `QMCKalMeasPred.m`
-  multiply their draws by `L*sqrt(D)` from the two-output `ldl`, with no
-  triangularization, which is not the Cholesky factor when `ldl` pivots (a
-  small diagonal entry beside large off-diagonals, e.g. `[0.1 0.2; 0.2 1]`).
-  pytcl used `chol_semi_def` there. Results seeded through `rng` change when
-  `ldl` pivots, and by about 1e-9 on a rank-deficient prior, which now matches
-  MATLAB's exact zero pivot; on positive-definite covariances that do not pivot
-  they change only at rounding level (about 1e-15). An indefinite covariance
-  raises `LinAlgError`, as `chol_semi_def` does, where MATLAB's `cholSemiDef`
-  floors it. `qmc_kf_predict` keeps
-  `chol_semi_def`, which matches MATLAB's method-0 factor for positive-definite
-  covariances.
+- **The QMC Kalman functions factor the covariance as MATLAB's `cholSemiDef`
+  does** (#291). `QMCKalUpdate.m` and `QMCKalMeasPred.m` call
+  `cholSemiDef(P, 'lower', 1)`, which multiplies their draws by `L*sqrt(D)` from
+  the two-output `ldl`, with no triangularization; that is not the Cholesky
+  factor when `ldl` pivots (a small diagonal entry beside large off-diagonals,
+  e.g. `[0.1 0.2; 0.2 1]`). `discQMCKalPred.m` calls `cholSemiDef(P, 'lower')`,
+  the same `ldl` factor passed through `tria`. pytcl used `chol_semi_def` in all
+  three. Results seeded through `rng` change when `ldl` pivots in update and
+  measurement prediction, and by about 1e-9 on a rank-deficient prior in all
+  three, which now match MATLAB's exact zero pivot; on positive-definite
+  covariances that do not pivot they change only at rounding level (about
+  1e-15). An indefinite covariance raises `LinAlgError`, as `chol_semi_def`
+  does, where MATLAB's `cholSemiDef` floors it.
 - **The MATLAB migration map is complete again.** `docs/matlab_migration_map.rst`
   gains 75 rows for ports that shipped without one: the refraction suite,
   the humidity conversions, Jacchia, the GPS/TAI/TT/UTC conversions, the
