@@ -113,11 +113,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **`f_coord_turn_2d` no longer drops the velocity rotation for `|omega| < 1e-10`.**
-  A hard cutoff returned the constant-velocity matrix there, omitting the
-  O(omega*T) terms MATLAB's `FCoordTurn2D` keeps (1.85e-10 at `T=3.7`,
-  `omega=5e-11`, found while comparing it against MATLAB). Only `omega == 0`
-  takes the constant-velocity branch now.
+- **`f_coord_turn_2d` is accurate for small `omega*T` (#292).** A hard
+  `|omega| < 1e-10` cutoff returned the constant-velocity matrix, omitting the
+  O(omega*T) velocity rotation MATLAB's `FCoordTurn2D` keeps (1.85e-10 at
+  `T=3.7`, `omega=5e-11`). The position terms `sin(wT)/w` and `(1-cos(wT))/w`
+  also cancelled for small `omega*T`, as they do in MATLAB, which returns 0 for
+  the latter at `omega=1e-9`, `T=3.7` where it is 6.8e-9. They are now computed
+  as `T*sinc(wT/pi)` and `T*sin(wT/2)*sinc(wT/2pi)`, within 1.2e-16 relative of
+  mpmath for every `omega` including 0 and 1e-300. Away from `omega=0` the
+  result differs from MATLAB's only by MATLAB's rounding (at most 7.3e-16 for
+  `|omega| >= 0.05`).
 - **`srkf_update` accepts a rank-deficient covariance factor** (#288). It downdated the
   Cholesky factor one rank-1 column at a time and raised `ZeroDivisionError` or
   `ValueError` whenever the prior factor had a zero diagonal, a legitimate state

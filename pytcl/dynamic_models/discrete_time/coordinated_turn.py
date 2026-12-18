@@ -59,47 +59,26 @@ def f_coord_turn_2d(
         y' = y + ((1-cos(omega*T))/omega)*vx + (sin(omega*T)/omega)*vy
         vy' = sin(omega*T)*vx + cos(omega*T)*vy
 
-    At ``omega == 0`` exactly, L'Hopital's rule gives the CV model. Any
-    nonzero ``omega`` uses the closed form: the velocity block rotates by
-    ``omega*T`` however small, so a cutoff would drop an O(omega*T) term.
+    At ``omega == 0`` the position coupling terms reduce to ``T`` and ``0``
+    (the CV model). MATLAB's ``FCoordTurn2D`` evaluates ``sin(wT)/w`` and
+    ``(1-cos(wT))/w`` directly, and the latter cancels catastrophically for
+    small ``omega*T`` (it returns 0 at ``omega=1e-9``, ``T=3.7``, where the
+    value is 6.8e-9). Here they are computed as ``T*sinc(wT/pi)`` and
+    ``T*sin(wT/2)*sinc(wT/(2*pi))``, which are accurate for every ``omega``.
+    The velocity block rotates by ``omega*T`` however small.
 
     See Also
     --------
     f_coord_turn_3d : 3D coordinated turn model.
     """
-    # Only omega == 0 divides by zero; sin(wT)/w and (1-cos(wT))/w are finite
-    # for every other value.
-    if omega == 0:
-        if state_type == "position_velocity_omega":
-            F = np.array(
-                [
-                    [1, T, 0, 0, 0],
-                    [0, 1, 0, 0, 0],
-                    [0, 0, 1, T, 0],
-                    [0, 0, 0, 1, 0],
-                    [0, 0, 0, 0, 1],
-                ],
-                dtype=np.float64,
-            )
-        else:
-            F = np.array(
-                [
-                    [1, T, 0, 0],
-                    [0, 1, 0, 0],
-                    [0, 0, 1, T],
-                    [0, 0, 0, 1],
-                ],
-                dtype=np.float64,
-            )
-        return F
-
-    # Compute trigonometric terms
     sin_wT = np.sin(omega * T)
     cos_wT = np.cos(omega * T)
 
-    # Position coupling coefficients
-    s_over_w = sin_wT / omega  # sin(wT)/w
-    c_minus_1_over_w = (1 - cos_wT) / omega  # (1-cos(wT))/w
+    # sin(wT)/w and (1-cos(wT))/w written through sinc so they are accurate
+    # and finite down to omega == 0 (T and 0 there).
+    half = omega * T / 2.0
+    s_over_w = T * np.sinc(omega * T / np.pi)
+    c_minus_1_over_w = T * np.sin(half) * np.sinc(half / np.pi)
 
     if state_type == "position_velocity_omega":
         # State: [x, vx, y, vy, omega]

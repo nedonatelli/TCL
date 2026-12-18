@@ -210,14 +210,30 @@ class TestStateTransitionVsExpm:
             f_coord_turn_2d(T, 0.0), f_constant_velocity(T, num_dims=2)
         )
 
-    @pytest.mark.parametrize("omega", [5e-11, -5e-11, 1e-12])
-    def test_f_coord_turn_2d_tiny_omega_keeps_velocity_rotation(self, omega):
-        # A fixed |omega| cutoff once returned the CV matrix here, dropping
-        # the O(omega*T) velocity rotation (1.85e-10 at T=3.7, omega=5e-11).
+    @pytest.mark.parametrize("omega", [1e-9, 1e-12, 5e-11, -5e-11, 1e-300])
+    def test_f_coord_turn_2d_small_omega_matches_mpmath(self, omega):
+        # The direct quotients sin(wT)/w and (1-cos(wT))/w cancel for small wT
+        # ((1-cos)/w is 0 at omega=1e-9, T=3.7, where it is 6.8e-9), and an
+        # |omega| cutoff once dropped the O(omega*T) velocity rotation.
+        # Measured max relative error against 60-digit mpmath: 1.2e-16.
+        import mpmath as mp
+
+        mp.mp.dps = 700  # 1 - cos(w*T) needs 2*log10(1/w) digits at 1e-300
         T = 3.7
+        w, t = mp.mpf(omega), mp.mpf(T)
+        s_over_w = mp.sin(w * t) / w
+        c_over_w = (1 - mp.cos(w * t)) / w
         F = f_coord_turn_2d(T, omega)
-        assert F[1, 3] == pytest.approx(-np.sin(omega * T), rel=1e-12, abs=0)
-        assert F[3, 1] == pytest.approx(np.sin(omega * T), rel=1e-12, abs=0)
+        assert F[0, 1] == pytest.approx(float(s_over_w), rel=4e-16, abs=0)
+        assert F[2, 1] == pytest.approx(float(c_over_w), rel=4e-16, abs=0)
+        assert F[0, 3] == -F[2, 1]
+        assert F[1, 3] == pytest.approx(-float(mp.sin(w * t)), rel=4e-16, abs=0)
+        assert F[3, 1] == pytest.approx(float(mp.sin(w * t)), rel=4e-16, abs=0)
+
+    def test_f_coord_turn_2d_zero_omega_position_terms(self):
+        F = f_coord_turn_2d(3.7, 0.0)
+        assert F[0, 1] == 3.7
+        assert F[2, 1] == 0.0
 
     def test_f_coord_turn_2d_analytic_circle(self):
         # Exact circular-arc solution: starting at origin with speed v along

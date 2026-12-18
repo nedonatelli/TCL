@@ -27,7 +27,17 @@ pytestmark = pytest.mark.matlab_validated
 
 FIXTURE_DIR = Path(__file__).parent.parent / "fixtures" / "matlab"
 
-COORD_TURN_TOL = 4e-16  # measured max disagreement 1.1e-16 (sin/cos in the libm)
+# Measured max disagreement 7.3e-16 (T=1, omega=0.05). It is MATLAB's:
+# (1-cos(wT))/w loses about eps/(omega*T) relative digits, and pytcl's stable
+# form is within 1.1e-16 of mpmath on the same cases.
+COORD_TURN_TOL = 8e-16
+# MATLAB's (1-cos(wT))/w cancels for small wT: it returns 0 at omega <= 1e-9
+# and 4e-12..4.5e-11 too small at omega = 1e-6. Its absolute error is at most
+# T^2*omega/2 against mpmath, measured max 6.85e-9 (T=3.7, omega=1e-9), so
+# pytcl differs from MATLAB by that much there and is correct (see
+# test_small_omega_matlab_error_is_cancellation).
+COORD_TURN_SMALL_OMEGA_TOL = 1e-8
+SMALL_OMEGA = 1e-6
 POLY_KAL_TOL = 4e-16  # measured max disagreement 0.0 (same Taylor terms)
 # MATLAB evaluates F(1,3) as tau^2*(exp(-b)-1+b), which cancels
 # catastrophically for small b = T/tau; pytcl uses a series there. The
@@ -68,6 +78,13 @@ def _derivative_major(num_dim, order):
     return np.array([d * n + k for k in range(n) for d in range(num_dim)])
 
 
+_SMALL_OMEGA_CASES = [
+    c
+    for c in _cases("dynamic_models_coord_turn.csv")
+    if 0 < abs(_load("dynamic_models_coord_turn.csv")[c]["omega"][0, 0]) <= SMALL_OMEGA
+]
+
+
 class TestFCoordTurn2DAgainstMatlab:
     """FCoordTurn2D on its defaults (TurnRate, discPoint 0, tauTurn=Inf).
 
@@ -77,23 +94,42 @@ class TestFCoordTurn2DAgainstMatlab:
 
     PERM = [0, 2, 1, 3, 4]
 
+    @staticmethod
+    def _atol(omega):
+        small = 0 < abs(omega) <= SMALL_OMEGA
+        return COORD_TURN_SMALL_OMEGA_TOL if small else COORD_TURN_TOL
+
     @pytest.mark.parametrize("case", _cases("dynamic_models_coord_turn.csv"))
     def test_position_velocity_omega(self, case):
         ref = _load("dynamic_models_coord_turn.csv")[case]
-        F = f_coord_turn_2d(
-            ref["T"][0, 0], ref["omega"][0, 0], state_type="position_velocity_omega"
-        )
+        omega = ref["omega"][0, 0]
+        F = f_coord_turn_2d(ref["T"][0, 0], omega, state_type="position_velocity_omega")
         expected = ref["F"][np.ix_(self.PERM, self.PERM)]
-        np.testing.assert_allclose(F, expected, atol=COORD_TURN_TOL, rtol=0)
+        np.testing.assert_allclose(F, expected, atol=self._atol(omega), rtol=0)
 
     @pytest.mark.parametrize("case", _cases("dynamic_models_coord_turn.csv"))
     def test_position_velocity(self, case):
         ref = _load("dynamic_models_coord_turn.csv")[case]
-        F = f_coord_turn_2d(ref["T"][0, 0], ref["omega"][0, 0])
+        omega = ref["omega"][0, 0]
+        F = f_coord_turn_2d(ref["T"][0, 0], omega)
         expected = ref["F"][np.ix_(self.PERM, self.PERM)][:4, :4]
-        np.testing.assert_allclose(F, expected, atol=COORD_TURN_TOL, rtol=0)
+        np.testing.assert_allclose(F, expected, atol=self._atol(omega), rtol=0)
 
-    def test_tiny_omega_cases_are_present(self):
+    @pytest.mark.parametrize("case", _SMALL_OMEGA_CASES)
+    def test_small_omega_matlab_error_is_cancellation(self, case):
+        ref = _load("dynamic_models_coord_turn.csv")[case]
+        omega, T = ref["omega"][0, 0], ref["T"][0, 0]
+        import mpmath as mp
+
+        mp.mp.dps = 60  # omega >= 1e-12 here
+        exact = float((1 - mp.cos(mp.mpf(omega) * mp.mpf(T))) / mp.mpf(omega))
+        F = f_coord_turn_2d(T, omega)
+        # pytcl's value is the correctly rounded one (measured max 1.2e-16);
+        # MATLAB's F(1,4) = -(1-cos(wT))/w is off by up to 6.85e-9.
+        assert F[2, 1] == pytest.approx(exact, rel=4e-16, abs=0)
+        assert abs(-ref["F"][0, 3] - exact) <= COORD_TURN_SMALL_OMEGA_TOL
+
+    def test_fixture_contains_tiny_omega_cases(self):
         omegas = {
             float(ref["omega"][0, 0])
             for ref in _load("dynamic_models_coord_turn.csv").values()

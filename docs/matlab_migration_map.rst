@@ -643,7 +643,8 @@ Dynamic Models
      - ``pytcl.dynamic_models.discrete_time.coordinated_turn.f_coord_turn_2d``
        (``TurnRate`` with ``discPoint=0`` and ``tauTurn=Inf`` only; the
        state is ``[x, vx, y, vy(, omega)]``, MATLAB's ``[x; y; xdot; ydot;
-       omega]``. ``TransAccel``, the turn-rate time constant, the other
+       omega]``; pytcl evaluates ``sin(wT)/w`` and ``(1-cos(wT))/w`` without the
+       cancellation MATLAB has at small ``wT``. ``TransAccel``, the turn-rate time constant, the other
        ``discPoint`` linearizations and the linear-acceleration state have no
        counterpart)
    * - ``FGaussMarkov``
