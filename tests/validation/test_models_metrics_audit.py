@@ -318,7 +318,8 @@ class TestCoordTurnPolarSmallOmega:
 
     @pytest.mark.parametrize("omega", OMEGAS)
     def test_entries_match_mpmath(self, omega):
-        # Measured max relative error 2.9e-16 over these omegas (the old
+        # Measured max relative error 2.9e-16 over these omegas; rel=1e-15
+        # leaves headroom for other platforms' libm and sinc. (The old
         # formulas: 1.0 below the 1e-10 cutoff, 2.5e-5 at omega=1e-6).
         F = f_coord_turn_polar(self.T, omega, self.SPEED)
         for (i, j), exact in zip(
@@ -329,13 +330,12 @@ class TestCoordTurnPolarSmallOmega:
             if exact == 0.0:
                 assert F[i, j] == 0.0
             else:
-                assert F[i, j] == pytest.approx(exact, rel=4e-16, abs=0), (i, j)
+                assert F[i, j] == pytest.approx(exact, rel=1e-15, abs=0), (i, j)
 
-    @pytest.mark.parametrize("omega", OMEGAS)
+    @pytest.mark.parametrize("omega", [0.0, -0.0])
     def test_zero_entries_are_positive_zero(self, omega):
         F = f_coord_turn_polar(self.T, omega, self.SPEED)
-        if omega == 0.0:
-            assert not np.signbit(F[F == 0]).any()
+        assert not np.signbit(F[F == 0]).any()
 
     def test_series_and_direct_form_agree_at_the_switch(self):
         from pytcl.dynamic_models.discrete_time.coordinated_turn import (

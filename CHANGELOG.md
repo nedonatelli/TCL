@@ -136,7 +136,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for `(sin(x)-x)/x**2` below `|x| = 1`, with no cutoff; the largest relative
   error against 800-digit mpmath is 2.9e-16 over `omega` in 0, 1e-300,
   1e-12, 5e-11, 1e-9, 1e-6, 1e-3, 0.05, 1, -0.3 and either side of the series
-  switch. The function has no MATLAB counterpart.
+  switch. At `omega = 0`, `F[0,4]` changes from 0 to `-speed*T**2/2`, the
+  continuous limit; the old straight-line matrix was discontinuous there. The
+  function has no MATLAB counterpart.
 - **`srkf_update` accepts a rank-deficient covariance factor** (#288). It downdated the
   Cholesky factor one rank-1 column at a time and raised `ZeroDivisionError` or
   `ValueError` whenever the prior factor had a zero diagonal, a legitimate state

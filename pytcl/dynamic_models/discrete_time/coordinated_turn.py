@@ -34,7 +34,8 @@ def _position_quotients(T: float, omega: float) -> tuple[float, float]:
     half = omega * T / 2.0
     s_over_w = T * np.sinc(omega * T / np.pi)
     c_over_w = T * np.sin(half) * np.sinc(half / np.pi)
-    return float(s_over_w), float(c_over_w)
+    # + 0.0 turns the -0.0 that omega == -0.0 would give into +0.0
+    return float(s_over_w) + 0.0, float(c_over_w) + 0.0
 
 
 def f_coord_turn_2d(
@@ -260,11 +261,13 @@ def f_coord_turn_polar(
     Use it as a coarse transition matrix, not as an EKF linearization. For a
     filter, differentiate the nonlinear propagation at the current state.
 
-    Every entry uses a cancellation-free form, so the matrix is accurate for
-    any ``omega`` including 0 and subnormal values: ``sin(wT)/w`` and
+    Every entry uses a cancellation-free form: ``sin(wT)/w`` and
     ``(1-cos(wT))/w`` through ``sinc``, ``(cos(wT)-1)/w**2`` as
     ``-(T**2/2)*sinc(wT/2pi)**2``, and ``(sin(wT)-wT)/w**2`` from its Taylor
-    series for ``|wT| < 1``. At ``omega == 0`` the speed-coupling entry
+        series for ``|wT| < 1``. The entries match mpmath to 3e-16 relative for
+    ``omega`` from 0 to 1 (tested down to 1e-300), and are finite with no
+    ``-0.0`` at subnormal ``omega``, where ``omega*T`` is quantized and the
+    entries are only a few bits accurate. At ``omega == 0`` the speed-coupling entry
     ``F[0, 4]`` is ``-speed*T**2/2``, the limit of the formula; an earlier
     ``|omega| < 1e-10`` cutoff returned 0 there.
 
