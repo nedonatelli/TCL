@@ -172,6 +172,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Joseph form `[(I - K H) S, K S_R]`, which agrees with MATLAB to 1.1e-16 on
   rank-1 and rank-2 priors and with the old result on full-rank ones.
 
+- **`cart2sphere(..., "standard")` keeps the polar angle near the poles and
+  at tiny ranges.** It computed `arccos(z / max(r, 1e-15))`, which returns 0
+  (or pi) for any polar angle below about 1.5e-8 rad (100% error at
+  `[1e-8, 1e-8, 1]`, where the angle is 1.41e-8) and returned pi/2 for a point
+  within 1e-15 of the origin whatever its direction. It now uses
+  `pi/2 - atan2(z, hypot(x, y))`, the form MATLAB's `Cart2Sphere` uses for its
+  angle-from-the-z-axis `systemType`; the two agree exactly over the 18 points
+  of the comparison fixture.
+
 ## [2.13.0] - 2026-12-15
 
 **This release changes behavior and numerical results.** It has two parts.

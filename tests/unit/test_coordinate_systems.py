@@ -59,6 +59,17 @@ class TestSphericalConversions:
         assert np.isclose(r, 1.0)
         assert np.isclose(el, np.pi / 2)  # Polar angle = 90 deg at xy-plane
 
+    def test_cart2sphere_standard_polar_angle_near_poles_and_tiny_ranges(self):
+        # arccos(z / r) returned 0 for a 1.4e-8 rad polar angle, and the old
+        # 1e-15 floor on r gave pi/2 instead of arccos(1/sqrt(3)) for a point
+        # 1e-30 from the origin.
+        _, _, polar = cart2sphere([1e-8, 1e-8, 1.0], system_type="standard")
+        assert polar == pytest.approx(np.sqrt(2) * 1e-8, rel=1e-12)
+        _, _, polar = cart2sphere([1e-6, -1e-6, -1e3], system_type="standard")
+        assert np.pi - polar == pytest.approx(np.sqrt(2) * 1e-9, rel=1e-6)
+        _, _, polar = cart2sphere([1e-30, 1e-30, 1e-30], system_type="standard")
+        assert polar == pytest.approx(np.arccos(1 / np.sqrt(3)), rel=1e-15)
+
     def test_sphere2cart_basic(self):
         """Test basic spherical to Cartesian conversion."""
         # Point at r=1, az=0, el=0 (on x-axis)

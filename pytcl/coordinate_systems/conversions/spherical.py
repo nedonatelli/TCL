@@ -79,8 +79,10 @@ def cart2sphere(
     az = np.arctan2(y, x)
 
     if system_type == "standard":
-        # Standard physics convention: polar angle from +z
-        el = np.arccos(np.clip(z / np.maximum(r, 1e-15), -1, 1))
+        # Standard physics convention: polar angle from +z. atan2 keeps full
+        # relative accuracy near the poles, where arccos(z / r) rounds to 0
+        # (or pi) for angles below about 1.5e-8 rad, and has no range cutoff.
+        el = np.pi / 2 - np.arctan2(z, np.hypot(x, y))
         # Wrap azimuth to [0, 2π)
         az = np.mod(az, 2 * np.pi)
     else:  # 'az-el' or 'range-az-el'
