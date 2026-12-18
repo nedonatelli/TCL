@@ -9,6 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The Jacchia atmosphere, NRLMSISE-00 gas table, sidereal times and EGM
+  zeta-to-N coefficients are now compared against MATLAB.**
+  `scripts/matlab_capture/capture_geo_tier2.m` ran MEX files compiled from the
+  tree's own C sources (the NRLMSISE-00 MEX shipped in `0_Compiled_Code`; SOFA
+  wrappers built for the capture) and `jacchiaAtmosParam` from a copy that
+  assigns the EOP variables the shipped file never defines.
+  `tt2gmst` and `tt2gast` are bit-identical to `TT2GMST` and `TT2GAST` (IAU
+  2006, 1962-2050; MATLAB's `version` 1982 and 2000 are unported).
+  `tt2lmst` and `tt2last` agree to 8.7e-11 rad with polar motion zero, and
+  differ by up to 3e-6 rad when MATLAB is given polar motion of 2e-6 rad,
+  which they cannot take. `nrlmsise00_gas_temp` agrees to 2.2e-15 relative
+  when called with `lst=16.0` at default Ap and fluxes, the only mode the MEX
+  has (it hardcodes `lst` and ignores Ap, F107 and F107A).
+  `load_egm_zeta_to_n_coefficients` is bit-identical for both models, and a
+  verbatim 231-line excerpt of each NGA file tests the parser without the
+  130 MB download. `jacchia_atmos_param` differs from the full MATLAB chain by
+  at most 6e-5 relative in density and 0.017 K in temperature, all of it from
+  pytcl's almanac Sun (0.0027 degree in declination, 0.0067 degree in hour
+  angle against MATLAB's JPL ephemeris); the docstring and migration map now
+  say so. `gravSolidTideOffset` returns offsets to geopotential coefficients
+  while `solid_earth_tide_displacement` returns a station displacement, so the
+  migration-map row is removed and the parity inventory lists the function as
+  missing. Closes the other seven rows in the parity baseline.
 - **`qmc_kf_predict`, `qmc_kf_update` and `qmc_kf_meas_pred` take
   `normal_draws`, and all three are now compared against MATLAB.** The new
   argument replaces the internal standard-normal draw (MATLAB's

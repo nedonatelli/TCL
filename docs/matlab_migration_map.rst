@@ -164,11 +164,20 @@ Atmosphere and Refraction
    * - ``dewPointTemp4Pres``
      - ``pytcl.atmosphere.humidity.dew_point_temperature``
    * - ``jacchiaAtmosParam``
-     - ``pytcl.atmosphere.jacchia.jacchia_atmos_param``
+     - ``pytcl.atmosphere.jacchia.jacchia_atmos_param`` (pytcl's Sun is a
+       low-precision almanac with UTC as UT1; MATLAB's is the JPL ephemeris
+       with EOP. Measured over 6 epochs in 2005-2023: Sun declination
+       0.0027 deg, hour angle 0.0067 deg, giving at most 6e-5 relative in
+       density and 0.017 K in temperature. MATLAB's pressure is in kPa and
+       goes negative by 150 km; pytcl returns Pa and NaN there. As shipped
+       MATLAB cannot run: it reads EOP variables it never assigns)
    * - ``NRLMSISE00Alt4Pres``
      - ``pytcl.atmosphere.nrlmsise00.nrlmsise00_pressure_altitude``
    * - ``NRLMSISE00GasTemp``
-     - ``pytcl.atmosphere.nrlmsise00.nrlmsise00_gas_temp``
+     - ``pytcl.atmosphere.nrlmsise00.nrlmsise00_gas_temp`` (compared with
+       ``lst=16.0`` at default Ap, F107 and F107A: the MEX hardcodes
+       ``lst = 16`` and ignores Ap, F107, F107A and storm mode, which pytcl
+       honors; agreement 2e-15 relative)
    * - ``numberDensH2O2AbsHumid``
      - ``pytcl.atmosphere.humidity.number_density_to_abs_humid``
    * - ``reduceStdRefrac2Spher``
@@ -388,13 +397,23 @@ Coordinate Systems
    * - ``TDOAGradient``
      - ``pytcl.coordinate_systems.jacobians.component_gradients.tdoa_gradient``
    * - ``TT2GAST``
-     - ``pytcl.astronomical.time_scales.tt2gast``
+     - ``pytcl.astronomical.time_scales.tt2gast`` (IAU 2006 only: MATLAB's
+       ``version`` 1982 and 2000 are unported; bit-identical to MATLAB over
+       1962-2050)
    * - ``TT2GMST``
-     - ``pytcl.astronomical.time_scales.tt2gmst``
+     - ``pytcl.astronomical.time_scales.tt2gmst`` (IAU 2006 only: MATLAB's
+       ``version`` 1982 and 2000 are unported; bit-identical to MATLAB over
+       1962-2050)
    * - ``TT2LAST``
-     - ``pytcl.astronomical.time_scales.tt2last``
+     - ``pytcl.astronomical.time_scales.tt2last`` (takes an east longitude,
+       not ``rObsITRS``, and has no polar-motion argument: MATLAB differs
+       by up to 3e-6 rad for xp, yp of 2e-6 rad, 1e-10 rad with none. pytcl
+       wraps to [0, 2*pi), MATLAB to [-pi, pi))
    * - ``TT2LMST``
-     - ``pytcl.astronomical.time_scales.tt2lmst``
+     - ``pytcl.astronomical.time_scales.tt2lmst`` (takes an east longitude,
+       not ``rObsITRS``, and has no polar-motion argument: MATLAB differs
+       by up to 3e-6 rad for xp, yp of 2e-6 rad, 1e-10 rad with none. pytcl
+       wraps to [0, 2*pi), MATLAB to [-pi, pi))
    * - ``TT2TAI``
      - ``pytcl.astronomical.time_systems.tt_to_tai``
    * - ``TT2TCG``
@@ -693,8 +712,6 @@ Gravity
      - ``pytcl.gravity.egm.egm_wgs84_t_coeffs``
    * - ``getEGMZeta2NCoeffs``
      - ``pytcl.gravity.egm.load_egm_zeta_to_n_coefficients``
-   * - ``gravSolidTideOffset``
-     - ``pytcl.gravity.tides.solid_earth_tide_displacement``
 
 Magnetism
 ^^^^^^^^^

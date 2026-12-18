@@ -390,8 +390,10 @@ def tt2gmst(jd1: float, jd2: float, delta_t_ut1: float = 0.0) -> float:
 
     Notes
     -----
-    Counterpart of the MATLAB TCL ``TT2GMST`` (SOFA ``iauGmst06``);
-    the module-level :func:`pytcl.astronomical.reference_frames.gmst_iau82`
+    Counterpart of the MATLAB TCL ``TT2GMST`` (SOFA ``iauGmst06``),
+    bit-identical to it over 1962-2050. MATLAB's ``version`` argument
+    (1982, 2000) is not ported; this is its default, 2006. The
+    module-level :func:`pytcl.astronomical.reference_frames.gmst_iau82`
     remains the older IAU 1982 model.
     """
     erfa = _erfa()
@@ -425,7 +427,9 @@ def tt2gast(jd1: float, jd2: float, delta_t_ut1: float = 0.0) -> float:
 
     Notes
     -----
-    Counterpart of the MATLAB TCL ``TT2GAST`` (SOFA ``iauGst06a``).
+    Counterpart of the MATLAB TCL ``TT2GAST`` (SOFA ``iauGst06a``),
+    bit-identical to it over 1962-2050. MATLAB's ``version`` argument
+    (1982, 2000) is not ported; this is its default, 2006.
     """
     erfa = _erfa()
     ut1_1, ut1_2 = erfa.ttut1(jd1, jd2, delta_t_ut1)
@@ -463,7 +467,11 @@ def tt2lmst(
     Notes
     -----
     Counterpart of the MATLAB TCL ``TT2LMST``: GMST plus the east
-    longitude, wrapped to [0, 2*pi).
+    longitude, wrapped to [0, 2*pi) (MATLAB wraps to [-pi, pi)). MATLAB
+    takes ``rObsITRS`` and rotates it by polar motion; this takes the
+    longitude directly, so polar motion is ignored. That shifts the result
+    by up to 3e-6 rad for xp, yp of 2e-6 rad, and by under 1e-10 rad when
+    they are zero (MATLAB's TIO locator term).
     """
     erfa = _erfa()
     return float(erfa.anp(tt2gmst(jd1, jd2, delta_t_ut1) + east_longitude))
@@ -500,7 +508,11 @@ def tt2last(
     Notes
     -----
     Counterpart of the MATLAB TCL ``TT2LAST``: GAST plus the east
-    longitude, wrapped to [0, 2*pi).
+    longitude, wrapped to [0, 2*pi) (MATLAB wraps to [-pi, pi)). MATLAB
+    takes ``rObsITRS`` and rotates it by polar motion; this takes the
+    longitude directly, so polar motion is ignored. That shifts the result
+    by up to 3e-6 rad for xp, yp of 2e-6 rad, and by under 1e-10 rad when
+    they are zero (MATLAB's TIO locator term).
     """
     erfa = _erfa()
     return float(erfa.anp(tt2gast(jd1, jd2, delta_t_ut1) + east_longitude))

@@ -209,11 +209,14 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
    * - Gravity
      - 14
      - Good
-     - EGM coefficient loading, geoid height, normal gravity, tide offsets
-       (solid/pole/ocean) ported; v2.11.0 added the ellipsoidal parameter
+     - EGM coefficient loading, geoid height, normal gravity and
+       solid/pole/ocean tide *displacements* ported; v2.11.0 added the ellipsoidal parameter
        conversions (``alt_ellips_param_to_flattening``,
-       ``ellips_grav_coeffs``). **Missing:** lunar gravity coefficients
-       and polar-motion/drift coefficient adjustments. v2.13 ported
+       ``ellips_grav_coeffs``). **Missing:** lunar gravity coefficients,
+       polar-motion/drift coefficient adjustments, and ``gravSolidTideOffset``
+       (the solid-tide offsets to the geopotential coefficients; pytcl's
+       ``solid_earth_tide_displacement`` is a station displacement, a
+       different quantity with no overlap). v2.13 ported
        ``spherHarmonicEval.m`` (with its gradient, Hessian and Pines' polar
        method) as ``spher_harmonic_eval``, ``ellipsParam2Grav`` as
        ``ellips_param_to_grav``, and rebuilt ``geoid_height`` as a port of

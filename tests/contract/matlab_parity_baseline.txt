@@ -4,9 +4,7 @@ Astronomical Code | propagateOrbitSGP4
 Astronomical Code | readJPLEphem
 Astronomical Code | solveKeplersEq
 Astronomical Code | state2OrbEls
-Atmosphere and Refraction | jacchiaAtmosParam
 Atmosphere and Refraction | NRLMSISE00Alt4Pres
-Atmosphere and Refraction | NRLMSISE00GasTemp
 Clustering and Mixture Reduction | kMeanspp
 Container Classes | ClusterSet
 Container Classes | kdTree
@@ -36,10 +34,6 @@ Coordinate Systems | TCG2TT
 Coordinate Systems | TDB2BesselEpoch
 Coordinate Systems | TDB2TCB
 Coordinate Systems | TDB2TT
-Coordinate Systems | TT2GAST
-Coordinate Systems | TT2GMST
-Coordinate Systems | TT2LAST
-Coordinate Systems | TT2LMST
 Coordinate Systems | TT2TAI
 Coordinate Systems | TT2TCG
 Coordinate Systems | TT2TDB
@@ -47,8 +41,6 @@ Coordinate Systems | TT2UTC
 Coordinate Systems | UTC2GPS
 Coordinate Systems | UTC2TAI
 Coordinate Systems | UTC2TT
-Gravity | getEGMZeta2NCoeffs
-Gravity | gravSolidTideOffset
 Magnetism | getIGRFCoeffs
 Magnetism | getWMMCoeffs
 Mathematical Functions | BellNumber
