@@ -734,8 +734,9 @@ class TestNmeaChecksumAgainstMatlab:
 
     def test_matlab_rejects_pytcl_computes(self):
         # MATLAB returns [] without a leading $ or !, without a '*', under 3
-        # characters, or with a '\' TAG block in front; pytcl is lenient by design (a sentence
-        # "with or without its trailing *hh", and NMEA 4.10 TAG blocks).
+        # characters, or with a '\' TAG block in front; pytcl is lenient by
+        # design (a sentence "with or without its trailing *hh", and NMEA 4.10
+        # TAG blocks).
         data = _cases("tier3_nmea.csv")
         for name in ("nmea8", "nmea9", "nmea10", "nmea11"):
             assert data[name]["checksum"].size == 0
