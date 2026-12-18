@@ -125,6 +125,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Away from `omega=0` the
   result differs from MATLAB's only by MATLAB's rounding (at most 7.3e-16 for
   `|omega| >= 0.05`).
+- **`f_coord_turn_polar` is accurate for small `omega*T`.** A hard
+  `|omega| < 1e-10` cutoff returned the straight-line matrix, so the
+  speed-coupling entry `F[0, 4]` was 0 where its limit is `-speed*T**2/2`
+  (-684.5 at `speed=100`, `T=3.7`). Above the cutoff the entries
+  `sin(wT)/w`, `(1-cos(wT))/w`, `speed*(cos(wT)-1)/w**2` and
+  `speed*(sin(wT)-wT)/w**2` cancelled: relative error 2.5e-5 at `omega=1e-6`,
+  7.7e-12 to 1.4e-11 at `omega=1e-3`; below the cutoff three entries were 0 (100%
+  error). They now use `sinc` forms and a Taylor series
+  for `(sin(x)-x)/x**2` below `|x| = 1`, with no cutoff; the largest relative
+  error against 800-digit mpmath is 2.9e-16 over `omega` in 0, 1e-300,
+  1e-12, 5e-11, 1e-9, 1e-6, 1e-3, 0.05, 1, -0.3 and either side of the series
+  switch. The function has no MATLAB counterpart.
 - **`srkf_update` accepts a rank-deficient covariance factor** (#288). It downdated the
   Cholesky factor one rank-1 column at a time and raised `ZeroDivisionError` or
   `ValueError` whenever the prior factor had a zero diagonal, a legitimate state

@@ -5,8 +5,36 @@ This module provides state transition matrices for 2D and 3D coordinated
 turn models, commonly used for tracking maneuvering aircraft.
 """
 
+import math
+
 import numpy as np
 from numpy.typing import NDArray
+
+# (sin(x) - x) / x**2 = sum_{k>=1} (-1)**k x**(2k-1) / (2k+1)!; below
+# |x| = 1 the direct quotient loses about log10(1/x**2) digits to cancellation.
+_SIN_MINUS_X_SERIES = np.array(
+    [(-1.0) ** k / math.factorial(2 * k + 1) for k in range(10, 0, -1)]
+)
+
+
+def _sin_minus_x_over_x_squared(x: float) -> float:
+    """``(sin(x) - x) / x**2``, accurate for every ``x`` (0 at ``x = 0``)."""
+    if abs(x) < 1.0:
+        # Truncation after k = 10 is below 1e-22 relative at |x| = 1.
+        return float(x * np.polyval(_SIN_MINUS_X_SERIES, x * x)) + 0.0
+    return float((np.sin(x) - x) / (x * x))
+
+
+def _position_quotients(T: float, omega: float) -> tuple[float, float]:
+    """``sin(wT)/w`` and ``(1 - cos(wT))/w``, accurate for every ``omega``.
+
+    Written through ``sinc`` so they are finite and exact down to
+    ``omega == 0``, where they are ``T`` and ``0``.
+    """
+    half = omega * T / 2.0
+    s_over_w = T * np.sinc(omega * T / np.pi)
+    c_over_w = T * np.sin(half) * np.sinc(half / np.pi)
+    return float(s_over_w), float(c_over_w)
 
 
 def f_coord_turn_2d(
@@ -74,11 +102,7 @@ def f_coord_turn_2d(
     sin_wT = np.sin(omega * T)
     cos_wT = np.cos(omega * T)
 
-    # sin(wT)/w and (1-cos(wT))/w written through sinc so they are accurate
-    # and finite down to omega == 0 (T and 0 there).
-    half = omega * T / 2.0
-    s_over_w = T * np.sinc(omega * T / np.pi)
-    c_minus_1_over_w = T * np.sin(half) * np.sinc(half / np.pi)
+    s_over_w, c_minus_1_over_w = _position_quotients(T, omega)
 
     # 0.0 - x rather than -x keeps the omega == 0 entries +0.0
     neg_c = 0.0 - c_minus_1_over_w
@@ -236,36 +260,33 @@ def f_coord_turn_polar(
     Use it as a coarse transition matrix, not as an EKF linearization. For a
     filter, differentiate the nonlinear propagation at the current state.
 
+    Every entry uses a cancellation-free form, so the matrix is accurate for
+    any ``omega`` including 0 and subnormal values: ``sin(wT)/w`` and
+    ``(1-cos(wT))/w`` through ``sinc``, ``(cos(wT)-1)/w**2`` as
+    ``-(T**2/2)*sinc(wT/2pi)**2``, and ``(sin(wT)-wT)/w**2`` from its Taylor
+    series for ``|wT| < 1``. At ``omega == 0`` the speed-coupling entry
+    ``F[0, 4]`` is ``-speed*T**2/2``, the limit of the formula; an earlier
+    ``|omega| < 1e-10`` cutoff returned 0 there.
+
     Examples
     --------
     >>> F = f_coord_turn_polar(T=1.0, omega=0.1, speed=100.0)
     >>> F.shape
     (5, 5)
     """
-    # Handle near-zero turn rate
-    if np.abs(omega) < 1e-10:
-        # Straight line motion
-        F = np.array(
-            [
-                [1, 0, 0, T, 0],
-                [0, 1, 0, 0, 0],
-                [0, 0, 1, 0, T],
-                [0, 0, 0, 1, 0],
-                [0, 0, 0, 0, 1],
-            ],
-            dtype=np.float64,
-        )
-        return F
-
-    sin_wT = np.sin(omega * T)
-    cos_wT = np.cos(omega * T)
+    s_over_w, c_over_w = _position_quotients(T, omega)
+    # (cos(wT)-1)/w**2 and (sin(wT)-wT)/w**2, both finite at omega == 0
+    # (-T**2/2 and 0). 0.0 - x keeps the zero entries +0.0.
+    half_sinc = np.sinc(omega * T / (2.0 * np.pi))
+    d_x_d_omega = 0.0 - speed * (T * T / 2.0) * half_sinc**2
+    d_y_d_omega = speed * T * T * _sin_minus_x_over_x_squared(omega * T) + 0.0
 
     # Position changes due to curved path
     # This is a simplified linearization
     F = np.array(
         [
-            [1, 0, 0, sin_wT / omega, speed * (cos_wT - 1) / omega**2],
-            [0, 1, 0, (1 - cos_wT) / omega, speed * (sin_wT - omega * T) / omega**2],
+            [1, 0, 0, s_over_w, d_x_d_omega],
+            [0, 1, 0, c_over_w, d_y_d_omega],
             [0, 0, 1, 0, T],
             [0, 0, 0, 1, 0],
             [0, 0, 0, 0, 1],

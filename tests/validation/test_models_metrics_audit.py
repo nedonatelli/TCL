@@ -289,6 +289,73 @@ class TestStateTransitionVsExpm:
         assert F[2, 4] == T  # dpsi/domega
 
 
+def _polar_exact(T, omega, speed):
+    """The four position entries of f_coord_turn_polar at 800 digits."""
+    import mpmath as mp
+
+    mp.mp.dps = 800  # 1 - cos(w*T) over w**2 needs 4*log10(1/w) digits at 1e-300
+    w, t, v = mp.mpf(omega), mp.mpf(T), mp.mpf(speed)
+    if omega == 0:
+        return float(t), float(-v * t * t / 2), 0.0, 0.0
+    return (
+        float(mp.sin(w * t) / w),
+        float(v * (mp.cos(w * t) - 1) / w**2),
+        float((1 - mp.cos(w * t)) / w),
+        float(v * (mp.sin(w * t) - w * t) / w**2),
+    )
+
+
+class TestCoordTurnPolarSmallOmega:
+    """f_coord_turn_polar entries against mpmath, across the old cutoff."""
+
+    T = 3.7
+    SPEED = 100.0
+    # Branch switch of (sin(x) - x)/x**2 is at |x| = omega*T = 1.
+    OMEGAS = [
+        0.0, 1e-300, 1e-12, 5e-11, 1e-9, 1e-6, 1e-3, 0.05, 1.0, -0.3,
+        (1 - 1e-9) / 3.7, (1 + 1e-9) / 3.7, -(1 - 1e-9) / 3.7, -(1 + 1e-9) / 3.7,
+    ]  # fmt: skip
+
+    @pytest.mark.parametrize("omega", OMEGAS)
+    def test_entries_match_mpmath(self, omega):
+        # Measured max relative error 2.9e-16 over these omegas (the old
+        # formulas: 1.0 below the 1e-10 cutoff, 2.5e-5 at omega=1e-6).
+        F = f_coord_turn_polar(self.T, omega, self.SPEED)
+        for (i, j), exact in zip(
+            [(0, 3), (0, 4), (1, 3), (1, 4)],
+            _polar_exact(self.T, omega, self.SPEED),
+            strict=True,
+        ):
+            if exact == 0.0:
+                assert F[i, j] == 0.0
+            else:
+                assert F[i, j] == pytest.approx(exact, rel=4e-16, abs=0), (i, j)
+
+    @pytest.mark.parametrize("omega", OMEGAS)
+    def test_zero_entries_are_positive_zero(self, omega):
+        F = f_coord_turn_polar(self.T, omega, self.SPEED)
+        if omega == 0.0:
+            assert not np.signbit(F[F == 0]).any()
+
+    def test_series_and_direct_form_agree_at_the_switch(self):
+        from pytcl.dynamic_models.discrete_time.coordinated_turn import (
+            _sin_minus_x_over_x_squared as g,
+        )
+
+        # Measured disagreement 5.6e-17 absolute on a value of -0.158.
+        below, above = np.nextafter(1.0, 0.0), 1.0
+        assert abs(g(below) - g(above)) < 1e-16
+
+    def test_old_cutoff_is_gone(self):
+        # The old |omega| < 1e-10 branch returned 0 for the speed coupling
+        # F[0, 4]; its value at omega=5e-11 is -speed*T**2/2.
+        F = f_coord_turn_polar(self.T, 5e-11, self.SPEED)
+        assert F[0, 4] == pytest.approx(-self.SPEED * self.T**2 / 2, rel=1e-12)
+        assert f_coord_turn_polar(self.T, 0.0, self.SPEED)[0, 4] == pytest.approx(
+            -self.SPEED * self.T**2 / 2, rel=1e-15
+        )
+
+
 class TestProcessNoiseVsVanLoan:
     """Q matrices vs the Van Loan reference (canonical for every model)."""
 
