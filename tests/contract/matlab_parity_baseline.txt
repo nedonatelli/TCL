@@ -47,17 +47,12 @@ Coordinate Systems | TT2UTC
 Coordinate Systems | UTC2GPS
 Coordinate Systems | UTC2TAI
 Coordinate Systems | UTC2TT
-Dynamic Models | FCoordTurn2D
-Dynamic Models | FGaussMarkov
-Dynamic Models | FPolyKal
 Gravity | getEGMZeta2NCoeffs
 Gravity | gravSolidTideOffset
 Magnetism | getIGRFCoeffs
 Magnetism | getWMMCoeffs
-Mathematical Functions | arbOrderGaussCubPoints
 Mathematical Functions | BellNumber
 Mathematical Functions | BetaD
-Mathematical Functions | calcCubPointMoments
 Mathematical Functions | CatalanNumber
 Mathematical Functions | ChiSquareD
 Mathematical Functions | cholSemiDef
@@ -68,12 +63,9 @@ Mathematical Functions | eliminationMatrix
 Mathematical Functions | erfI
 Mathematical Functions | ExponentialD
 Mathematical Functions | fallingFactorial
-Mathematical Functions | fifthOrderCubPoints
-Mathematical Functions | fourteenthOrderCubPoints
 Mathematical Functions | GammaD
 Mathematical Functions | GaussianD
 Mathematical Functions | GaussianMixtureD
-Mathematical Functions | GenzKeisterPoints
 Mathematical Functions | getNextPermutation
 Mathematical Functions | JacobiEllipticFuncVals
 Mathematical Functions | MarcumQ
@@ -82,13 +74,9 @@ Mathematical Functions | normHelmholtz
 Mathematical Functions | nullspace
 Mathematical Functions | PoissonD
 Mathematical Functions | polygamma
-Mathematical Functions | secondOrderCubPoints
-Mathematical Functions | spherSurfPoints2GaussPoints
 Mathematical Functions | StudentTD
 Mathematical Functions | subfactorial
-Mathematical Functions | thirdOrderStudentTCubPoints
 Mathematical Functions | totalLeastSquares
-Mathematical Functions | transformCubPoints
 Mathematical Functions | triangleArea
 Mathematical Functions | UniformD
 Mathematical Functions | vec

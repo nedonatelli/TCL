@@ -407,3 +407,55 @@ consumed, re-checked at capture time to be the only draw; the tests pass it as
   `predict_*`, `update_*`, `meas_pred_<case>_<k>`, `pivot`, `pivot3`) with
   `S0 = cholSemiDef(P, 'lower')` and `S1 = cholSemiDef(P, 'lower', 1)`, which
   pin scipy's `ldl` pivoting to MATLAB's.
+
+## Dynamic models
+
+Produced by `scripts/matlab_capture/capture_dynamic_models.m` with MATLAB R2026a
+against commit `a9acd8f`; every function ran its `.m` implementation. Consumed by
+`tests/validation/test_dynamic_models_matlab.py`. One line per quantity,
+`case,key,nRow,nCol,v...`, row-major, `%.17g`; scalars are 1x1. MATLAB's state
+order is derivative-major (`kron(F1, eye(numDim))`; `[x;y;xdot;ydot;omega]` for
+`FCoordTurn2D`), pytcl's is interleaved, so the tests reorder.
+
+- `dynamic_models_coord_turn.csv`: `FCoordTurn2D(T, [10;-4;3;-2;omega])` on its
+  defaults (`TurnRate`, `discPoint=0`, `tauTurn=Inf`), including `omega` of 0,
+  1e-12, 5e-11 and 1e-9. `T`, `omega`, `F` (5x5).
+- `dynamic_models_poly_kal.csv`: `FPolyKal(T, (order+1)*numDim, order)` for
+  `order` 0-3 and `numDim` 1-3. `T`, `order`, `numDim`, `F`.
+- `dynamic_models_gauss_markov.csv`: `FGaussMarkov(T, 3*numDim, tau, 2)`,
+  including `T=0` (identity) and small `T/tau`. `T`, `tau`, `numDim`, `F`.
+
+## Gaussian cubature points
+
+Produced by `scripts/matlab_capture/capture_gauss_cubature.m` with MATLAB R2026a
+against commit `a9acd8f`; every function ran its `.m` implementation. Consumed
+by the `*AgainstMatlab` classes in `tests/unit/test_cubature_points.py`. Same line
+format as above. `xi` is `numDim x numPoints` and `w` is `numPoints x 1`.
+`randomize` is always false.
+
+- `cubature_second_order.csv`: `secondOrderCubPoints(numDim, w0, alpha)`; the
+  defaults are written out (`w0=1/3`, `alpha=1`).
+- `cubature_fifth_order.csv`: `fifthOrderCubPoints(numDim, 3)`, Stroud's
+  E_n^{r^2} 5-2, for `numDim` 2-6. MATLAB's default algorithm is a different
+  rule, and algorithm 3 errors at `numDim=1`.
+- `cubature_fourteenth_order.csv`: `fourteenthOrderCubPoints(3, beta)`; `ftodef`
+  is the default `beta`.
+- `cubature_spher_surf.csv`: `spherSurfPoints2GaussPoints(xiSurf, wSurf, order,
+  beta)` on MATLAB's own `thirdOrderSpherSurfCubPoints`,
+  `fifthOrderSpherSurfCubPoints`, `seventhOrderSpherSurfCubPoints` and
+  `fourteenthOrderSpherSurfCubPoints`. `wSurf` sums to the sphere's area. Cases
+  with `ceil((order+1)/2)` odd (`order` 5) have a zero radial node and weights
+  that do not sum to the weighting function's mass; that is MATLAB's, kept as
+  captured.
+- `cubature_arb_order.csv`: `arbOrderGaussCubPoints(numDim, n, beta, algorithm)`
+  for algorithms 0 and 1; `ao14` and `ao15` (algorithm 1, odd `n`) show the same
+  mass defect.
+- `cubature_student_t.csv`: `thirdOrderStudentTCubPoints(mu, SR, nu)`.
+- `cubature_genz_keister.csv`: `GenzKeisterPoints(numDim, m, algorithm, epsVal)`
+  for both tabulated generators, including `epsVal` of 1e-3, 1e-2 and 0;
+  `epsVal` is written as `eps(1)` where MATLAB's default applies. `gkdef` is the
+  default algorithm.
+- `cubature_transform.csv`: `transformCubPoints(xi, mu, S)`; `xiT` is the output.
+- `cubature_moments.csv`: `calcCubPointMoments(z, S, h, xi, w)` for four maps
+  mirrored in the test. `cm4` passes `xi=[]`, so MATLAB used its default
+  `fifthOrderCubPoints(numDim)` points (written as `xi`, `w`, `default=1`).

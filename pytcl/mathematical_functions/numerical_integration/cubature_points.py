@@ -419,9 +419,13 @@ def fifth_order_cubature_points(
     """
     Degree-5 cubature points for the standard normal N(0, I).
 
-    The 2n^2 + 1 point fully-symmetric rule E_n^{r^2} 5-3 of Stroud (1971),
-    the counterpart of the MATLAB TCL's ``fifthOrderCubPoints``. Exactly
-    integrates every polynomial of total degree <= 5 against N(0, I).
+    The 2n^2 + 1 point fully-symmetric rule E_n^{r^2} 5-2 of Stroud (1971),
+    which is ``fifthOrderCubPoints(numDim, 3)`` in the MATLAB TCL. MATLAB's
+    default is a different rule (algorithm 0, E_n^{r^2} 5-3 with
+    2^n + 2n points, for numDim >= 3; algorithm 2 for numDim == 2;
+    algorithm 14, a 3-point 1-D rule, for numDim == 1), and MATLAB's
+    algorithm 3 itself errors at numDim == 1. Exactly integrates every
+    polynomial of total degree <= 5 against N(0, I).
 
     Parameters
     ----------
@@ -1009,6 +1013,18 @@ def sphere_surface_to_gauss_points(
     is not exposed; callers who want it can rotate the returned points
     themselves.
 
+    **Differences from MATLAB.** MATLAB's ``wSurf`` sums to the sphere's
+    surface area; here ``surface_weights`` sum to 1 (divide MATLAB's by their
+    sum). The output convention is the same. For ``degree`` where
+    ``degree // 2 + 1`` is odd (1, 4, 5, 8, 9, ...) MATLAB's symmetric 1-D radial
+    rule has a node at zero, which it keeps at its full weight when the
+    computed value is ``+1e-16`` and drops when it is ``-1e-17`` (it keeps
+    ``r >= 0``); either way its weights do not sum to
+    ``2**(beta / 2) * gamma((n + beta) / 2) / gamma(n / 2)`` (1.4 instead of 1
+    for ``degree=5``, ``n=3``, ``beta=0``). This function does not have that
+    defect, so the two agree only where the node count is even (degree 3, 6,
+    7, 10, 11, 14, ...). See ``tests/unit/test_cubature_points.py``.
+
     Parameters
     ----------
     surface_points : array_like
@@ -1115,6 +1131,13 @@ def spherical_radial_points(
     case and its code path is byte-for-byte the original
     (pre-``beta``-parameter) implementation, so existing callers are
     unaffected.
+
+    This is not the same point set as MATLAB's ``arbOrderGaussCubPoints(n, (degree + 1) / 2, beta)``
+    (``n^numDim`` points from a Gauss-Gegenbauer angular product with signed
+    radii): both integrate every polynomial through ``degree`` against
+    ``N(0, I) * |x|^beta``, and are compared on that. MATLAB's algorithm 1
+    (surface rule through ``spherSurfPoints2GaussPoints``) has a defect when
+    ``(degree + 1) / 2`` is odd; see :func:`sphere_surface_to_gauss_points`.
 
     The point count grows roughly as ``(degree/2)^(n-1)`` from the surface
     rule; for the common degrees 5 and 7 prefer

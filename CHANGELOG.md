@@ -26,6 +26,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rank-deficient prior agrees to rounding in all three, and covariances for
   which MATLAB's `ldl` pivots (`[0.1 0.2; 0.2 1]` and a 3x3 one) agree to 2e-15
   from the raw draws. Closes the three QMC rows in the parity baseline.
+- **The dynamic models and the Gaussian cubature point generators are now
+  compared against MATLAB.** `scripts/matlab_capture/capture_dynamic_models.m`
+  and `capture_gauss_cubature.m` (all `.m` paths, commit `a9acd8f`) capture
+  `FCoordTurn2D`, `FPolyKal` (orders 0-3), `FGaussMarkov` (order 2),
+  `secondOrderCubPoints`, `fifthOrderCubPoints` (algorithm 3, the rule pytcl
+  implements; MATLAB's default is a different one),
+  `fourteenthOrderCubPoints`, `spherSurfPoints2GaussPoints`,
+  `arbOrderGaussCubPoints`, `thirdOrderStudentTCubPoints`, `GenzKeisterPoints`
+  (both generators), `transformCubPoints` and `calcCubPointMoments`. Point sets
+  are compared as sets with their weights, and agree to 1e-15 or better, except
+  the fourteenth-order points (2.8e-14) and the transition matrices of
+  `FGaussMarkov` (2.0e-14, MATLAB's cancellation at small `T/tau`).
+  `arbOrderGaussCubPoints` is a different rule from `spherical_radial_points`
+  of the same exactness, so those are compared on the moments both must
+  reproduce. MATLAB's `spherSurfPoints2GaussPoints` (and algorithm 1 of
+  `arbOrderGaussCubPoints`) returns weights that do not sum to the weighting
+  function's mass when `ceil((order + 1)/2)` is odd, because its radial rule has
+  a node at zero kept at full weight or dropped; pytcl is correct there and the
+  tests record the defect. The `fifth_order_cubature_points` docstring named
+  the rule 5-3; it is Stroud's 5-2. Closes 12 rows in the parity baseline
+  (110 to 98).
 - **A CI gate that tracks which MATLAB ports have no MATLAB comparison.** Tests
   that compare pytcl to MATLAB output now carry `@pytest.mark.matlab_validated`
   (applied across 37 test files). A guard plugin, `tests/matlab_marker_guard.py`,
