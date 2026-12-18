@@ -20,6 +20,7 @@ Fixture format: one line per quantity, ``case,key,nRow,nCol,v1,v2,...`` with
 values row-major. ``gasNames`` lines carry strings instead of numbers.
 """
 
+import importlib.util
 import warnings
 from functools import lru_cache
 from pathlib import Path
@@ -143,6 +144,15 @@ def _angle_diff(a, b):
     return abs((a - b + np.pi) % (2 * np.pi) - np.pi)
 
 
+# time_scales needs pyerfa (the astronomy extra). The CI test jobs install
+# only the core; the floors jobs install the `all` extra and run these.
+requires_erfa = pytest.mark.skipif(
+    importlib.util.find_spec("erfa") is None,
+    reason='pyerfa not installed (pip install "nrl-tracker[astronomy]")',
+)
+
+
+@requires_erfa
 class TestTT2GMSTAndGASTAgainstMatlab:
     """Version 2006 only: pytcl has no ``version`` argument.
 
@@ -168,6 +178,7 @@ class TestTT2GMSTAndGASTAgainstMatlab:
         assert worst < SIDEREAL_TOL
 
 
+@requires_erfa
 class TestTT2LMSTAndLASTAgainstMatlab:
     """MATLAB takes an ITRS position and applies polar motion; pytcl takes an
     east longitude. The overlap is zero polar motion, compared modulo 2*pi
