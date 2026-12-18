@@ -939,12 +939,6 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.numerical_integration.cubature_points.genz_keister_points``
        (``algorithm`` 0 and 1 and ``epsVal``; no custom ``nu`` increment
        vector and no ``randomize``)
-   * - ``getNextPermutation``
-     - ``pytcl.mathematical_functions.combinatorics.next_permutation``
-       (equivalent in the permutations enumerated, not their order: MATLAB walks
-       Heap's algorithm from the identity and keeps its state in a ``params``
-       struct, pytcl steps lexicographically from any permutation. Both visit
-       all ``N!`` permutations of ``N = 1`` to 6 starting from the identity)
    * - ``JacobiEllipticFuncVals``
      - ``pytcl.mathematical_functions.special_functions.elliptic.jacobi_elliptic``
        (both take the parameter ``m`` = modulus squared. Compared for 11
@@ -1025,8 +1019,9 @@ Mathematical Functions
        (pytcl returns the exact integer. MATLAB evaluates
        ``round(exp(gammaln(n+1)-1))`` (``subfactorial.m`` line 26): exact for
        ``n`` 1 to 17, off by up to 2.6e-14 relative from ``n = 18`` (already
-       wrong at ``n = 19``, 44750731559645136 for 44750731559645106), and 0 for
-       ``n = 0`` where the subfactorial is 1. pytcl keeps the correct values)
+       wrong at ``n = 19``, 44750731559645136 for 44750731559645106), a genuine
+       defect. ``n = 0`` is outside MATLAB's documented domain (``n >= 1``),
+       where it returns 0; pytcl returns the standard value 1)
    * - ``thirdOrderNDimCubPoints``
      - ``pytcl.mathematical_functions.numerical_integration.region_cubature.cube_cubature_points`` (``degree=3``)
    * - ``thirdOrderSimplexCubPoints``
@@ -1051,13 +1046,14 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.basic_matrix.decompositions.tria``
    * - ``triangleArea``
      - ``pytcl.mathematical_functions.geometry.geometry.triangle_area``
-       (signed and ``onlyPositive`` area in 2-D agree to 1.4e-16 relative; the
-       gradient output ``dAdv1`` is not ported, and 3-D vertices are a pytcl
-       extension where MATLAB ignores the third coordinate. For vertices far
-       from the origin MATLAB's ``accurateSum`` of six rounded products loses
-       the area, e.g. 0 for a right triangle of area 0.5 at ``1e8``
-       (``triangleArea.m`` line 63); pytcl differences the vertices first and
-       matches exact rational arithmetic)
+       (signed and ``onlyPositive`` area in 2-D agree to 1.4e-16 relative, and
+       ``return_gradient=True`` returns ``dAdv1`` bit-identically; 3-D vertices
+       are a pytcl extension where MATLAB ignores the third coordinate, and
+       reject ``return_gradient``. For vertices far from the origin MATLAB's
+       ``accurateSum`` of six rounded products loses the area, e.g. 0 for a
+       right triangle of area 0.5 at ``1e8`` (``triangleArea.m`` line 63), so
+       its ``onlyPositive`` gradient is zeroed there; pytcl differences the
+       vertices first and matches exact rational arithmetic)
    * - ``UniformD``
      - ``pytcl.mathematical_functions.statistics.distributions.Uniform``
    * - ``vec``
@@ -1188,9 +1184,11 @@ Transponders
      - pytcl
    * - ``NMEAChecksum``
      - ``pytcl.transponders.ais.nmea_checksum`` (equivalent on ASCII sentences
-       that start with ``$`` or ``!`` and hold a ``*``: agrees exactly. MATLAB
-       returns ``[]`` for a sentence without a leading marker, without a
-       ``*``, or behind a TAG block; pytcl computes the checksum in each case.
-       pytcl starts after the last ``!`` or ``$``, so a body containing one,
-       which NMEA 0183 reserves, differs; non-ASCII text is XORed by code
-       point where MATLAB XORs the UTF-8 bytes)
+       that start with ``$`` or ``!`` and hold a ``*``: agrees exactly for 13
+       captured sentences, including a trailing ``*``, text and markers after
+       the checksum, and reserved characters in the body. Both stop at the
+       first ``*``; before v2.14 pytcl used the last, see #298. MATLAB returns
+       ``[]`` for a sentence without a leading marker, without a ``*``, or
+       behind a TAG block; pytcl computes the checksum in each case, skipping
+       a TAG block. Non-ASCII text is XORed by code point where MATLAB XORs
+       the UTF-8 bytes)

@@ -532,7 +532,7 @@ into a scratch folder (recipe in the script header).
 Producer: `scripts/matlab_capture/capture_tier3.m` (MATLAB R2026a, matlab-tcl
 a9acd8f, no MEX: `wrapRange`, `NALegendreCosRat`, `normHelmholtz`,
 `matrixRank`, `BellNumber`, `CatalanNumber`, `subfactorial`,
-`getNextPermutation`, `triangleArea`, `NMEAChecksum`, `calcNEES` and
+`triangleArea`, `NMEAChecksum`, `calcNEES` and
 `calcRMSE` ran as `.m`). Consumer: `tests/validation/test_tier3_matlab.py`.
 Format: `case,key,nRow,nCol,v1,v2,...` row-major, `%.17g`.
 
@@ -566,12 +566,11 @@ Format: `case,key,nRow,nCol,v1,v2,...` row-major, `%.17g`.
   to 250; `Inf` from 219), `CatalanNumber(n)` for 44 and `subfactorial(n)` for
   45 values. Cases `bell`, `catalan`, `subfactorial`; `n`, `val`. All three
   ran as `.m`.
-- `tier3_permutations.csv`: the full `getNextPermutation` sequence for `N` 1 to
-  6 (`N<k>`, `seq`, one permutation per row, Heap's order).
 - `tier3_triangle_area.csv`: `triangleArea` for 10 triangles (ccw, cw,
   degenerate, far from the origin, tiny): `v1`, `v2`, `v3`, `A`, `Apos`
-  (`onlyPositive = true`).
-- `tier3_nmea.csv`: `NMEAChecksum` for 13 sentences, as character codes
+  (`onlyPositive = true`), `dAdv1` and `dAdv1pos` (gradient, signed and
+  `onlyPositive`).
+- `tier3_nmea.csv`: `NMEAChecksum` for 17 sentences, as character codes
   (`sentence`, `checksum`; an empty `checksum` is MATLAB's `[]`).
 - `tier3_nees_rmse.csv`: `calcNEES` and `calcRMSE` for four cases from
   `rng(5)`: `col` (one run, column truth, constant `P`), `per` (per-sample

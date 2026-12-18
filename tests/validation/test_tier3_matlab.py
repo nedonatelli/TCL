@@ -30,7 +30,6 @@ from pytcl.mathematical_functions.basic_matrix.special_matrices import (
     duplication_matrix,
     elimination_matrix,
 )
-from pytcl.mathematical_functions.combinatorics import next_permutation
 from pytcl.mathematical_functions.combinatorics.combinatorics import (
     bell_number,
     catalan_number,
@@ -74,9 +73,8 @@ _EXPECTED_CASES = {
     "tier3_tls.csv": 5,
     "tier3_matrix_ops.csv": 24,
     "tier3_combinatorics.csv": 3,
-    "tier3_permutations.csv": 6,
     "tier3_triangle_area.csv": 10,
-    "tier3_nmea.csv": 13,
+    "tier3_nmea.csv": 17,
     "tier3_nees_rmse.csv": 4,
 }
 
@@ -636,38 +634,13 @@ class TestSubfactorialAgainstMatlab:
         assert matlab19 != subfactorial(19)
 
 
-class TestNextPermutationAgainstMatlab:
-    # MATLAB's getNextPermutation walks Heap's algorithm from the identity and
-    # keeps its state in a params struct; pytcl steps lexicographically from
-    # any permutation. Only the enumerated set is common.
-    def test_same_set_of_permutations(self):
-        for name, case in _cases("tier3_permutations.csv").items():
-            seq = case["seq"].astype(int)
-            n = seq.shape[1]
-            assert seq.shape[0] == math.factorial(n)
-            matlab = {tuple(r) for r in seq}
-            assert len(matlab) == math.factorial(n)
-            perm = list(range(1, n + 1))
-            ours = [tuple(perm)]
-            while (perm := next_permutation(perm)) is not None:
-                ours.append(tuple(perm))
-            assert set(ours) == matlab, name
-            assert len(ours) == len(matlab)
-
-    def test_order_differs(self):
-        seq = _cases("tier3_permutations.csv")["N3"]["seq"].astype(int)
-        rows = [tuple(r) for r in seq]
-        assert rows[0] == (1, 2, 3)
-        assert rows != sorted(rows)
-
-
 class TestTriangleAreaAgainstMatlab:
     # MATLAB sums the six rounded products x*y with accurateSum, so it loses
     # the area when the vertices sit far from the origin (cases tri5, tri6 and
     # tri8); pytcl differences the vertices first and is checked against exact
-    # rational arithmetic. MATLAB is two-dimensional only and also returns the
-    # gradient with respect to v1, which is not ported. Measured max relative
-    # disagreement on the well conditioned cases 1.4e-16.
+    # rational arithmetic. MATLAB is two-dimensional only. Measured max relative
+    # disagreement on the well conditioned cases 1.4e-16; the gradient dAdv1 is
+    # bit-identical.
     RTOL = 6e-16
     WELL_CONDITIONED = ("tri0", "tri1", "tri2", "tri3", "tri4", "tri7", "tri9")
 
@@ -696,8 +669,27 @@ class TestTriangleAreaAgainstMatlab:
             case = data[name]
             v = [case[k][:, 0] for k in ("v1", "v2", "v3")]
             exact = self._exact(case)
-            assert triangle_area(*v) == pytest.approx(float(exact), rel=1e-9, abs=0)
+            # measured max disagreement 1.0e-16 against the exact value
+            assert triangle_area(*v) == pytest.approx(float(exact), rel=5e-16, abs=0)
             assert abs(case["A"][0, 0] - float(exact)) > 1e-5 * abs(float(exact))
+
+    def test_gradient(self):
+        for name, case in _cases("tier3_triangle_area.csv").items():
+            v = [case[k][:, 0] for k in ("v1", "v2", "v3")]
+            area, grad = triangle_area(*v, return_gradient=True)
+            assert area == triangle_area(*v)
+            np.testing.assert_array_equal(grad, case["dAdv1"][0])
+            _, grad_pos = triangle_area(*v, only_positive=True, return_gradient=True)
+            if name == "tri5":
+                # MATLAB's lost area has sign 0, which zeroes its gradient
+                np.testing.assert_array_equal(case["dAdv1pos"][0], [0.0, 0.0])
+                np.testing.assert_array_equal(grad_pos, [-0.5, -0.5])
+            else:
+                np.testing.assert_array_equal(grad_pos, case["dAdv1pos"][0])
+
+    def test_gradient_requires_2d(self):
+        with pytest.raises(ValueError, match="2-D"):
+            triangle_area([0, 0, 0], [1, 0, 0], [0, 1, 0], return_gradient=True)
 
 
 def _xor_hex(body):
@@ -712,16 +704,28 @@ class TestNmeaChecksumAgainstMatlab:
     def _text(case, key):
         return "".join(chr(int(c)) for c in case[key].ravel())
 
+    def test_first_star_and_trailing_text(self):
+        # Trailing '*', text and further markers after the checksum are ignored
+        data = _cases("tier3_nmea.csv")
+        for name, expected in (
+            ("nmea13", "41"),
+            ("nmea14", "1D"),
+            ("nmea15", "5C"),
+            ("nmea16", "4B"),
+        ):
+            assert self._text(data[name], "checksum") == expected
+            assert nmea_checksum(self._text(data[name], "sentence")) == expected
+
     def test_valid_sentences(self):
         checked = 0
         for name, case in _cases("tier3_nmea.csv").items():
-            if case["checksum"].size == 0 or name == "nmea12":
+            if case["checksum"].size == 0:
                 continue
             assert nmea_checksum(self._text(case, "sentence")) == self._text(
                 case, "checksum"
             ), name
             checked += 1
-        assert checked == 8
+        assert checked == 13
 
     def test_matlab_rejects_pytcl_computes(self):
         # MATLAB returns [] without a leading $ or !, without a '*', or with
@@ -733,16 +737,11 @@ class TestNmeaChecksumAgainstMatlab:
         assert nmea_checksum(self._text(data["nmea8"], "sentence")) == _xor_hex(
             b"GPGGA,1"
         )
+        assert nmea_checksum(self._text(data["nmea9"], "sentence")) == _xor_hex(
+            b"GPGGA,1"
+        )
+        assert nmea_checksum(self._text(data["nmea10"], "sentence")) == "00"
         assert nmea_checksum(self._text(data["nmea11"], "sentence")) == "5C"
-
-    def test_reserved_characters_in_body_differ(self):
-        # '!' and '$' are reserved in NMEA 0183, so a valid body never holds
-        # one; pytcl treats the last one as the sentence start (TAG block
-        # support) where MATLAB XORs everything after the first character.
-        case = _cases("tier3_nmea.csv")["nmea12"]
-        sentence = self._text(case, "sentence")
-        assert self._text(case, "checksum") == _xor_hex(b"GPGGA,a!b$c,1")
-        assert nmea_checksum(sentence) == _xor_hex(b"c,1")
 
 
 class TestNeesAgainstMatlab:

@@ -295,6 +295,15 @@ class TestChecksumValidation:
         without = VDM_TYPE1[: VDM_TYPE1.rfind("*")]
         assert nmea_checksum(VDM_TYPE1) == nmea_checksum(without)
 
+    def test_checksum_stops_at_the_first_star(self):
+        assert nmea_checksum("$A*00*") == "41"
+        assert nmea_checksum("$GPGLL,4916.45,N,12311.12,W,225444,A,*1D extra*x") == "1D"
+        assert nmea_checksum(VDM_TYPE1 + "!x$y") == nmea_checksum(VDM_TYPE1)
+
+    def test_trailing_text_does_not_break_validation(self):
+        assert len(decode_ais(VDM_TYPE1 + "\r")) == 1
+        assert decode_ais(VDM_TYPE1[:-2] + "00*") == []
+
     def test_tag_block_prefix_does_not_break_validation(self):
         """NMEA 4.10 TAG blocks precede the sentence and carry their own ``*hh``.
 

@@ -413,7 +413,8 @@ def triangle_area(
     p2: ArrayLike,
     p3: ArrayLike,
     only_positive: bool = False,
-) -> float:
+    return_gradient: bool = False,
+) -> float | tuple[float, NDArray[np.float64]]:
     """
     Compute the (signed, by default) area of a triangle.
 
@@ -422,9 +423,8 @@ def triangle_area(
     depends on that sign. Prior to v2.11.0 this function silently
     returned the absolute value.
 
-    ``triangleArea`` is two-dimensional only and also returns the gradient
-    with respect to ``p1``, which is not ported; the 3-D cross-product norm is
-    a pytcl extension. For vertices far from the origin pytcl is more accurate:
+    ``triangleArea`` is two-dimensional only; the 3-D cross-product norm is a
+    pytcl extension. For vertices far from the origin pytcl is more accurate:
     it differences the vertices first, where MATLAB sums six rounded products.
 
     Parameters
@@ -434,13 +434,24 @@ def triangle_area(
     only_positive : bool, optional
         If True, return the absolute area (the pre-v2.11.0 behavior;
         matches MATLAB's ``onlyPositive``). Default False. In three
-        dimensions the cross-product norm is inherently unsigned, as
-        in MATLAB.
+        dimensions the cross-product norm is inherently unsigned.
+    return_gradient : bool, optional
+        If True, also return the derivative of the area with respect to
+        ``p1``, ``[y2 - y3, x3 - x2] / 2`` times the sign of the area when
+        ``only_positive`` is set (MATLAB's ``dAdv1``). Two dimensions only.
+        Default False.
 
     Returns
     -------
     area : float
         Area of the triangle (signed in 2-D unless ``only_positive``).
+    gradient : ndarray, shape (2,)
+        Returned as ``(area, gradient)`` only if ``return_gradient``.
+
+    Raises
+    ------
+    ValueError
+        If ``return_gradient`` is set for non-2-D vertices.
 
     Examples
     --------
@@ -450,6 +461,9 @@ def triangle_area(
     -0.5
     >>> triangle_area([0, 0], [0, 1], [1, 1], only_positive=True)
     0.5
+    >>> area, grad = triangle_area([0, 0], [1, 0], [0, 1], return_gradient=True)
+    >>> grad.tolist()
+    [-0.5, -0.5]
     """
     p1 = np.asarray(p1, dtype=np.float64)
     p2 = np.asarray(p2, dtype=np.float64)
@@ -460,7 +474,14 @@ def triangle_area(
 
     if len(p1) == 2:
         area = 0.5 * (v1[0] * v2[1] - v1[1] * v2[0])
-        return float(np.abs(area)) if only_positive else float(area)
+        sign = np.sign(area) if only_positive else 1.0
+        value = float(sign * area)
+        if return_gradient:
+            gradient = sign * 0.5 * np.array([p2[1] - p3[1], p3[0] - p2[0]])
+            return value, gradient
+        return value
+    if return_gradient:
+        raise ValueError("return_gradient is defined for 2-D vertices only")
     return float(0.5 * np.linalg.norm(np.cross(v1, v2)))
 
 

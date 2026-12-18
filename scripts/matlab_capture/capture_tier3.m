@@ -15,7 +15,6 @@
 %  BellNumber               bell_number
 %  CatalanNumber            catalan_number
 %  subfactorial             subfactorial
-%  getNextPermutation       next_permutation
 %  triangleArea             triangle_area
 %  NMEAChecksum             nmea_checksum
 %  calcNEES                 nees
@@ -48,8 +47,7 @@
 %  tier3_tls.csv               A, b -> X, E0, R0
 %  tier3_matrix_ops.csv        commutationMatrix, duplicationMatrix, eliminationMatrix
 %  tier3_combinatorics.csv     n -> BellNumber, CatalanNumber(n), subfactorial
-%  tier3_permutations.csv      N -> full getNextPermutation sequence (rows)
-%  tier3_triangle_area.csv     v1, v2, v3 -> A, Apos (onlyPositive)
+%  tier3_triangle_area.csv     v1, v2, v3 -> A, Apos (onlyPositive), dAdv1, dAdv1pos
 %  tier3_nmea.csv              sentence (char codes) -> checksum (char codes, empty if [])
 %  tier3_nees_rmse.csv         xTrue, xEst, PEst (3-D arrays as xDim x N*S, column
 %                              n+N*s) -> calcNEES, calcRMSE
@@ -59,7 +57,7 @@ if(~exist('OUTPUT_DIR','var'))
 end
 
 for nm={'wrapRange','NALegendreCosRat','normHelmholtz','matrixRank',...
-        'BellNumber','CatalanNumber','subfactorial','getNextPermutation',...
+        'BellNumber','CatalanNumber','subfactorial',...
         'triangleArea','NMEAChecksum','calcNEES','calcRMSE'}
     if(exist(nm{1},'file')~=2)
         error('%s did not resolve to an .m file (exist=%d).',nm{1},exist(nm{1},'file'));
@@ -294,22 +292,6 @@ emit(fid,'subfactorial','n',subN);
 emit(fid,'subfactorial','val',arrayfun(@subfactorial,subN));
 fclose(fid);
 
-%% getNextPermutation
-fid=fopen(fullfile(OUTPUT_DIR,'tier3_permutations.csv'),'w');
-for N=1:6
-    [p,params]=getNextPermutation(N);
-    seq=p.';
-    while true
-        [p,params]=getNextPermutation(p,params);
-        if(isempty(p))
-            break;
-        end
-        seq=[seq;p.'];%#ok<AGROW>
-    end
-    emit(fid,sprintf('N%d',N),'seq',seq);
-end
-fclose(fid);
-
 %% triangleArea
 tri_cases={
     [0;0],[1;0],[0;1];
@@ -330,6 +312,10 @@ for k=1:size(tri_cases,1)
     emit(fid,name,'v3',tri_cases{k,3});
     emit(fid,name,'A',triangleArea(tri_cases{k,:}));
     emit(fid,name,'Apos',triangleArea(tri_cases{k,:},true));
+    [~,g]=triangleArea(tri_cases{k,:});
+    emit(fid,name,'dAdv1',g);
+    [~,g]=triangleArea(tri_cases{k,:},true);
+    emit(fid,name,'dAdv1pos',g);
 end
 fclose(fid);
 
@@ -348,7 +334,11 @@ nmea_cases={
     'GPGGA,1*00';
     '$*';
     ['\c:1234*00\!AIVDM,1,1,,B,15M67FC000G?ufbE`FepT@3n00Sa,0*5C'];
-    '$GPGGA,a!b$c,1*00'};
+    '$GPGGA,a!b$c,1*00';
+    '$A*00*';
+    '$GPGLL,4916.45,N,12311.12,W,225444,A,*1D extra*x';
+    ['!AIVDM,1,1,,B,15M67FC000G?ufbE`FepT@3n00Sa,0*5C',char(13),char(10),'!x$y'];
+    '$GPGGA,1*zz*00'};
 fid=fopen(fullfile(OUTPUT_DIR,'tier3_nmea.csv'),'w');
 for k=1:numel(nmea_cases)
     name=sprintf('nmea%d',k-1);

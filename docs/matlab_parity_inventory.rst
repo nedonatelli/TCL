@@ -168,7 +168,10 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        plus loose torus and n-dimensional-shell rules; see :doc:`roadmap`).
        There is no cone or wedge rule anywhere in the MATLAB library. Also thin or
        absent: combinatorics (113 vs
-       18, plus the matrix permanent ``perm.m`` since v2.13), polynomials (55 files; pytcl covers the multivariate-system
+       18, plus the matrix permanent ``perm.m`` since v2.13; ``getNextPermutation``
+       is missing -- ``next_permutation`` is a different algorithm, a stateless
+       lexicographic step where MATLAB walks Heap's order with a state struct),
+       polynomials (55 files; pytcl covers the multivariate-system
        solvers in ``polynomials/multivariate.py``, the rest is thin),
        geometry beyond basics
        (81), continuous optimization (37), most specific

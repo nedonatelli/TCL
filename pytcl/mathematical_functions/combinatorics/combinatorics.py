@@ -276,10 +276,6 @@ def next_permutation(perm: ArrayLike) -> Optional[List[Any]]:
     """
     Generate the next permutation in lexicographic order.
 
-    MATLAB's ``getNextPermutation`` enumerates the same permutations in Heap's
-    order and carries its state in a ``params`` struct; only the set visited
-    from the identity is common.
-
     Parameters
     ----------
     perm : array_like
@@ -587,8 +583,9 @@ def subfactorial(n: int) -> int:
     Subfactorial (number of derangements).
 
     Alias for derangements_count. Exact integer, with ``subfactorial(0) = 1``;
-    MATLAB's ``subfactorial`` uses ``round(exp(gammaln(n+1)-1))``, which
-    returns 0 for n = 0 and loses exactness from n = 18.
+    MATLAB's ``subfactorial`` is documented for n >= 1 only (it returns 0 at
+    n = 0) and uses ``round(exp(gammaln(n+1)-1))``, which loses exactness from
+    n = 18.
 
     Parameters
     ----------

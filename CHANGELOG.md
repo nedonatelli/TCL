@@ -32,17 +32,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The combinatorics, `triangle_area`, `nmea_checksum`, `nees` and `rmse` are
   now compared against MATLAB.** All eight functions ran as `.m` (none has a
-  compiled MEX). `bell_number` equals the nearest double to MATLAB's table
-  through `n = 218` (MATLAB returns `Inf` from 219); `catalan_number` is exact
-  through `n = 30` and within 1.1e-15 relative after; `next_permutation`
-  visits the same set as `getNextPermutation` (Heap's order, not
-  lexicographic); `nmea_checksum` agrees on ASCII sentences; `nees` and `rmse`
-  match per sample after MATLAB's `1/x_dim` and `sqrt(x_dim)` normalizations.
-  Upstream MATLAB defects, left unfixed in pytcl: `subfactorial` returns 0 for
-  `n = 0` and is inexact from `n = 18` (`subfactorial.m` line 26), and
+  compiled MEX). MATLAB's `BellNumber` table entries are the nearest doubles
+  to `bell_number(n)` through `n = 218` (MATLAB returns `Inf` from 219);
+  `catalan_number` is exact through `n = 30` and within 1.1e-15 relative
+  after; `nmea_checksum` agrees on ASCII sentences; `nees` and `rmse` match per
+  sample after MATLAB's `1/x_dim` and `sqrt(x_dim)` normalizations.
+  `getNextPermutation` is not compared: `next_permutation` is a different
+  algorithm (lexicographic and stateless, where MATLAB walks Heap's order), so
+  its map row is removed and the inventory lists it as missing. Upstream
+  MATLAB defects, left unfixed in pytcl: `subfactorial` is inexact from
+  `n = 18` (`subfactorial.m` line 26; `n = 0` is outside its documented
+  domain and returns 0, where pytcl returns 1), and
   `triangleArea` loses the area far from the origin, 0 for a triangle of area
   0.5 at `1e8` (`triangleArea.m` line 63). `triangle_area` is more accurate
   there and matches exact rational arithmetic.
+
+- **`triangle_area(..., return_gradient=True)`** returns MATLAB `triangleArea`'s
+  second output `dAdv1`, the derivative of the area with respect to the first
+  vertex, as `(area, gradient)`. Two-dimensional vertices only; the default
+  return is unchanged.
 
 - **The Jacchia atmosphere, NRLMSISE-00 gas table, sidereal times and EGM
   zeta-to-N coefficients are now compared against MATLAB.**
@@ -200,6 +208,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function a docstring claims to port has a row.
 
 ### Fixed
+
+- **`nmea_checksum` and the AIS checksum guard stop at the first `*`** (#298).
+  They used the last `*` and the last `!`/`$`, so `"$A*00*"` hashed `A*00`
+  (6B, MATLAB and NMEA 0183 give 41) and a line with text after the checksum,
+  or a stray `!`/`$` there, was hashed from the wrong place. A leading NMEA
+  4.10 TAG block is skipped and the first marker after it starts the sentence.
 
 - **`jacobi_elliptic` now accepts `m < 0` and `m > 1`** (#297). It returned NaN
   there because `scipy.special.ellipj` only takes `0 <= m <= 1`, while
