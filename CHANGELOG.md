@@ -180,6 +180,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pi/2 - atan2(z, hypot(x, y))`, the form MATLAB's `Cart2Sphere` uses for its
   angle-from-the-z-axis `systemType`; the two agree exactly over the 18 points
   of the comparison fixture.
+- **`state_to_orbital_elements` keeps the inclination and angles near 0 and
+  pi.** Inclination, node, argument of periapsis and true anomaly came from
+  `arccos` of a cosine, which rounds any angle within about 1.5e-8 rad of 0 or
+  pi to a multiple of that size: an inclination of 1e-9 came back as 0 and one
+  of `pi - 1e-7` was off by 1.2e-9. They now come from `atan2` of a cross and a
+  dot product; the elements agree with MATLAB's `state2OrbEls` to 4e-25 rad in
+  inclination there, and a state propagated from such an orbit no longer
+  carries the 1e-9 relative error.
 
 ## [2.13.0] - 2026-12-15
 

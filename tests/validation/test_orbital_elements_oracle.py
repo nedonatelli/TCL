@@ -73,3 +73,13 @@ def test_element_state_round_trip_retrograde_equatorial_raan_zero(e):
     r_err, v_err = _roundtrip_errors(elements)
     assert r_err < 1e-6, f"position round-trip error {r_err} km"
     assert v_err < 1e-9, f"velocity round-trip error {v_err} km/s"
+
+
+@pytest.mark.parametrize("inc", [1e-9, 1e-6, np.pi - 1e-7])
+def test_inclination_near_zero_and_pi_is_not_quantized(inc):
+    """arccos(h_z / |h|) returned 0 or a multiple of ~1.5e-8 rad here."""
+    elements = OrbitalElements(a=8000.0, e=0.1, i=inc, raan=0.4, omega=2.0, nu=1.0)
+    state = orbital_elements_to_state(elements, GM_EARTH)
+    back = state_to_orbital_elements(state, GM_EARTH)
+    assert abs(back.i - inc) < 1e-13 * max(1.0, inc)
+    assert back.i == pytest.approx(inc, rel=1e-6, abs=0.0)

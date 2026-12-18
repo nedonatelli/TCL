@@ -540,22 +540,22 @@ def state_to_orbital_elements(
         a = -mu / (2 * energy)
 
     # Inclination
-    i = np.arccos(np.clip(h[2] / h_mag, -1, 1))
+    # atan2 rather than arccos(h_z / |h|): arccos rounds any angle below
+    # about 1.5e-8 rad (near 0 or pi) to a multiple of that size.
+    h_hat = h / h_mag
+    i = np.arctan2(np.hypot(h[0], h[1]), h[2])
 
     # Right ascension of ascending node
     if n_mag > 1e-10:
-        raan = np.arccos(np.clip(n[0] / n_mag, -1, 1))
-        if n[1] < 0:
-            raan = 2 * np.pi - raan
+        raan = np.arctan2(n[1], n[0]) % (2 * np.pi)
     else:
         # Equatorial orbit
         raan = 0.0
 
     # Argument of periapsis
     if n_mag > 1e-10 and e > 1e-10:
-        omega = np.arccos(np.clip(np.dot(n, e_vec) / (n_mag * e), -1, 1))
-        if e_vec[2] < 0:
-            omega = 2 * np.pi - omega
+        omega = np.arctan2(np.dot(np.cross(n, e_vec), h_hat), np.dot(n, e_vec))
+        omega %= 2 * np.pi
     elif e > 1e-10:
         # Equatorial orbit with eccentricity: RAAN is undefined, so
         # RAAN=0 and omega instead carries the true longitude of
@@ -573,15 +573,13 @@ def state_to_orbital_elements(
 
     # True anomaly
     if e > 1e-10:
-        nu = np.arccos(np.clip(np.dot(e_vec, r) / (e * r_mag), -1, 1))
-        if np.dot(r, v) < 0:
-            nu = 2 * np.pi - nu
+        nu = np.arctan2(np.dot(np.cross(e_vec, r), h_hat), np.dot(e_vec, r))
+        nu %= 2 * np.pi
     else:
         # Circular orbit
         if n_mag > 1e-10:
-            nu = np.arccos(np.clip(np.dot(n, r) / (n_mag * r_mag), -1, 1))
-            if r[2] < 0:
-                nu = 2 * np.pi - nu
+            nu = np.arctan2(np.dot(np.cross(n, r), h_hat), np.dot(n, r))
+            nu %= 2 * np.pi
         else:
             # Circular equatorial: same degeneracy as the eccentric branch
             # above, so the same sense_sign convention applies.
