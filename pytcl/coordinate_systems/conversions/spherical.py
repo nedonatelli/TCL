@@ -64,6 +64,14 @@ def cart2sphere(
     ``cart2sphere([z, x, y], 'az-el')`` and 3 is
     ``cart2sphere([y, x, z], 'az-el')``. The bistatic arguments are unported.
 
+    The polar angle is ``atan2(hypot(x, y), z)``, accurate to a few ulp
+    relative everywhere in ``[0, pi]``. At the origin it is ``pi/2``, which is
+    what MATLAB returns, though the angle is undefined there. MATLAB's form,
+    ``pi/2 - atan2(z, hypot(x, y))``, cancels near the +z axis (an upstream
+    numerical defect): its absolute error is about 1e-16, so the relative
+    error is 3.4e-9 at a polar angle of 1.4e-8, 8.3e-8 at 1e-10, 1.3e-4 at
+    1e-12 and 1 at 1e-16 and below. The two agree to 2.2e-16 absolute.
+
     See Also
     --------
     sphere2cart : Inverse conversion.
@@ -87,10 +95,13 @@ def cart2sphere(
     az = np.arctan2(y, x)
 
     if system_type == "standard":
-        # Standard physics convention: polar angle from +z. atan2 keeps full
-        # relative accuracy near the poles, where arccos(z / r) rounds to 0
-        # (or pi) for angles below about 1.5e-8 rad, and has no range cutoff.
-        el = np.pi / 2 - np.arctan2(z, np.hypot(x, y))
+        # Standard physics convention: polar angle from +z. atan2(rho, z) keeps
+        # full relative accuracy at both poles; arccos(z / r) rounds angles
+        # below about 1.5e-8 rad to 0, and pi/2 - atan2(z, rho) (MATLAB's form)
+        # cancels against pi/2, leaving only ~1e-16 absolute.
+        el = np.arctan2(np.hypot(x, y), z)
+        # arctan2(0, 0) is 0, but the origin is pi/2 in MATLAB's convention.
+        el = np.where((x == 0) & (y == 0) & (z == 0), np.pi / 2, el)
         # Wrap azimuth to [0, 2π)
         az = np.mod(az, 2 * np.pi)
     else:  # 'az-el' or 'range-az-el'

@@ -394,6 +394,12 @@ QUAT_TOL = 5e-15
 # Cart2Sphere, Cart2Pol, pol2Cart: measured max disagreement 0.0 (identical
 # sqrt/atan2/hypot/sin/cos); the slack is one-ulp libm differences.
 SPHERICAL_TOL = 1e-14
+# The polar angle of ``systemType`` 2 is ``pi/2 - atan2(z, rho)`` in MATLAB,
+# which cancels near +z: its absolute error is up to 1 ulp of pi/2 (2.2e-16),
+# its relative error 3.4e-9 at a polar angle of 1.4e-8 and total below 1e-16.
+# pytcl's ``atan2(rho, z)`` is accurate to a few ulp relative, so the two are
+# compared absolutely. Measured max disagreement 2.2e-16 over 18 points.
+POLAR_VS_MATLAB_ABS_TOL = 1e-15
 # ellips2Cart WGS-84: measured max disagreement 0.0 m; Hayford ellipsoid 7.5e-9
 # m (8 ulp of 6.4e6 m). ECEF/ENU/NED: measured max 4.7e-10 m (cancellation in
 # the offset from a reference 6e6 m from the origin), 0.0 m for NED, ENU->ECEF
@@ -534,7 +540,9 @@ class TestSphericalAndPolarAgainstMatlab:
     - 2 (as 0 with the angle from +z in place of elevation) is
       ``cart2sphere(p, "standard")``, whose azimuth is wrapped to ``[0, 2pi)``
       where MATLAB's is in ``[-pi, pi]``, so azimuths are compared wrapped;
-      its third output is the polar angle.
+      its third output is the polar angle, accurate to a few ulp relative
+      (MATLAB's ``pi/2 - atan2(z, rho)`` cancels near +z, see
+      ``POLAR_VS_MATLAB_ABS_TOL``).
     - 1 (azimuth from +z in the z-x plane, elevation toward +y) is
       ``cart2sphere([z, x, y], "az-el")``; 3 (azimuth clockwise from +y) is
       ``cart2sphere([y, x, z], "az-el")``. Neither has an argument.
@@ -566,7 +574,7 @@ class TestSphericalAndPolarAgainstMatlab:
         ref = c["sys2"]
         assert _scaled_err(r, ref[0]) < SPHERICAL_TOL
         assert _wrapped_err(az, ref[1]) < SPHERICAL_TOL
-        assert _scaled_err(polar, ref[2]) < SPHERICAL_TOL
+        assert float(np.max(np.abs(polar - ref[2]))) < POLAR_VS_MATLAB_ABS_TOL
 
     def test_cart2sphere_system_1_is_a_permutation(self):
         pts, c = self._sphere()

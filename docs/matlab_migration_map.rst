@@ -336,7 +336,11 @@ Coordinate Systems
        is ``"az-el"``; 2 is ``"standard"``, whose azimuth is in [0, 2*pi);
        1 is ``cart2sphere([z, x, y], "az-el")`` and 3 is
        ``cart2sphere([y, x, z], "az-el")``; the bistatic arguments are
-       unported; agrees exactly)
+       unported; agrees exactly except the ``systemType`` 2 angle, which agrees
+       to 2.2e-16 absolute: MATLAB's ``pi/2 - atan2(z, rho)`` cancels near +z
+       (relative error 3.4e-9 at a polar angle of 1.4e-8, 1.3e-4 at 1e-12,
+       total below 1e-16; an upstream numerical defect), pytcl's
+       ``atan2(rho, z)`` does not. The origin is pi/2 on both sides)
    * - ``ECEF2ENU``
      - ``pytcl.coordinate_systems.conversions.ecef2enu`` (pytcl takes the
        reference latitude and longitude and ``ecef_ref``, which defaults to

@@ -198,16 +198,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Joseph form `[(I - K H) S, K S_R]`, which agrees with MATLAB to 1.1e-16 on
   rank-1 and rank-2 priors and with the old result on full-rank ones.
 
-- **`cart2sphere(..., "standard")` keeps the polar angle near the poles and
-  at tiny ranges.** It computed `arccos(z / max(r, 1e-15))`, which returns 0
-  (or pi) for any polar angle below about 1.5e-8 rad (100% error at
-  `[1e-8, 1e-8, 1]`, where the angle is 1.41e-8) and returned pi/2 for a point
-  within 1e-15 of the origin whatever its direction. It now uses
-  `pi/2 - atan2(z, hypot(x, y))`, the form MATLAB's `Cart2Sphere` uses for its
-  angle-from-the-z-axis `systemType`; the two agree exactly over the 18 points
-  of the comparison fixture.
+- **`cart2sphere(..., "standard")` returns the polar angle with full relative
+  accuracy (#294).** It computed `arccos(z / max(r, 1e-15))`, which returns 0
+  (or pi) for any polar angle below about 1.5e-8 rad (100% relative error at
+  1.4e-8, 1e-10, 1e-12, 1e-16 and 1e-300) and returned pi/2 for a point within
+  1e-15 of the origin whatever its direction. It now uses
+  `atan2(hypot(x, y), z)`, which matches 60-digit mpmath to 4e-16 relative at
+  each of those angles and at the same angles from pi; the origin keeps the
+  value pi/2 that MATLAB returns. MATLAB's own form for the angle-from-z
+  `systemType` 2, `pi/2 - atan2(z, hypot(x, y))`, cancels against pi/2 (an
+  upstream numerical defect; pytcl does not copy it): 3.4e-9 relative error at
+  1.4e-8, 8.3e-8 at 1e-10, 1.3e-4 at 1e-12, and 1 at 1e-16 and below. The two
+  agree to 2.2e-16 absolute over the 18 points of the comparison fixture.
+
 - **`state_to_orbital_elements` keeps the inclination and angles near 0 and
-  pi.** Inclination, node, argument of periapsis and true anomaly came from
+  pi (#295).** Inclination, node, argument of periapsis and true anomaly came from
   `arccos` of a cosine, which rounds any angle within about 1.5e-8 rad of 0 or
   pi to a multiple of that size: an inclination of 1e-9 came back as 0 and one
   of `pi - 1e-7` was off by 1.2e-9. They now come from `atan2` of a cross and a
