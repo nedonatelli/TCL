@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Special functions, the Legendre and Helmholtz polynomials and a dozen matrix
+  routines are now compared against MATLAB.**
+  `scripts/matlab_capture/capture_tier3.m` ran no MEX file: `wrapRange`,
+  `NALegendreCosRat`, `normHelmholtz` and `matrixRank` have C++ sources but no
+  compiled MEX, so the `.m` files ran. `na_legendre_cos_rat`, `norm_helmholtz`
+  and the commutation, duplication and elimination matrices are bit-identical;
+  `jacobi_elliptic` agrees to 3e-15 for `0 <= m <= 1` (MATLAB also takes
+  `m < 0` and `m > 1`, which SciPy returns NaN for); `wrap_to_range` agrees
+  except for the documented value just below `low` and one ulp above `2*pi`
+  where MATLAB's `mod` snaps to 0; `debye` agrees with `Debye` after the
+  `x^n / n` normalization to 1e-14 (MATLAB's integral is 3e-11 off at
+  `x = 1e-6`); `total_least_squares` to 1e-15; `null_space` by its projector
+  (its rank tolerance is `matrixRank` algorithm 3, not MATLAB's default);
+  `chol_semi_def` on positive definite and rank-deficient input (it raises on
+  an indefinite matrix where MATLAB returns a factor with `L L'` far from
+  `A`). `marcum_q` matches `MarcumQ` to 2e-11 absolute where MATLAB converged;
+  MATLAB computes `1 - P`, returns 0 or noise below 1e-16, warns for
+  `alpha >= 200`, and returns 0 for `MarcumQ(mu, alpha, 0)` with `alpha > 0`
+  where `Q = 1`, while pytcl matches mpmath to 4e-14 down to 1e-300. Upstream
+  MATLAB defect: `nullspace` errors on a single row or column
+  (`matrixRank.m` line 41). The migration-map rows state each limit.
+
 - **The Jacchia atmosphere, NRLMSISE-00 gas table, sidereal times and EGM
   zeta-to-N coefficients are now compared against MATLAB.**
   `scripts/matlab_capture/capture_geo_tier2.m` ran MEX files compiled from the

@@ -526,3 +526,37 @@ into a scratch folder (recipe in the script header).
 - `geo_orbits_degenerate.csv`: eight exactly equatorial states (z = 0;
   prograde and retrograde, circular and eccentric): `state`, `retro`,
   `univOut`, `nuOut`, `dTprop`, `prop`.
+
+## Tier 3 (special functions, polynomials, matrix routines)
+
+Producer: `scripts/matlab_capture/capture_tier3.m` (MATLAB R2026a, matlab-tcl
+a9acd8f, no MEX: `wrapRange`, `NALegendreCosRat`, `normHelmholtz` and
+`matrixRank` ran as `.m`). Consumer: `tests/validation/test_tier3_matlab.py`.
+Format: `case,key,nRow,nCol,v1,v2,...` row-major, `%.17g`.
+
+- `tier3_jacobi.csv`: `JacobiEllipticFuncVals(x, m)` for 11 values of `m`
+  (including `m < 0`, `m > 1`, `m = 1`, `1 - 1e-9`) and 11 values of `x` from
+  -5 to 5. `m`, `x`, `sn`, `cn`, `dn`.
+- `tier3_na_legendre.csv`: `NALegendreCosRat(theta, M, scal)`, 12 cases
+  (`M` 0 to 60, `scal` 1, 1e-100, 1e-280). `args`, `P`, `dP`, `d2P`, each
+  `(M+1) x (M+1)` with zeros above the diagonal in `n`.
+- `tier3_norm_helmholtz.csv`: `normHelmholtz(u, M, scal)`, 10 cases. `args`,
+  `H`, `dH`, `d2H`, `d3H`.
+- `tier3_wrap_range.csv`: `wrapRange(vals, lo, hi)` (`mirrorWrap=false`) over
+  7 ranges, with values at and one ulp around both bounds, large multiples,
+  `Inf` and `NaN`. `range`, `vals`, `out`.
+- `tier3_marcum_q.csv`: one case `grid` of 342 points `(mu, alpha, beta)`
+  with integer `mu` in {1, 2, 5, 20}, `alpha` 0 to 1000 and `beta` from
+  `alpha - 8` to `alpha + 40`. `Q`, `oneMinus` (`returnOneMinus=true`) and
+  `warned` (1 when MATLAB warned about iterations).
+- `tier3_debye.csv`: `Debye(x, n)` (kind 1: the raw integral) for `n` in
+  {1, 2, 3, 4, 5, 8, 12} and 15 values of `x` from -20 to 700.
+- `tier3_chol_semi_def.csv`: `cholSemiDef(A, 'lower')` and `'upper'` (method
+  0) for 15 matrices: positive definite, ill conditioned (`hilb`), rank
+  deficient, slightly indefinite and indefinite.
+- `tier3_nullspace.csv`: `nullspace(A)` (`R`, `L`) and `nullspace(A, 3)`
+  (`R3`, `L3`) for 8 matrices. `nullspace` of a single row errors in MATLAB
+  (`matrixRank.m` line 41); the capture asserts the error.
+- `tier3_tls.csv`: `totalLeastSquares(A, b)` (`X`, `E0`, `R0`) for 5 cases.
+- `tier3_matrix_ops.csv`: `commutationMatrix(m, n)` (`K_m_n`),
+  `duplicationMatrix(n)` (`D_n`), `eliminationMatrix(n)` (`L_n`).

@@ -152,6 +152,10 @@ def wrap_to_range(
     congruent to `high`. Before v2.13.0 pytcl also lacked ``wrapRange``'s
     pass-through of in-range values, so one ulp below `high` (for example
     ``np.nextafter(np.pi, 0)`` in ``[-np.pi, np.pi)``) wrapped to `low`.
+
+    ``wrapRange`` uses MATLAB's ``mod``, which snaps a remainder within an
+    ulp of the period to 0: one ulp above ``2*pi`` in ``[0, 2*pi)`` gives 0
+    there and 8.9e-16 here, the exact remainder.
     """
     value = np.asarray(value, dtype=np.float64)
     wrapped = np.mod(value - low, high - low) + low

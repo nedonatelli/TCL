@@ -33,11 +33,6 @@ Mathematical Functions | BellNumber
 Mathematical Functions | BetaD
 Mathematical Functions | CatalanNumber
 Mathematical Functions | ChiSquareD
-Mathematical Functions | cholSemiDef
-Mathematical Functions | commutationMatrix
-Mathematical Functions | Debye
-Mathematical Functions | duplicationMatrix
-Mathematical Functions | eliminationMatrix
 Mathematical Functions | erfI
 Mathematical Functions | ExponentialD
 Mathematical Functions | fallingFactorial
@@ -45,22 +40,15 @@ Mathematical Functions | GammaD
 Mathematical Functions | GaussianD
 Mathematical Functions | GaussianMixtureD
 Mathematical Functions | getNextPermutation
-Mathematical Functions | JacobiEllipticFuncVals
-Mathematical Functions | MarcumQ
-Mathematical Functions | NALegendreCosRat
-Mathematical Functions | normHelmholtz
-Mathematical Functions | nullspace
 Mathematical Functions | PoissonD
 Mathematical Functions | polygamma
 Mathematical Functions | StudentTD
 Mathematical Functions | subfactorial
-Mathematical Functions | totalLeastSquares
 Mathematical Functions | triangleArea
 Mathematical Functions | UniformD
 Mathematical Functions | vec
 Mathematical Functions | VonMisesD
 Mathematical Functions | WishartD
-Mathematical Functions | wrapRange
 Navigation | directGeodeticProb
 Navigation | directRhumbProblem
 Navigation | directRhumbSpherProblem

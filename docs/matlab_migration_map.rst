@@ -854,6 +854,17 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.statistics.distributions.ChiSquared``
    * - ``cholSemiDef``
      - ``pytcl.mathematical_functions.basic_matrix.decompositions.chol_semi_def``
+       (equivalent, compared against ``cholSemiDef(A, 'lower')``, method 0.
+       pytcl returns the lower factor by default where MATLAB's default is
+       ``'upper'``, and uses a Cholesky with an eigendecomposition fallback
+       where MATLAB uses ``ldl`` and ``tria``; methods 1 to 4 and ``epsVal``
+       are not ported. Positive definite input gives the same factor (to 1e-13;
+       6e-11 for a condition number of 1e13). A rank-deficient factor is not
+       unique: both satisfy ``L L' = A`` with a lower-triangular factor and
+       non-negative diagonal, but pytcl's trailing pivots are about 3e-7
+       where MATLAB's are exactly 0. A matrix with an eigenvalue below
+       ``-tol * max|eig|`` raises ``LinAlgError`` where MATLAB floors the
+       pivot and returns a factor with ``L L'`` far from ``A``)
    * - ``ClenshawCurtisPoints1D``
      - ``pytcl.mathematical_functions.numerical_integration.quadrature.clenshaw_curtis_points_1d``
    * - ``commutationMatrix``
@@ -862,6 +873,12 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.numerical_integration.quadrature.conform_map_quad_pts_1d``
    * - ``Debye``
      - ``pytcl.mathematical_functions.special_functions.debye.debye``
+       (equivalent: MATLAB returns the raw integral, pytcl the normalized
+       function, so ``Debye(x, n) = debye(n, x) * x^n / n``. Compared for kind
+       1, n from 1 to 12, x from -20 to 700, agreeing to 1e-14 relative for
+       ``|x| >= 0.01``; MATLAB's adaptive integral is off by up to 3e-11
+       relative at ``x = 1e-6``. ``Debye(0) = 0`` in MATLAB, ``D_n(0) = 1``
+       here. Kind 2 and ``ulim`` are not ported)
    * - ``duplicationMatrix``
      - ``pytcl.mathematical_functions.basic_matrix.special_matrices.duplication_matrix``
    * - ``eliminationMatrix``
@@ -917,8 +934,22 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.combinatorics.next_permutation``
    * - ``JacobiEllipticFuncVals``
      - ``pytcl.mathematical_functions.special_functions.elliptic.jacobi_elliptic``
+       (both take the parameter ``m`` = modulus squared. Compared for
+       ``0 <= m <= 1`` and x from -5 to 5, agreeing to 3e-15; MATLAB also
+       evaluates ``m < 0`` and ``m > 1``, where ``scipy.special.ellipj``
+       returns NaN)
    * - ``MarcumQ``
      - ``pytcl.mathematical_functions.special_functions.marcum_q.marcum_q``
+       (integer order only; MATLAB's non-integer ``mu`` and ``returnOneMinus``
+       are not ported. Compared on 342 points, ``mu`` in {1, 2, 5, 20},
+       ``alpha`` to 1000. MATLAB computes ``1 - P`` and is accurate to about
+       1e-12 absolute: pytcl matches it to 2e-11 absolute wherever MATLAB
+       converged, and is correct in the deep tail, where MATLAB returns 0 or
+       noise below 1e-16 (checked against mpmath to 4e-14 relative down to
+       1e-300 for ``alpha <= 30``). MATLAB's series is capped at 5000 iterations and warns for
+       ``alpha >= 200``, up to 1.4e-3 relative off on the checked rows;
+       ``MarcumQ(mu, alpha, 0)`` returns 0 with a warning for ``alpha > 0``
+       where ``Q = 1``)
    * - ``MMOSPAApprox``
      - ``pytcl.performance_evaluation.mospa.mmospa_approx``
    * - ``NALegendreCosRat``
@@ -929,6 +960,13 @@ Mathematical Functions
      - ``pytcl.gravity.spherical_harmonics.norm_helmholtz``
    * - ``nullspace``
      - ``pytcl.mathematical_functions.basic_matrix.decompositions.null_space``
+       (right null space; MATLAB's left null space is ``null_space(A.T).T``.
+       Compared by the projector ``N N'``, not the basis. pytcl's default rank
+       tolerance is MATLAB ``matrixRank`` algorithm 3, not its default
+       algorithm 0, so they disagree on a matrix whose smallest singular value
+       is within a factor of ``max(m, n)`` of ``eps(norm(A, 1))``. MATLAB's
+       ``nullspace`` errors on a single-row or single-column matrix, because
+       ``matrixRank.m`` line 41 calls ``diag`` on a vector)
    * - ``perm``
      - ``pytcl.mathematical_functions.combinatorics.matrix_permanent``
        (the matrix **permanent**; ``gamma_functions.perm`` is the
@@ -986,6 +1024,10 @@ Mathematical Functions
        ``transform_cubature_points``)
    * - ``totalLeastSquares``
      - ``pytcl.static_estimation.least_squares.total_least_squares``
+       (equivalent: one right-hand side and no weights; MATLAB's ``d``, ``t``
+       and multiple columns of ``B`` are not ported, pytcl's ``rank`` has no
+       MATLAB counterpart. ``x`` and the corrections ``E0``, ``R0`` agree to
+       1e-15)
    * - ``transformCubPoints``
      - ``pytcl.mathematical_functions.numerical_integration.cubature_points.transform_cubature_points``
    * - ``tria``
@@ -1001,7 +1043,11 @@ Mathematical Functions
    * - ``WishartD``
      - ``pytcl.mathematical_functions.statistics.distributions.Wishart``
    * - ``wrapRange``
-     - ``pytcl.core.array_utils.wrap_to_range`` (``mirrorWrap=false`` only)
+     - ``pytcl.core.array_utils.wrap_to_range`` (``mirrorWrap=false`` only.
+       Agrees except for a value just below ``low``, where MATLAB returns
+       ``high`` and pytcl ``low``, and a value one ulp above ``high`` for
+       ``[0, 2*pi)``, where MATLAB's ``mod`` snaps to 0 and pytcl keeps the
+       exact remainder)
 
 Navigation
 ^^^^^^^^^^

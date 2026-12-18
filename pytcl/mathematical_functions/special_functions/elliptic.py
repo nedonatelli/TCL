@@ -374,6 +374,12 @@ def jacobi_elliptic(
     sn, cn, dn : ndarray
         The three Jacobi elliptic function values.
 
+    Notes
+    -----
+    ``JacobiEllipticFuncVals`` takes the same parameter ``m`` and agrees to
+    3e-15 for ``0 <= m <= 1`` and ``|u| <= 5``. It also evaluates ``m < 0``
+    and ``m > 1``; ``scipy.special.ellipj`` returns NaN there.
+
     Examples
     --------
     >>> import numpy as np
