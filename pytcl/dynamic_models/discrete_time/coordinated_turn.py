@@ -59,14 +59,17 @@ def f_coord_turn_2d(
         y' = y + ((1-cos(omega*T))/omega)*vx + (sin(omega*T)/omega)*vy
         vy' = sin(omega*T)*vx + cos(omega*T)*vy
 
-    When omega is near zero, L'Hopital's rule gives the CV model.
+    At ``omega == 0`` exactly, L'Hopital's rule gives the CV model. Any
+    nonzero ``omega`` uses the closed form: the velocity block rotates by
+    ``omega*T`` however small, so a cutoff would drop an O(omega*T) term.
 
     See Also
     --------
     f_coord_turn_3d : 3D coordinated turn model.
     """
-    # Handle near-zero turn rate (approaches constant velocity)
-    if np.abs(omega) < 1e-10:
+    # Only omega == 0 divides by zero; sin(wT)/w and (1-cos(wT))/w are finite
+    # for every other value.
+    if omega == 0:
         if state_type == "position_velocity_omega":
             F = np.array(
                 [

@@ -92,6 +92,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`f_coord_turn_2d` no longer drops the velocity rotation for `|omega| < 1e-10`.**
+  A hard cutoff returned the constant-velocity matrix there, omitting the
+  O(omega*T) terms MATLAB's `FCoordTurn2D` keeps (1.85e-10 at `T=3.7`,
+  `omega=5e-11`, found while comparing it against MATLAB). Only `omega == 0`
+  takes the constant-velocity branch now.
 - **`srkf_update` accepts a rank-deficient covariance factor** (#288). It downdated the
   Cholesky factor one rank-1 column at a time and raised `ZeroDivisionError` or
   `ValueError` whenever the prior factor had a zero diagonal, a legitimate state

@@ -210,6 +210,15 @@ class TestStateTransitionVsExpm:
             f_coord_turn_2d(T, 0.0), f_constant_velocity(T, num_dims=2)
         )
 
+    @pytest.mark.parametrize("omega", [5e-11, -5e-11, 1e-12])
+    def test_f_coord_turn_2d_tiny_omega_keeps_velocity_rotation(self, omega):
+        # A fixed |omega| cutoff once returned the CV matrix here, dropping
+        # the O(omega*T) velocity rotation (1.85e-10 at T=3.7, omega=5e-11).
+        T = 3.7
+        F = f_coord_turn_2d(T, omega)
+        assert F[1, 3] == pytest.approx(-np.sin(omega * T), rel=1e-12, abs=0)
+        assert F[3, 1] == pytest.approx(np.sin(omega * T), rel=1e-12, abs=0)
+
     def test_f_coord_turn_2d_analytic_circle(self):
         # Exact circular-arc solution: starting at origin with speed v along
         # +x and turn rate omega, after time T the target is at
