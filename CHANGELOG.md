@@ -16,7 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   wrappers built for the capture) and `jacchiaAtmosParam` from a copy that
   assigns the EOP variables the shipped file never defines.
   `tt2gmst` and `tt2gast` are bit-identical to `TT2GMST` and `TT2GAST` (IAU
-  2006, 1962-2050; MATLAB's `version` 1982 and 2000 are unported).
+  2006, 1962-2050, with `deltaT` given; MATLAB fills an omitted one from
+  `getEOP` while pytcl defaults it to 0, about 0.3 degree off for current
+  dates; MATLAB's `version` 1982 and 2000 are unported).
   `tt2lmst` and `tt2last` agree to 8.7e-11 rad with polar motion zero, and
   differ by up to 3e-6 rad when MATLAB is given polar motion of 2e-6 rad,
   which they cannot take. `nrlmsise00_gas_temp` agrees to 2.2e-15 relative

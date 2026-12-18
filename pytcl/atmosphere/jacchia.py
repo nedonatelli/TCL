@@ -399,8 +399,9 @@ def jacchia_atmos_param(
     claim is untested.
 
     MATLAB's pressure is in kPa where this port returns Pa, and the
-    original returns a negative value by 150 km where the molar-mass
-    polynomial is unphysical; this port returns NaN with a warning.
+    original returns a negative value from about 115 km, where the
+    molar-mass polynomial is unphysical (already 14.6 g/mol at 110 km and
+    -226 at 120 km); this port returns NaN with a warning.
     ``jacchiaAtmosParam`` as shipped is unrunnable (it reads ``deltaTTUT1``,
     ``xpyp`` and ``dXdY``, which it never assigns); the comparison used a
     copy that fills them from ``getEOP``.

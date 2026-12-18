@@ -20,7 +20,11 @@ import numpy as np
 import pytest
 
 from pytcl.astronomical.time_scales import tt2gast, tt2gmst, tt2last, tt2lmst
-from pytcl.atmosphere.jacchia import _solar_geometry, jacchia_atmos_param
+from pytcl.atmosphere.jacchia import (
+    _jacchia_from_sun_geometry,
+    _solar_geometry,
+    jacchia_atmos_param,
+)
 from pytcl.atmosphere.nrlmsise00 import nrlmsise00_gas_temp
 from pytcl.gravity.egm import load_egm_zeta_to_n_coefficients
 
@@ -44,8 +48,17 @@ POLAR_MOTION_MAX = 3.1e-6
 MSIS_RTOL = 1e-13
 # Measured max disagreement: 5.9e-5 relative in density (450 km, where the
 # exospheric temperature enters through exp), 0.0095 K in T (1200 km), 0.0168 K
-# in Te (150 km) and 1.2e-6 relative in pressure (110 km; its 4e-8 floor is
-# the gas constant). All of it is the Sun position; see _SUN_* below.
+# in Te (150 km) and 1.4e-6 relative in pressure (110 km). Density and
+# temperatures are the Sun position alone (test_physics_given_matlabs_sun
+# shows 1.8e-11 without it). Pressure also carries a constant 3.4e-7 from the
+# gas constant (pytcl 8.314462618, MATLAB 8.3144598); see _SUN_* below.
+# Given MATLAB's own dec and lha the physics agrees: measured max 1.79e-11
+# relative in density, 2.8e-14 K in T, 2.3e-13 K in Te, 3.39e-7 relative in
+# pressure (the gas constant). This is what attributes the end-to-end
+# difference to the Sun.
+PHYSICS_RHO_RTOL = 2e-11
+PHYSICS_TEMP_ATOL = 1e-12
+PHYSICS_PRESSURE_RTOL = 3.5e-7
 JACCHIA_RHO_RTOL = 6.5e-5
 JACCHIA_T_ATOL = 0.010
 JACCHIA_TE_ATOL = 0.018
@@ -142,7 +155,7 @@ class TestTT2LMSTAndLASTAgainstMatlab:
             worst = max(worst, _angle_diff(got, case["LAST"][0, 0]))
         assert worst < SIDEREAL_LOCAL_TOL
 
-    def test_polar_motion_is_the_whole_difference_and_pytcl_omits_it(self):
+    def test_polar_motion_shift_is_bounded_and_nonzero(self):
         errs = []
         for case in _cases("geo_sidereal_polar.csv").values():
             jul1, jul2 = case["Jul"][0]
@@ -293,9 +306,9 @@ class TestJacchiaAtmosParamEndToEndAgainstMatlab:
                 worst_p = max(worst_p, abs(state.pressure / (p_ref * 1000.0) - 1))
                 n_pressure += 1
             else:
-                # Upstream's molar-mass polynomial is unphysical by 150 km
-                # (pressure still positive at 110 km): MATLAB returns a
-                # negative pressure there.
+                # Upstream's molar-mass polynomial is unphysical from about
+                # 115 km (M = 14.6 at 110 km, -226 at 120 km): MATLAB returns
+                # a negative pressure there.
                 assert np.isnan(state.pressure)
                 n_nan += 1
         assert n_pressure == 10 and n_nan == 25
@@ -303,6 +316,28 @@ class TestJacchiaAtmosParamEndToEndAgainstMatlab:
         assert worst_t < JACCHIA_T_ATOL
         assert worst_te < JACCHIA_TE_ATOL
         assert worst_p < JACCHIA_PRESSURE_RTOL
+
+    def test_physics_given_matlabs_sun(self):
+        worst_rho = worst_t = worst_te = worst_p = 0.0
+        for case in _cases("geo_jacchia_e2e.csv").values():
+            jul1, jul2 = case["Jul"][0]
+            point = case["point"][0]
+            f10, f10b, kp = case["flux"][0]
+            rho_ref, p_ref, t_ref, te_ref, dec, lha = case["out"][0]
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                rho, p, t, te = _jacchia_from_sun_geometry(
+                    jul1, jul2, point[0], point[2] / 1000.0, f10, f10b, kp, dec, lha
+                )
+            worst_rho = max(worst_rho, abs(rho / rho_ref - 1))
+            worst_t = max(worst_t, abs(t - t_ref))
+            worst_te = max(worst_te, abs(te - te_ref))
+            if p_ref > 0:
+                worst_p = max(worst_p, abs(p / (p_ref * 1000.0) - 1))
+        assert worst_rho < PHYSICS_RHO_RTOL
+        assert worst_t < PHYSICS_TEMP_ATOL
+        assert worst_te < PHYSICS_TEMP_ATOL
+        assert worst_p < PHYSICS_PRESSURE_RTOL
 
     def test_fixture_covers_the_altitude_range(self):
         alts = {c["point"][0, 2] for c in _cases("geo_jacchia_e2e.csv").values()}

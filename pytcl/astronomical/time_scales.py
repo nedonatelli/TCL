@@ -391,8 +391,12 @@ def tt2gmst(jd1: float, jd2: float, delta_t_ut1: float = 0.0) -> float:
     Notes
     -----
     Counterpart of the MATLAB TCL ``TT2GMST`` (SOFA ``iauGmst06``),
-    bit-identical to it over 1962-2050. MATLAB's ``version`` argument
-    (1982, 2000) is not ported; this is its default, 2006. The
+    bit-identical to it over 1962-2050 when ``delta_t_ut1`` is given.
+    MATLAB fills an omitted ``deltaT`` from ``getEOP``; this defaults
+    ``delta_t_ut1`` to 0 (UT1 = TT), which for current dates is about 69 s
+    of UT1, roughly 0.3 degree of sidereal angle, off a bare MATLAB call.
+    MATLAB's ``version`` argument (1982, 2000) is not ported; this is its
+    default, 2006. The
     module-level :func:`pytcl.astronomical.reference_frames.gmst_iau82`
     remains the older IAU 1982 model.
     """
@@ -428,8 +432,12 @@ def tt2gast(jd1: float, jd2: float, delta_t_ut1: float = 0.0) -> float:
     Notes
     -----
     Counterpart of the MATLAB TCL ``TT2GAST`` (SOFA ``iauGst06a``),
-    bit-identical to it over 1962-2050. MATLAB's ``version`` argument
-    (1982, 2000) is not ported; this is its default, 2006.
+    bit-identical to it over 1962-2050 when ``delta_t_ut1`` is given.
+    MATLAB fills an omitted ``deltaT`` from ``getEOP``; this defaults
+    ``delta_t_ut1`` to 0 (UT1 = TT), which for current dates is about 69 s
+    of UT1, roughly 0.3 degree of sidereal angle, off a bare MATLAB call.
+    MATLAB's ``version`` argument (1982, 2000) is not ported; this is its
+    default, 2006.
     """
     erfa = _erfa()
     ut1_1, ut1_2 = erfa.ttut1(jd1, jd2, delta_t_ut1)
@@ -471,7 +479,10 @@ def tt2lmst(
     takes ``rObsITRS`` and rotates it by polar motion; this takes the
     longitude directly, so polar motion is ignored. That shifts the result
     by up to 3e-6 rad for xp, yp of 2e-6 rad, and by under 1e-10 rad when
-    they are zero (MATLAB's TIO locator term).
+    they are zero (MATLAB's TIO locator term). That holds when
+    ``delta_t_ut1`` is given; MATLAB fills an omitted ``deltaT`` and
+    ``xpyp`` from ``getEOP``, while this defaults ``delta_t_ut1`` to 0
+    (about 69 s of UT1, roughly 0.3 degree, for current dates).
     """
     erfa = _erfa()
     return float(erfa.anp(tt2gmst(jd1, jd2, delta_t_ut1) + east_longitude))
@@ -512,7 +523,10 @@ def tt2last(
     takes ``rObsITRS`` and rotates it by polar motion; this takes the
     longitude directly, so polar motion is ignored. That shifts the result
     by up to 3e-6 rad for xp, yp of 2e-6 rad, and by under 1e-10 rad when
-    they are zero (MATLAB's TIO locator term).
+    they are zero (MATLAB's TIO locator term). That holds when
+    ``delta_t_ut1`` is given; MATLAB fills an omitted ``deltaT`` and
+    ``xpyp`` from ``getEOP``, while this defaults ``delta_t_ut1`` to 0
+    (about 69 s of UT1, roughly 0.3 degree, for current dates).
     """
     erfa = _erfa()
     return float(erfa.anp(tt2gast(jd1, jd2, delta_t_ut1) + east_longitude))

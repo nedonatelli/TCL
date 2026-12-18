@@ -222,7 +222,7 @@ if(~strcmp(which('readJPLEphem'),fullfile(patchDir,'readJPLEphem.m')))
     error('The patched readJPLEphem is not first on the path.');
 end
 
-jul=[2453371.5,0.25;     % 2004-12-?? ,
+jul=[2453371.5,0.25;     % 2005-01-01
      2455197.5,0.6;
      2457000.5,0.05;
      2458849.5,0.9;

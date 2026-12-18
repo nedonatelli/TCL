@@ -169,7 +169,8 @@ Atmosphere and Refraction
        with EOP. Measured over 6 epochs in 2005-2023: Sun declination
        0.0027 deg, hour angle 0.0067 deg, giving at most 6e-5 relative in
        density and 0.017 K in temperature. MATLAB's pressure is in kPa and
-       goes negative by 150 km; pytcl returns Pa and NaN there. As shipped
+       goes negative from about 115 km (its molar mass is already unphysical
+       at 110 km); pytcl returns Pa, and NaN where MATLAB's is negative. As shipped
        MATLAB cannot run: it reads EOP variables it never assigns)
    * - ``NRLMSISE00Alt4Pres``
      - ``pytcl.atmosphere.nrlmsise00.nrlmsise00_pressure_altitude``
@@ -399,21 +400,31 @@ Coordinate Systems
    * - ``TT2GAST``
      - ``pytcl.astronomical.time_scales.tt2gast`` (IAU 2006 only: MATLAB's
        ``version`` 1982 and 2000 are unported; bit-identical to MATLAB over
-       1962-2050)
+       1962-2050 when ``delta_t_ut1`` is given. MATLAB fills an omitted
+       ``deltaT`` from ``getEOP``; pytcl defaults it to 0, about 69 s of UT1
+       or 0.3 deg for current dates)
    * - ``TT2GMST``
      - ``pytcl.astronomical.time_scales.tt2gmst`` (IAU 2006 only: MATLAB's
        ``version`` 1982 and 2000 are unported; bit-identical to MATLAB over
-       1962-2050)
+       1962-2050 when ``delta_t_ut1`` is given. MATLAB fills an omitted
+       ``deltaT`` from ``getEOP``; pytcl defaults it to 0, about 69 s of UT1
+       or 0.3 deg for current dates)
    * - ``TT2LAST``
      - ``pytcl.astronomical.time_scales.tt2last`` (takes an east longitude,
        not ``rObsITRS``, and has no polar-motion argument: MATLAB differs
        by up to 3e-6 rad for xp, yp of 2e-6 rad, 1e-10 rad with none. pytcl
-       wraps to [0, 2*pi), MATLAB to [-pi, pi))
+       wraps to [0, 2*pi), MATLAB to [-pi, pi). The 1e-10 rad holds with
+       ``delta_t_ut1`` given; MATLAB fills an omitted ``deltaT`` and ``xpyp``
+       from ``getEOP``, pytcl defaults ``delta_t_ut1`` to 0, about 0.3 deg
+       for current dates)
    * - ``TT2LMST``
      - ``pytcl.astronomical.time_scales.tt2lmst`` (takes an east longitude,
        not ``rObsITRS``, and has no polar-motion argument: MATLAB differs
        by up to 3e-6 rad for xp, yp of 2e-6 rad, 1e-10 rad with none. pytcl
-       wraps to [0, 2*pi), MATLAB to [-pi, pi))
+       wraps to [0, 2*pi), MATLAB to [-pi, pi). The 1e-10 rad holds with
+       ``delta_t_ut1`` given; MATLAB fills an omitted ``deltaT`` and ``xpyp``
+       from ``getEOP``, pytcl defaults ``delta_t_ut1`` to 0, about 0.3 deg
+       for current dates)
    * - ``TT2TAI``
      - ``pytcl.astronomical.time_systems.tt_to_tai``
    * - ``TT2TCG``
