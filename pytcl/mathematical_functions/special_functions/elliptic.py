@@ -359,15 +359,18 @@ def jacobi_elliptic(
     """
     Jacobi elliptic functions sn(u|m), cn(u|m), dn(u|m).
 
-    Counterpart of ``JacobiEllipticFuncVals``; delegates to
-    :func:`scipy.special.ellipj`.
+    Port of ``JacobiEllipticFuncVals``. Delegates to
+    :func:`scipy.special.ellipj` for ``0 <= m <= 1`` and maps any other real
+    parameter into that range with the reciprocal- and imaginary-modulus
+    transformations (Abramowitz and Stegun 16.10 and 16.11), as MATLAB's
+    algorithm does for ``m > 1`` and ``m < 0``.
 
     Parameters
     ----------
     u : array_like
         Argument.
     m : array_like
-        Parameter (the modulus squared, 0 <= m <= 1).
+        Real parameter (the modulus squared). ``u`` and ``m`` broadcast.
 
     Returns
     -------
@@ -376,9 +379,10 @@ def jacobi_elliptic(
 
     Notes
     -----
-    ``JacobiEllipticFuncVals`` takes the same parameter ``m`` and agrees to
-    3e-15 for ``0 <= m <= 1`` and ``|u| <= 5``. It also evaluates ``m < 0``
-    and ``m > 1``; ``scipy.special.ellipj`` returns NaN there.
+    Compared against ``JacobiEllipticFuncVals`` for ``|u| <= 5`` and ``m`` in
+    {-3, -0.5, 0, 0.1, 0.5, 0.9, 0.999, 1 - 1e-9, 1, 1.5, 4}. For large
+    ``|m|`` the transforms evaluate ``scipy.special.ellipj`` at
+    ``u * sqrt(|m|)``, so accuracy degrades as that product grows.
 
     Examples
     --------
@@ -386,16 +390,31 @@ def jacobi_elliptic(
     >>> sn, cn, dn = jacobi_elliptic(0.5, 0.3)
     >>> bool(abs(sn**2 + cn**2 - 1.0) < 1e-12)
     True
+    >>> sn, cn, dn = jacobi_elliptic(0.5, 4.0)
+    >>> bool(abs(4.0 * sn**2 + dn**2 - 1.0) < 1e-12)
+    True
 
     See Also
     --------
     scipy.special.ellipj : Underlying implementation (also returns phi).
     """
-    sn, cn, dn, _ = sp.ellipj(u, m)
+    u, m = np.broadcast_arrays(
+        np.asarray(u, dtype=np.float64), np.asarray(m, dtype=np.float64)
+    )
+    big = m > 1.0
+    neg = m < 0.0
+    m_eff = np.where(big, 1.0 / np.where(big, m, 1.0), m)
+    m_eff = np.where(neg, -m / np.where(neg, 1.0 - m, 1.0), m_eff)
+    scale = np.where(big, np.sqrt(np.where(big, m, 1.0)), 1.0)
+    scale = np.where(neg, np.sqrt(np.where(neg, 1.0 - m, 1.0)), scale)
+    sn, cn, dn, _ = sp.ellipj(u * scale, m_eff)
+    sn_out = np.where(big, sn / scale, np.where(neg, sn / (scale * dn), sn))
+    cn_out = np.where(big, dn, np.where(neg, cn / dn, cn))
+    dn_out = np.where(big, cn, np.where(neg, 1.0 / dn, dn))
     return (
-        np.asarray(sn, dtype=np.float64),
-        np.asarray(cn, dtype=np.float64),
-        np.asarray(dn, dtype=np.float64),
+        np.asarray(sn_out, dtype=np.float64)[()],
+        np.asarray(cn_out, dtype=np.float64)[()],
+        np.asarray(dn_out, dtype=np.float64)[()],
     )
 
 

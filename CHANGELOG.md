@@ -15,8 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `NALegendreCosRat`, `normHelmholtz` and `matrixRank` have C++ sources but no
   compiled MEX, so the `.m` files ran. `na_legendre_cos_rat`, `norm_helmholtz`
   and the commutation, duplication and elimination matrices are bit-identical;
-  `jacobi_elliptic` agrees to 3e-15 for `0 <= m <= 1` (MATLAB also takes
-  `m < 0` and `m > 1`, which SciPy returns NaN for); `wrap_to_range` agrees
+  `jacobi_elliptic` agrees to 3e-15 over `m` from -3 to 4; `wrap_to_range` agrees
   except for the documented value just below `low` and one ulp above `2*pi`
   where MATLAB's `mod` snaps to 0; `debye` agrees with `Debye` after the
   `x^n / n` normalization to 1e-14 (MATLAB's integral is 3e-11 off at
@@ -187,6 +186,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function a docstring claims to port has a row.
 
 ### Fixed
+
+- **`jacobi_elliptic` now accepts `m < 0` and `m > 1`** (#297). It returned NaN
+  there because `scipy.special.ellipj` only takes `0 <= m <= 1`, while
+  `JacobiEllipticFuncVals` evaluates every real `m`. The reciprocal-modulus
+  (`m > 1`) and imaginary-modulus (`m < 0`) transformations now map the
+  parameter into range first; the results agree with MATLAB to 3e-15 at
+  `m` in {-3, -0.5, 1.5, 4}. Values for `0 <= m <= 1` are unchanged.
 
 - **`f_coord_turn_2d` is accurate for small `omega*T` (#292).** A hard
   `|omega| < 1e-10` cutoff returned the constant-velocity matrix, omitting the

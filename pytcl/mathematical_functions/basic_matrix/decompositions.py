@@ -65,8 +65,8 @@ def chol_semi_def(
 
     MATLAB's default is the upper factor; this function's default is the
     lower one. A rank-deficient matrix has several valid lower factors; here
-    the pivots of the null directions are about ``sqrt(eps * max eig)``
-    (3e-7 measured) rather than MATLAB's exact 0, and ``L L'`` still equals
+    the pivots of the null directions are eigenvalue noise (up to 4e-7
+    measured) rather than MATLAB's exact 0, and ``L L'`` still equals
     ``A`` to rounding. Compared against ``cholSemiDef(A, 'lower')`` on
     matrices up to 10 x 10.
 

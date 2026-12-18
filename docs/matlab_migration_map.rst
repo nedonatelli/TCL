@@ -861,7 +861,7 @@ Mathematical Functions
        are not ported. Positive definite input gives the same factor (to 1e-13;
        6e-11 for a condition number of 1e13). A rank-deficient factor is not
        unique: both satisfy ``L L' = A`` with a lower-triangular factor and
-       non-negative diagonal, but pytcl's trailing pivots are about 3e-7
+       non-negative diagonal, but pytcl's trailing pivots are up to 4e-7
        where MATLAB's are exactly 0. A matrix with an eigenvalue below
        ``-tol * max|eig|`` raises ``LinAlgError`` where MATLAB floors the
        pivot and returns a factor with ``L L'`` far from ``A``)
@@ -934,10 +934,9 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.combinatorics.next_permutation``
    * - ``JacobiEllipticFuncVals``
      - ``pytcl.mathematical_functions.special_functions.elliptic.jacobi_elliptic``
-       (both take the parameter ``m`` = modulus squared. Compared for
-       ``0 <= m <= 1`` and x from -5 to 5, agreeing to 3e-15; MATLAB also
-       evaluates ``m < 0`` and ``m > 1``, where ``scipy.special.ellipj``
-       returns NaN)
+       (both take the parameter ``m`` = modulus squared. Compared for 11
+       values of ``m`` from -3 to 4, including ``m < 0``, ``m > 1`` and
+       ``m = 1``, and x from -5 to 5, agreeing to 3e-15)
    * - ``MarcumQ``
      - ``pytcl.mathematical_functions.special_functions.marcum_q.marcum_q``
        (integer order only; MATLAB's non-integer ``mu`` and ``returnOneMinus``
@@ -945,9 +944,9 @@ Mathematical Functions
        ``alpha`` to 1000. MATLAB computes ``1 - P`` and is accurate to about
        1e-12 absolute: pytcl matches it to 2e-11 absolute wherever MATLAB
        converged, and is correct in the deep tail, where MATLAB returns 0 or
-       noise below 1e-16 (checked against mpmath to 4e-14 relative down to
-       1e-300 for ``alpha <= 30``). MATLAB's series is capped at 5000 iterations and warns for
-       ``alpha >= 200``, up to 1.4e-3 relative off on the checked rows;
+       noise below 1e-16 (checked against mpmath to 4e-14 relative down to 1e-300 on the 180
+       grid points with ``0 < alpha <= 30``). MATLAB's series is capped at
+       5000 iterations and warns for ``alpha >= 200``, up to 1.4e-3 relative off on the checked rows;
        ``MarcumQ(mu, alpha, 0)`` returns 0 with a warning for ``alpha > 0``
        where ``Q = 1``)
    * - ``MMOSPAApprox``
@@ -964,7 +963,7 @@ Mathematical Functions
        Compared by the projector ``N N'``, not the basis. pytcl's default rank
        tolerance is MATLAB ``matrixRank`` algorithm 3, not its default
        algorithm 0, so they disagree on a matrix whose smallest singular value
-       is within a factor of ``max(m, n)`` of ``eps(norm(A, 1))``. MATLAB's
+       lies between ``eps(norm(A, 1))`` and ``max(m, n) * eps * s_max``. MATLAB's
        ``nullspace`` errors on a single-row or single-column matrix, because
        ``matrixRank.m`` line 41 calls ``diag`` on a vector)
    * - ``perm``

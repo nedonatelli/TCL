@@ -76,33 +76,35 @@ def _cases(name):
 class TestJacobiEllipticAgainstMatlab:
     # MATLAB's m is the parameter (modulus squared), the same as pytcl's and
     # scipy's: kc = 1 - m in the Bulirsch algorithm. Measured max disagreement
-    # 2.9e-15 over x in [-5, 5], m in [0, 1].
+    # 2.9e-15 over x in [-5, 5] and 11 values of m from -3 to 4 (including
+    # m = 1 and the reciprocal and imaginary modulus regimes).
     ATOL = 1.5e-14
 
-    def test_matches_over_unit_parameter_range(self):
-        compared = 0
-        for case in _cases("tier3_jacobi.csv").values():
-            m = case["m"][0, 0]
-            if not 0.0 <= m <= 1.0:
-                continue
-            sn, cn, dn = jacobi_elliptic(case["x"][0], m)
+    def test_matches_for_every_real_parameter(self):
+        cases = _cases("tier3_jacobi.csv").values()
+        assert any(c["m"][0, 0] < 0 for c in cases)
+        assert any(c["m"][0, 0] > 1 for c in cases)
+        for case in cases:
+            sn, cn, dn = jacobi_elliptic(case["x"][0], case["m"][0, 0])
             np.testing.assert_allclose(sn, case["sn"][0], rtol=0, atol=self.ATOL)
             np.testing.assert_allclose(cn, case["cn"][0], rtol=0, atol=self.ATOL)
             np.testing.assert_allclose(dn, case["dn"][0], rtol=0, atol=self.ATOL)
-            compared += 1
-        assert compared == 7
 
-    def test_parameter_outside_unit_interval_is_not_compared(self):
-        # MATLAB evaluates m < 0 and m > 1 (kc < 0 branch); pytcl documents
-        # 0 <= m <= 1 and scipy.special.ellipj returns NaN outside it.
-        outside = [
-            c for c in _cases("tier3_jacobi.csv").values() if not 0 <= c["m"][0, 0] <= 1
-        ]
-        assert len(outside) == 4
-        for case in outside:
-            assert np.all(np.isfinite(case["sn"]))
-            sn, _, _ = jacobi_elliptic(case["x"][0], case["m"][0, 0])
-            assert np.all(np.isnan(sn))
+    def test_array_mixing_regimes_matches_scalar_calls(self):
+        cases = list(_cases("tier3_jacobi.csv").values())
+        m = np.array([c["m"][0, 0] for c in cases])
+        x = np.full(m.shape, 0.7)
+        sn, cn, dn = jacobi_elliptic(x, m)
+        for k, c in enumerate(cases):
+            i = int(np.flatnonzero(c["x"][0] == 0.7)[0])
+            assert sn[k] == pytest.approx(c["sn"][0, i], rel=0, abs=self.ATOL)
+            assert cn[k] == pytest.approx(c["cn"][0, i], rel=0, abs=self.ATOL)
+            assert dn[k] == pytest.approx(c["dn"][0, i], rel=0, abs=self.ATOL)
+
+    def test_scalar_inputs_return_scalars(self):
+        for m in (-0.5, 0.3, 1.5):
+            for out in jacobi_elliptic(0.4, m):
+                assert np.ndim(out) == 0
 
 
 def _check_triangle(name, args_fn, fn, keys):
@@ -255,14 +257,8 @@ class TestMarcumQAgainstMatlab:
         import mpmath
 
         mu, alpha, beta, q, _, warned = _marcum()
-        sel = (
-            (alpha > 0)
-            & (alpha <= 30)
-            & (beta > 0)
-            & np.isin(mu, (1, 5))
-            & (beta - alpha >= 10)
-        )
-        assert sel.sum() >= 20
+        sel = (alpha > 0) & (alpha <= 30) & (beta > 0) & (warned == 0)
+        assert sel.sum() == 180
         with mpmath.workdps(40):
             for m, a, b, mq in zip(mu[sel], alpha[sel], beta[sel], q[sel], strict=True):
                 exact = _mp_marcum_q(int(m), a, b)
@@ -360,7 +356,7 @@ class TestCholSemiDefAgainstMatlab:
 
     def test_well_conditioned_factor_is_identical(self):
         data = _cases("tier3_chol_semi_def.csv")
-        for name in ("pd1", "pd3", "pivot2", "pd5", "zero1", "zero3"):
+        for name in _WELL_CONDITIONED:
             got = chol_semi_def(data[name]["A"])
             np.testing.assert_allclose(
                 got, data[name]["lower"], rtol=0, atol=self.L_ATOL
@@ -384,8 +380,8 @@ class TestCholSemiDefAgainstMatlab:
     def test_chol_semi_def_rank_deficient(self):
         # A rank-deficient factor is not unique, so compare the contract:
         # lower triangular, non-negative diagonal, L L' = A, on both sides.
-        # pytcl's near-zero pivots are about sqrt(eps * max eigenvalue)
-        # (measured max 2.9e-7), where MATLAB's are exactly 0.
+        # pytcl's near-zero pivots are eigenvalue noise (measured max 4.0e-7),
+        # where MATLAB's are exactly 0.
         data = _cases("tier3_chol_semi_def.csv")
         for name in _RANK_DEFICIENT:
             a = data[name]["A"]
