@@ -29,9 +29,7 @@ Coordinate Systems | UTC2TAI
 Coordinate Systems | UTC2TT
 Magnetism | getIGRFCoeffs
 Magnetism | getWMMCoeffs
-Mathematical Functions | BellNumber
 Mathematical Functions | BetaD
-Mathematical Functions | CatalanNumber
 Mathematical Functions | ChiSquareD
 Mathematical Functions | erfI
 Mathematical Functions | ExponentialD
@@ -39,12 +37,9 @@ Mathematical Functions | fallingFactorial
 Mathematical Functions | GammaD
 Mathematical Functions | GaussianD
 Mathematical Functions | GaussianMixtureD
-Mathematical Functions | getNextPermutation
 Mathematical Functions | PoissonD
 Mathematical Functions | polygamma
 Mathematical Functions | StudentTD
-Mathematical Functions | subfactorial
-Mathematical Functions | triangleArea
 Mathematical Functions | UniformD
 Mathematical Functions | vec
 Mathematical Functions | VonMisesD
@@ -59,6 +54,3 @@ Navigation | indirectGeodeticProb
 Navigation | indirectRhumbProblem
 Navigation | indirectRhumbSpherProblem
 Navigation | rhumbIntersect
-Performance Evaluation | calcNEES
-Performance Evaluation | calcRMSE
-Transponders | NMEAChecksum

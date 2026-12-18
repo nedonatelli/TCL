@@ -422,6 +422,11 @@ def triangle_area(
     depends on that sign. Prior to v2.11.0 this function silently
     returned the absolute value.
 
+    ``triangleArea`` is two-dimensional only and also returns the gradient
+    with respect to ``p1``, which is not ported; the 3-D cross-product norm is
+    a pytcl extension. For vertices far from the origin pytcl is more accurate:
+    it differences the vertices first, where MATLAB sums six rounded products.
+
     Parameters
     ----------
     p1, p2, p3 : array_like

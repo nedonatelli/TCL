@@ -151,6 +151,10 @@ def nmea_checksum(sentence: str) -> str:
     The checksum is the XOR of every character strictly between the leading
     ``!``/``$`` and the trailing ``*``, rendered as two uppercase hex digits.
 
+    Unlike MATLAB's ``NMEAChecksum``, which returns ``[]`` for a sentence
+    without a leading ``$``/``!`` or a ``*`` or behind a TAG block, this
+    always returns a checksum.
+
     Parameters
     ----------
     sentence : str

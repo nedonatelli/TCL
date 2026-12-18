@@ -10,7 +10,9 @@ values row-major.
 """
 
 import importlib.util
+import math
 import warnings
+from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
 
@@ -28,10 +30,19 @@ from pytcl.mathematical_functions.basic_matrix.special_matrices import (
     duplication_matrix,
     elimination_matrix,
 )
+from pytcl.mathematical_functions.combinatorics import next_permutation
+from pytcl.mathematical_functions.combinatorics.combinatorics import (
+    bell_number,
+    catalan_number,
+    subfactorial,
+)
+from pytcl.mathematical_functions.geometry.geometry import triangle_area
 from pytcl.mathematical_functions.special_functions.debye import debye
 from pytcl.mathematical_functions.special_functions.elliptic import jacobi_elliptic
 from pytcl.mathematical_functions.special_functions.marcum_q import marcum_q
+from pytcl.performance_evaluation.estimation_metrics import nees, rmse
 from pytcl.static_estimation.least_squares import total_least_squares
+from pytcl.transponders.ais import nmea_checksum
 
 pytestmark = pytest.mark.matlab_validated
 
@@ -62,6 +73,11 @@ _EXPECTED_CASES = {
     "tier3_nullspace.csv": 8,
     "tier3_tls.csv": 5,
     "tier3_matrix_ops.csv": 24,
+    "tier3_combinatorics.csv": 3,
+    "tier3_permutations.csv": 6,
+    "tier3_triangle_area.csv": 10,
+    "tier3_nmea.csv": 13,
+    "tier3_nees_rmse.csv": 4,
 }
 
 
@@ -519,4 +535,296 @@ class TestSpecialMatricesAgainstMatlab:
         for name, ref in mats.items():
             np.testing.assert_array_equal(
                 elimination_matrix(int(name.split("_")[1])), ref
+            )
+
+
+def _row(case, key):
+    return case[key][0]
+
+
+class TestBellNumberAgainstMatlab:
+    # MATLAB returns literal table entries (parsed to the nearest double) for
+    # n <= 218, so it equals float(exact) there; from n = 219 the value passes
+    # realmax and MATLAB returns Inf, including via its recurrence branch.
+    def test_matches_table(self):
+        case = _cases("tier3_combinatorics.csv")["bell"]
+        n, val = _row(case, "n"), _row(case, "val")
+        assert len(n) == 49
+        for ni, vi in zip(n.astype(int), val, strict=True):
+            exact = bell_number(int(ni))
+            if exact < 2**53:
+                assert vi == exact
+            elif exact < 2**1024:
+                assert vi == float(exact)
+            else:
+                assert np.isinf(vi)
+
+    def test_beyond_double_exact(self):
+        # Aitken's triangle is an independent exact computation.
+        row = [1]
+        triangle = {0: 1}
+        for n in range(1, 61):
+            new = [row[-1]]
+            for v in row:
+                new.append(new[-1] + v)
+            row = new
+            triangle[n] = row[0]
+        assert triangle[22] < 2**53 < triangle[23]
+        for n in (23, 30, 40, 60):
+            assert bell_number(n) == triangle[n]
+            assert float(bell_number(n)) != bell_number(n)
+
+
+class TestCatalanNumberAgainstMatlab:
+    # MATLAB multiplies a rounded ratio by binomial(2n, n), so it is exact only
+    # while the product is below 2^53 (n <= 30). Measured max relative
+    # disagreement 1.1e-15 over n up to 150 against pytcl's exact integer.
+    # The two-argument ballot form C(p, q) is not ported.
+    RTOL = 4e-15
+
+    def test_matches(self):
+        case = _cases("tier3_combinatorics.csv")["catalan"]
+        n, val = _row(case, "n"), _row(case, "val")
+        assert len(n) == 44
+        for ni, vi in zip(n.astype(int), val, strict=True):
+            exact = catalan_number(int(ni))
+            if exact < 2**53:
+                assert vi == exact
+            else:
+                assert vi == pytest.approx(float(exact), rel=self.RTOL, abs=0)
+
+    def test_beyond_double_exact(self):
+        for n in (31, 40, 60, 100, 150):
+            exact = math.comb(2 * n, n) // (n + 1)
+            assert catalan_number(n) == exact
+            assert catalan_number(n) * (n + 1) == math.comb(2 * n, n)
+            assert exact > 2**53
+
+
+class TestSubfactorialAgainstMatlab:
+    # MATLAB evaluates round(exp(gammaln(n+1) - 1)): exact through n = 17, off
+    # by up to a few 1e-14 relative from n = 18 even while the value is below
+    # 2^53 (measured max 2.6e-14 over the captured n up to 170). It returns 0
+    # for n = 0 where the subfactorial is 1; pytcl keeps the standard value.
+    RTOL = 1e-13
+
+    def test_matches(self):
+        case = _cases("tier3_combinatorics.csv")["subfactorial"]
+        n, val = _row(case, "n"), _row(case, "val")
+        assert len(n) == 45
+        for ni, vi in zip(n.astype(int), val, strict=True):
+            exact = subfactorial(int(ni))
+            if ni == 0:
+                assert exact == 1
+                assert vi == 0
+            elif ni <= 17:
+                assert vi == exact
+            else:
+                assert vi == pytest.approx(float(exact), rel=self.RTOL, abs=0)
+
+    def test_beyond_double_exact(self):
+        for n in (18, 19, 20, 25, 40, 100):
+            inclusion_exclusion = sum(
+                (-1) ** k * (math.factorial(n) // math.factorial(k))
+                for k in range(n + 1)
+            )
+            assert subfactorial(n) == inclusion_exclusion
+        assert subfactorial(19) == 44750731559645106
+        case = _cases("tier3_combinatorics.csv")["subfactorial"]
+        n, val = _row(case, "n"), _row(case, "val")
+        matlab19 = int(val[list(n.astype(int)).index(19)])
+        assert matlab19 != subfactorial(19)
+
+
+class TestNextPermutationAgainstMatlab:
+    # MATLAB's getNextPermutation walks Heap's algorithm from the identity and
+    # keeps its state in a params struct; pytcl steps lexicographically from
+    # any permutation. Only the enumerated set is common.
+    def test_same_set_of_permutations(self):
+        for name, case in _cases("tier3_permutations.csv").items():
+            seq = case["seq"].astype(int)
+            n = seq.shape[1]
+            assert seq.shape[0] == math.factorial(n)
+            matlab = {tuple(r) for r in seq}
+            assert len(matlab) == math.factorial(n)
+            perm = list(range(1, n + 1))
+            ours = [tuple(perm)]
+            while (perm := next_permutation(perm)) is not None:
+                ours.append(tuple(perm))
+            assert set(ours) == matlab, name
+            assert len(ours) == len(matlab)
+
+    def test_order_differs(self):
+        seq = _cases("tier3_permutations.csv")["N3"]["seq"].astype(int)
+        rows = [tuple(r) for r in seq]
+        assert rows[0] == (1, 2, 3)
+        assert rows != sorted(rows)
+
+
+class TestTriangleAreaAgainstMatlab:
+    # MATLAB sums the six rounded products x*y with accurateSum, so it loses
+    # the area when the vertices sit far from the origin (cases tri5, tri6 and
+    # tri8); pytcl differences the vertices first and is checked against exact
+    # rational arithmetic. MATLAB is two-dimensional only and also returns the
+    # gradient with respect to v1, which is not ported. Measured max relative
+    # disagreement on the well conditioned cases 1.4e-16.
+    RTOL = 6e-16
+    WELL_CONDITIONED = ("tri0", "tri1", "tri2", "tri3", "tri4", "tri7", "tri9")
+
+    @staticmethod
+    def _exact(case):
+        (x1, y1), (x2, y2), (x3, y3) = (
+            [Fraction(float(c)) for c in case[k][:, 0]] for k in ("v1", "v2", "v3")
+        )
+        return (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2)) / 2
+
+    def test_signed_and_positive(self):
+        data = _cases("tier3_triangle_area.csv")
+        for name in self.WELL_CONDITIONED:
+            case = data[name]
+            v = [case[k][:, 0] for k in ("v1", "v2", "v3")]
+            assert triangle_area(*v) == pytest.approx(
+                case["A"][0, 0], rel=self.RTOL, abs=0
+            )
+            assert triangle_area(*v, only_positive=True) == pytest.approx(
+                case["Apos"][0, 0], rel=self.RTOL, abs=0
+            )
+
+    def test_far_from_origin_matches_exact_not_matlab(self):
+        data = _cases("tier3_triangle_area.csv")
+        for name in ("tri5", "tri6", "tri8"):
+            case = data[name]
+            v = [case[k][:, 0] for k in ("v1", "v2", "v3")]
+            exact = self._exact(case)
+            assert triangle_area(*v) == pytest.approx(float(exact), rel=1e-9, abs=0)
+            assert abs(case["A"][0, 0] - float(exact)) > 1e-5 * abs(float(exact))
+
+
+def _xor_hex(body):
+    value = 0
+    for byte in body:
+        value ^= byte
+    return format(value, "02X")
+
+
+class TestNmeaChecksumAgainstMatlab:
+    @staticmethod
+    def _text(case, key):
+        return "".join(chr(int(c)) for c in case[key].ravel())
+
+    def test_valid_sentences(self):
+        checked = 0
+        for name, case in _cases("tier3_nmea.csv").items():
+            if case["checksum"].size == 0 or name == "nmea12":
+                continue
+            assert nmea_checksum(self._text(case, "sentence")) == self._text(
+                case, "checksum"
+            ), name
+            checked += 1
+        assert checked == 8
+
+    def test_matlab_rejects_pytcl_computes(self):
+        # MATLAB returns [] without a leading $ or !, without a '*', or with
+        # a '\' TAG block in front; pytcl is lenient by design (a sentence
+        # "with or without its trailing *hh", and NMEA 4.10 TAG blocks).
+        data = _cases("tier3_nmea.csv")
+        for name in ("nmea8", "nmea9", "nmea10", "nmea11"):
+            assert data[name]["checksum"].size == 0
+        assert nmea_checksum(self._text(data["nmea8"], "sentence")) == _xor_hex(
+            b"GPGGA,1"
+        )
+        assert nmea_checksum(self._text(data["nmea11"], "sentence")) == "5C"
+
+    def test_reserved_characters_in_body_differ(self):
+        # '!' and '$' are reserved in NMEA 0183, so a valid body never holds
+        # one; pytcl treats the last one as the sentence start (TAG block
+        # support) where MATLAB XORs everything after the first character.
+        case = _cases("tier3_nmea.csv")["nmea12"]
+        sentence = self._text(case, "sentence")
+        assert self._text(case, "checksum") == _xor_hex(b"GPGGA,a!b$c,1")
+        assert nmea_checksum(sentence) == _xor_hex(b"c,1")
+
+
+class TestNeesAgainstMatlab:
+    # calcNEES = mean(nees over samples) / xDim with pinv(P); pytcl.nees is one
+    # sample, unnormalized, with inv(P). Measured max relative disagreement
+    # 5.5e-16.
+    RTOL = 2e-15
+
+    def test_one_run_constant_covariance(self):
+        case = _cases("tier3_nees_rmse.csv")["col"]
+        x_true, x_est, p = case["xTrue"][:, 0], case["xEst"], case["PEst"]
+        per_sample = [nees(x_true, x_est[:, s], p) for s in range(x_est.shape[1])]
+        assert np.mean(per_sample) / 3 == pytest.approx(
+            case["nees"][0, 0], rel=self.RTOL, abs=0
+        )
+
+    def test_one_run_per_sample_covariance(self):
+        case = _cases("tier3_nees_rmse.csv")["per"]
+        n_samp = case["xEst"].shape[1]
+        per_sample = [
+            nees(
+                case["xTrue"][:, s],
+                case["xEst"][:, s],
+                case["PEst"][:, 3 * s : 3 * s + 3],
+            )
+            for s in range(n_samp)
+        ]
+        assert np.mean(per_sample) / 3 == pytest.approx(
+            case["nees"][0, 0], rel=self.RTOL, abs=0
+        )
+
+    def test_multiple_runs(self):
+        case = _cases("tier3_nees_rmse.csv")["runs"]
+        n_runs = case["xTrue"].shape[1]
+        n_samp = case["xEst"].shape[1] // n_runs
+        for k in range(n_runs):
+            per_sample = [
+                nees(
+                    case["xTrue"][:, k],
+                    case["xEst"][:, s * n_runs + k],
+                    case["PEst"][:, 3 * k : 3 * k + 3],
+                )
+                for s in range(n_samp)
+            ]
+            assert np.mean(per_sample) / 3 == pytest.approx(
+                case["nees"][0, k], rel=self.RTOL, abs=0
+            )
+
+    def test_singular_covariance_raises(self):
+        # MATLAB's pinv returns a finite value for a singular covariance
+        case = _cases("tier3_nees_rmse.csv")["singular"]
+        assert np.isfinite(case["nees"][0, 0])
+        with pytest.raises(np.linalg.LinAlgError):
+            nees(case["xTrue"][:, 0], case["xEst"][:, 0], case["PEst"])
+
+
+class TestRmseAgainstMatlab:
+    # calcRMSE sums the mean squared error over the state dimension, so for a
+    # (samples, xDim) array pytcl's axis=None RMSE is calcRMSE / sqrt(xDim).
+    # Measured max relative disagreement 3e-16 after the factor.
+    RTOL = 2e-15
+
+    def test_one_run_column_truth(self):
+        case = _cases("tier3_nees_rmse.csv")["col"]
+        est = case["xEst"].T
+        truth = np.broadcast_to(case["xTrue"][:, 0], est.shape)
+        assert rmse(truth, est) * np.sqrt(3) == pytest.approx(
+            case["rmse"][0, 0], rel=self.RTOL, abs=0
+        )
+
+    def test_one_run_per_sample_truth(self):
+        case = _cases("tier3_nees_rmse.csv")["per"]
+        assert rmse(case["xTrue"].T, case["xEst"].T) * np.sqrt(3) == pytest.approx(
+            case["rmse"][0, 0], rel=self.RTOL, abs=0
+        )
+
+    def test_multiple_runs(self):
+        case = _cases("tier3_nees_rmse.csv")["runs"]
+        n_runs = case["xTrue"].shape[1]
+        est = case["xEst"].reshape(3, -1, n_runs)
+        for k in range(n_runs):
+            truth = np.broadcast_to(case["xTrue"][:, k], (est.shape[1], 3))
+            assert rmse(truth, est[:, :, k].T) * np.sqrt(3) == pytest.approx(
+                case["rmse"][0, k], rel=self.RTOL, abs=0
             )

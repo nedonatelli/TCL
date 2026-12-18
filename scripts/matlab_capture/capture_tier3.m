@@ -12,11 +12,23 @@
 %  commutationMatrix        commutation_matrix
 %  duplicationMatrix        duplication_matrix
 %  eliminationMatrix        elimination_matrix
+%  BellNumber               bell_number
+%  CatalanNumber            catalan_number
+%  subfactorial             subfactorial
+%  getNextPermutation       next_permutation
+%  triangleArea             triangle_area
+%  NMEAChecksum             nmea_checksum
+%  calcNEES                 nees
+%  calcRMSE                 rmse
 %
 %Captured with MATLAB R2026a against matlab-tcl a9acd8f. No MEX file is
 %involved: wrapRange, NALegendreCosRat, normHelmholtz and matrixRank have
 %.cpp sources but no compiled MEX in 0_Compiled_Code, so the .m files run.
 %The script asserts that each of those resolves to a .m file.
+%
+%The combinatorics, triangleArea, NMEAChecksum, calcNEES and calcRMSE
+%sections also ran as .m (none has a compiled MEX); the script asserts that
+%each resolves to a .m file.
 %
 %Upstream defect found: nullspace([1,2,3]) errors (matrixRank.m line 41, see
 %the assertion in the nullspace section), so no single-row case is captured.
@@ -35,12 +47,20 @@
 %  tier3_nullspace.csv         A -> R, L (default rank algorithm), R3, L3 (algorithm 3)
 %  tier3_tls.csv               A, b -> X, E0, R0
 %  tier3_matrix_ops.csv        commutationMatrix, duplicationMatrix, eliminationMatrix
+%  tier3_combinatorics.csv     n -> BellNumber, CatalanNumber(n), subfactorial
+%  tier3_permutations.csv      N -> full getNextPermutation sequence (rows)
+%  tier3_triangle_area.csv     v1, v2, v3 -> A, Apos (onlyPositive)
+%  tier3_nmea.csv              sentence (char codes) -> checksum (char codes, empty if [])
+%  tier3_nees_rmse.csv         xTrue, xEst, PEst (3-D arrays as xDim x N*S, column
+%                              n+N*s) -> calcNEES, calcRMSE
 
 if(~exist('OUTPUT_DIR','var'))
     error('Set OUTPUT_DIR before running.');
 end
 
-for nm={'wrapRange','NALegendreCosRat','normHelmholtz','matrixRank'}
+for nm={'wrapRange','NALegendreCosRat','normHelmholtz','matrixRank',...
+        'BellNumber','CatalanNumber','subfactorial','getNextPermutation',...
+        'triangleArea','NMEAChecksum','calcNEES','calcRMSE'}
     if(exist(nm{1},'file')~=2)
         error('%s did not resolve to an .m file (exist=%d).',nm{1},exist(nm{1},'file'));
     end
@@ -260,6 +280,141 @@ for n=1:8
     emit(fid,sprintf('L_%d',n),'L',eliminationMatrix(n));
 end
 fclose(fid);
+%% BellNumber, CatalanNumber, subfactorial
+% BellNumber uses a literal table for n<=219 and a recurrence above.
+fid=fopen(fullfile(OUTPUT_DIR,'tier3_combinatorics.csv'),'w');
+bellN=[0:40,60,100,150,200,219,220,221,250];
+emit(fid,'bell','n',bellN);
+emit(fid,'bell','val',arrayfun(@BellNumber,bellN));
+catN=[0:40,60,100,150];
+emit(fid,'catalan','n',catN);
+emit(fid,'catalan','val',arrayfun(@(n)CatalanNumber(n),catN));
+subN=[0:40,50,100,150,170];
+emit(fid,'subfactorial','n',subN);
+emit(fid,'subfactorial','val',arrayfun(@subfactorial,subN));
+fclose(fid);
+
+%% getNextPermutation
+fid=fopen(fullfile(OUTPUT_DIR,'tier3_permutations.csv'),'w');
+for N=1:6
+    [p,params]=getNextPermutation(N);
+    seq=p.';
+    while true
+        [p,params]=getNextPermutation(p,params);
+        if(isempty(p))
+            break;
+        end
+        seq=[seq;p.'];%#ok<AGROW>
+    end
+    emit(fid,sprintf('N%d',N),'seq',seq);
+end
+fclose(fid);
+
+%% triangleArea
+tri_cases={
+    [0;0],[1;0],[0;1];
+    [0;0],[0;1],[1;1];
+    [0.3;-1.2],[4.5;2.2],[-2.1;3.7];
+    [-7;5],[2;-3.5],[6.25;8];
+    [0;0],[1;1],[2;2];
+    [1e8;1e8],[1e8+1;1e8],[1e8;1e8+1];
+    [1e8+0.5;1e8+0.25],[1e8+1.75;1e8+0.5],[1e8+0.75;1e8+2.25];
+    [1e-8;2e-8],[3e-8;1e-8],[2e-8;5e-8];
+    [1e6+1/3;-1e6+0.1],[1e6+2/3;-1e6+0.3],[1e6+1/7;-1e6+0.7];
+    [1;2],[1;2],[3;4]};
+fid=fopen(fullfile(OUTPUT_DIR,'tier3_triangle_area.csv'),'w');
+for k=1:size(tri_cases,1)
+    name=sprintf('tri%d',k-1);
+    emit(fid,name,'v1',tri_cases{k,1});
+    emit(fid,name,'v2',tri_cases{k,2});
+    emit(fid,name,'v3',tri_cases{k,3});
+    emit(fid,name,'A',triangleArea(tri_cases{k,:}));
+    emit(fid,name,'Apos',triangleArea(tri_cases{k,:},true));
+end
+fclose(fid);
+
+%% NMEAChecksum
+printable=char([32,34,35,37:41,43:126]);
+nmea_cases={
+    '!AIVDM,1,1,,B,15M67FC000G?ufbE`FepT@3n00Sa,0*5C';
+    '$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47';
+    '$GPGLL,4916.45,N,12311.12,W,225444,A,*1D';
+    '$*00';
+    ['!AIVDM,1,1,,A,13u?etPv2;0n:dDPwUM1U1Cb069D,0*24',char(13),char(10)];
+    ['$',printable,'*00'];
+    '$GPGGA,123519*ab';
+    '!AIVDM,1,1,,A,x,0*';
+    '$GPGGA,1';
+    'GPGGA,1*00';
+    '$*';
+    ['\c:1234*00\!AIVDM,1,1,,B,15M67FC000G?ufbE`FepT@3n00Sa,0*5C'];
+    '$GPGGA,a!b$c,1*00'};
+fid=fopen(fullfile(OUTPUT_DIR,'tier3_nmea.csv'),'w');
+for k=1:numel(nmea_cases)
+    name=sprintf('nmea%d',k-1);
+    emit(fid,name,'sentence',double(nmea_cases{k}));
+    cs=NMEAChecksum(nmea_cases{k});
+    if(isempty(cs))
+        emit(fid,name,'checksum',zeros(0,0));
+    else
+        emit(fid,name,'checksum',double(cs));
+    end
+end
+fclose(fid);
+
+%% calcNEES, calcRMSE
+rng(5);
+xDim=3;
+fid=fopen(fullfile(OUTPUT_DIR,'tier3_nees_rmse.csv'),'w');
+L=[1.2,0,0;0.3,0.8,0;-0.2,0.4,2.1];
+P0=L*L.';
+% 2-D inputs: S samples, xTrue a column, PEst a matrix
+S=6;
+xTrue=[1;-2;0.5];
+xEst=xTrue+L*randn(xDim,S);
+emit(fid,'col','xTrue',xTrue);
+emit(fid,'col','xEst',xEst);
+emit(fid,'col','PEst',P0);
+emit(fid,'col','nees',calcNEES(xTrue,xEst,P0));
+emit(fid,'col','rmse',calcRMSE(xTrue,xEst));
+% 2-D inputs: xTrue per sample, PEst per sample (3-D)
+xTrueS=randn(xDim,S);
+xEstS=xTrueS+L*randn(xDim,S);
+PS=zeros(xDim,xDim,S);
+for s=1:S
+    Ls=L*(0.5+s/S);
+    PS(:,:,s)=Ls*Ls.';
+end
+emit(fid,'per','xTrue',xTrueS);
+emit(fid,'per','xEst',xEstS);
+emit(fid,'per','PEst',reshape(PS,xDim,[]));
+emit(fid,'per','nees',calcNEES(xTrueS,xEstS,PS));
+emit(fid,'per','rmse',calcRMSE(xTrueS,xEstS));
+% 3-D inputs: N runs, S samples; xTrue (xDim x N), PEst (xDim x xDim x N)
+N=2;
+S=4;
+xTrueN=randn(xDim,N);
+xEstN=repmat(xTrueN,[1,1,S])+reshape(L*randn(xDim,N*S),[xDim,N,S]);
+PN=zeros(xDim,xDim,N);
+for k=1:N
+    Lk=L*(0.6+0.7*k);
+    PN(:,:,k)=Lk*Lk.';
+end
+emit(fid,'runs','xTrue',xTrueN);
+emit(fid,'runs','xEst',reshape(xEstN,xDim,[]));
+emit(fid,'runs','PEst',reshape(PN,xDim,[]));
+emit(fid,'runs','nees',calcNEES(xTrueN,xEstN,PN));
+emit(fid,'runs','rmse',calcRMSE(xTrueN,xEstN));
+% singular covariance: calcNEES uses pinv
+Psing=[1,1,0;1,1,0;0,0,2];
+xTrueC=[0;0;0];
+xEstC=[0.3,-0.1;0.1,0.2;0.5,-0.4];
+emit(fid,'singular','xTrue',xTrueC);
+emit(fid,'singular','xEst',xEstC);
+emit(fid,'singular','PEst',Psing);
+emit(fid,'singular','nees',calcNEES(xTrueC,xEstC,Psing));
+fclose(fid);
+
 disp('capture_tier3 done');
 
 function emit(fid,name,key,M)

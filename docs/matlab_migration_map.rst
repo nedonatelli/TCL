@@ -841,6 +841,11 @@ Mathematical Functions
        construction with the same exactness)
    * - ``BellNumber``
      - ``pytcl.mathematical_functions.combinatorics.combinatorics.bell_number``
+       (equivalent: pytcl returns the exact integer, MATLAB a double. MATLAB's
+       values for ``n <= 218`` are the nearest doubles to the exact integers
+       and agree with ``float(bell_number(n))`` exactly; from ``n = 219`` MATLAB
+       returns ``Inf``. Compared for ``n`` 0 to 40, 60, 100, 150, 200 and 219
+       to 250)
    * - ``BetaD``
      - ``pytcl.mathematical_functions.statistics.distributions.Beta``
    * - ``calcCubPointMoments``
@@ -850,6 +855,10 @@ Mathematical Functions
        requires its points)
    * - ``CatalanNumber``
      - ``pytcl.mathematical_functions.combinatorics.combinatorics.catalan_number``
+       (equivalent, one-argument ``C(n)`` only; the two-argument ballot number
+       ``C(p, q)`` is not ported. pytcl returns the exact integer, MATLAB a
+       double that is exact through ``n = 30`` and within 1.1e-15 relative
+       after, compared for ``n`` up to 40, 60, 100 and 150)
    * - ``ChiSquareD``
      - ``pytcl.mathematical_functions.statistics.distributions.ChiSquared``
    * - ``cholSemiDef``
@@ -932,6 +941,10 @@ Mathematical Functions
        vector and no ``randomize``)
    * - ``getNextPermutation``
      - ``pytcl.mathematical_functions.combinatorics.next_permutation``
+       (equivalent in the permutations enumerated, not their order: MATLAB walks
+       Heap's algorithm from the identity and keeps its state in a ``params``
+       struct, pytcl steps lexicographically from any permutation. Both visit
+       all ``N!`` permutations of ``N = 1`` to 6 starting from the identity)
    * - ``JacobiEllipticFuncVals``
      - ``pytcl.mathematical_functions.special_functions.elliptic.jacobi_elliptic``
        (both take the parameter ``m`` = modulus squared. Compared for 11
@@ -1009,6 +1022,11 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.statistics.distributions.StudentT``
    * - ``subfactorial``
      - ``pytcl.mathematical_functions.combinatorics.combinatorics.subfactorial``
+       (pytcl returns the exact integer. MATLAB evaluates
+       ``round(exp(gammaln(n+1)-1))`` (``subfactorial.m`` line 26): exact for
+       ``n`` 1 to 17, off by up to 2.6e-14 relative from ``n = 18`` (already
+       wrong at ``n = 19``, 44750731559645136 for 44750731559645106), and 0 for
+       ``n = 0`` where the subfactorial is 1. pytcl keeps the correct values)
    * - ``thirdOrderNDimCubPoints``
      - ``pytcl.mathematical_functions.numerical_integration.region_cubature.cube_cubature_points`` (``degree=3``)
    * - ``thirdOrderSimplexCubPoints``
@@ -1033,6 +1051,13 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.basic_matrix.decompositions.tria``
    * - ``triangleArea``
      - ``pytcl.mathematical_functions.geometry.geometry.triangle_area``
+       (signed and ``onlyPositive`` area in 2-D agree to 1.4e-16 relative; the
+       gradient output ``dAdv1`` is not ported, and 3-D vertices are a pytcl
+       extension where MATLAB ignores the third coordinate. For vertices far
+       from the origin MATLAB's ``accurateSum`` of six rounded products loses
+       the area, e.g. 0 for a right triangle of area 0.5 at ``1e8``
+       (``triangleArea.m`` line 63); pytcl differences the vertices first and
+       matches exact rational arithmetic)
    * - ``UniformD``
      - ``pytcl.mathematical_functions.statistics.distributions.Uniform``
    * - ``vec``
@@ -1091,12 +1116,18 @@ Performance Evaluation
      - ``pytcl.performance_evaluation.mospa.calc_mospa_error``
    * - ``calcNEES``
      - ``pytcl.performance_evaluation.estimation_metrics.nees`` (one sample,
-       unnormalized). ``calcNEES = mean(nees over samples) / x_dim``, and
+       unnormalized). ``calcNEES = mean(nees over samples) / x_dim`` per run
+       (agreement 5.5e-16 relative for constant, per-sample and per-run
+       covariances), and
        MATLAB uses ``pinv``; pytcl uses ``inv`` and raises
        ``LinAlgError`` on a singular covariance, because a singular
        covariance has no NEES and a finite pseudo-inverse value hides it.
    * - ``calcRMSE``
-     - ``pytcl.performance_evaluation.estimation_metrics.rmse``
+     - ``pytcl.performance_evaluation.estimation_metrics.rmse`` (``axis=None``
+       on a ``(samples, x_dim)`` array; MATLAB sums the mean squared error
+       over the state dimension, so ``calcRMSE = rmse * sqrt(x_dim)``, agreeing
+       to 3e-16 relative; MATLAB takes ``(x_dim, samples)`` or
+       ``(x_dim, runs, samples)``)
    * - ``MMOSPA2Tar2D``
      - ``pytcl.performance_evaluation.mospa.mmospa2tar_2d``
 
@@ -1156,4 +1187,10 @@ Transponders
    * - MATLAB
      - pytcl
    * - ``NMEAChecksum``
-     - ``pytcl.transponders.ais.nmea_checksum``
+     - ``pytcl.transponders.ais.nmea_checksum`` (equivalent on ASCII sentences
+       that start with ``$`` or ``!`` and hold a ``*``: agrees exactly. MATLAB
+       returns ``[]`` for a sentence without a leading marker, without a
+       ``*``, or behind a TAG block; pytcl computes the checksum in each case.
+       pytcl starts after the last ``!`` or ``$``, so a body containing one,
+       which NMEA 0183 reserves, differs; non-ASCII text is XORed by code
+       point where MATLAB XORs the UTF-8 bytes)

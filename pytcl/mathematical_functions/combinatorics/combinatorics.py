@@ -276,6 +276,10 @@ def next_permutation(perm: ArrayLike) -> Optional[List[Any]]:
     """
     Generate the next permutation in lexicographic order.
 
+    MATLAB's ``getNextPermutation`` enumerates the same permutations in Heap's
+    order and carries its state in a ``params`` struct; only the set visited
+    from the identity is common.
+
     Parameters
     ----------
     perm : array_like
@@ -489,7 +493,8 @@ def bell_number(n: int) -> int:
     """
     Bell number B_n.
 
-    B_n is the number of ways to partition a set of n elements.
+    B_n is the number of ways to partition a set of n elements. Exact
+    integer; MATLAB's ``BellNumber`` returns a double (``Inf`` from n = 219).
 
     Parameters
     ----------
@@ -512,6 +517,9 @@ def bell_number(n: int) -> int:
 def catalan_number(n: int) -> int:
     """
     Catalan number C_n.
+
+    Exact integer; MATLAB's ``CatalanNumber(n)`` returns a double that is
+    exact only through n = 30. The two-argument ballot form is not ported.
 
     Catalan numbers count many combinatorial structures including:
     - Valid parenthesizations
@@ -578,7 +586,9 @@ def subfactorial(n: int) -> int:
     """
     Subfactorial (number of derangements).
 
-    Alias for derangements_count.
+    Alias for derangements_count. Exact integer, with ``subfactorial(0) = 1``;
+    MATLAB's ``subfactorial`` uses ``round(exp(gammaln(n+1)-1))``, which
+    returns 0 for n = 0 and loses exactness from n = 18.
 
     Parameters
     ----------
