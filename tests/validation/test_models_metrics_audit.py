@@ -210,6 +210,31 @@ class TestStateTransitionVsExpm:
             f_coord_turn_2d(T, 0.0), f_constant_velocity(T, num_dims=2)
         )
 
+    @pytest.mark.parametrize("omega", [1e-9, 1e-12, 5e-11, -5e-11, 1e-300])
+    def test_f_coord_turn_2d_small_omega_matches_mpmath(self, omega):
+        # The direct quotients sin(wT)/w and (1-cos(wT))/w cancel for small wT
+        # ((1-cos)/w is 0 at omega=1e-9, T=3.7, where it is 6.8e-9), and an
+        # |omega| cutoff once dropped the O(omega*T) velocity rotation.
+        # Measured max relative error against 60-digit mpmath: 1.2e-16.
+        import mpmath as mp
+
+        mp.mp.dps = 700  # 1 - cos(w*T) needs 2*log10(1/w) digits at 1e-300
+        T = 3.7
+        w, t = mp.mpf(omega), mp.mpf(T)
+        s_over_w = mp.sin(w * t) / w
+        c_over_w = (1 - mp.cos(w * t)) / w
+        F = f_coord_turn_2d(T, omega)
+        assert F[0, 1] == pytest.approx(float(s_over_w), rel=4e-16, abs=0)
+        assert F[2, 1] == pytest.approx(float(c_over_w), rel=4e-16, abs=0)
+        assert F[0, 3] == -F[2, 1]
+        assert F[1, 3] == pytest.approx(-float(mp.sin(w * t)), rel=4e-16, abs=0)
+        assert F[3, 1] == pytest.approx(float(mp.sin(w * t)), rel=4e-16, abs=0)
+
+    def test_f_coord_turn_2d_zero_omega_position_terms(self):
+        F = f_coord_turn_2d(3.7, 0.0)
+        assert F[0, 1] == 3.7
+        assert F[2, 1] == 0.0
+
     def test_f_coord_turn_2d_analytic_circle(self):
         # Exact circular-arc solution: starting at origin with speed v along
         # +x and turn rate omega, after time T the target is at
@@ -262,6 +287,73 @@ class TestStateTransitionVsExpm:
         assert F.shape == (5, 5)
         assert F[0, 3] == T  # dx/dspeed
         assert F[2, 4] == T  # dpsi/domega
+
+
+def _polar_exact(T, omega, speed):
+    """The four position entries of f_coord_turn_polar at 800 digits."""
+    import mpmath as mp
+
+    mp.mp.dps = 800  # 1 - cos(w*T) over w**2 needs 4*log10(1/w) digits at 1e-300
+    w, t, v = mp.mpf(omega), mp.mpf(T), mp.mpf(speed)
+    if omega == 0:
+        return float(t), float(-v * t * t / 2), 0.0, 0.0
+    return (
+        float(mp.sin(w * t) / w),
+        float(v * (mp.cos(w * t) - 1) / w**2),
+        float((1 - mp.cos(w * t)) / w),
+        float(v * (mp.sin(w * t) - w * t) / w**2),
+    )
+
+
+class TestCoordTurnPolarSmallOmega:
+    """f_coord_turn_polar entries against mpmath, across the old cutoff."""
+
+    T = 3.7
+    SPEED = 100.0
+    # Branch switch of (sin(x) - x)/x**2 is at |x| = omega*T = 1.
+    OMEGAS = [
+        0.0, 1e-300, 1e-12, 5e-11, 1e-9, 1e-6, 1e-3, 0.05, 1.0, -0.3,
+        (1 - 1e-9) / 3.7, (1 + 1e-9) / 3.7, -(1 - 1e-9) / 3.7, -(1 + 1e-9) / 3.7,
+    ]  # fmt: skip
+
+    @pytest.mark.parametrize("omega", OMEGAS)
+    def test_entries_match_mpmath(self, omega):
+        # Measured max relative error 2.9e-16 over these omegas; rel=1e-15
+        # leaves headroom for other platforms' libm and sinc. (The old
+        # formulas: 1.0 below the 1e-10 cutoff, 2.5e-5 at omega=1e-6).
+        F = f_coord_turn_polar(self.T, omega, self.SPEED)
+        for (i, j), exact in zip(
+            [(0, 3), (0, 4), (1, 3), (1, 4)],
+            _polar_exact(self.T, omega, self.SPEED),
+            strict=True,
+        ):
+            if exact == 0.0:
+                assert F[i, j] == 0.0
+            else:
+                assert F[i, j] == pytest.approx(exact, rel=1e-15, abs=0), (i, j)
+
+    @pytest.mark.parametrize("omega", [0.0, -0.0])
+    def test_zero_entries_are_positive_zero(self, omega):
+        F = f_coord_turn_polar(self.T, omega, self.SPEED)
+        assert not np.signbit(F[F == 0]).any()
+
+    def test_series_and_direct_form_agree_at_the_switch(self):
+        from pytcl.dynamic_models.discrete_time.coordinated_turn import (
+            _sin_minus_x_over_x_squared as g,
+        )
+
+        # Measured disagreement 5.6e-17 absolute on a value of -0.158.
+        below, above = np.nextafter(1.0, 0.0), 1.0
+        assert abs(g(below) - g(above)) < 1e-16
+
+    def test_old_cutoff_is_gone(self):
+        # The old |omega| < 1e-10 branch returned 0 for the speed coupling
+        # F[0, 4]; its value at omega=5e-11 is -speed*T**2/2.
+        F = f_coord_turn_polar(self.T, 5e-11, self.SPEED)
+        assert F[0, 4] == pytest.approx(-self.SPEED * self.T**2 / 2, rel=1e-12)
+        assert f_coord_turn_polar(self.T, 0.0, self.SPEED)[0, 4] == pytest.approx(
+            -self.SPEED * self.T**2 / 2, rel=1e-15
+        )
 
 
 class TestProcessNoiseVsVanLoan:

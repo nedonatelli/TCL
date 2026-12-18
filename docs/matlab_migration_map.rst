@@ -641,14 +641,23 @@ Dynamic Models
      - pytcl
    * - ``FCoordTurn2D``
      - ``pytcl.dynamic_models.discrete_time.coordinated_turn.f_coord_turn_2d``
+       (``TurnRate`` with ``discPoint=0`` and ``tauTurn=Inf`` only; the
+       state is ``[x, vx, y, vy(, omega)]``, MATLAB's ``[x; y; xdot; ydot;
+       omega]``; pytcl evaluates ``sin(wT)/w`` and ``(1-cos(wT))/w`` without the
+       cancellation MATLAB has at small ``wT``. ``TransAccel``, the turn-rate
+       time constant, the other ``discPoint`` linearizations and the linear-acceleration state have no
+       counterpart)
    * - ``FGaussMarkov``
      - ``pytcl.dynamic_models.discrete_time.singer.f_singer`` -- **order 2
        only.** MATLAB's is arbitrary-order; orders 0 (Ornstein-Uhlenbeck)
-       and 1 (integrated OU) have no pytcl counterpart.
+       and 1 (integrated OU) have no pytcl counterpart. pytcl interleaves
+       the state per dimension where MATLAB stacks derivative-major, so
+       compare after reordering the state.
    * - ``FPolyKal``
      - ``pytcl.dynamic_models.discrete_time.polynomial.f_poly_kal``
-       (arbitrary ``order``, matching MATLAB; ``f_constant_velocity`` is
-       the ``order=1`` case)
+       (arbitrary ``order``, matching MATLAB up to the state ordering
+       (interleaved here, derivative-major in MATLAB); ``f_constant_velocity``
+       is the ``order=1`` case)
    * - ``QCoordTurn``
      - ``pytcl.dynamic_models.process_noise.q_coord_turn_2d`` (length-5
        state) and ``q_coord_turn_3d`` (length-7) -- interleaved state and
@@ -732,7 +741,14 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.numerical_integration.region_cubature.spherical_surface_cubature_points`` (odd ``degree >= 9``; a different
        construction with the same exactness)
    * - ``arbOrderGaussCubPoints``
-     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.spherical_radial_points`` (``beta`` = MATLAB ``beta``)
+     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.spherical_radial_points``
+       (``beta`` = MATLAB ``beta``;
+       ``degree = 2*n - 1``. Algorithms 0 and 1 only, and **not the same
+       points**: both integrate every polynomial through ``degree`` against
+       ``N(0, I) * |x|^beta``, which is what is compared. Algorithm 1 is
+       wrong in MATLAB for odd ``n``: its weights do not sum to the weighting
+       function's mass. Algorithms 2 and 3 and ``randomize`` have no
+       counterpart)
    * - ``arbOrderSpherCubPoints``
      - ``pytcl.mathematical_functions.numerical_integration.region_cubature.ball_cubature_points`` (odd ``degree >= 9``,
        ``degree = 2*order - 1``)
@@ -744,7 +760,10 @@ Mathematical Functions
    * - ``BetaD``
      - ``pytcl.mathematical_functions.statistics.distributions.Beta``
    * - ``calcCubPointMoments``
-     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.cubature_point_moments`` (no ``innovTrans``/``meanFun``)
+     - ``pytcl.mathematical_functions.numerical_integration.cubature_points.cubature_point_moments``
+       (no ``innovTrans``/``meanFun``;
+       MATLAB's default points are ``fifthOrderCubPoints(numDim)``, pytcl
+       requires its points)
    * - ``CatalanNumber``
      - ``pytcl.mathematical_functions.combinatorics.combinatorics.catalan_number``
    * - ``ChiSquareD``
@@ -773,6 +792,12 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.numerical_integration.quadrature.fejer_points_1d``
    * - ``fifthOrderCubPoints``
      - ``pytcl.mathematical_functions.numerical_integration.cubature_points.fifth_order_cubature_points``
+       (``fifthOrderCubPoints(numDim, 3)``, Stroud's E_n^{r^2} 5-2 with
+       ``2*numDim^2 + 1`` points, for ``numDim >= 2``. **MATLAB's default is
+       a different rule** (algorithm 0, ``2^numDim + 2*numDim`` points, for
+       ``numDim >= 3``; algorithm 2 for ``numDim == 2``; algorithm 14 for
+       ``numDim == 1``), and its algorithm 3 errors at ``numDim == 1``.
+       Algorithms other than 3 and ``randomize`` have no counterpart)
    * - ``fifthOrderNDimCubPoints``
      - ``pytcl.mathematical_functions.numerical_integration.region_cubature.cube_cubature_points`` (``degree=5``)
    * - ``fifthOrderSimplexCubPoints``
@@ -787,6 +812,7 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.numerical_integration.region_cubature.spherical_surface_cubature_points`` (``degree=1``)
    * - ``fourteenthOrderCubPoints``
      - ``pytcl.mathematical_functions.numerical_integration.cubature_points.fourteenth_order_cubature_points``
+       (``numDim == 3`` and any ``beta``; no ``randomize``)
    * - ``fourteenthOrderSpherSurfCubPoints``
      - ``pytcl.mathematical_functions.numerical_integration.region_cubature.spherical_surface_cubature_points`` (``degree=14``, ``n=3``)
    * - ``fourthOrderSimplexCubPoints``
@@ -801,6 +827,8 @@ Mathematical Functions
      - ``pytcl.clustering.gaussian_mixture.GaussianMixture``
    * - ``GenzKeisterPoints``
      - ``pytcl.mathematical_functions.numerical_integration.cubature_points.genz_keister_points``
+       (``algorithm`` 0 and 1 and ``epsVal``; no custom ``nu`` increment
+       vector and no ``randomize``)
    * - ``getNextPermutation``
      - ``pytcl.mathematical_functions.combinatorics.next_permutation``
    * - ``JacobiEllipticFuncVals``
@@ -829,6 +857,7 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.polynomials.poly_roots_multi_dim``
    * - ``secondOrderCubPoints``
      - ``pytcl.mathematical_functions.numerical_integration.cubature_points.second_order_cubature_points``
+       (no ``randomize``)
    * - ``secondOrderNDimCubPoints``
      - ``pytcl.mathematical_functions.numerical_integration.region_cubature.cube_cubature_points`` (``degree=2``)
    * - ``secondOrderSimplexCubPoints``
@@ -849,6 +878,12 @@ Mathematical Functions
        ``spherical_harmonic_sum`` is pytcl's own potential-only form)
    * - ``spherSurfPoints2GaussPoints``
      - ``pytcl.mathematical_functions.numerical_integration.cubature_points.sphere_surface_to_gauss_points``
+       (surface weights sum to 1 here, to the sphere's area in MATLAB;
+       no ``randomize``. **MATLAB is wrong when** ``ceil((order + 1)/2)`` **is
+       odd** (``order`` 1, 4, 5, 8, 9, ...): its radial rule has a node at zero
+       that it keeps at full weight or drops, so the weights do not sum to
+       the weighting function's mass, and pytcl is correct there. Compared
+       where the count is even)
    * - ``StudentTD``
      - ``pytcl.mathematical_functions.statistics.distributions.StudentT``
    * - ``subfactorial``
@@ -863,6 +898,8 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.numerical_integration.region_cubature.spherical_surface_cubature_points`` (``degree=3``)
    * - ``thirdOrderStudentTCubPoints``
      - ``pytcl.mathematical_functions.numerical_integration.cubature_points.student_t_cubature_points``
+       (unit points; MATLAB's ``mu`` and ``SR`` are applied with
+       ``transform_cubature_points``)
    * - ``totalLeastSquares``
      - ``pytcl.static_estimation.least_squares.total_least_squares``
    * - ``transformCubPoints``

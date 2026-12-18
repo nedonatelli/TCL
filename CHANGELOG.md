@@ -26,6 +26,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rank-deficient prior agrees to rounding in all three, and covariances for
   which MATLAB's `ldl` pivots (`[0.1 0.2; 0.2 1]` and a 3x3 one) agree to 2e-15
   from the raw draws. Closes the three QMC rows in the parity baseline.
+- **The dynamic models and the Gaussian cubature point generators are now
+  compared against MATLAB.** `scripts/matlab_capture/capture_dynamic_models.m`
+  and `capture_gauss_cubature.m` (all `.m` paths, commit `a9acd8f`) capture
+  `FCoordTurn2D`, `FPolyKal` (orders 0-3), `FGaussMarkov` (order 2),
+  `secondOrderCubPoints`, `fifthOrderCubPoints` (algorithm 3, the rule pytcl
+  implements; MATLAB's default is a different one),
+  `fourteenthOrderCubPoints`, `spherSurfPoints2GaussPoints`,
+  `arbOrderGaussCubPoints`, `thirdOrderStudentTCubPoints`, `GenzKeisterPoints`
+  (both generators), `transformCubPoints` and `calcCubPointMoments`. Point sets
+  are compared as sets with their weights, and agree to 1e-15 or better, except
+  the fourteenth-order points (2.8e-14) and the transition matrices of
+  `FGaussMarkov` (2.0e-14, MATLAB's cancellation at small `T/tau`).
+  `arbOrderGaussCubPoints` is a different rule from `spherical_radial_points`
+  of the same exactness, so those are compared on the moments both must
+  reproduce. MATLAB's `spherSurfPoints2GaussPoints` (and algorithm 1 of
+  `arbOrderGaussCubPoints`) returns weights that do not sum to the weighting
+  function's mass when `ceil((order + 1)/2)` is odd, because its radial rule has
+  a node at zero kept at full weight or dropped; pytcl is correct there and the
+  tests record the defect. The `fifth_order_cubature_points` docstring named
+  the rule 5-3; it is Stroud's 5-2. Closes 12 rows in the parity baseline
+  (110 to 98).
 - **A CI gate that tracks which MATLAB ports have no MATLAB comparison.** Tests
   that compare pytcl to MATLAB output now carry `@pytest.mark.matlab_validated`
   (applied across 37 test files). A guard plugin, `tests/matlab_marker_guard.py`,
@@ -92,6 +113,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`f_coord_turn_2d` is accurate for small `omega*T` (#292).** A hard
+  `|omega| < 1e-10` cutoff returned the constant-velocity matrix, omitting the
+  O(omega*T) velocity rotation MATLAB's `FCoordTurn2D` keeps (1.85e-10 at
+  `T=3.7`, `omega=5e-11`). The position terms `sin(wT)/w` and `(1-cos(wT))/w`
+  also cancelled for small `omega*T`, as they do in MATLAB, which returns 0 for
+  the latter at `omega=1e-9`, `T=3.7` where it is 6.8e-9. They are now computed
+  as `T*sinc(wT/pi)` and `T*sin(wT/2)*sinc(wT/2pi)`, matching mpmath to 1.2e-16
+  relative for small `omega*T` (tested from 1e-300 to 1e-9) and exact at
+  `omega=0`. `f_coord_turn_3d` builds on `f_coord_turn_2d` and inherits the fix.
+  Away from `omega=0` the
+  result differs from MATLAB's only by MATLAB's rounding (at most 7.3e-16 for
+  `|omega| >= 0.05`).
+- **`f_coord_turn_polar` is accurate for small `omega*T`.** A hard
+  `|omega| < 1e-10` cutoff returned the straight-line matrix, so the
+  speed-coupling entry `F[0, 4]` was 0 where its limit is `-speed*T**2/2`
+  (-684.5 at `speed=100`, `T=3.7`). Above the cutoff the entries
+  `sin(wT)/w`, `(1-cos(wT))/w`, `speed*(cos(wT)-1)/w**2` and
+  `speed*(sin(wT)-wT)/w**2` cancelled: relative error 2.5e-5 at `omega=1e-6`,
+  7.7e-12 to 1.4e-11 at `omega=1e-3`; below the cutoff three entries were 0 (100%
+  error). They now use `sinc` forms and a Taylor series
+  for `(sin(x)-x)/x**2` below `|x| = 1`, with no cutoff; the largest relative
+  error against 800-digit mpmath is 2.9e-16 over `omega` in 0, 1e-300,
+  1e-12, 5e-11, 1e-9, 1e-6, 1e-3, 0.05, 1, -0.3 and either side of the series
+  switch. At `omega = 0`, `F[0,4]` changes from 0 to `-speed*T**2/2`, the
+  continuous limit; the old straight-line matrix was discontinuous there. The
+  function has no MATLAB counterpart.
 - **`srkf_update` accepts a rank-deficient covariance factor** (#288). It downdated the
   Cholesky factor one rank-1 column at a time and raised `ZeroDivisionError` or
   `ValueError` whenever the prior factor had a zero diagonal, a legitimate state

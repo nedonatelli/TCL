@@ -33,12 +33,7 @@ ROW = re.compile(r"^   \* - ``(\w+)``$")
 TARGET = re.compile(r"``(pytcl\.[A-Za-z0-9_.]+)``")
 MARKER = "matlab_validated"
 
-INDIRECT_ONLY: dict[str, str] = {
-    "fifthOrderCubPoints": (
-        "tagged tests use it only to build inputs; no test compares its "
-        "points/weights to MATLAB"
-    ),
-}
+INDIRECT_ONLY: dict[str, str] = {}
 
 
 class MapRow(NamedTuple):

@@ -7,6 +7,7 @@ monomial (sharpness -- guards against a vacuous exactness loop).
 
 import itertools
 import os
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -2057,3 +2058,486 @@ class TestSmolyakPoints:
             smolyak_points(3, 1.5)  # non-integer level
         with pytest.raises(ValueError):
             smolyak_points(3, 1, algorithm=2)  # no such GK table
+
+
+# ---------------------------------------------------------------------------
+# Comparison against MATLAB (scripts/matlab_capture/capture_gauss_cubature.m,
+# commit a9acd8f, every function on its .m path, no MEX). Fixture format: one
+# line per quantity, ``case,key,nRow,nCol,v1,v2,...`` row-major. MATLAB points
+# are numDim x numPoints and weights numPoints x 1; ``_xi`` and ``_w`` return
+# pytcl's (numPoints, numDim) and (numPoints,).
+# ---------------------------------------------------------------------------
+
+
+@lru_cache(maxsize=None)
+def _cubature_fixture(name):
+    out = {}
+    for line in (_MATLAB_FIXTURES / name).read_text().splitlines():
+        case, key, nrow, ncol, *vals = line.split(",")
+        arr = np.array([float(v) for v in vals], dtype=np.float64)
+        out.setdefault(case, {})[key] = arr.reshape(int(nrow), int(ncol))
+    return out
+
+
+# A dropped capture case must fail here, not shrink the parametrization.
+_CUBATURE_CASES = {
+    "cubature_second_order.csv": 11,
+    "cubature_fifth_order.csv": 5,
+    "cubature_fourteenth_order.csv": 7,
+    "cubature_spher_surf.csv": 14,
+    "cubature_arb_order.csv": 16,
+    "cubature_student_t.csv": 5,
+    "cubature_genz_keister.csv": 23,
+    "cubature_transform.csv": 3,
+    "cubature_moments.csv": 4,
+}
+
+
+def _cases(name):
+    cases = sorted(_cubature_fixture(name))
+    assert len(cases) == _CUBATURE_CASES[name], (
+        f"{name}: {len(cases)} cases, expected {_CUBATURE_CASES[name]}"
+    )
+    return cases
+
+
+def _ref(name, case):
+    return _cubature_fixture(name)[case]
+
+
+def _scalar(ref, key):
+    return float(ref[key][0, 0])
+
+
+def _xi(ref, key="xi"):
+    return ref[key].T
+
+
+def _w(ref, key="w"):
+    return ref[key].ravel()
+
+
+def _set_order(points):
+    """Row order that sorts lexicographically after rounding to 1e-9.
+
+    Coarser than the 1e-12 the point sets agree to, so a straddle of a
+    rounding boundary by two nearly equal coordinates is unlikely. If one
+    happens, the rows swap between the sets and the comparison fails loudly;
+    it never produces a false pass.
+    """
+    return np.lexsort(np.round(points, 9).T[::-1])
+
+
+def set_disagreement(points_a, weights_a, points_b, weights_b):
+    """Max abs difference of points and of weights of two weighted point sets.
+
+    Rows are matched by sorting, so row order does not matter and every weight
+    is compared with the weight of its own point.
+    """
+    assert points_a.shape == points_b.shape, (points_a.shape, points_b.shape)
+    assert len(np.unique(np.round(points_a, 9), axis=0)) == len(points_a), (
+        "points are not distinct at the 1e-9 sort key"
+    )
+    ia, ib = _set_order(points_a), _set_order(points_b)
+    return (
+        np.abs(points_a[ia] - points_b[ib]).max(),
+        np.abs(weights_a[ia] - weights_b[ib]).max(),
+    )
+
+
+def rule_matches_moments(points, weights, n, degree, beta, tol):
+    """Largest scaled error over all monomials of total degree <= ``degree``."""
+    worst = 0.0
+    for alpha in monomials_up_to(n, degree):
+        exact = weighted_gaussian_moment(alpha, beta)
+        worst = max(
+            worst, abs(rule_moment(points, weights, alpha) - exact) / (1 + abs(exact))
+        )
+    assert worst < tol, worst
+    return worst
+
+
+class TestPointSetComparison:
+    """The set comparison used below must see what it is meant to see."""
+
+    def test_row_order_is_irrelevant(self):
+        pts, w = fifth_order_cubature_points(3)
+        perm = np.random.default_rng(3).permutation(len(w))
+        assert set_disagreement(pts, w, pts[perm], w[perm]) == (0.0, 0.0)
+
+    def test_moved_point_is_seen(self):
+        pts, w = fifth_order_cubature_points(3)
+        moved = pts.copy()
+        moved[5, 0] += 1e-6
+        assert set_disagreement(pts, w, moved, w)[0] >= 1e-6
+
+    def test_disagreement_below_the_sort_key_is_measured_exactly(self):
+        pts, w = fifth_order_cubature_points(3)
+        moved = pts.copy()
+        moved[5, 0] += 1e-11
+        point, weight = set_disagreement(pts, w, moved, w)
+        assert point == pytest.approx(1e-11, rel=1e-3)
+        assert weight == 0.0
+
+    def test_weights_follow_their_points(self):
+        pts, w = fifth_order_cubature_points(3)
+        swapped = w.copy()
+        swapped[[0, 1]] = swapped[[1, 0]]
+        assert set_disagreement(pts, w, pts, swapped)[1] > 0.1
+
+    def test_duplicate_points_are_rejected(self):
+        pts = np.array([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
+        with pytest.raises(AssertionError, match="not distinct"):
+            set_disagreement(pts, np.ones(3) / 3, pts, np.ones(3) / 3)
+
+
+@pytest.mark.matlab_validated
+class TestSecondOrderAgainstMatlab:
+    """secondOrderCubPoints with w0/alpha; ``randomize`` is not exposed."""
+
+    # measured max disagreement 0.0 (the construction is sqrt and division only)
+    TOL = 1e-15
+
+    @pytest.mark.parametrize("case", _cases("cubature_second_order.csv"))
+    def test_points_and_weights_in_order(self, case):
+        ref = _ref("cubature_second_order.csv", case)
+        pts, w = second_order_cubature_points(
+            int(_scalar(ref, "numDim")), _scalar(ref, "w0"), _scalar(ref, "alpha")
+        )
+        np.testing.assert_allclose(pts, _xi(ref), atol=self.TOL, rtol=0)
+        np.testing.assert_allclose(w, _w(ref), atol=self.TOL, rtol=0)
+
+    def test_negative_center_weight_is_matched(self):
+        ref = _ref("cubature_second_order.csv", "so9")  # alpha^2 < 1 - w0
+        assert _w(ref)[0] < 0
+        _, w = second_order_cubature_points(3, 1 / 3, 0.5)
+        assert w[0] == pytest.approx(_w(ref)[0], abs=self.TOL)
+
+
+@pytest.mark.matlab_validated
+class TestFifthOrderAgainstMatlab:
+    """fifthOrderCubPoints with algorithm 3, Stroud's E_n^{r^2} 5-2.
+
+    MATLAB's default is a different rule (algorithm 0, 2^n + 2n points, for
+    numDim >= 3; algorithm 2 for numDim == 2; algorithm 14 for numDim == 1),
+    and MATLAB's algorithm 3 errors at numDim == 1, so n = 2..6 is compared.
+    """
+
+    TOL = 1e-15  # measured max disagreement 4.4e-16
+
+    @pytest.mark.parametrize("case", _cases("cubature_fifth_order.csv"))
+    def test_point_set_and_weights(self, case):
+        ref = _ref("cubature_fifth_order.csv", case)
+        n = int(_scalar(ref, "numDim"))
+        pts, w = fifth_order_cubature_points(n)
+        assert len(w) == 2 * n * n + 1
+        assert max(set_disagreement(pts, w, _xi(ref), _w(ref))) < self.TOL
+
+    def test_fixture_holds_algorithm_3_point_count(self):
+        # 2^3 + 2*3 = 14 points for MATLAB's default at numDim=3, versus
+        # 2*3^2 + 1 = 19 here; the fixture holds algorithm 3's 19.
+        assert _xi(_ref("cubature_fifth_order.csv", "fo3")).shape[0] == 19
+
+
+@pytest.mark.matlab_validated
+class TestFourteenthOrderAgainstMatlab:
+    """fourteenthOrderCubPoints (numDim 3 only), beta 0 and non-zero."""
+
+    # measured max disagreement 2.8e-14 (points; Gauss-Laguerre radii from
+    # scipy versus MATLAB's recurrence), 2.8e-17 (weights)
+    POINT_TOL = 5e-14
+    WEIGHT_TOL = 1e-15
+
+    @pytest.mark.parametrize("case", _cases("cubature_fourteenth_order.csv"))
+    def test_point_set_and_weights(self, case):
+        ref = _ref("cubature_fourteenth_order.csv", case)
+        beta = _scalar(ref, "beta") if "beta" in ref else 0.0
+        pts, w = fourteenth_order_cubature_points(3, beta)
+        point, weight = set_disagreement(pts, w, _xi(ref), _w(ref))
+        assert point < self.POINT_TOL
+        assert weight < self.WEIGHT_TOL
+
+    def test_default_beta_is_zero(self):
+        ref = _ref("cubature_fourteenth_order.csv", "ftodef")
+        pts, w = fourteenth_order_cubature_points(3)
+        point, weight = set_disagreement(pts, w, _xi(ref), _w(ref))
+        assert point < self.POINT_TOL
+        assert weight < self.WEIGHT_TOL
+
+
+def _surface_node_count(order):
+    """Nodes of the 1-D radial rule MATLAB builds for ``order``."""
+    return order // 2 + 1
+
+
+_SPHER_SURF_EVEN = [
+    c
+    for c in _cases("cubature_spher_surf.csv")
+    if _surface_node_count(int(_scalar(_ref("cubature_spher_surf.csv", c), "order")))
+    % 2
+    == 0
+]
+_SPHER_SURF_ODD = [
+    c for c in _cases("cubature_spher_surf.csv") if c not in _SPHER_SURF_EVEN
+]
+
+
+@pytest.mark.matlab_validated
+class TestSpherSurfPoints2GaussPointsAgainstMatlab:
+    """spherSurfPoints2GaussPoints, surface rules of order 3, 5, 7 and 14.
+
+    MATLAB's surface weights sum to the sphere's area, pytcl's to 1, so the
+    fixture's ``wSurf`` is normalized before it is passed; the output
+    convention (weights integrate N(0, I) times ``|x|^beta``) is the same.
+    ``randomize`` is not exposed.
+
+    MATLAB keeps the radii ``r >= 0`` of a symmetric 1-D rule of
+    ``ceil((order + 1) / 2)`` nodes. When that count is odd the rule has a
+    node at zero, which should be halved, and is not (or is dropped, when its
+    computed value is ``-1e-17``): the weights then sum to the wrong value.
+    pytcl does not use a zero node.
+    """
+
+    # measured max disagreement 1.8e-15 (points and weights)
+    TOL = 3e-15
+
+    @staticmethod
+    def _run(ref):
+        beta = _scalar(ref, "beta") if "beta" in ref else 0.0
+        order = int(_scalar(ref, "order"))
+        w_surf = _w(ref, "wSurf")
+        pts, w = sphere_surface_to_gauss_points(
+            _xi(ref, "xiSurf"), w_surf / w_surf.sum(), order, beta
+        )
+        return pts, w, order, beta
+
+    def test_split_covers_every_case(self):
+        assert len(_SPHER_SURF_EVEN) == 10
+        assert len(_SPHER_SURF_ODD) == 4
+
+    @pytest.mark.parametrize("case", _SPHER_SURF_EVEN)
+    def test_point_set_and_weights(self, case):
+        ref = _ref("cubature_spher_surf.csv", case)
+        pts, w, _, _ = self._run(ref)
+        assert max(set_disagreement(pts, w, _xi(ref), _w(ref))) < self.TOL
+
+    @pytest.mark.parametrize("case", _SPHER_SURF_ODD)
+    def test_odd_node_count_matlab_weights_are_wrong_and_pytcl_exact(self, case):
+        ref = _ref("cubature_spher_surf.csv", case)
+        pts, w, order, beta = self._run(ref)
+        n = pts.shape[1]
+        exact_mass = weighted_gaussian_moment((0,) * n, beta)
+
+        assert w.sum() == pytest.approx(exact_mass, abs=1e-12)
+        rule_matches_moments(pts, w, n, order, beta, 1e-12)
+
+        matlab_mass = _w(ref).sum()
+        assert abs(matlab_mass - exact_mass) > 0.1
+        origin = np.linalg.norm(_xi(ref), axis=1) < 1e-9
+        if origin.any():
+            # The zero node carries its full weight where half is due.
+            assert matlab_mass - exact_mass == pytest.approx(
+                0.5 * _w(ref)[origin].sum(), abs=1e-12
+            )
+        else:
+            assert matlab_mass == pytest.approx(0.5 * exact_mass, abs=1e-12)
+
+    def test_default_beta_is_zero(self):
+        ref = _ref("cubature_spher_surf.csv", "ssdef")
+        assert "beta" not in ref
+        pts, w, _, beta = self._run(ref)
+        assert beta == 0.0
+        assert w.sum() == pytest.approx(1.0, abs=1e-12)
+
+
+def _arb_order_spec(ref):
+    return (
+        int(_scalar(ref, "numDim")),
+        int(_scalar(ref, "n")),
+        _scalar(ref, "beta"),
+        int(_scalar(ref, "algorithm")),
+    )
+
+
+# Algorithm 1 with odd n hands spherSurfPoints2GaussPoints an odd-node radial rule.
+_ARB_ORDER_BROKEN = [
+    c
+    for c in _cases("cubature_arb_order.csv")
+    if _arb_order_spec(_ref("cubature_arb_order.csv", c))[3] == 1
+    and _arb_order_spec(_ref("cubature_arb_order.csv", c))[1] % 2 == 1
+]
+_ARB_ORDER_SOUND = [
+    c for c in _cases("cubature_arb_order.csv") if c not in _ARB_ORDER_BROKEN
+]
+
+
+@pytest.mark.matlab_validated
+class TestArbOrderGaussCubPointsAgainstMatlab:
+    """arbOrderGaussCubPoints against ``spherical_radial_points(n, 2n - 1, beta)``.
+
+    The two are different rules of the same exactness. MATLAB's default
+    (algorithm 0) is a product of ``n`` Gauss-Gegenbauer nodes per angle and
+    ``n`` signed radii, ``n^numDim`` points; pytcl's is a Gauss-Jacobi angular
+    product with about ``n/2`` radii. Their point sets therefore differ and the
+    comparison is of what the rule must reproduce: every monomial of total
+    degree ``<= 2n - 1`` against ``N(0, I) * |x|^beta``, which fixes the
+    integral of any such polynomial to the same value in both. Algorithm 1
+    (arbOrderSpherSurfCubPoints into spherSurfPoints2GaussPoints) is compared
+    the same way. Algorithms 2 and 3 (tensor product, Smolyak) have no pytcl
+    counterpart.
+    """
+
+    MATLAB_TOL = 5e-14  # measured max error of MATLAB's rule 3.3e-14
+    PYTCL_TOL = 1e-14  # measured max error of pytcl's rule 7.1e-15
+    CROSS_TOL = 5e-14  # measured max difference between the two 3.3e-14
+
+    def test_split_covers_every_case(self):
+        assert len(_ARB_ORDER_SOUND) == 14
+        assert _ARB_ORDER_BROKEN == ["ao14", "ao15"]
+
+    @pytest.mark.parametrize("case", _ARB_ORDER_SOUND)
+    def test_point_set_invariant(self, case):
+        ref = _ref("cubature_arb_order.csv", case)
+        num_dim, n, beta, _ = _arb_order_spec(ref)
+        degree = 2 * n - 1
+        pts, w = spherical_radial_points(num_dim, degree, beta)
+
+        rule_matches_moments(_xi(ref), _w(ref), num_dim, degree, beta, self.MATLAB_TOL)
+        rule_matches_moments(pts, w, num_dim, degree, beta, self.PYTCL_TOL)
+        for alpha in monomials_up_to(num_dim, degree):
+            scale = 1 + abs(weighted_gaussian_moment(alpha, beta))
+            assert (
+                abs(rule_moment(_xi(ref), _w(ref), alpha) - rule_moment(pts, w, alpha))
+                / scale
+                < self.CROSS_TOL
+            )
+
+    @pytest.mark.parametrize("case", ["ao5", "ao6", "ao8"])
+    def test_point_sets_are_not_the_same(self, case):
+        ref = _ref("cubature_arb_order.csv", case)
+        num_dim, n, beta, _ = _arb_order_spec(ref)
+        pts, _ = spherical_radial_points(num_dim, 2 * n - 1, beta)
+        assert len(pts) != len(_w(ref)) == n**num_dim
+
+    @pytest.mark.parametrize("case", _ARB_ORDER_BROKEN)
+    def test_algorithm_1_odd_n_matlab_weights_are_wrong_and_pytcl_exact(self, case):
+        # Algorithm 1 passes order 2n - 1 to spherSurfPoints2GaussPoints, whose
+        # radial rule has n nodes: an odd count puts a node at zero.
+        ref = _ref("cubature_arb_order.csv", case)
+        num_dim, n, beta, _ = _arb_order_spec(ref)
+        exact_mass = weighted_gaussian_moment((0,) * num_dim, beta)
+        assert abs(_w(ref).sum() - exact_mass) > 0.1
+
+        pts, w = spherical_radial_points(num_dim, 2 * n - 1, beta)
+        rule_matches_moments(pts, w, num_dim, 2 * n - 1, beta, self.PYTCL_TOL)
+
+
+@pytest.mark.matlab_validated
+class TestThirdOrderStudentTCubPointsAgainstMatlab:
+    """thirdOrderStudentTCubPoints(mu, SR, nu) as unit points mapped by mu, SR."""
+
+    TOL = 1e-15  # measured max disagreement 0.0
+
+    @pytest.mark.parametrize("case", _cases("cubature_student_t.csv"))
+    def test_points_and_weights_in_order(self, case):
+        ref = _ref("cubature_student_t.csv", case)
+        unit, w0 = student_t_cubature_points(len(ref["mu"]), _scalar(ref, "nu"))
+        pts, w = transform_cubature_points(unit, w0, ref["mu"].ravel(), ref["SR"])
+        np.testing.assert_allclose(pts, _xi(ref), atol=self.TOL, rtol=0)
+        np.testing.assert_allclose(w, _w(ref), atol=self.TOL, rtol=0)
+
+
+@pytest.mark.matlab_validated
+class TestGenzKeisterPointsAgainstMatlab:
+    """GenzKeisterPoints for both tabulated generators and ``epsVal``.
+
+    A custom ``nu`` increment vector (MATLAB's third form of ``algorithm``) and
+    ``randomize`` have no pytcl counterpart.
+    """
+
+    # measured max disagreement 3.3e-16 (points and weights)
+    TOL = 1e-15
+
+    @pytest.mark.parametrize(
+        "case",
+        [c for c in _cases("cubature_genz_keister.csv") if c != "gkdef"],
+    )
+    def test_point_set_and_weights(self, case):
+        ref = _ref("cubature_genz_keister.csv", case)
+        pts, w = genz_keister_points(
+            int(_scalar(ref, "numDim")),
+            int(_scalar(ref, "m")),
+            int(_scalar(ref, "algorithm")),
+            _scalar(ref, "epsVal"),
+        )
+        assert max(set_disagreement(pts, w, _xi(ref), _w(ref))) < self.TOL
+
+    def test_defaults_are_algorithm_0_and_eps(self):
+        ref = _ref("cubature_genz_keister.csv", "gkdef")
+        pts, w = genz_keister_points(3, 3)
+        assert max(set_disagreement(pts, w, _xi(ref), _w(ref))) < self.TOL
+
+    def test_fixture_point_counts_reflect_eps_pruning(self):
+        counts = {
+            c: _xi(_ref("cubature_genz_keister.csv", c)).shape[0]
+            for c in ("gk6", "gk20", "gk22")
+        }
+        # Same rule at eps(1), 1e-3 and 0: the pruned and unpruned sets differ.
+        assert counts == {"gk6": 37, "gk20": 25, "gk22": 37}
+
+
+@pytest.mark.matlab_validated
+class TestTransformCubPointsAgainstMatlab:
+    """transformCubPoints(xi, mu, S) = S*xi + mu, with S not triangular too."""
+
+    TOL = 1e-14  # measured max disagreement 0.0; headroom for BLAS summation order
+
+    @pytest.mark.parametrize("case", _cases("cubature_transform.csv"))
+    def test_matches(self, case):
+        ref = _ref("cubature_transform.csv", case)
+        w = np.full(ref["xi"].shape[1], 1.0 / ref["xi"].shape[1])
+        pts, w_out = transform_cubature_points(_xi(ref), w, ref["mu"].ravel(), ref["S"])
+        np.testing.assert_allclose(pts, _xi(ref, "xiT"), atol=self.TOL, rtol=0)
+        np.testing.assert_array_equal(w_out, w)
+
+
+def _moment_funcs():
+    """The ``h`` handles of capture_gauss_cubature.m, one point at a time."""
+    return {
+        "cm1": lambda x: np.array([x[0] + 0.5 * x[1], x[1] ** 2]),
+        "cm2": lambda x: np.array(
+            [np.sqrt(np.sum(x**2)), np.arctan2(x[1], x[0]), x[2]]
+        ),
+        "cm3": lambda x: np.array([x[0] * x[1], np.sin(x[0]), x[0] + x[1]]),
+        "cm4": lambda x: np.array([x[0] * x[2], x[1] + np.sin(x[2])]),
+    }
+
+
+@pytest.mark.matlab_validated
+class TestCalcCubPointMomentsAgainstMatlab:
+    """calcCubPointMoments(z, S, h, xi, w) on a 2-to-2, 3-to-3, 2-to-3 and 3-to-2 map.
+
+    ``innovTrans`` and ``meanFun`` have no pytcl counterpart. MATLAB's default
+    points (fifthOrderCubPoints(numDim), a different rule from pytcl's) are
+    handed to pytcl, since pytcl requires its points; case ``cm4`` uses them.
+    """
+
+    MEAN_TOL = 5e-15  # measured max disagreement 0.0 (means are O(10))
+    COV_TOL = 2e-15  # measured max disagreement 4.4e-16
+
+    @pytest.mark.parametrize("case", _cases("cubature_moments.csv"))
+    def test_mean_and_covariance(self, case):
+        ref = _ref("cubature_moments.csv", case)
+        S = ref["S"]
+        mu, P = cubature_point_moments(
+            _xi(ref), _w(ref), _moment_funcs()[case], ref["z"].ravel(), S @ S.T
+        )
+        np.testing.assert_allclose(mu, ref["mu"].ravel(), atol=self.MEAN_TOL, rtol=0)
+        np.testing.assert_allclose(P, ref["P"], atol=self.COV_TOL, rtol=0)
+
+    def test_only_cm4_uses_matlab_default_points(self):
+        flags = {
+            c: bool(_scalar(_ref("cubature_moments.csv", c), "default"))
+            for c in _cases("cubature_moments.csv")
+        }
+        assert flags == {"cm1": False, "cm2": False, "cm3": False, "cm4": True}
