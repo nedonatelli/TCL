@@ -366,11 +366,14 @@ class TestCholSemiDefAgainstMatlab:
     # lower factor by default; MATLAB's default is 'upper'. Same contract on
     # positive semi-definite input, different algorithm (Cholesky, falling
     # back to an eigendecomposition and QR). Measured max |L - L_matlab|:
-    # 1.1e-16 (well conditioned), 5.9e-15 (hilb6), 6.1e-11 (hilb10, cond
-    # 1.6e13); max |L L' - A|: 1.1e-14 (pytcl) and 1.3e-14 (MATLAB).
+    # 1.1e-16 (well conditioned), 5.9e-15 (hilb6, cond 1.5e7) and 6.1e-11
+    # (hilb10, cond 1.6e13) on an Apple M-series machine; 3.7e-14 (hilb6) on
+    # every CI runner. The ill-conditioned factors are only determined to
+    # about cond(A) * eps, so their bounds leave room for BLAS differences;
+    # the reconstruction check is the tight one. Max |L L' - A|: 1.1e-14
+    # (pytcl) and 1.3e-14 (MATLAB).
     L_ATOL = 1e-13
-    L_ATOL_HILB6 = 3e-14
-    L_ATOL_HILB10 = 3e-10
+    L_ATOL_ILL = {"hilb6": 2e-13, "hilb10": 2e-9}
     RECON_ATOL = 5e-14
 
     def test_well_conditioned_factor_is_identical(self):
@@ -385,16 +388,15 @@ class TestCholSemiDefAgainstMatlab:
                 up, data[name]["upper"], rtol=0, atol=self.L_ATOL
             )
 
-    def test_ill_conditioned_factor(self):
+    @pytest.mark.parametrize("name", ["hilb6", "hilb10"])
+    def test_ill_conditioned_factor(self, name):
         data = _cases("tier3_chol_semi_def.csv")
-        for name, atol in (
-            ("hilb6", self.L_ATOL_HILB6),
-            ("hilb10", self.L_ATOL_HILB10),
-        ):
-            a = data[name]["A"]
-            got = chol_semi_def(a)
-            np.testing.assert_allclose(got, data[name]["lower"], rtol=0, atol=atol)
-            np.testing.assert_allclose(got @ got.T, a, rtol=0, atol=self.RECON_ATOL)
+        a = data[name]["A"]
+        got = chol_semi_def(a)
+        np.testing.assert_allclose(
+            got, data[name]["lower"], rtol=0, atol=self.L_ATOL_ILL[name]
+        )
+        np.testing.assert_allclose(got @ got.T, a, rtol=0, atol=self.RECON_ATOL)
 
     def test_chol_semi_def_rank_deficient(self):
         # A rank-deficient factor is not unique, so compare the contract:

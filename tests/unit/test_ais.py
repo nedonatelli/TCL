@@ -300,6 +300,9 @@ class TestChecksumValidation:
         assert nmea_checksum("$GPGLL,4916.45,N,12311.12,W,225444,A,*1D extra*x") == "1D"
         assert nmea_checksum(VDM_TYPE1 + "!x$y") == nmea_checksum(VDM_TYPE1)
 
+    def test_unclosed_tag_block_is_not_stripped(self):
+        assert nmea_checksum("\\unclosed $A*00") == "41"
+
     def test_trailing_text_does_not_break_validation(self):
         assert len(decode_ais(VDM_TYPE1 + "\r")) == 1
         assert decode_ais(VDM_TYPE1[:-2] + "00*") == []
