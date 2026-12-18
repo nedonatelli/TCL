@@ -264,12 +264,12 @@ def f_coord_turn_polar(
     Every entry uses a cancellation-free form: ``sin(wT)/w`` and
     ``(1-cos(wT))/w`` through ``sinc``, ``(cos(wT)-1)/w**2`` as
     ``-(T**2/2)*sinc(wT/2pi)**2``, and ``(sin(wT)-wT)/w**2`` from its Taylor
-        series for ``|wT| < 1``. The entries match mpmath to 3e-16 relative for
+    series for ``|wT| < 1``. The entries match mpmath to 3e-16 relative for
     ``omega`` from 0 to 1 (tested down to 1e-300), and are finite with no
     ``-0.0`` at subnormal ``omega``, where ``omega*T`` is quantized and the
-    entries are only a few bits accurate. At ``omega == 0`` the speed-coupling entry
-    ``F[0, 4]`` is ``-speed*T**2/2``, the limit of the formula; an earlier
-    ``|omega| < 1e-10`` cutoff returned 0 there.
+    entries are only a few bits accurate. At ``omega == 0`` the speed-coupling
+    entry ``F[0, 4]`` is ``-speed*T**2/2``, the limit of the formula; an
+    earlier ``|omega| < 1e-10`` cutoff returned 0 there.
 
     Examples
     --------
