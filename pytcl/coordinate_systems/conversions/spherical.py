@@ -56,6 +56,14 @@ def cart2sphere(
     >>> round(float(np.degrees(el)), 6)
     35.26439
 
+    Notes
+    -----
+    Compared with MATLAB ``Cart2Sphere`` (monostatic, aligned): ``'az-el'`` is
+    ``systemType`` 0 and ``'standard'`` is ``systemType`` 2 (its azimuth is in
+    ``[0, 2*pi)``, MATLAB's in ``[-pi, pi]``). ``systemType`` 1 is
+    ``cart2sphere([z, x, y], 'az-el')`` and 3 is
+    ``cart2sphere([y, x, z], 'az-el')``. The bistatic arguments are unported.
+
     See Also
     --------
     sphere2cart : Inverse conversion.

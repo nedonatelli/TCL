@@ -498,3 +498,30 @@ into a scratch folder (recipe in the script header).
   assigns; the copy fills them from `getEOP`) with `readJPLEphem` reading JPL
   DE440. `Jul` (UTC), `point`, `flux` (F10, F10b, Kp), `out` (`rho`, `P` in kPa,
   `T`, `Te`, solar declination, local hour angle).
+- `geo_quaternion.csv`: `quat2RotMat(q, 'right')` and `rotMat2Quat(R, 'right')`.
+  `qm*` cases: 16 unit quaternions `q`, `R`, and `qBack = rotMat2Quat(R)`; `rm*`
+  cases: 99 axis-angle rotations (9 axes, 11 angles including `pi - 1e-6`,
+  `pi - 1e-9`, `pi`) with `axis`, `angle`, `Rin` and `qOut`. Produced by
+  `scripts/matlab_capture/capture_geo_tier2.m`; consumed by
+  `tests/validation/test_geo_tier2_matlab.py`.
+- `geo_coordinates.csv`: `Cart2Sphere` (`systemType` 0 to 3), `Cart2Pol`
+  (0, 1), `pol2Cart` (0, 1), `ellips2Cart` (WGS-84 and a Hayford ellipsoid),
+  and `ECEF2ENU`, `ECEF2NED`, `ENU2ECEF`, `NED2ECEF` about eight references
+  (`frame0` to `frame7`: equator, mid-latitudes, 1e-9 and 1e-7 rad from the
+  poles, exactly the pole, a negative and a high height, one Hayford).
+  Cases `sphere`, `pol`, `polcart` (inputs `pts`, outputs `sys<n>`),
+  `ellips`, and `frame<k>` (`ref`, `a`, `f`, `ecef`, `enu`, `ned`, `M`,
+  `localIn`, `ecefFromEnu`, `ecefFromNed`).
+- `geo_kepler_equation.csv`: `solveKeplersEq(M, e)` with the default equation:
+  nine elliptic eccentricities from 0 to `1 - 1e-9` (`ell*`, 20 values of `M`
+  including negative and above `2*pi`) and six hyperbolic ones from `1 + 1e-9`
+  to 50 (`hyp*`, 14 values of `M` from -1e5 to 1e5). `e`, `M`, `E`.
+- `geo_orbits.csv`: 18 orbits (`orb*`). `cls` = `[a (km); e; i; Omega; omega;
+  nu]` (negative `a` for hyperbolas), `univIn` = Gooding universal elements
+  `[GM/a; a(1-e); i; Omega; omega; tau]` in meters built from it with
+  `GM = 3.986004418e14`, `state` = `orbEls2State(univIn, dT)` for `dT`,
+  `univOut` and `nuOut` = `state2OrbEls` of the first state and its true
+  anomaly, `prop` = `propagateOrbitKepler(state0, dTprop)`.
+- `geo_orbits_degenerate.csv`: eight exactly equatorial states (z = 0;
+  prograde and retrograde, circular and eccentric): `state`, `retro`,
+  `univOut`, `nuOut`, `dTprop`, `prop`.

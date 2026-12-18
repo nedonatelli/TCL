@@ -1,9 +1,5 @@
-Astronomical Code | orbEls2State
-Astronomical Code | propagateOrbitKepler
 Astronomical Code | propagateOrbitSGP4
 Astronomical Code | readJPLEphem
-Astronomical Code | solveKeplersEq
-Astronomical Code | state2OrbEls
 Atmosphere and Refraction | NRLMSISE00Alt4Pres
 Clustering and Mixture Reduction | kMeanspp
 Container Classes | ClusterSet
@@ -11,21 +7,11 @@ Container Classes | kdTree
 Container Classes | metricTree
 Coordinate Systems | BesselEpoch2TDB
 Coordinate Systems | Cal2UTC
-Coordinate Systems | Cart2Pol
-Coordinate Systems | Cart2Sphere
-Coordinate Systems | ECEF2ENU
-Coordinate Systems | ECEF2NED
-Coordinate Systems | ellips2Cart
-Coordinate Systems | ENU2ECEF
 Coordinate Systems | findUTMZone
 Coordinate Systems | GPS2TAI
 Coordinate Systems | GPS2UTC
 Coordinate Systems | JulDate2JulEpoch
 Coordinate Systems | JulEpoch2JulDate
-Coordinate Systems | NED2ECEF
-Coordinate Systems | pol2Cart
-Coordinate Systems | quat2RotMat
-Coordinate Systems | rotMat2Quat
 Coordinate Systems | TAI2GPS
 Coordinate Systems | TAI2TT
 Coordinate Systems | TAI2UTC

@@ -5,6 +5,17 @@
 %  NRLMSISE00GasTemp           nrlmsise00_gas_temp
 %  getEGMZeta2NCoeffs          load_egm_zeta_to_n_coefficients
 %  jacchiaAtmosParam           jacchia_atmos_param (end to end)
+%  quat2RotMat, rotMat2Quat    quat2rotmat, rotmat2quat
+%  Cart2Sphere, Cart2Pol,      cart2sphere, cart2pol, pol2cart
+%  pol2Cart
+%  ellips2Cart                 geodetic2ecef
+%  ECEF2ENU, ENU2ECEF,         ecef2enu, enu2ecef, ecef2ned, ned2ecef
+%  ECEF2NED, NED2ECEF
+%  solveKeplersEq              mean_to_eccentric_anomaly,
+%                              mean_to_hyperbolic_anomaly
+%  orbEls2State, state2OrbEls  orbital_elements_to_state,
+%                              state_to_orbital_elements
+%  propagateOrbitKepler        kepler_propagate, kepler_propagate_state
 %
 %Captured with MATLAB R2026a against matlab-tcl a9acd8f.
 %
@@ -54,6 +65,18 @@
 %  geo_msis_gas_temp.csv        day,sec,lla -> t(2),d(9),gas(8) [+AP,F107,F107A]
 %  geo_zeta_to_n.csv            model,nm (2xK) -> C,S (1xK)
 %  geo_jacchia_e2e.csv          Jul1,Jul2,point,F10,F10b,Kp -> rho,P,T,Te,dec,lha
+%  geo_quaternion.csv           q -> R (quat2RotMat); Rin -> qOut (rotMat2Quat)
+%  geo_coordinates.csv          Cart2Sphere/Cart2Pol/pol2Cart systemTypes,
+%                               ellips2Cart, ECEF/ENU/NED about 8 references
+%  geo_kepler_equation.csv      M,e -> E (solveKeplersEq, elliptic, hyperbolic)
+%  geo_orbits.csv               classical els -> universal els, state at
+%                               several deltaT, state2OrbEls, propagation
+%  geo_orbits_degenerate.csv    exactly equatorial states -> state2OrbEls
+%
+%The quaternion, coordinate and orbit sections call no MEX file. Orbit inputs are classical elements in km (pytcl's units); they
+%are turned into Gooding universal elements in meters here, with GM set to
+%3.986004418e14 m^3/s^2 (Constants.WGS84GMWithAtmosphere, equal to pytcl's
+%GM_EARTH) passed explicitly.
 
 if(~exist('OUTPUT_DIR','var')||~exist('MEX_DIR','var')||~exist('EPHEMERIS_PATH','var'))
     error('Set OUTPUT_DIR, MEX_DIR and EPHEMERIS_PATH before running.');
@@ -249,6 +272,240 @@ for a=1:numel(alts)
     end
 end
 fclose(fid);
+
+%% quat2RotMat, rotMat2Quat (right-handed, the MATLAB default)
+qRaw=[1 0 0 0;
+      0 1 0 0;
+      0 0 1 0;
+      0 0 0 1;
+      0.5 0.5 0.5 0.5;
+      -0.5 0.5 -0.5 0.5;
+      0.9 0.1 -0.3 0.2;
+      0.1 0.9 -0.3 0.2;
+      0.1 0.2 0.9 -0.3;
+      0.1 -0.3 0.2 0.9;
+      1e-9 0.6 0 0.8;
+      0 1 2 2;
+      -1e-12 -1 0 0;
+      0.3 -0.4 0.5 -0.7;
+      1 1e-8 0 0;
+      -0.2 0.3 0.1 0.9];
+fid=fopen(fullfile(OUTPUT_DIR,'geo_quaternion.csv'),'w');
+for k=1:size(qRaw,1)
+    q=(qRaw(k,:)/norm(qRaw(k,:))).';
+    name=sprintf('qm%d',k-1);
+    emit(fid,name,'q',q.');
+    emit(fid,name,'R',quat2RotMat(q,'right'));
+    emit(fid,name,'qBack',rotMat2Quat(quat2RotMat(q,'right'),'right').');
+end
+axes3=[1 0 0;0 1 0;0 0 1;1 2 2;1 -1 1;-3 -4 0;-1 0.2 0.1;0.2 -1 0.3;0.1 0.3 -1];
+angles=[0,1e-8,1,2,pi/2,3,pi-1e-6,pi-1e-9,pi,pi+0.5,5.5];
+idx=0;
+for a=1:size(axes3,1)
+    u=axes3(a,:).'/norm(axes3(a,:));
+    ux=[0 -u(3) u(2);u(3) 0 -u(1);-u(2) u(1) 0];
+    for th=angles
+        R=cos(th)*eye(3)+sin(th)*ux+(1-cos(th))*(u*u.');
+        name=sprintf('rm%d',idx);
+        emit(fid,name,'axis',u.');
+        emit(fid,name,'angle',th);
+        emit(fid,name,'Rin',R);
+        emit(fid,name,'qOut',rotMat2Quat(R,'right').');
+        idx=idx+1;
+    end
+end
+fclose(fid);
+
+%% Coordinate conversions
+fid=fopen(fullfile(OUTPUT_DIR,'geo_coordinates.csv'),'w');
+pts3=[1 2 3; -1 2 -3; 3 0 0; 0 3 0; 0 0 3; 0 0 -3; -3 0 0; -3 1e-20 0;
+      -3 -1e-20 0; 1e-8 1e-8 1; 1e-9 0 1; 1 1e-9 -1e-7; 1e6 -2e6 5e5;
+      6.4e6 1e3 -3e3; 1e-30 1e-30 1e-30; 0 0 0; 0 -2 0; 1e-6 -1e-6 -1e3].';
+emit(fid,'sphere','pts',pts3);
+for st=0:3
+    emit(fid,'sphere',sprintf('sys%d',st),Cart2Sphere(pts3,st));
+end
+pts2=[1 2; -1 2; 3 0; 0 3; 0 -3; -3 1e-20; -3 -1e-20; 1e-9 1e-9; 1e6 -2e6; 0 0; 5 -5; -2 -1e-9].';
+emit(fid,'pol','pts',pts2);
+for st=0:1
+    emit(fid,'pol',sprintf('sys%d',st),Cart2Pol(pts2,st));
+end
+polIn=[0 1 5 1e6 3.7 2 1 4 0.5 1e-3 7 2;
+       0 pi/2 pi -pi 2.5 -2.5 10 1e-9 3*pi/2 -3*pi/2 2*pi -1e-9];
+emit(fid,'polcart','pts',polIn);
+for st=0:1
+    emit(fid,'polcart',sprintf('sys%d',st),pol2Cart(polIn,st));
+end
+llh=[0 0 0; 0.6 1.2 120; -0.9 -2.7 5000; pi/2 0 0; -pi/2 2 100; pi/2-1e-9 0.3 100;
+     -pi/2+1e-7 3 -50; 0.35 -3.1 8848; 1.2 3.14159 -1e4; 0.7 6 4e7; 0 -pi 0;
+     0.5 1 2e5].';
+emit(fid,'ellips','pts',llh);
+emit(fid,'ellips','wgs84',ellips2Cart(llh));
+aHay=6378388;
+fHay=1/297;
+emit(fid,'ellips','aHay',aHay);
+emit(fid,'ellips','fHay',fHay);
+emit(fid,'ellips','hayford',ellips2Cart(llh,aHay,fHay));
+
+refs=[0 0 0; 0.6 1.2 120; -0.9 -2.7 5000; pi/2-1e-9 0.3 100; pi/2 0.7 0;
+      -pi/2+1e-7 3 -50; 0.35 -3.1 8848; 0.5 1 200];
+tgtOff=[0 0 0; 1e-3 2e-3 100; -0.05 0.1 1e4; 0.3 -0.4 3e5; 1e-6 -1e-6 5;
+        -0.2 0.2 -10].';
+localIn=[100 200 300; 1e5 -2e5 5e4; -1e6 5e5 -3e5; 0 0 0; 1 -1 1; 6e6 1e6 -2e6;
+         0 0 -400; 1e-3 2e-3 -3e-3].';
+for k=1:size(refs,1)
+    ref=refs(k,:).';
+    name=sprintf('frame%d',k-1);
+    if(k==size(refs,1))
+        aF=aHay;
+        fF=fHay;
+    else
+        aF=Constants.WGS84SemiMajorAxis;
+        fF=Constants.WGS84Flattening;
+    end
+    ecef=ellips2Cart(ref+tgtOff,aF,fF);
+    [enu,Mrot]=ECEF2ENU(ref,ecef,aF,fF);
+    emit(fid,name,'ref',ref.');
+    emit(fid,name,'a',aF);
+    emit(fid,name,'f',fF);
+    emit(fid,name,'ecef',ecef);
+    emit(fid,name,'enu',enu);
+    emit(fid,name,'ned',ECEF2NED(ref,ecef,aF,fF));
+    emit(fid,name,'M',Mrot);
+    emit(fid,name,'localIn',localIn);
+    emit(fid,name,'ecefFromEnu',ENU2ECEF(ref,localIn,aF,fF));
+    emit(fid,name,'ecefFromNed',NED2ECEF(ref,localIn,aF,fF));
+end
+fclose(fid);
+
+%% solveKeplersEq
+fid=fopen(fullfile(OUTPUT_DIR,'geo_kepler_equation.csv'),'w');
+MEll=[0,1e-12,1e-6,1e-3,0.1,0.5,1,2,3,pi-1e-9,pi,4,5,6,2*pi-1e-6,-1,-3,7,10,100];
+eEll=[0,1e-9,0.1,0.5,0.9,0.99,0.999,1-1e-6,1-1e-9];
+idx=0;
+for e=eEll
+    Es=zeros(size(MEll));
+    for m=1:numel(MEll)
+        Es(m)=solveKeplersEq(MEll(m),e);
+    end
+    name=sprintf('ell%d',idx);
+    emit(fid,name,'e',e);
+    emit(fid,name,'M',MEll);
+    emit(fid,name,'E',Es);
+    idx=idx+1;
+end
+MHyp=[-1e5,-100,-1,-1e-3,0,1e-12,1e-9,1e-6,0.01,0.5,2,10,1000,1e5];
+eHyp=[1+1e-9,1+1e-6,1.01,1.5,3,50];
+idx=0;
+for e=eHyp
+    Hs=zeros(size(MHyp));
+    for m=1:numel(MHyp)
+        Hs(m)=solveKeplersEq(MHyp(m),e);
+    end
+    name=sprintf('hyp%d',idx);
+    emit(fid,name,'e',e);
+    emit(fid,name,'M',MHyp);
+    emit(fid,name,'E',Hs);
+    idx=idx+1;
+end
+fclose(fid);
+
+%% Orbit element conversion and Kepler propagation
+GMo=3.986004418e14;
+%[a (km, negative for hyperbolic), e, i, Omega, omega, nu] (radians).
+clsEls=[7000   0.01   0.9    1.0  0.5  0.3;
+        26560  0.74   1.1    4.0  4.7  3.5;
+        40000  0.95   0.3    2.0  1.0  5.9;
+        7200   1e-9   0.5    2.5  1.5  2.0;
+        7200   1e-6   0.5    2.5  1.5  2.0;
+        8000   0.1    1e-9   0.4  2.0  1.0;
+        8000   0.1    1e-6   0.4  2.0  1.0;
+        8000   0.1    pi-1e-7 0.4 2.0  1.0;
+        9000   0.2    pi/2   3.0  0.1  4.0;
+        42164  0.0003 0.001  5.0  3.0  6.0;
+        30000  0.999  0.8    1.0  2.0  0.5;
+        30000  0.999  0.8    1.0  2.0  -3.0;
+        7000   0.0    0.6    1.0  0.0  1.0;
+        -20000 1.5    0.7    2.0  1.0  0.8;
+        -20000 1.5    0.7    2.0  1.0  -1.0;
+        -9000  3.0    2.0    0.5  4.0  1.5;
+        -50000 1.0001 0.4    5.5  0.3  0.05;
+        -30000 1.2    pi/2   0.0  6.0  -0.5];
+dTs=[0,1800,50000];
+dTprop=[0,60,1800,3600,20000,50000,86400,300000];
+fid=fopen(fullfile(OUTPUT_DIR,'geo_orbits.csv'),'w');
+for k=1:size(clsEls,1)
+    c=clsEls(k,:);
+    aM=c(1)*1e3;
+    e=c(2);
+    n=sqrt(GMo/abs(aM)^3);
+    M=nu2M(c(6),e);
+    univ=[GMo/aM;aM*(1-e);c(3);c(4);c(5);M/n];
+    states=zeros(6,numel(dTs));
+    for j=1:numel(dTs)
+        states(:,j)=orbEls2State(univ,dTs(j),0,GMo);
+    end
+    state0=states(:,1);
+    back=state2OrbEls(state0,0,GMo);
+    nuBack=univ2nu(back,GMo);
+    prop=zeros(6,numel(dTprop));
+    for j=1:numel(dTprop)
+        prop(:,j)=propagateOrbitKepler(state0,dTprop(j),GMo);
+    end
+    name=sprintf('orb%d',k-1);
+    emit(fid,name,'cls',c);
+    emit(fid,name,'univIn',univ.');
+    emit(fid,name,'dT',dTs);
+    emit(fid,name,'state',states);
+    emit(fid,name,'univOut',back.');
+    emit(fid,name,'nuOut',nuBack);
+    emit(fid,name,'dTprop',dTprop);
+    emit(fid,name,'prop',prop);
+end
+fclose(fid);
+
+%Exactly equatorial states: z is exactly zero so Gooding takes the
+%"orbit in the reference plane" branch, where Omega is set to 0.
+fid=fopen(fullfile(OUTPUT_DIR,'geo_orbits_degenerate.csv'),'w');
+eqEls=[7000e3 0    0.0 0.0;
+       7000e3 0    0.0 2.0;
+       9000e3 0.2  0.7 2.0;
+       26560e3 0.74 5.0 0.4];
+idx=0;
+for k=1:size(eqEls,1)
+    for retro=[false,true]
+        aM=eqEls(k,1);
+        e=eqEls(k,2);
+        w=eqEls(k,3);
+        nu=eqEls(k,4);
+        p=aM*(1-e^2);
+        r=p/(1+e*cos(nu));
+        rP=r*[cos(nu);sin(nu)];
+        vP=sqrt(GMo/p)*[-sin(nu);e+cos(nu)];
+        Rw=[cos(w) -sin(w);sin(w) cos(w)];
+        rr=Rw*rP;
+        vv=Rw*vP;
+        if(retro)
+            rr(2)=-rr(2);
+            vv(2)=-vv(2);
+        end
+        state=[rr;0;vv;0];
+        back=state2OrbEls(state,0,GMo);
+        name=sprintf('deg%d',idx);
+        emit(fid,name,'state',state.');
+        emit(fid,name,'retro',double(retro));
+        emit(fid,name,'univOut',back.');
+        emit(fid,name,'nuOut',univ2nu(back,GMo));
+        emit(fid,name,'dTprop',dTprop);
+        prop=zeros(6,numel(dTprop));
+        for j=1:numel(dTprop)
+            prop(:,j)=propagateOrbitKepler(state,dTprop(j),GMo);
+        end
+        emit(fid,name,'prop',prop);
+        idx=idx+1;
+    end
+end
+fclose(fid);
 disp('capture_geo_tier2 done');
 
 function emit(fid,name,key,M)
@@ -274,4 +531,33 @@ function emitGas(fid,name,day,sec,lla,t,d,gasTable)
     emit(fid,name,'d',d(:).');
     emit(fid,name,'gas',gas);
     fprintf(fid,'%s,%s,%d,%d,%s\n',name,'gasNames',1,numel(names),strjoin(names,','));
+end
+
+function M=nu2M(nu,e)
+    if(e<1)
+        E=2*atan2(sqrt(1-e)*sin(nu/2),sqrt(1+e)*cos(nu/2));
+        M=E-e*sin(E);
+    else
+        H=2*atanh(sqrt((e-1)/(e+1))*tan(nu/2));
+        M=e*sinh(H)-H;
+    end
+end
+
+function nu=univ2nu(univ,GM)
+    alpha=univ(1);
+    q=univ(2);
+    tau=univ(6);
+    a=GM/alpha;
+    e=1-q/a;
+    n=sqrt(GM/abs(a)^3);
+    M=n*tau;
+    if(e==0)
+        nu=0;
+    elseif(e<1)
+        E=solveKeplersEq(M,e);
+        nu=2*atan2(sqrt(1+e)*sin(E/2),sqrt(1-e)*cos(E/2));
+    else
+        H=solveKeplersEq(M,e);
+        nu=2*atan(sqrt((e+1)/(e-1))*tanh(H/2));
+    end
 end

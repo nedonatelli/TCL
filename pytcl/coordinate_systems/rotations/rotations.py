@@ -344,6 +344,14 @@ def quat2rotmat(q: ArrayLike) -> NDArray[np.floating]:
     R : ndarray
         3x3 rotation matrix.
 
+    Notes
+    -----
+    Hamilton multiplication and the active rotation by ``theta`` about ``u``
+    for ``q = [cos(theta/2), sin(theta/2) u]``: the same as MATLAB's
+    ``quat2RotMat(q, 'right')``, which this equals to 1.1e-16 on unit
+    quaternions. The input is normalized (MATLAB's is not) and MATLAB's
+    ``'left'`` option is unported.
+
     Examples
     --------
     >>> q = [1, 0, 0, 0]  # Identity quaternion
@@ -391,7 +399,10 @@ def rotmat2quat(R: ArrayLike) -> NDArray[np.floating]:
 
     Notes
     -----
-    Uses Shepperd's method for numerical stability.
+    Uses Shepperd's method for numerical stability. The quaternion is the
+    one MATLAB's ``rotMat2Quat(R, 'right')`` returns up to sign (to 4.4e-16,
+    including rotations within 1e-9 of 180 degrees); this function fixes
+    ``qw >= 0``. MATLAB's ``'left'`` option is unported.
     """
     R = np.asarray(R, dtype=np.float64)
 
