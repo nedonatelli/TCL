@@ -4,8 +4,9 @@ Two-layer oracle: the model physics is pinned bit-tight against MATLAB
 fixtures captured with the solar geometry as explicit inputs (the
 original's internal astro chain is unrunnable as shipped -- see
 ``scripts/matlab_capture/capture_jacchia.m``); the solar-geometry step
-is validated separately against astropy. Physical sanity checks run
-with no optional dependency.
+is validated separately against astropy. The whole chain, with MATLAB's
+own Sun position, is compared in ``test_geo_tier2_matlab.py``. Physical
+sanity checks run with no optional dependency.
 """
 
 import os

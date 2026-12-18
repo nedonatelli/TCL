@@ -330,6 +330,20 @@ def _sun_ra_dec(jd_tt: float) -> Tuple[float, float]:
     return float(ra), float(dec)
 
 
+def _solar_geometry(jul1: float, jul2: float, lon: float) -> Tuple[float, float]:
+    """Solar declination and local hour angle (radians) for a UTC date."""
+    from pytcl.astronomical.reference_frames import gast_iau82
+    from pytcl.astronomical.time_systems import get_leap_seconds, jd_to_cal
+
+    year, month, day, *_ = jd_to_cal(jul1 + jul2)
+    tai_utc = get_leap_seconds(int(year), int(month), int(day))
+    jd_tt = jul1 + jul2 + (tai_utc + 32.184) / 86400.0
+    ra, dec = _sun_ra_dec(jd_tt)
+    last = gast_iau82(jul1 + jul2, jd_tt) + lon
+    lha = np.mod(last - ra + np.pi, 2 * np.pi) - np.pi
+    return dec, float(lha)
+
+
 def jacchia_atmos_param(
     jul1: float,
     jul2: float,
@@ -373,6 +387,25 @@ def jacchia_atmos_param(
         If the altitude or the resulting exospheric temperature is
         outside the model's tabulated domain.
 
+    Notes
+    -----
+    The Sun position differs from MATLAB's. MATLAB reads the JPL ephemeris
+    and rotates GCRS to ITRS with Earth orientation parameters; this port
+    uses a low-precision almanac Sun (about 0.01 degree) and takes UTC as
+    UT1 in the hour angle. Against MATLAB over six UTC epochs in 2005-2023
+    the declination differs by at most 0.0027 degree and the local hour
+    angle by 0.0067 degree, which changes density by at most 6e-5 relative
+    and temperature by at most 0.017 K at 95-1200 km. Beyond that range the
+    claim is untested.
+
+    MATLAB's pressure is in kPa where this port returns Pa, and the
+    original returns a negative value from about 115 km, where the
+    molar-mass polynomial is unphysical (already 14.6 g/mol at 110 km and
+    -226 at 120 km); this port returns NaN with a warning.
+    ``jacchiaAtmosParam`` as shipped is unrunnable (it reads ``deltaTTUT1``,
+    ``xpyp`` and ``dXdY``, which it never assigns); the comparison used a
+    copy that fills them from ``getEOP``.
+
     Examples
     --------
     >>> import numpy as np
@@ -389,18 +422,7 @@ def jacchia_atmos_param(
     lat, lon, alt = float(point[0]), float(point[1]), float(point[2])
     z_km = alt / 1000.0
 
-    # Solar geometry from pytcl's own chain: UTC -> TT, apparent solar
-    # RA/dec of date, and the local apparent sidereal time for the hour
-    # angle (lha = LAST - RA).
-    from pytcl.astronomical.reference_frames import gast_iau82
-    from pytcl.astronomical.time_systems import get_leap_seconds, jd_to_cal
-
-    year, month, day, *_ = jd_to_cal(jul1 + jul2)
-    tai_utc = get_leap_seconds(int(year), int(month), int(day))
-    jd_tt = jul1 + jul2 + (tai_utc + 32.184) / 86400.0
-    ra, dec = _sun_ra_dec(jd_tt)
-    last = gast_iau82(jul1 + jul2, jd_tt) + lon
-    lha = np.mod(last - ra + np.pi, 2 * np.pi) - np.pi
+    dec, lha = _solar_geometry(jul1, jul2, lon)
 
     rho, pressure, temp, te = _jacchia_from_sun_geometry(
         jul1, jul2, lat, z_km, f107, f107b, kp, dec, lha

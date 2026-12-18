@@ -59,6 +59,25 @@ class TestSphericalConversions:
         assert np.isclose(r, 1.0)
         assert np.isclose(el, np.pi / 2)  # Polar angle = 90 deg at xy-plane
 
+    @pytest.mark.parametrize("theta", [1.4e-8, 1e-10, 1e-12, 1e-16, 1e-300])
+    def test_cart2sphere_standard_polar_angle_relative_accuracy(self, theta):
+        mpmath = pytest.importorskip("mpmath")
+        mpmath.mp.dps = 60
+        for z in (1.0, -1.0):
+            _, _, polar = cart2sphere([theta, 0.0, z], system_type="standard")
+            truth = mpmath.atan2(mpmath.mpf(theta), mpmath.mpf(z))
+            assert polar == pytest.approx(float(truth), rel=4e-16, abs=0)
+
+    def test_cart2sphere_standard_origin_and_tiny_ranges(self):
+        _, _, polar = cart2sphere([0.0, 0.0, 0.0], system_type="standard")
+        assert polar == pytest.approx(np.pi / 2, rel=1e-16, abs=0)
+        # A point 1e-30 from the origin keeps its direction (the old 1e-15
+        # floor on r gave pi/2 here).
+        _, _, polar = cart2sphere([1e-30, 1e-30, 1e-30], system_type="standard")
+        assert polar == pytest.approx(np.arccos(1 / np.sqrt(3)), rel=1e-15, abs=0)
+        _, _, polar = cart2sphere([0.0, 0.0, -3.0], system_type="standard")
+        assert polar == pytest.approx(np.pi, rel=1e-16, abs=0)
+
     def test_sphere2cart_basic(self):
         """Test basic spherical to Cartesian conversion."""
         # Point at r=1, az=0, el=0 (on x-axis)

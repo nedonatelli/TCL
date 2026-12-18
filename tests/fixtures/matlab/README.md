@@ -459,3 +459,70 @@ format as above. `xi` is `numDim x numPoints` and `w` is `numPoints x 1`.
 - `cubature_moments.csv`: `calcCubPointMoments(z, S, h, xi, w)` for four maps
   mirrored in the test. `cm4` passes `xi=[]`, so MATLAB used its default
   `fifthOrderCubPoints(numDim)` points (written as `xi`, `w`, `default=1`).
+
+## Atmosphere, gravity, time scales, rotations, coordinates and orbits
+
+Produced by `scripts/matlab_capture/capture_geo_tier2.m` with MATLAB R2026a
+against commit `a9acd8f`. Consumed by `tests/validation/test_geo_tier2_matlab.py`.
+Same line format as above, except the `gasNames` rows, whose values are
+strings. The quaternion, coordinate, Kepler-equation and orbit fixtures
+(the last five entries) call plain `.m` files and no MEX. For the atmosphere
+and time-scale fixtures, several of those functions are stubs in the MATLAB
+tree ("only implemented as a mexed C function"), so the capture used compiled
+MEX files:
+`NRLMSISE00GasTemp` is the MEX shipped in `0_Compiled_Code`; `TT2GMST`,
+`TT2GAST`, `ITRS2TIRS`, `GCRS2ITRS`, `TT2TDB`, the UTC/TAI/TT conversions
+and `UTC2Cal`/`cumLeapSec` were compiled from the in-tree C sources and SOFA
+into a scratch folder (recipe in the script header).
+
+- `geo_sidereal_gmst_gast.csv`: `TT2GMST` and `TT2GAST` (version 2006,
+  `deltaT` given) at 12 epochs from 1962 to 2050 and `deltaT` of 0, 69.184 and
+  -3.2 s. `Jul`, `deltaT`, `GMST`, `GAST`.
+- `geo_sidereal_local.csv`: `TT2LMST` and `TT2LAST` for `rObsITRS =
+  ellips2Cart([lat;lon;120])` with `xpyp=[0;0]`. `Jul`, `deltaT`, `latLonAlt`,
+  `LMST`, `LAST`. MATLAB wraps to [-pi, pi).
+- `geo_sidereal_polar.csv`: the same with nonzero `xpyp`, to size what pytcl's
+  longitude-only form leaves out. Adds `xpyp`.
+- `geo_msis_gas_temp.csv`: `NRLMSISE00GasTemp(day, sec, lla)` at defaults over
+  five days, five seconds (including 90000, clipped) and six locations from
+  0 to 1000 km. `day`, `sec`, `lla`, `t` (2), `d` (9), `gas` (8) and
+  `gasNames`. The `msisign*` cases also pass `AP`, `F107`, `F107A` (`apF107F107A`);
+  their output equals the defaults, because the MEX ignores them.
+- `geo_zeta_to_n.csv`: `getEGMZeta2NCoeffs(M, modelType)` for EGM2008
+  (`M=2160`) and EGM96 (`M=360`), as `(n, m)` pairs `nm` (2 x K) with `C` and
+  `S` (1 x K): every pair to degree 20 plus high-degree samples up to the
+  maximum. MATLAB read its `.mat` cache of NGA's file. The capture asserts that
+  `M=20` equals the prefix of the full vector.
+- `geo_zeta_egm2008_to20.txt`, `geo_zeta_egm96_to20.txt`: the first 231 lines
+  (degrees 0-20) of NGA's `Zeta-to-N_to2160_egm2008` and `corrcoef`, verbatim,
+  so the pytcl file parser is tested without the 130 MB file.
+- `geo_jacchia_e2e.csv`: `jacchiaAtmosParam` end to end, run from a patched
+  copy (as shipped it reads `deltaTTUT1`, `xpyp` and `dXdY` that it never
+  assigns; the copy fills them from `getEOP`) with `readJPLEphem` reading JPL
+  DE440. `Jul` (UTC), `point`, `flux` (F10, F10b, Kp), `out` (`rho`, `P` in kPa,
+  `T`, `Te`, solar declination, local hour angle).
+- `geo_quaternion.csv`: `quat2RotMat(q, 'right')` and `rotMat2Quat(R, 'right')`.
+  `qm*` cases: 16 unit quaternions `q`, `R`, and `qBack = rotMat2Quat(R)`; `rm*`
+  cases: 99 axis-angle rotations (9 axes, 11 angles including `pi - 1e-6`,
+  `pi - 1e-9`, `pi`) with `axis`, `angle`, `Rin` and `qOut`.
+- `geo_coordinates.csv`: `Cart2Sphere` (`systemType` 0 to 3), `Cart2Pol`
+  (0, 1), `pol2Cart` (0, 1), `ellips2Cart` (WGS-84 and a Hayford ellipsoid),
+  and `ECEF2ENU`, `ECEF2NED`, `ENU2ECEF`, `NED2ECEF` about eight references
+  (`frame0` to `frame7`: equator, mid-latitudes, 1e-9 and 1e-7 rad from the
+  poles, exactly the pole, a negative and a high height, one Hayford).
+  Cases `sphere`, `pol`, `polcart` (inputs `pts`, outputs `sys<n>`),
+  `ellips`, and `frame<k>` (`ref`, `a`, `f`, `ecef`, `enu`, `ned`, `M`,
+  `localIn`, `ecefFromEnu`, `ecefFromNed`).
+- `geo_kepler_equation.csv`: `solveKeplersEq(M, e)` with the default equation:
+  nine elliptic eccentricities from 0 to `1 - 1e-9` (`ell*`, 20 values of `M`
+  including negative and above `2*pi`) and six hyperbolic ones from `1 + 1e-9`
+  to 50 (`hyp*`, 14 values of `M` from -1e5 to 1e5). `e`, `M`, `E`.
+- `geo_orbits.csv`: 18 orbits (`orb*`). `cls` = `[a (km); e; i; Omega; omega;
+  nu]` (negative `a` for hyperbolas), `univIn` = Gooding universal elements
+  `[GM/a; a(1-e); i; Omega; omega; tau]` in meters built from it with
+  `GM = 3.986004418e14`, `state` = `orbEls2State(univIn, dT)` for `dT`,
+  `univOut` and `nuOut` = `state2OrbEls` of the first state and its true
+  anomaly, `prop` = `propagateOrbitKepler(state0, dTprop)`.
+- `geo_orbits_degenerate.csv`: eight exactly equatorial states (z = 0;
+  prograde and retrograde, circular and eccentric): `state`, `retro`,
+  `univOut`, `nuOut`, `dTprop`, `prop`.

@@ -73,3 +73,44 @@ def test_element_state_round_trip_retrograde_equatorial_raan_zero(e):
     r_err, v_err = _roundtrip_errors(elements)
     assert r_err < 1e-6, f"position round-trip error {r_err} km"
     assert v_err < 1e-9, f"velocity round-trip error {v_err} km/s"
+
+
+@pytest.mark.parametrize("inc", [1e-9, 1e-6, np.pi - 1e-7])
+def test_inclination_near_zero_and_pi_is_not_quantized(inc):
+    """arccos(h_z / |h|) returned 0 or a multiple of ~1.5e-8 rad here."""
+    elements = OrbitalElements(a=8000.0, e=0.1, i=inc, raan=0.4, omega=2.0, nu=1.0)
+    state = orbital_elements_to_state(elements, GM_EARTH)
+    back = state_to_orbital_elements(state, GM_EARTH)
+    assert abs(back.i - inc) < 1e-13 * max(1.0, inc)
+    assert back.i == pytest.approx(inc, rel=1e-6, abs=0.0)
+
+
+def _in_range(angle):
+    return 0.0 <= angle < 2 * np.pi
+
+
+@pytest.mark.parametrize("true_angle", [0.0, 1e-17, -1e-17, 1e-12, -1e-12])
+@pytest.mark.parametrize(
+    "e, inc",
+    [(0.1, 0.6), (0.0, 0.6), (0.1, 0.0), (0.0, 0.0), (0.1, np.pi), (0.0, np.pi)],
+    ids=[
+        "general",
+        "circular",
+        "equatorial",
+        "circular-equatorial",
+        "retrograde-equatorial",
+        "circular-retrograde-equatorial",
+    ],
+)
+def test_angles_stay_in_half_open_range(true_angle, e, inc):
+    """``-1e-17 % (2*pi)`` is exactly ``2*pi``; the range is [0, 2*pi)."""
+    for field in ("raan", "omega", "nu"):
+        kwargs = {"raan": 0.0, "omega": 0.0, "nu": 0.0, field: true_angle}
+        if inc in (0.0, np.pi) and field == "raan":
+            continue
+        elements = OrbitalElements(a=8000.0, e=e, i=inc, **kwargs)
+        back = state_to_orbital_elements(
+            orbital_elements_to_state(elements, GM_EARTH), GM_EARTH
+        )
+        for value in (back.raan, back.omega, back.nu):
+            assert _in_range(value), (field, true_angle, back)

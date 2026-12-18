@@ -9,6 +9,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The Jacchia atmosphere, NRLMSISE-00 gas table, sidereal times and EGM
+  zeta-to-N coefficients are now compared against MATLAB.**
+  `scripts/matlab_capture/capture_geo_tier2.m` ran MEX files compiled from the
+  tree's own C sources (the NRLMSISE-00 MEX shipped in `0_Compiled_Code`; SOFA
+  wrappers built for the capture) and `jacchiaAtmosParam` from a copy that
+  assigns the EOP variables the shipped file never defines.
+  `tt2gmst` and `tt2gast` are bit-identical to `TT2GMST` and `TT2GAST` (IAU
+  2006, 1962-2050, with `deltaT` given; MATLAB fills an omitted one from
+  `getEOP` while pytcl defaults it to 0, about 0.3 degree off for current
+  dates; MATLAB's `version` 1982 and 2000 are unported).
+  `tt2lmst` and `tt2last` agree to 8.7e-11 rad with polar motion zero, and
+  differ by up to 3e-6 rad when MATLAB is given polar motion of 2e-6 rad,
+  which they cannot take. `nrlmsise00_gas_temp` agrees to 2.2e-15 relative
+  when called with `lst=16.0` at default Ap and fluxes, the only mode the MEX
+  has (it hardcodes `lst` and ignores Ap, F107 and F107A).
+  `load_egm_zeta_to_n_coefficients` is bit-identical for both models, and a
+  verbatim 231-line excerpt of each NGA file tests the parser without the
+  130 MB download. `jacchia_atmos_param` differs from the full MATLAB chain by
+  at most 6e-5 relative in density and 0.017 K in temperature, all of it from
+  pytcl's almanac Sun (0.0027 degree in declination, 0.0067 degree in hour
+  angle against MATLAB's JPL ephemeris); the docstring and migration map now
+  say so. `gravSolidTideOffset` returns offsets to geopotential coefficients
+  while `solid_earth_tide_displacement` returns a station displacement, so the
+  migration-map row is removed and the parity inventory lists the function as
+  missing. Closes the other seven rows in the parity baseline.
+- **Quaternions, coordinate conversions and Kepler orbits are now compared
+  against MATLAB.** `scripts/matlab_capture/capture_geo_tier2.m` (extended; no
+  MEX files needed) captures `quat2RotMat`, `rotMat2Quat`, `Cart2Sphere`
+  (`systemType` 0 to 3), `Cart2Pol`, `pol2Cart`, `ellips2Cart`, `ECEF2ENU`,
+  `ENU2ECEF`, `ECEF2NED`, `NED2ECEF`, `solveKeplersEq`, `orbEls2State`,
+  `state2OrbEls` and `propagateOrbitKepler`. pytcl's quaternion is MATLAB's
+  default right-handed one (scalar first, Hamilton, active), so matrices agree
+  to 1.1e-16 and quaternions up to sign to 4.4e-16, including rotations
+  within 1e-9 of 180 degrees. `Cart2Sphere` `systemType` 0 and 2 are
+  `"az-el"` and `"standard"`, and 1 and 3 are axis permutations of `"az-el"`;
+  all agree exactly, except the `systemType` 2 polar angle (2.2e-16 absolute;
+  MATLAB's form cancels near +z, see Fixed). The local-frame functions agree to 4.7e-10 m (4e-10 at
+  references 1e-9 rad from the pole) when given the reference's ECEF position
+  with its height. MATLAB's orbit elements are Gooding universal or equinoctial
+  ones where pytcl's are classical, so the comparison maps between them:
+  states agree to 8.8e-13 relative, elements to 6.2e-12 (`a`) and 1.8e-14
+  (angles), with `omega + nu`, `raan + s * omega` (`s = -1` near i = pi, where
+  `raan - omega` is the defined combination) or the true longitude compared
+  where an angle is ill-conditioned or undefined; Kepler propagation over up to 51 periods agrees to 1e-13
+  relative (3.9e-11 at e = 0.999). Two upstream MATLAB numerical defects are
+  recorded and pytcl stays correct: `propagateOrbitKepler` divides by the
+  eccentricity and is off the exact Kepler state by 8.5e-8 relative at
+  e = 1e-9, and `solveKeplersEq`'s hyperbolic branch forms `1 - 1/e`, off by
+  6.4e-11 relative at e = 1 + 1e-9. Unported: the bistatic arguments of the
+  spherical and polar conversions, MATLAB's `'left'` quaternions, equinoctial
+  elements, parabolic and rectilinear orbits, and `solveKeplersEq`'s
+  `eqSel` 2 and 3. Together with the entry above, closes 22 rows in
+  the parity baseline (98 to 76).
 - **`qmc_kf_predict`, `qmc_kf_update` and `qmc_kf_meas_pred` take
   `normal_draws`, and all three are now compared against MATLAB.** The new
   argument replaces the internal standard-normal draw (MATLAB's
@@ -146,6 +199,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `sqrtKalmanUpdate` returns a factor there. The update now triangularizes the
   Joseph form `[(I - K H) S, K S_R]`, which agrees with MATLAB to 1.1e-16 on
   rank-1 and rank-2 priors and with the old result on full-rank ones.
+
+- **`cart2sphere(..., "standard")` returns the polar angle with full relative
+  accuracy (#294).** It computed `arccos(z / max(r, 1e-15))`, which returns 0
+  (or pi) for any polar angle below about 1.5e-8 rad (100% relative error at
+  1.4e-8, 1e-10, 1e-12, 1e-16 and 1e-300) and returned pi/2 for a point within
+  1e-15 of the origin whatever its direction. It now uses
+  `atan2(hypot(x, y), z)`, which matches 60-digit mpmath to 4e-16 relative at
+  each of those angles and at the same angles from pi; the origin keeps the
+  value pi/2 that MATLAB returns. MATLAB's own form for the angle-from-z
+  `systemType` 2, `pi/2 - atan2(z, hypot(x, y))`, cancels against pi/2 (an
+  upstream numerical defect; pytcl does not copy it): 3.4e-9 relative error at
+  1.4e-8, 8.3e-8 at 1e-10, 1.3e-4 at 1e-12, and 1 at 1e-16 and below. The two
+  agree to 2.2e-16 absolute over the 18 points of the comparison fixture.
+
+- **`state_to_orbital_elements` keeps the inclination and angles near 0 and
+  pi (#295).** Inclination, node, argument of periapsis and true anomaly came from
+  `arccos` of a cosine, which rounds any angle within about 1.5e-8 rad of 0 or
+  pi to a multiple of that size: an inclination of 1e-9 came back as 0 and one
+  of `pi - 1e-7` was off by 1.2e-9. They now come from `atan2` of a cross and a
+  dot product; the elements agree with MATLAB's `state2OrbEls` to 4e-25 rad in
+  inclination there, and a state propagated from such an orbit no longer
+  carries the 1e-9 relative error.
+  The returned angles also stay in `[0, 2*pi)`: a true angle of -1e-17 came out
+  as exactly `2*pi` (17 of 150 swept orbits with an angle at 0, 1e-17, -1e-17,
+  1e-12 or -1e-12), now 0.
 
 ## [2.13.0] - 2026-12-15
 

@@ -67,6 +67,16 @@ class StateVector(NamedTuple):
     v: NDArray[np.floating]
 
 
+def _wrap_two_pi(angle: float) -> float:
+    """Map an angle into ``[0, 2*pi)``.
+
+    ``-1e-17 % (2*pi)`` rounds to exactly ``2*pi``; that is the same direction
+    as 0, so it is mapped to 0 and the half-open range holds.
+    """
+    wrapped = float(angle % (2 * np.pi))
+    return 0.0 if wrapped >= 2 * np.pi else wrapped
+
+
 def mean_to_eccentric_anomaly(
     M: float,
     e: float,
@@ -509,6 +519,16 @@ def state_to_orbital_elements(
     >>> v = np.array([0, 7.5, 0])
     >>> state = StateVector(r=r, v=v)
     >>> elements = state_to_orbital_elements(state)
+
+    Notes
+    -----
+    Angles are in ``[0, 2*pi)``. Where an angle is undefined the convention is
+    fixed: for e = 0 (below 1e-10) ``omega`` is 0 and ``nu`` carries the
+    argument of latitude, whereas MATLAB's ``state2OrbEls`` puts it in
+    ``omega`` (and returns ``tau = 0``); for equatorial orbits ``raan`` is 0
+    and ``omega`` the longitude of periapsis, as in MATLAB, with the sense
+    reversed for retrograde orbits. Invariants such as ``omega + nu`` agree
+    with MATLAB to 3e-14 over the 26 compared orbits.
     """
     r = np.asarray(state.r, dtype=float)
     v = np.asarray(state.v, dtype=float)
@@ -540,22 +560,23 @@ def state_to_orbital_elements(
         a = -mu / (2 * energy)
 
     # Inclination
-    i = np.arccos(np.clip(h[2] / h_mag, -1, 1))
+    # atan2 rather than arccos(h_z / |h|): arccos rounds any angle below
+    # about 1.5e-8 rad (near 0 or pi) to a multiple of that size.
+    h_hat = h / h_mag
+    i = np.arctan2(np.hypot(h[0], h[1]), h[2])
 
     # Right ascension of ascending node
     if n_mag > 1e-10:
-        raan = np.arccos(np.clip(n[0] / n_mag, -1, 1))
-        if n[1] < 0:
-            raan = 2 * np.pi - raan
+        raan = _wrap_two_pi(np.arctan2(n[1], n[0]))
     else:
         # Equatorial orbit
         raan = 0.0
 
     # Argument of periapsis
     if n_mag > 1e-10 and e > 1e-10:
-        omega = np.arccos(np.clip(np.dot(n, e_vec) / (n_mag * e), -1, 1))
-        if e_vec[2] < 0:
-            omega = 2 * np.pi - omega
+        omega = _wrap_two_pi(
+            np.arctan2(np.dot(np.cross(n, e_vec), h_hat), np.dot(n, e_vec))
+        )
     elif e > 1e-10:
         # Equatorial orbit with eccentricity: RAAN is undefined, so
         # RAAN=0 and omega instead carries the true longitude of
@@ -565,30 +586,24 @@ def state_to_orbital_elements(
         # sign(r2h(3)) convention), so the sense of the eccentricity
         # vector's y-component must follow the sign of h[2].
         sense_sign = 1.0 if h[2] >= 0 else -1.0
-        omega = np.arctan2(sense_sign * e_vec[1], e_vec[0])
-        if omega < 0:
-            omega += 2 * np.pi
+        omega = _wrap_two_pi(np.arctan2(sense_sign * e_vec[1], e_vec[0]))
     else:
         omega = 0.0
 
     # True anomaly
     if e > 1e-10:
-        nu = np.arccos(np.clip(np.dot(e_vec, r) / (e * r_mag), -1, 1))
-        if np.dot(r, v) < 0:
-            nu = 2 * np.pi - nu
+        nu = _wrap_two_pi(
+            np.arctan2(np.dot(np.cross(e_vec, r), h_hat), np.dot(e_vec, r))
+        )
     else:
         # Circular orbit
         if n_mag > 1e-10:
-            nu = np.arccos(np.clip(np.dot(n, r) / (n_mag * r_mag), -1, 1))
-            if r[2] < 0:
-                nu = 2 * np.pi - nu
+            nu = _wrap_two_pi(np.arctan2(np.dot(np.cross(n, r), h_hat), np.dot(n, r)))
         else:
             # Circular equatorial: same degeneracy as the eccentric branch
             # above, so the same sense_sign convention applies.
             sense_sign = 1.0 if h[2] >= 0 else -1.0
-            nu = np.arctan2(sense_sign * r[1], r[0])
-            if nu < 0:
-                nu += 2 * np.pi
+            nu = _wrap_two_pi(np.arctan2(sense_sign * r[1], r[0]))
 
     return OrbitalElements(a=a, e=e, i=i, raan=raan, omega=omega, nu=nu)
 
@@ -675,6 +690,15 @@ def kepler_propagate(
     --------
     >>> elements = OrbitalElements(a=7000, e=0.01, i=0.5, raan=0, omega=0, nu=0)
     >>> new_elements = kepler_propagate(elements, 3600)  # 1 hour
+
+    Notes
+    -----
+    Agrees with MATLAB ``propagateOrbitKepler`` (through
+    :func:`kepler_propagate_state`) to 1e-13 relative over up to 51 periods
+    for e >= 0.01. MATLAB's closed form divides by the eccentricity and is off
+    the exact Kepler state by 8.5e-8 relative at e = 1e-9 (1.2e-10 at
+    e = 1e-6); this function stays accurate there. Parabolic motion is
+    unported.
     """
     a, e, i, raan, omega, nu = elements
 
@@ -723,6 +747,15 @@ def kepler_propagate_state(
     >>> new_state = kepler_propagate_state(state, 3600)
     >>> np.linalg.norm(new_state.r) > 0
     True
+
+    Notes
+    -----
+    The state-in, state-out counterpart of MATLAB ``propagateOrbitKepler``,
+    which agrees to 1e-13 relative over up to 51 periods for e >= 0.01.
+    MATLAB's closed form divides by the eccentricity and is off the exact
+    Kepler state by 8.5e-8 relative at e = 1e-9 (1.2e-10 at e = 1e-6); this
+    function stays accurate there. Rectilinear and parabolic motion are
+    unported.
     """
     elements = state_to_orbital_elements(state, mu)
     new_elements = kepler_propagate(elements, dt, mu)

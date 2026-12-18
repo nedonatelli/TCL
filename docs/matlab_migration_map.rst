@@ -122,17 +122,45 @@ Astronomical Code
      - pytcl
    * - ``orbEls2State``
      - ``pytcl.astronomical.orbital_mechanics.orbital_elements_to_state``
+       (MATLAB takes Gooding universal elements ``[GM/a; a(1-e); i; Omega;
+       omega; tau]`` in meters, or equinoctial elements (``elType`` 1, 2,
+       unported); pytcl takes classical ``(a, e, i, raan, omega, nu)`` in km.
+       Compared by mapping ``alpha = GM/a``, ``q = a(1-e)``, ``tau = M/n``
+       with the same GM, with ``deltaT`` as ``kepler_propagate``: states agree
+       to 8.8e-13 relative for 18 orbits, e from 0 to 3 including
+       hyperbolas, ``i`` from 1e-9 to pi - 1e-7. Parabolic and rectilinear
+       orbits are unported.)
    * - ``propagateOrbitKepler``
-     - ``pytcl.astronomical.orbital_mechanics.kepler_propagate``
+     - ``pytcl.astronomical.orbital_mechanics.kepler_propagate_state``
+       (state in, state out) / ``pytcl.astronomical.orbital_mechanics.kepler_propagate``
+       (elements; units km, km/s). Agree to 1e-13 relative over up to 51
+       periods, 3.9e-11 at e = 0.999. MATLAB's closed form divides by e: for
+       e = 1e-9 it is off the exact Kepler state by 8.5e-8 (1.2e-10 at
+       e = 1e-6); pytcl is not. Parabolic and rectilinear motion are unported.
    * - ``propagateOrbitSGP4``
      - ``pytcl.astronomical.sgp4.sgp4_propagate``
    * - ``readJPLEphem``
      - ``pytcl.astronomical.ephemerides.DEEphemeris``
    * - ``solveKeplersEq``
      - ``pytcl.astronomical.orbital_mechanics.mean_to_eccentric_anomaly`` (e < 1);
-       ``pytcl.astronomical.orbital_mechanics.mean_to_hyperbolic_anomaly`` (e > 1)
+       ``pytcl.astronomical.orbital_mechanics.mean_to_hyperbolic_anomaly`` (e > 1).
+       Elliptic agrees (E wrapped; pytcl reduces M to [0, 2*pi)) to 1e-14 for
+       e <= 0.99 and 2.6e-12 at e = 1 - 1e-9, the conditioning limit of both
+       solvers. Hyperbolic agrees to 3.5e-16 relative for e >= 1.01; at
+       e = 1 + 1e-6 and 1 + 1e-9 MATLAB is off by 2.1e-11 and 6.4e-11 (its
+       ``1 - 1/e``), pytcl by 3e-16. ``eqSel`` 2 and 3 and e = 1 are unported.
    * - ``state2OrbEls``
      - ``pytcl.astronomical.orbital_mechanics.state_to_orbital_elements``
+       (classical elements in km, not universal or equinoctial ones; compared
+       through ``a = GM/alpha``, ``e = 1 - q/a`` and the true anomaly of
+       ``tau``: ``a`` to 6.2e-12 relative, ``e`` to 1.3e-15, angles to
+       1.8e-14 for e >= 0.01. Where an angle is undefined the argument of
+       latitude ``omega + nu`` (e <= 1e-3) or ``raan + s * omega`` (i within
+       1e-3 of 0 or pi; ``s`` is +1 near 0 and -1 near pi, where
+       ``R3(Omega) R1(pi) R3(omega) = R3(Omega - omega) R1(pi)``) is compared,
+       and the true longitude ``raan + s * (omega + nu)`` when both apply. For
+       e = 0 MATLAB puts the argument of latitude in ``omega``, pytcl in ``nu``. Exactly equatorial states agree
+       directly. The ``elType`` header says 0, 2, 3; the code is 0, 1, 2.)
 
 Atmosphere and Refraction
 ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -164,11 +192,21 @@ Atmosphere and Refraction
    * - ``dewPointTemp4Pres``
      - ``pytcl.atmosphere.humidity.dew_point_temperature``
    * - ``jacchiaAtmosParam``
-     - ``pytcl.atmosphere.jacchia.jacchia_atmos_param``
+     - ``pytcl.atmosphere.jacchia.jacchia_atmos_param`` (pytcl's Sun is a
+       low-precision almanac with UTC as UT1; MATLAB's is the JPL ephemeris
+       with EOP. Measured over 6 epochs in 2005-2023: Sun declination
+       0.0027 deg, hour angle 0.0067 deg, giving at most 6e-5 relative in
+       density and 0.017 K in temperature. MATLAB's pressure is in kPa and
+       goes negative from about 115 km (its molar mass is already unphysical
+       at 110 km); pytcl returns Pa, and NaN where MATLAB's is negative. As shipped
+       MATLAB cannot run: it reads EOP variables it never assigns)
    * - ``NRLMSISE00Alt4Pres``
      - ``pytcl.atmosphere.nrlmsise00.nrlmsise00_pressure_altitude``
    * - ``NRLMSISE00GasTemp``
-     - ``pytcl.atmosphere.nrlmsise00.nrlmsise00_gas_temp``
+     - ``pytcl.atmosphere.nrlmsise00.nrlmsise00_gas_temp`` (compared with
+       ``lst=16.0`` at default Ap, F107 and F107A: the MEX hardcodes
+       ``lst = 16`` and ignores Ap, F107, F107A and storm mode, which pytcl
+       honors; agreement 2e-15 relative)
    * - ``numberDensH2O2AbsHumid``
      - ``pytcl.atmosphere.humidity.number_density_to_abs_humid``
    * - ``reduceStdRefrac2Spher``
@@ -288,21 +326,40 @@ Coordinate Systems
    * - ``Cart2EllipsHarmon``
      - ``pytcl.coordinate_systems.conversions.cart2ellips_harmon``
    * - ``Cart2Pol``
-     - ``pytcl.coordinate_systems.conversions.cart2pol``
+     - ``pytcl.coordinate_systems.conversions.cart2pol`` (``systemType`` 0;
+       1, azimuth clockwise from +y, is ``cart2pol([y, x])``; the bistatic
+       arguments are unported; agrees exactly)
    * - ``Cart2Ruv``
      - ``pytcl.coordinate_systems.conversions.cart2ruv`` (aligned
        monostatic) / ``pytcl.coordinate_systems.conversions.uv.cart2ruv_bistatic``
        (full bistatic)
    * - ``Cart2Sphere``
-     - ``pytcl.coordinate_systems.conversions.cart2sphere``
+     - ``pytcl.coordinate_systems.conversions.cart2sphere`` (``systemType`` 0
+       is ``"az-el"``; 2 is ``"standard"``, whose azimuth is in [0, 2*pi);
+       1 is ``cart2sphere([z, x, y], "az-el")`` and 3 is
+       ``cart2sphere([y, x, z], "az-el")``; the bistatic arguments are
+       unported; agrees exactly except the ``systemType`` 2 angle, which agrees
+       to 2.2e-16 absolute: MATLAB's ``pi/2 - atan2(z, rho)`` cancels near +z
+       (relative error 3.4e-9 at a polar angle of 1.4e-8, 1.3e-4 at 1e-12,
+       total below 1e-16; an upstream numerical defect), pytcl's
+       ``atan2(rho, z)`` does not. The origin is pi/2 on both sides)
    * - ``ECEF2ENU``
-     - ``pytcl.coordinate_systems.conversions.ecef2enu``
+     - ``pytcl.coordinate_systems.conversions.ecef2enu`` (pytcl takes the
+       reference latitude and longitude and ``ecef_ref``, which defaults to
+       height 0 on WGS-84: pass ``geodetic2ecef(lat, lon, h, a, f)`` for
+       MATLAB's ``[lat; lon; h]`` origin and ``a``, ``f``; the rotation-matrix
+       output is unported; agrees to 4.7e-10 m, including references 1e-9 rad
+       from the pole)
    * - ``ECEF2NED``
-     - ``pytcl.coordinate_systems.conversions.ecef2ned``
+     - ``pytcl.coordinate_systems.conversions.ecef2ned`` (as ``ECEF2ENU``;
+       agrees exactly)
    * - ``ellips2Cart``
-     - ``pytcl.coordinate_systems.conversions.geodetic2ecef``
+     - ``pytcl.coordinate_systems.conversions.geodetic2ecef`` (agrees exactly
+       on WGS-84, 7.5e-9 m on a Hayford ellipsoid; the two-row input with
+       height 0 is unported)
    * - ``ENU2ECEF``
-     - ``pytcl.coordinate_systems.conversions.enu2ecef``
+     - ``pytcl.coordinate_systems.conversions.enu2ecef`` (as ``ECEF2ENU``;
+       agrees exactly)
    * - ``findUTMZone``
      - ``pytcl.coordinate_systems.projections.utm_central_meridian``
    * - ``getEllipsHarmAxes``
@@ -322,13 +379,16 @@ Coordinate Systems
    * - ``monostatRuv2CartTaylor``
      - ``pytcl.coordinate_systems.conversions.covariance_conversions.monostat_ruv2cart_taylor``
    * - ``NED2ECEF``
-     - ``pytcl.coordinate_systems.conversions.ned2ecef``
+     - ``pytcl.coordinate_systems.conversions.ned2ecef`` (as ``ECEF2ENU``;
+       agrees exactly)
    * - ``normVecJacob``
      - ``pytcl.coordinate_systems.jacobians.measurement_jacobians.norm_vec_jacob``
    * - ``osculatingSpher4LatLon``
      - ``pytcl.navigation.geodesy.osculating_sphere``
    * - ``pol2Cart``
      - ``pytcl.coordinate_systems.conversions.spherical.pol2cart``
+       (``systemType`` 0; 1 is the swapped outputs; the bistatic arguments
+       and the azimuth-only unit-vector form are unported; agrees exactly)
    * - ``polAngGradient``
      - ``pytcl.coordinate_systems.jacobians.component_gradients.pol_ang_gradient``
    * - ``polarU2DCrossGrad``
@@ -336,7 +396,10 @@ Coordinate Systems
    * - ``polarU2DCrossHessian``
      - ``pytcl.coordinate_systems.hessians.cross_derivatives.polar_u_2d_cross_hessian``
    * - ``quat2RotMat``
-     - ``pytcl.coordinate_systems.rotations.rotations.quat2rotmat``
+     - ``pytcl.coordinate_systems.rotations.rotations.quat2rotmat`` (MATLAB's
+       default ``'right'`` quaternion: scalar first, Hamilton, active
+       rotation, the same as pytcl's; agrees to 1.1e-16. ``'left'`` is
+       unported; pytcl normalizes its input, MATLAB does not)
    * - ``rangeGradient``
      - ``pytcl.coordinate_systems.jacobians.component_gradients.range_gradient``
    * - ``rangeHessian``
@@ -346,7 +409,10 @@ Coordinate Systems
    * - ``rotAxis2Vec``
      - ``pytcl.coordinate_systems.rotations.rot_axis_to_vec``
    * - ``rotMat2Quat``
-     - ``pytcl.coordinate_systems.rotations.rotations.rotmat2quat``
+     - ``pytcl.coordinate_systems.rotations.rotations.rotmat2quat`` (``'right'``
+       only; pytcl returns ``qw >= 0``, MATLAB's sign depends on its branch,
+       so quaternions agree up to sign, to 4.4e-16, including rotations
+       within 1e-9 of 180 degrees)
    * - ``ruv2Cart``
      - ``pytcl.coordinate_systems.conversions.spherical.ruv2cart`` (aligned
        monostatic) / ``pytcl.coordinate_systems.conversions.uv.ruv2cart_bistatic``
@@ -388,13 +454,33 @@ Coordinate Systems
    * - ``TDOAGradient``
      - ``pytcl.coordinate_systems.jacobians.component_gradients.tdoa_gradient``
    * - ``TT2GAST``
-     - ``pytcl.astronomical.time_scales.tt2gast``
+     - ``pytcl.astronomical.time_scales.tt2gast`` (IAU 2006 only: MATLAB's
+       ``version`` 1982 and 2000 are unported; bit-identical to MATLAB over
+       1962-2050 when ``delta_t_ut1`` is given. MATLAB fills an omitted
+       ``deltaT`` from ``getEOP``; pytcl defaults it to 0, about 69 s of UT1
+       or 0.3 deg for current dates)
    * - ``TT2GMST``
-     - ``pytcl.astronomical.time_scales.tt2gmst``
+     - ``pytcl.astronomical.time_scales.tt2gmst`` (IAU 2006 only: MATLAB's
+       ``version`` 1982 and 2000 are unported; bit-identical to MATLAB over
+       1962-2050 when ``delta_t_ut1`` is given. MATLAB fills an omitted
+       ``deltaT`` from ``getEOP``; pytcl defaults it to 0, about 69 s of UT1
+       or 0.3 deg for current dates)
    * - ``TT2LAST``
-     - ``pytcl.astronomical.time_scales.tt2last``
+     - ``pytcl.astronomical.time_scales.tt2last`` (takes an east longitude,
+       not ``rObsITRS``, and has no polar-motion argument: MATLAB differs
+       by up to 3e-6 rad for xp, yp of 2e-6 rad, 1e-10 rad with none. pytcl
+       wraps to [0, 2*pi), MATLAB to [-pi, pi). The 1e-10 rad holds with
+       ``delta_t_ut1`` given; MATLAB fills an omitted ``deltaT`` and ``xpyp``
+       from ``getEOP``, pytcl defaults ``delta_t_ut1`` to 0, about 0.3 deg
+       for current dates)
    * - ``TT2LMST``
-     - ``pytcl.astronomical.time_scales.tt2lmst``
+     - ``pytcl.astronomical.time_scales.tt2lmst`` (takes an east longitude,
+       not ``rObsITRS``, and has no polar-motion argument: MATLAB differs
+       by up to 3e-6 rad for xp, yp of 2e-6 rad, 1e-10 rad with none. pytcl
+       wraps to [0, 2*pi), MATLAB to [-pi, pi). The 1e-10 rad holds with
+       ``delta_t_ut1`` given; MATLAB fills an omitted ``deltaT`` and ``xpyp``
+       from ``getEOP``, pytcl defaults ``delta_t_ut1`` to 0, about 0.3 deg
+       for current dates)
    * - ``TT2TAI``
      - ``pytcl.astronomical.time_systems.tt_to_tai``
    * - ``TT2TCG``
@@ -693,8 +779,6 @@ Gravity
      - ``pytcl.gravity.egm.egm_wgs84_t_coeffs``
    * - ``getEGMZeta2NCoeffs``
      - ``pytcl.gravity.egm.load_egm_zeta_to_n_coefficients``
-   * - ``gravSolidTideOffset``
-     - ``pytcl.gravity.tides.solid_earth_tide_displacement``
 
 Magnetism
 ^^^^^^^^^

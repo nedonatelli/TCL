@@ -204,16 +204,23 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        ``pytcl.atmosphere.jacchia`` (the MATLAB original is unrunnable
        as shipped -- undefined EOP variables -- so the oracle captures
        the model physics with the solar geometry as explicit inputs;
-       see the capture script). pytcl adds ionosphere models (Klobuchar, TEC)
+       see the capture script; a second, end-to-end comparison against a
+       patched copy that assigns the EOP variables, run with MATLAB's own
+       Sun position, bounds the Sun-position difference). pytcl adds ionosphere models (Klobuchar, TEC)
        that the MATLAB area lacks.
    * - Gravity
      - 14
      - Good
-     - EGM coefficient loading, geoid height, normal gravity, tide offsets
-       (solid/pole/ocean) ported; v2.11.0 added the ellipsoidal parameter
+     - EGM coefficient loading, geoid height, normal gravity and
+       solid/pole/ocean tide *displacements* ported; v2.11.0 added the ellipsoidal parameter
        conversions (``alt_ellips_param_to_flattening``,
-       ``ellips_grav_coeffs``). **Missing:** lunar gravity coefficients
-       and polar-motion/drift coefficient adjustments. v2.13 ported
+       ``ellips_grav_coeffs``). **Missing:** lunar gravity coefficients,
+       polar-motion/drift coefficient adjustments, and the three
+       coefficient-offset functions in ``Gravity/Tides/``:
+       ``gravSolidTideOffset``, ``gravOceanTideOffset`` and
+       ``gravPoleTideOffset`` (offsets to the geopotential coefficients;
+       pytcl's tide functions return station displacements, a different
+       quantity with no overlap). v2.13 ported
        ``spherHarmonicEval.m`` (with its gradient, Hessian and Pines' polar
        method) as ``spher_harmonic_eval``, ``ellipsParam2Grav`` as
        ``ellips_param_to_grav``, and rebuilt ``geoid_height`` as a port of
