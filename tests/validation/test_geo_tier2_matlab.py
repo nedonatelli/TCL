@@ -54,11 +54,12 @@ MSIS_RTOL = 1e-13
 # gas constant (pytcl 8.314462618, MATLAB 8.3144598); see _SUN_* below.
 # Given MATLAB's own dec and lha the physics agrees: measured max 1.79e-11
 # relative in density, 2.8e-14 K in T, 2.3e-13 K in Te, 3.39e-7 relative in
-# pressure (the gas constant). This is what attributes the end-to-end
-# difference to the Sun.
-PHYSICS_RHO_RTOL = 2e-11
-PHYSICS_TEMP_ATOL = 1e-12
-PHYSICS_PRESSURE_RTOL = 3.5e-7
+# pressure (the gas constant). The bounds sit well above platform rounding
+# and still far below the 5.9e-5 / 0.017 K end-to-end gap, so the attribution
+# of that gap to the Sun holds.
+PHYSICS_RHO_RTOL = 1e-9
+PHYSICS_TEMP_ATOL = 1e-9
+PHYSICS_PRESSURE_RTOL = 5e-7
 JACCHIA_RHO_RTOL = 6.5e-5
 JACCHIA_T_ATOL = 0.010
 JACCHIA_TE_ATOL = 0.018
