@@ -83,3 +83,34 @@ def test_inclination_near_zero_and_pi_is_not_quantized(inc):
     back = state_to_orbital_elements(state, GM_EARTH)
     assert abs(back.i - inc) < 1e-13 * max(1.0, inc)
     assert back.i == pytest.approx(inc, rel=1e-6, abs=0.0)
+
+
+def _in_range(angle):
+    return 0.0 <= angle < 2 * np.pi
+
+
+@pytest.mark.parametrize("true_angle", [0.0, 1e-17, -1e-17, 1e-12, -1e-12])
+@pytest.mark.parametrize(
+    "e, inc",
+    [(0.1, 0.6), (0.0, 0.6), (0.1, 0.0), (0.0, 0.0), (0.1, np.pi), (0.0, np.pi)],
+    ids=[
+        "general",
+        "circular",
+        "equatorial",
+        "circular-equatorial",
+        "retrograde-equatorial",
+        "circular-retrograde-equatorial",
+    ],
+)
+def test_angles_stay_in_half_open_range(true_angle, e, inc):
+    """``-1e-17 % (2*pi)`` is exactly ``2*pi``; the range is [0, 2*pi)."""
+    for field in ("raan", "omega", "nu"):
+        kwargs = {"raan": 0.0, "omega": 0.0, "nu": 0.0, field: true_angle}
+        if inc in (0.0, np.pi) and field == "raan":
+            continue
+        elements = OrbitalElements(a=8000.0, e=e, i=inc, **kwargs)
+        back = state_to_orbital_elements(
+            orbital_elements_to_state(elements, GM_EARTH), GM_EARTH
+        )
+        for value in (back.raan, back.omega, back.nu):
+            assert _in_range(value), (field, true_angle, back)

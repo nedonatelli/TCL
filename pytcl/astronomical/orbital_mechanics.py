@@ -67,6 +67,16 @@ class StateVector(NamedTuple):
     v: NDArray[np.floating]
 
 
+def _wrap_two_pi(angle: float) -> float:
+    """Map an angle into ``[0, 2*pi)``.
+
+    ``-1e-17 % (2*pi)`` rounds to exactly ``2*pi``; that is the same direction
+    as 0, so it is mapped to 0 and the half-open range holds.
+    """
+    wrapped = float(angle % (2 * np.pi))
+    return 0.0 if wrapped >= 2 * np.pi else wrapped
+
+
 def mean_to_eccentric_anomaly(
     M: float,
     e: float,
@@ -547,15 +557,16 @@ def state_to_orbital_elements(
 
     # Right ascension of ascending node
     if n_mag > 1e-10:
-        raan = np.arctan2(n[1], n[0]) % (2 * np.pi)
+        raan = _wrap_two_pi(np.arctan2(n[1], n[0]))
     else:
         # Equatorial orbit
         raan = 0.0
 
     # Argument of periapsis
     if n_mag > 1e-10 and e > 1e-10:
-        omega = np.arctan2(np.dot(np.cross(n, e_vec), h_hat), np.dot(n, e_vec))
-        omega %= 2 * np.pi
+        omega = _wrap_two_pi(
+            np.arctan2(np.dot(np.cross(n, e_vec), h_hat), np.dot(n, e_vec))
+        )
     elif e > 1e-10:
         # Equatorial orbit with eccentricity: RAAN is undefined, so
         # RAAN=0 and omega instead carries the true longitude of
@@ -565,28 +576,24 @@ def state_to_orbital_elements(
         # sign(r2h(3)) convention), so the sense of the eccentricity
         # vector's y-component must follow the sign of h[2].
         sense_sign = 1.0 if h[2] >= 0 else -1.0
-        omega = np.arctan2(sense_sign * e_vec[1], e_vec[0])
-        if omega < 0:
-            omega += 2 * np.pi
+        omega = _wrap_two_pi(np.arctan2(sense_sign * e_vec[1], e_vec[0]))
     else:
         omega = 0.0
 
     # True anomaly
     if e > 1e-10:
-        nu = np.arctan2(np.dot(np.cross(e_vec, r), h_hat), np.dot(e_vec, r))
-        nu %= 2 * np.pi
+        nu = _wrap_two_pi(
+            np.arctan2(np.dot(np.cross(e_vec, r), h_hat), np.dot(e_vec, r))
+        )
     else:
         # Circular orbit
         if n_mag > 1e-10:
-            nu = np.arctan2(np.dot(np.cross(n, r), h_hat), np.dot(n, r))
-            nu %= 2 * np.pi
+            nu = _wrap_two_pi(np.arctan2(np.dot(np.cross(n, r), h_hat), np.dot(n, r)))
         else:
             # Circular equatorial: same degeneracy as the eccentric branch
             # above, so the same sense_sign convention applies.
             sense_sign = 1.0 if h[2] >= 0 else -1.0
-            nu = np.arctan2(sense_sign * r[1], r[0])
-            if nu < 0:
-                nu += 2 * np.pi
+            nu = _wrap_two_pi(np.arctan2(sense_sign * r[1], r[0]))
 
     return OrbitalElements(a=a, e=e, i=i, raan=raan, omega=omega, nu=nu)
 

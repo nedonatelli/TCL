@@ -219,6 +219,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dot product; the elements agree with MATLAB's `state2OrbEls` to 4e-25 rad in
   inclination there, and a state propagated from such an orbit no longer
   carries the 1e-9 relative error.
+  The returned angles also stay in `[0, 2*pi)`: a true angle of -1e-17 came out
+  as exactly `2*pi` (17 of 150 swept orbits with an angle at 0, 1e-17, -1e-17,
+  1e-12 or -1e-12), now 0.
 
 ## [2.13.0] - 2026-12-15
 
