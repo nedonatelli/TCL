@@ -46,7 +46,10 @@ PIVOT_TOL = 2e-15  # measured max disagreement 6.7e-16
 # Measured disagreement is exactly 0 (same LAPACK pivots and arithmetic), so this
 # near-bitwise bound is intended: a different pivot choice would miss by O(1).
 FACTOR_TOL = 1e-15
-TRIA_FACTOR_TOL = 1e-15  # method 0 (ldl then tria), measured 0 as well
+# Method 0 (ldl then tria): measured 0 locally on Accelerate and 3.8e-15 on CI
+# OpenBLAS/MKL, from QR rounding in tria. A different pivot choice would miss by
+# O(1), so this still pins the pivots.
+TRIA_FACTOR_TOL = 1e-14
 
 
 def _load(name):
