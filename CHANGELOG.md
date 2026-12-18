@@ -44,22 +44,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to 1.1e-16 and quaternions up to sign to 4.4e-16, including rotations
   within 1e-9 of 180 degrees. `Cart2Sphere` `systemType` 0 and 2 are
   `"az-el"` and `"standard"`, and 1 and 3 are axis permutations of `"az-el"`;
-  all agree exactly. The local-frame functions agree to 4.7e-10 m (4e-10 at
+  all agree exactly, except the `systemType` 2 polar angle (2.2e-16 absolute;
+  MATLAB's form cancels near +z, see Fixed). The local-frame functions agree to 4.7e-10 m (4e-10 at
   references 1e-9 rad from the pole) when given the reference's ECEF position
   with its height. MATLAB's orbit elements are Gooding universal or equinoctial
   ones where pytcl's are classical, so the comparison maps between them:
   states agree to 8.8e-13 relative, elements to 6.2e-12 (`a`) and 1.8e-14
-  (angles), with `omega + nu` or `raan + omega` compared where an angle is
-  undefined; Kepler propagation over up to 51 periods agrees to 1e-13
+  (angles), with `omega + nu`, `raan + s * omega` (`s = -1` near i = pi, where
+  `raan - omega` is the defined combination) or the true longitude compared
+  where an angle is ill-conditioned or undefined; Kepler propagation over up to 51 periods agrees to 1e-13
   relative (3.9e-11 at e = 0.999). Two upstream MATLAB numerical defects are
   recorded and pytcl stays correct: `propagateOrbitKepler` divides by the
-  eccentricity and is off the exact Kepler state by 8.3e-8 relative at
+  eccentricity and is off the exact Kepler state by 8.5e-8 relative at
   e = 1e-9, and `solveKeplersEq`'s hyperbolic branch forms `1 - 1/e`, off by
   6.4e-11 relative at e = 1 + 1e-9. Unported: the bistatic arguments of the
   spherical and polar conversions, MATLAB's `'left'` quaternions, equinoctial
   elements, parabolic and rectilinear orbits, and `solveKeplersEq`'s
-  `eqSel` 2 and 3. Closes 14 rows in the parity baseline
-  (90 to 76).
+  `eqSel` 2 and 3. Together with the entry above, closes 22 rows in
+  the parity baseline (98 to 76).
 - **`qmc_kf_predict`, `qmc_kf_update` and `qmc_kf_meas_pred` take
   `normal_draws`, and all three are now compared against MATLAB.** The new
   argument replaces the internal standard-normal draw (MATLAB's

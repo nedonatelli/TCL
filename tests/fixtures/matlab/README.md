@@ -460,13 +460,16 @@ format as above. `xi` is `numDim x numPoints` and `w` is `numPoints x 1`.
   mirrored in the test. `cm4` passes `xi=[]`, so MATLAB used its default
   `fifthOrderCubPoints(numDim)` points (written as `xi`, `w`, `default=1`).
 
-## Atmosphere, gravity and time scales
+## Atmosphere, gravity, time scales, rotations, coordinates and orbits
 
 Produced by `scripts/matlab_capture/capture_geo_tier2.m` with MATLAB R2026a
 against commit `a9acd8f`. Consumed by `tests/validation/test_geo_tier2_matlab.py`.
 Same line format as above, except the `gasNames` rows, whose values are
-strings. Several of these functions are stubs in the MATLAB tree ("only
-implemented as a mexed C function"), so the capture used compiled MEX files:
+strings. The quaternion, coordinate, Kepler-equation and orbit fixtures
+(the last five entries) call plain `.m` files and no MEX. For the atmosphere
+and time-scale fixtures, several of those functions are stubs in the MATLAB
+tree ("only implemented as a mexed C function"), so the capture used compiled
+MEX files:
 `NRLMSISE00GasTemp` is the MEX shipped in `0_Compiled_Code`; `TT2GMST`,
 `TT2GAST`, `ITRS2TIRS`, `GCRS2ITRS`, `TT2TDB`, the UTC/TAI/TT conversions
 and `UTC2Cal`/`cumLeapSec` were compiled from the in-tree C sources and SOFA
@@ -501,9 +504,7 @@ into a scratch folder (recipe in the script header).
 - `geo_quaternion.csv`: `quat2RotMat(q, 'right')` and `rotMat2Quat(R, 'right')`.
   `qm*` cases: 16 unit quaternions `q`, `R`, and `qBack = rotMat2Quat(R)`; `rm*`
   cases: 99 axis-angle rotations (9 axes, 11 angles including `pi - 1e-6`,
-  `pi - 1e-9`, `pi`) with `axis`, `angle`, `Rin` and `qOut`. Produced by
-  `scripts/matlab_capture/capture_geo_tier2.m`; consumed by
-  `tests/validation/test_geo_tier2_matlab.py`.
+  `pi - 1e-9`, `pi`) with `axis`, `angle`, `Rin` and `qOut`.
 - `geo_coordinates.csv`: `Cart2Sphere` (`systemType` 0 to 3), `Cart2Pol`
   (0, 1), `pol2Cart` (0, 1), `ellips2Cart` (WGS-84 and a Hayford ellipsoid),
   and `ECEF2ENU`, `ECEF2NED`, `ENU2ECEF`, `NED2ECEF` about eight references

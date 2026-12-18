@@ -430,6 +430,15 @@ ORBIT_A_RTOL = 1e-10
 ORBIT_E_ATOL = 1e-12
 ORBIT_ANGLE_TOL = 1e-12
 ORBIT_SUM_TOL = 1e-12
+# Below these the node (error about 1.1e-16 / sin i, which reaches
+# ORBIT_ANGLE_TOL near i = 1e-4) and omega, nu separately (error about
+# 1.1e-16 / e) are too ill-conditioned to compare one by one, so an invariant
+# is compared instead. 1e-3 leaves a factor of 10 on both.
+EQUATORIAL_I = 1e-3
+CIRCULAR_E = 1e-3
+# Exactly equatorial states: measured relative a 9.6e-16, propagation 1.5e-13.
+DEGENERATE_A_RTOL = 1e-14
+DEGENERATE_PROP_TOL = 2e-12
 # Propagation: measured max disagreement 5.3e-14 for e = 0.01 and below 1e-13
 # for e >= 0.1 except 3.9e-11 at e = 0.999 and 3.6e-12 at e = 1.0001 over up
 # to 51 periods, where both sides lose digits to conditioning (against the
@@ -672,9 +681,11 @@ class TestGeodeticAndLocalFramesAgainstMatlab:
         assert worst < LOCAL_FRAME_TOL_M
 
     def test_default_reference_is_wgs84_at_height_zero(self):
-        c = _cases("geo_coordinates.csv")["frame0"]
+        # frame4 is the pole, where the flattening moves the origin 21 km from
+        # a spherical Earth's, so the default ellipsoid is actually exercised.
+        c = _cases("geo_coordinates.csv")["frame4"]
         ref = c["ref"][0]
-        assert ref[2] == 0.0
+        assert ref[0] == np.pi / 2 and ref[2] == 0.0
         got = ecef2enu(c["ecef"], ref[0], ref[1])
         assert float(np.max(np.abs(got - c["enu"]))) < LOCAL_FRAME_TOL_M
 
@@ -684,7 +695,9 @@ class TestGeodeticAndLocalFramesAgainstMatlab:
             for n, c in _cases("geo_coordinates.csv").items()
             if n.startswith("frame")
         ]
-        assert max(abs(lat) for lat in lats) == pytest.approx(np.pi / 2)
+        assert max(abs(lat) for lat in lats) == pytest.approx(
+            np.pi / 2, rel=1e-15, abs=0
+        )
         assert sum(abs(abs(lat) - np.pi / 2) < 1e-6 for lat in lats) == 3
 
 
@@ -780,14 +793,19 @@ class TestOrbitElementsAgainstMatlab:
     (``alpha`` near 0) and rectilinear orbits are unported: pytcl raises for
     ``e = 1`` and has no rectilinear branch.
 
-    Where an angle is undefined the comparison uses an invariant. For
-    ``e <= 1e-3`` (``omega`` and ``nu`` separately are ill-conditioned,
-    1.2e-7 apart at ``e = 1e-9``, and for ``e = 0`` MATLAB puts the argument of
-    latitude in ``omega`` while pytcl puts it in ``nu``) the sum ``omega + nu``
-    is compared, with ``Omega`` compared directly. For ``i`` within 1e-5 of 0
-    or pi the node is ill-conditioned and ``Omega + omega`` is compared.
-    Exactly equatorial states (z = 0) are in the degenerate fixture and
-    compared directly, since both set ``Omega = 0``.
+    Where an angle is ill-conditioned or undefined the comparison uses an
+    invariant. For ``e <= 1e-3`` (``omega`` and ``nu`` separately are
+    ill-conditioned, 1.2e-7 apart at ``e = 1e-9``, and for ``e = 0`` MATLAB
+    puts the argument of latitude in ``omega`` while pytcl puts it in ``nu``)
+    the sum ``omega + nu`` is compared. For ``i`` within 1e-3 of 0 or pi the
+    node is ill-conditioned and ``raan + s * omega`` is compared, with
+    ``s = +1`` for ``i`` near 0 and ``-1`` near pi (there
+    ``R3(Omega) R1(pi) R3(omega) = R3(Omega - omega) R1(pi)``, so it is
+    ``raan - omega`` that is defined; the same convention as pytcl's
+    ``sense_sign``). Near-equatorial and near-circular orbits compare the true
+    longitude ``raan + s * (omega + nu)``. Exactly equatorial states (z = 0)
+    are in the degenerate fixture and compared directly, since both set
+    ``Omega = 0``.
     """
 
     def test_orbel2state_matches_matlab_state(self):
@@ -812,18 +830,25 @@ class TestOrbitElementsAgainstMatlab:
             assert abs(el.a - a_m) / abs(a_m) < ORBIT_A_RTOL, name
             assert abs(el.e - e_m) < ORBIT_E_ATOL, name
             assert abs(el.i - u[2]) < ORBIT_ANGLE_TOL, name
-            equatorial = min(u[2], np.pi - u[2]) < 1e-5
-            if equatorial:
-                assert _wrapped_err(el.raan + el.omega, u[3] + u[4]) < ORBIT_SUM_TOL, (
-                    name
-                )
-            else:
+            equatorial = min(u[2], np.pi - u[2]) <= EQUATORIAL_I
+            circular = e_nom <= CIRCULAR_E
+            # With i near pi the in-plane rotation is reversed:
+            # R3(Omega) R1(pi) R3(omega) = R3(Omega - omega) R1(pi).
+            sense = 1.0 if u[2] < np.pi / 2 else -1.0
+            if equatorial and circular:
+                got = el.raan + sense * (el.omega + el.nu)
+                ref = u[3] + sense * (u[4] + nu_m)
+                assert _wrapped_err(got, ref) < ORBIT_SUM_TOL, name
+            elif equatorial:
+                got = el.raan + sense * el.omega
+                assert _wrapped_err(got, u[3] + sense * u[4]) < ORBIT_SUM_TOL, name
+                assert _wrapped_err(el.nu, nu_m) < ORBIT_ANGLE_TOL, name
+            elif circular:
                 assert _wrapped_err(el.raan, u[3]) < ORBIT_ANGLE_TOL, name
-            if e_nom <= 1e-3:
                 assert _wrapped_err(el.omega + el.nu, u[4] + nu_m) < ORBIT_SUM_TOL, name
             else:
-                if not equatorial:
-                    assert _wrapped_err(el.omega, u[4]) < ORBIT_ANGLE_TOL, name
+                assert _wrapped_err(el.raan, u[3]) < ORBIT_ANGLE_TOL, name
+                assert _wrapped_err(el.omega, u[4]) < ORBIT_ANGLE_TOL, name
                 assert _wrapped_err(el.nu, nu_m) < ORBIT_ANGLE_TOL, name
             n += 1
         assert n == 18
@@ -835,7 +860,7 @@ class TestOrbitElementsAgainstMatlab:
             nu_m = c["nuOut"][0, 0]
             el = state_to_orbital_elements(_state(c["state"][0]), GM_KM)
             a_m = 3.986004418e14 / u[0] / 1e3
-            assert abs(el.a - a_m) / a_m < 1e-12, name
+            assert abs(el.a - a_m) / a_m < DEGENERATE_A_RTOL, name
             assert abs(el.i - u[2]) < ORBIT_ANGLE_TOL, name
             assert el.raan == 0.0 and u[3] == 0.0, name
             if el.e > 1e-3:
@@ -872,7 +897,7 @@ class TestPropagateOrbitKeplerAgainstMatlab:
 
     Upstream MATLAB numerical defect, near-circular orbits: its closed form
     divides by the eccentricity, so for ``e = 1e-9`` the state is off the exact
-    Kepler state by 8.3e-8 relative (and 1.2e-10 at ``e = 1e-6``). The exact
+    Kepler state by 8.5e-8 relative (and 1.2e-10 at ``e = 1e-6``). The exact
     state is what MATLAB's own ``orbEls2State`` returns at the same ``deltaT``
     (captured at 1800 and 50000 s), and pytcl agrees with that to 5.6e-14.
     pytcl stays correct; the comparison against ``propagateOrbitKepler``
@@ -926,7 +951,7 @@ class TestPropagateOrbitKeplerAgainstMatlab:
             for j, dt in enumerate(c["dTprop"][0]):
                 s = kepler_propagate_state(s0, dt, GM_KM)
                 worst = max(worst, _state_err(s.r, s.v, c["prop"][:, j]))
-            assert worst < 2e-12, (name, worst)
+            assert worst < DEGENERATE_PROP_TOL, (name, worst)
             n += 1
         assert n == 8
 

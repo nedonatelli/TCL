@@ -135,7 +135,7 @@ Astronomical Code
        (state in, state out) / ``pytcl.astronomical.orbital_mechanics.kepler_propagate``
        (elements; units km, km/s). Agree to 1e-13 relative over up to 51
        periods, 3.9e-11 at e = 0.999. MATLAB's closed form divides by e: for
-       e = 1e-9 it is off the exact Kepler state by 8.3e-8 (1.2e-10 at
+       e = 1e-9 it is off the exact Kepler state by 8.5e-8 (1.2e-10 at
        e = 1e-6); pytcl is not. Parabolic and rectilinear motion are unported.
    * - ``propagateOrbitSGP4``
      - ``pytcl.astronomical.sgp4.sgp4_propagate``
@@ -155,9 +155,11 @@ Astronomical Code
        through ``a = GM/alpha``, ``e = 1 - q/a`` and the true anomaly of
        ``tau``: ``a`` to 6.2e-12 relative, ``e`` to 1.3e-15, angles to
        1.8e-14 for e >= 0.01. Where an angle is undefined the argument of
-       latitude ``omega + nu`` (e <= 1e-3) or ``raan + omega`` (i within 1e-5
-       of 0 or pi) is compared. For e = 0 MATLAB puts the argument of latitude
-       in ``omega``, pytcl in ``nu``. Exactly equatorial states agree
+       latitude ``omega + nu`` (e <= 1e-3) or ``raan + s * omega`` (i within
+       1e-3 of 0 or pi; ``s`` is +1 near 0 and -1 near pi, where
+       ``R3(Omega) R1(pi) R3(omega) = R3(Omega - omega) R1(pi)``) is compared,
+       and the true longitude ``raan + s * (omega + nu)`` when both apply. For
+       e = 0 MATLAB puts the argument of latitude in ``omega``, pytcl in ``nu``. Exactly equatorial states agree
        directly. The ``elType`` header says 0, 2, 3; the code is 0, 1, 2.)
 
 Atmosphere and Refraction

@@ -519,6 +519,16 @@ def state_to_orbital_elements(
     >>> v = np.array([0, 7.5, 0])
     >>> state = StateVector(r=r, v=v)
     >>> elements = state_to_orbital_elements(state)
+
+    Notes
+    -----
+    Angles are in ``[0, 2*pi)``. Where an angle is undefined the convention is
+    fixed: for e = 0 (below 1e-10) ``omega`` is 0 and ``nu`` carries the
+    argument of latitude, whereas MATLAB's ``state2OrbEls`` puts it in
+    ``omega`` (and returns ``tau = 0``); for equatorial orbits ``raan`` is 0
+    and ``omega`` the longitude of periapsis, as in MATLAB, with the sense
+    reversed for retrograde orbits. Invariants such as ``omega + nu`` agree
+    with MATLAB to 3e-14 over the 26 compared orbits.
     """
     r = np.asarray(state.r, dtype=float)
     v = np.asarray(state.v, dtype=float)
@@ -680,6 +690,15 @@ def kepler_propagate(
     --------
     >>> elements = OrbitalElements(a=7000, e=0.01, i=0.5, raan=0, omega=0, nu=0)
     >>> new_elements = kepler_propagate(elements, 3600)  # 1 hour
+
+    Notes
+    -----
+    Agrees with MATLAB ``propagateOrbitKepler`` (through
+    :func:`kepler_propagate_state`) to 1e-13 relative over up to 51 periods
+    for e >= 0.01. MATLAB's closed form divides by the eccentricity and is off
+    the exact Kepler state by 8.5e-8 relative at e = 1e-9 (1.2e-10 at
+    e = 1e-6); this function stays accurate there. Parabolic motion is
+    unported.
     """
     a, e, i, raan, omega, nu = elements
 
@@ -728,6 +747,15 @@ def kepler_propagate_state(
     >>> new_state = kepler_propagate_state(state, 3600)
     >>> np.linalg.norm(new_state.r) > 0
     True
+
+    Notes
+    -----
+    The state-in, state-out counterpart of MATLAB ``propagateOrbitKepler``,
+    which agrees to 1e-13 relative over up to 51 periods for e >= 0.01.
+    MATLAB's closed form divides by the eccentricity and is off the exact
+    Kepler state by 8.5e-8 relative at e = 1e-9 (1.2e-10 at e = 1e-6); this
+    function stays accurate there. Rectilinear and parabolic motion are
+    unported.
     """
     elements = state_to_orbital_elements(state, mu)
     new_elements = kepler_propagate(elements, dt, mu)
