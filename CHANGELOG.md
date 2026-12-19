@@ -249,6 +249,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`ais_position_reports` now returns type 27 (long-range broadcast)
+  reports** (#301). Only types 1, 2, 3, 18 and 19 were kept. Type 27 (ITU-R
+  M.1371-5 Table 76) has whole-knot speed (63 is not available), whole-degree
+  course (511 is not available), position at 1/10-minute resolution (lat 91,
+  lon 181 are not available) and no heading, which is NaN. Each sentinel maps
+  to NaN. pyais 3.2.2 returns these sentinels unchanged, as it does for the
+  other types.
+
 - **`mercator` and `mercator_inverse` accept arrays.** They raised
   `ValueError` on any multi-element input (`cos_lat > 1e-10` and the
   convergence test were Python `if`s). `lat`/`lon` and `x`/`y` now broadcast,
