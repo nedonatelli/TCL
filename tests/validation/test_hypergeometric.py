@@ -631,3 +631,23 @@ def test_hyp1f1_scipy_first_gate_is_bitwise_unchanged(monkeypatch):
     assert keep.sum() > a.size - 400
     assert np.array_equal(new[keep], old[keep], equal_nan=True)
     assert np.array_equal(np.signbit(new[keep]), np.signbit(old[keep]))
+    # A replaced entry is no worse than scipy's against mpmath (finite
+    # oracle values only; scipy's non-finite ones count as worse).
+    import mpmath
+
+    with mpmath.workdps(60):
+        for i in np.flatnonzero(~keep):
+            want = mpmath.hyp1f1(int(a[i]), b[i], z[i])
+            if not (abs(want) < mpmath.mpf(1e300) and want != 0):
+                continue
+            err_new = (
+                abs(mpmath.mpf(float(new[i])) - want)
+                if np.isfinite(new[i])
+                else mpmath.inf
+            )
+            err_old = (
+                abs(mpmath.mpf(float(old[i])) - want)
+                if np.isfinite(old[i])
+                else mpmath.inf
+            )
+            assert err_new <= err_old

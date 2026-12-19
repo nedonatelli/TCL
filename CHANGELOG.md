@@ -284,32 +284,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `hyp1f1(-58, 3, 3)` by 1.1e-7, `hyp1f1(-98, 3, 3)` by 1.3e-4,
   `hyp1f1(-198, 3, 3)` was NaN, `hyp1f1(-267, -32.25, 2.52)` was off by 6e16
   and `hyp1f1(-40, -26.33, 2.45)` had the wrong sign. Each such entry is now
-  summed in double precision with compensation and a rounding bound. scipy's
-  value is kept (bit for bit) where it agrees with that sum within the bound
-  and the bound is at most 1e-11 of the sum; otherwise the polynomial is
+  summed in double-double arithmetic with a rounding bound. scipy's value is
+  kept (bit for bit) where the bound is at most eps/8 of the sum and scipy is
+  within 4 ulps of it; where the bound holds and scipy is further, the sum
+  rounded to double is returned (within 0.75 ulp). Otherwise the polynomial is
   summed again, exactly in rational arithmetic up to 500 terms and past that
-  in decimal arithmetic (at least 500 digits, set from the sum of the term
-  magnitudes, repeated as needed), within the existing 2e8 digits-times-terms
-  budget, which is checked before each round; past it the result is NaN with
-  a `RuntimeWarning` (worst measured element 0.75 s). Non-finite scipy values
-  at `z < 0`, `b > 0` are summed too (`hyp1f1(-4, 29.78, -30.99)` is 16.508,
-  scipy NaN); `hyp1f1(-1e4, 1, 1)` and `hyp1f1(-1e5, 3, 30)`
-  (-0.008913113650814071, which scipy had off by 2.4e-12) are right. Against
-  mpmath on `a` in {-20, -58, -98, -198, -500, -1000, -2000, -5000}, `b` in
-  {0.5, 1, 3, 10, 100, -0.5, -300.5} and `z` in {1e-3, 0.5, 3, 30, 300, -3}
-  (336 points): the 200 points summed again are within 1.0e-16 and the 136
-  kept within 3.1e-15; scipy alone was non-finite at 18 points and off by
-  over 1e-13 at 30 more, three by 9.0e188 to 5.1e246. On 2,999 random points
-  (`a` -1 to -400, `abs(b)` 0.1 to 1e3 of either sign, `abs(z)` 1e-3 to 1e3,
-  not `z < 0` with `b > 0`) 625 were summed again, within 1.1e-16, and the
-  kept ones are within 1.3e-12 (scipy alone: 63 over 1e-12, up to 1.9e34).
+  in decimal arithmetic (at least 500 digits, set from the double-double sum
+  and scipy's value, repeated as needed), within the existing 2e8
+  digits-times-terms budget, which is checked before each round; past it the
+  result is NaN with a `RuntimeWarning`. The worst of 296 inputs tried
+  (`a` to -3.9e5) took 0.83 s. Non-finite scipy values at `z < 0`, `b > 0` are
+  summed too (`hyp1f1(-4, 29.78, -30.99)` is 16.508, scipy NaN);
+  `hyp1f1(-1e4, 1, 1)` and `hyp1f1(-1e5, 3, 30)` (-0.008913113650814071, which
+  scipy had off by 2.4e-12) are right. Against mpmath on `a` in {-20, -58,
+  -98, -198, -500, -1000, -2000, -5000}, `b` in {0.5, 1, 3, 10, 100, -0.5,
+  -300.5} and `z` in {1e-3, 0.5, 3, 30, 300, -3} (336 points): the 189 points
+  that differ from scipy are within 1.0e-16 and the 147 kept within 1.3e-15;
+  scipy alone was non-finite at 18 points and off by over 1e-13 at 30 more,
+  three by 9.0e188 to 5.1e246. On three random samples (numpy seeds 1, 2 and
+  11; 4,524 points with `a` -1 to -400, `abs(b)` 0.1 to 1e3 of either sign,
+  `abs(z)` 1e-3 to 1e3, not `z < 0` with `b > 0`) the maximum error was 1.1e-16
+  over the 1,338 points that differ from scipy and 8.0e-16 over the 3,186 kept
+  (scipy alone: 96 over 1e-12, up to 1.9e34, and non-finite values).
   `hyp1f1_regularized` at `b = -m` inherits the repair: `(-60, -1, 3)`,
   `(-100, -1, 3)` and `(-200, -1, 3)` are within 9e-17. Not examined, so not
   claimed: finite scipy values at `z < 0` with `b > 0` (3.0e-13 at most over
-  961 random points of those ranges) and `abs(a)` beyond 400 outside the
-  grid; a polynomial with an exact root past 500 terms is NaN with a warning,
-  not 0. An array of 1,000 mild entries (`a` -1 to -50, `b` 5 to 50, `z`
-  0.01 to 0.3) takes 1.8 ms where it took 0.096 ms.
+  961 random points of those ranges, seed 7) and `abs(a)` beyond 400 outside
+  the grid; a polynomial with an exact root past 500 terms is NaN with a
+  warning, not 0. An array of 1,000 mild entries (`a` -1 to -50, `b` 5 to 50,
+  `z` 0.01 to 0.3) takes 2.4 to 2.5 ms over four seeds where scipy alone takes
+  0.047 ms and the previous version 0.096 ms; 34 to 52 of its values differ
+  from scipy's, none less accurate.
 
 - **`hyp1f1_regularized` no longer overflows its prefactor at a non-positive
   integer `b`** (#300). At `b = -m` the prefactor `(a)_{m+1} z^{m+1} / (m+1)!`

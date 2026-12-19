@@ -1053,12 +1053,12 @@ class TestTerminatingCancellation:
             ):
                 want = mpmath.hyp1f1(int(ai), bi, zi)
                 worst = max(worst, self._relative_error(gi, want))
-        # Measured max 3.1e-15 over these 336 points: the 136 left to scipy
-        # carry its error (max 3.1e-15), the 200 recomputed are within
-        # 1.0e-16. scipy alone: 18 non-finite (17 of them wrong), 30 more
+        # Measured max 1.3e-15 over these 336 points: the 147 left to scipy
+        # (within 4 ulps of the double-double sum) carry its error, the 189
+        # recomputed are within 1.0e-16. scipy alone: 18 non-finite (17 of them wrong), 30 more
         # finite points off by more than 1e-13 (three by 9.0e188, 7.2e217
         # and 5.1e246), and 1.3e-4 off at (-98, 3, 3).
-        assert worst < 1e-14
+        assert worst < 5e-15
         assert not recwarn
 
     @pytest.mark.parametrize("a", [-58.0, -98.0, -198.0])
@@ -1230,3 +1230,46 @@ class TestTerminatingCancellation:
         monkeypatch.setattr(hypergeometric, "_TERMINATING_MAX_ROUNDS", 1)
         with pytest.warns(RuntimeWarning, match="precisions"):
             assert np.isnan(hyp1f1(-5000.0, 3.0, 3.0))
+
+    def test_kept_error_is_a_few_ulps_where_it_was_1e_11(self):
+        # Round 1 kept scipy's value here within a 1e-11 tolerance: 6.2e-12
+        # off. The double-double sum puts the keep test at 4 ulps.
+        a, b, z = -106.0, -2.0958422875075695, 0.06326983209079101
+        with mpmath.workdps(150):
+            want = mpmath.hyp1f1(int(a), b, z)
+        # Measured 2.8e-17.
+        assert hyp1f1(a, b, z) == pytest.approx(float(want), rel=1.5e-16, abs=0)
+
+    def test_double_double_certifies_without_a_rational_sum(self, monkeypatch):
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        def refuse(*args):
+            raise AssertionError("rational sum")
+
+        monkeypatch.setattr(hypergeometric, "_exact_polynomial_value", refuse)
+        rng = np.random.default_rng(3)
+        a = -np.floor(rng.uniform(1, 51, 300))
+        b = rng.uniform(5, 50, 300)
+        z = rng.uniform(0.01, 0.3, 300)
+        got = hyp1f1(a, b, z)
+        with mpmath.workdps(40):
+            for ai, bi, zi, gi in zip(a, b, z, got, strict=True):
+                want = mpmath.hyp1f1(int(ai), bi, zi)
+                assert gi == pytest.approx(float(want), rel=1e-15, abs=0)
+
+    @pytest.mark.parametrize(
+        "a,b,z", [(-1e4, 0.5, 1e4), (-1.2e4, 0.5, 1.2e4), (-1e4, 3.0, 3e3)]
+    )
+    def test_overflowing_polynomial_returns_a_value_or_nan(self, a, b, z):
+        # 3.1e2171 for the first (mpmath): beyond the double range. These
+        # took 9.1 s, 9.1 s and 2.6 s in decimal logarithms; no timing is
+        # asserted, only that the call returns inf or a finite value.
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            value = hyp1f1(a, b, z)
+        with mpmath.workdps(30):
+            want = mpmath.hyp1f1(int(a), b, z)
+        if abs(want) > mpmath.mpf(np.finfo(float).max):
+            assert np.isinf(value) and (value > 0) == (want > 0)
+        else:
+            assert value == pytest.approx(float(want), rel=1e-15, abs=0)
