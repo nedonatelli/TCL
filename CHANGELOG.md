@@ -249,6 +249,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`hyp1f1_regularized` no longer overflows its prefactor at a non-positive
+  integer `b`** (#300). At `b = -m` the prefactor `(a)_{m+1} z^{m+1} / (m+1)!`
+  was formed in double precision, so `hyp1f1_regularized(0.5, -150, 3)` was
+  `inf` for 1.01e72 and a zero Pochhammer symbol times an overflowing `z^{m+1}`
+  was NaN. Where the product overflows or underflows it is rebuilt from
+  `gammaln` and `log abs(z)` with the sign tracked separately; a true overflow
+  is `+-inf`, not NaN, and a zero Pochhammer (`a` in `0, -1, ..., -m`) is
+  exactly 0. Against the closed form in mpmath (150 digits) over `a` from
+  -200 to 2.5, `m` to 300 and `abs(z)` to 300 the relative error is below
+  3e-13. Still NaN: the 1F1 factor itself underflowing under an overflowing
+  prefactor, e.g. `(32.000000000000007, -33, -1e9)`.
+
 - **`nmea_checksum` and the AIS checksum guard stop at the first `*`** (#298).
   They used the last `*` and the last `!`/`$`, so `"$A*00*"` hashed `A*00`
   (6B, MATLAB and NMEA 0183 give 41) and a line with text after the checksum,

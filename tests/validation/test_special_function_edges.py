@@ -501,6 +501,18 @@ def _hyp1f1_reg_mpmath(a, b, z):
         return float(mpmath.hyp1f1(a, b, z) * mpmath.rgamma(b))
 
 
+def _hyp1f1_reg_closed_form(a, m, z):
+    """The b = -m limit, (a)_{m+1} z^{m+1} / (m+1)! 1F1(a+m+1; m+2; z)."""
+    with mpmath.workdps(150):
+        a, z = mpmath.mpf(a), mpmath.mpf(z)
+        return float(
+            mpmath.rf(a, m + 1)
+            * z ** (m + 1)
+            / mpmath.factorial(m + 1)
+            * mpmath.hyp1f1(a + m + 1, m + 2, z)
+        )
+
+
 class TestHyp1f1Regularized:
     """Oracle: mpmath, plus the documented limit e for (1, 0, 1)."""
 
@@ -533,6 +545,44 @@ class TestHyp1f1Regularized:
     def test_ordinary_b_still_matches(self, a, b, z):
         got = float(hyp1f1_regularized(a, b, z))
         assert got == pytest.approx(_hyp1f1_reg_mpmath(a, b, z), rel=1e-12, abs=0)
+
+    @pytest.mark.parametrize(
+        "a,m,z",
+        [
+            (0.5, 150, 3.0),
+            (0.5, 150, -3.0),
+            (2.5, 50, 40.0),
+            (-0.5, 50, -40.0),
+            (-0.5, 300, -3.0),
+            (0.5, 300, 3.0),
+            (-3.5, 150, 3.0),
+            (-200.0, 150, 40.0),
+        ],
+    )
+    def test_large_m_prefactor_does_not_overflow(self, a, m, z):
+        got = float(hyp1f1_regularized(a, -m, z))
+        want = _hyp1f1_reg_closed_form(a, m, z)
+        assert np.isfinite(want) and want != 0.0
+        # measured max 2.8e-13 over a in [-200, 2.5], m <= 300, abs(z) <= 300
+        assert got == pytest.approx(want, rel=1e-12, abs=0)
+
+    def test_roadmap_example(self):
+        assert float(hyp1f1_regularized(0.5, -150, 3)) == pytest.approx(
+            1.0128042840906e72, rel=1e-12, abs=0
+        )
+
+    @pytest.mark.parametrize("a", [0.0, -1.0, -2.0, -60.0])
+    @pytest.mark.parametrize("m", [150, 300])
+    @pytest.mark.parametrize("z", [40.0, -300.0])
+    def test_zero_pochhammer_is_exactly_zero(self, a, m, z):
+        assert float(hyp1f1_regularized(a, -m, z)) == 0.0
+
+    @pytest.mark.parametrize(
+        "a,m,z,sign",
+        [(0.5, 300, 40.0, 1), (0.5, 300, -40.0, -1), (-0.5, 300, 40.0, -1)],
+    )
+    def test_true_overflow_is_signed_inf_not_nan(self, a, m, z, sign):
+        assert float(hyp1f1_regularized(a, -m, z)) == sign * np.inf
 
     def test_array_mixes_pole_and_ordinary(self):
         b = np.array([[0.0, 1.5], [-2.0, 3.0]])

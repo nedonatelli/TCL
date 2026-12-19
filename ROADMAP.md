@@ -204,7 +204,6 @@ what is still open.
 | CuPy tests skip on machines without an NVIDIA GPU | By design; exercised manually on real NVIDIA hardware for 2.0.0 and 2.1.0 (see the CHANGELOG). The manual `GPU` workflow (`.github/workflows/gpu.yml`) has no default runner: `workflow_dispatch` requires a `runner` input, the label of a registered self-hosted runner on an NVIDIA machine, and the job runs on `runs-on: ${{ inputs.runner }}`. No GitHub-hosted GPU runner is provisioned for this repository and no self-hosted runner is registered, so the workflow cannot run yet; the one run against the old `gpu-t4-4-core` default queued and was canceled. Every hardware run to date remains ad hoc |
 | Debye functions are 20-30x slower on large arrays at large x | Open; not claimed by a release |
 | `lambert_w_real` is 1 ulp inside -1/e (2.9e-9 / 1.5e-8 relative) | Inherited from scipy; open |
-| `hyp1f1_regularized` prefactor overflows at large `m` or `abs(z)` | At a non-positive integer `b = -m` the prefactor `(a)_{m+1} z^{m+1} / (m+1)!` is evaluated in double precision and returns NaN or `+-inf` for a finite value (`hyp1f1_regularized(0.5, -150, 3)` is `inf`, the value 1.01e72); open, unchanged in v2.13.0 |
 | `us_standard_atmosphere_1976` clamps above 86 km | Open; documented as clamping since v2.13.0 |
 | AIS message type 27 | Open; carried from the audit, not claimed by a release |
 | State-ordering converter | Open; carried from the audit, not claimed by a release |
