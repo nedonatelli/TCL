@@ -613,5 +613,8 @@ def test_hyp1f1_scipy_first_gate_is_bitwise_unchanged():
         new = hypergeometric._hyp1f1(a, b, z)
         old = _hyp1f1_before_scipy_first(a, b, z)
     assert np.isinf(old).any() and np.isfinite(old).any()
-    assert np.array_equal(new, old, equal_nan=True)
-    assert np.array_equal(np.signbit(new), np.signbit(old))
+    # Terminating series are re-summed where they cancel (#302); the gate
+    # under test concerns the other entries.
+    keep = ~((a <= 0) & (a == np.round(a)))
+    assert np.array_equal(new[keep], old[keep], equal_nan=True)
+    assert np.array_equal(np.signbit(new[keep]), np.signbit(old[keep]))

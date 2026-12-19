@@ -721,6 +721,115 @@ def _hyp1f1_large_z(a: float, b: float, z: float, overflowed: bool = False) -> f
     return value
 
 
+# A terminating series 1F1(-n; b; z) is a polynomial of n + 1 terms. Summed
+# in double precision the terms cancel when the largest, M, exceeds the
+# value V: the rounding error is about eps M. scipy's value is kept only
+# when eps M / abs(V) stays at or below this many eps (M exceeding V by at
+# most 4x, which no more than a few ulps of rounding can follow); where the
+# series cancels worse, scipy's error is not predictable from M / V (see the
+# docstring of hyp1f1) and the polynomial is summed again.
+_TERMINATING_LOSS_FLAG = 4.0 * float(np.finfo(np.float64).eps)
+_TERMINATING_MAX_ROUNDS = 8
+
+
+def _terminating_sum_decimal(
+    a: float, b: float, z: float, n: int, prec: int
+) -> tuple[Any, Any, Any]:
+    """The n + 1 terms of 1F1(a; b; z) summed in ``prec``-digit decimal.
+
+    Returns the context, the sum and the sum of the term magnitudes. Each parameter is
+    rounded to ``prec`` digits and term k by the recurrence, which with
+    u = 10^(1 - prec) / 2 is an error under 8 (k + 2) u in term k, as in
+    ``_certified_series_decimal``; the sum of the rounding errors of the
+    additions is under (n + 2) u times the sum of magnitudes, so the sum is
+    off by under (10 n + 20) u times the magnitudes, inflated by 1%.
+    """
+    import decimal
+
+    ctx = decimal.Context(prec=prec, Emax=10**9, Emin=-(10**9))
+    exact = ctx.create_decimal_from_float
+    ad, bd, zd = exact(a), exact(b), exact(z)
+    one = ctx.create_decimal(1)
+    term = total = magnitude = one
+    for k in range(n):
+        kd = ctx.create_decimal(k)
+        term = ctx.divide(
+            ctx.multiply(ctx.multiply(term, ctx.add(ad, kd)), zd),
+            ctx.multiply(ctx.add(bd, kd), ctx.add(kd, one)),
+        )
+        total = ctx.add(total, term)
+        magnitude = ctx.add(magnitude, abs(term))
+    return ctx, total, magnitude
+
+
+def _terminating_value(
+    a: float, b: float, z: float, scipy_value: float
+) -> float | None:
+    """The value of 1F1(a; b; z) for a negative integer ``a``, or None where
+    ``scipy_value`` stands.
+
+    The largest term magnitude M is bracketed by the exponent that
+    ``_series_pass1`` streams (2^(top - 1) < M <= 2^top; the upper end is
+    used, so the test errs toward summing again). ``scipy_value`` is kept
+    when it is finite, non-zero, at most (n + 1) M (the sum of all
+    magnitudes, which no value can exceed) and eps M / abs(value) is at most
+    ``_TERMINATING_LOSS_FLAG``. Otherwise the polynomial is summed again:
+    exactly in rational arithmetic up to ``_EXACT_MAX_TERMS`` terms, past
+    that in decimal arithmetic.
+
+    The decimal precision p must satisfy (10 n + 20) 10^(1 - p) / 2 times
+    the sum of magnitudes (inflated by 1%) at most a tenth of half an ulp
+    of the result, 0.1 * 2^-53 abs(sum), so that the conversion to double
+    is the only rounding, to within a tenth of an ulp. The sum is unknown
+    beforehand: the first precision is taken for ``scipy_value`` where that
+    is plausible, and after each sum p is recomputed from the sum just
+    formed and the sum repeated until the p used reaches it. A sum no larger
+    than its own rounding bound (which includes an exact 0) says nothing
+    about the value and doubles p instead. At most
+    ``_TERMINATING_MAX_ROUNDS`` rounds, and while the sum over the rounds of
+    p times n stays within ``_DECIMAL_MAX_WORK``; NaN beyond. So a polynomial whose value is
+    exactly 0 past
+    ``_EXACT_MAX_TERMS`` terms comes back NaN, not 0.
+    """
+    n = int(-a)
+    top = _series_pass1(a, b, z, n)[1]
+    log_max = top * _LN2
+    log_value = -math.inf
+    if math.isfinite(scipy_value) and scipy_value != 0.0:
+        log_value = math.log(abs(scipy_value))
+        if log_value <= log_max + math.log(
+            n + 1.0
+        ) and _LOG_EPS + log_max - log_value <= math.log(_TERMINATING_LOSS_FLAG):
+            return None
+    if n <= _EXACT_MAX_TERMS:
+        return _exact_polynomial_value(np.array([a]), np.array([b]), z)
+    log10 = math.log(10.0)
+    ratio_digits = (
+        max(0.0, (log_max - log_value) / log10) if log_value > -math.inf else 0.0
+    )
+    margin = math.log10(10.0 * n + 20.0) + 17.7
+    prec = max(30, math.ceil(ratio_digits + margin) + 1)
+    work = 0
+    for _ in range(_TERMINATING_MAX_ROUNDS):
+        work += prec * n
+        if work > _DECIMAL_MAX_WORK:
+            return math.nan
+        ctx, total, magnitude = _terminating_sum_decimal(a, b, z, n, prec)
+        digits = (
+            math.inf
+            if total == 0
+            else float(ctx.log10(magnitude) - ctx.log10(abs(total)))
+        )
+        if digits > prec - math.log10(10.0 * n + 20.0) - 1.0:
+            prec *= 2
+            continue
+        needed = math.ceil(digits + margin) + 1
+        if prec >= needed:
+            return float(total)
+        prec = needed
+    return math.nan
+
+
 def _hyp1f1(a: ArrayLike, b: ArrayLike, z: ArrayLike) -> NDArray[np.floating]:
     """scipy's hyp1f1, routed away from where it hangs or overflows wrongly."""
     a, b, z = np.broadcast_arrays(
@@ -774,12 +883,32 @@ def _hyp1f1(a: ArrayLike, b: ArrayLike, z: ArrayLike) -> NDArray[np.floating]:
         if np.isnan(value):
             value = _certified_overflow(ai, bi, zi)
         result.flat[i] = value
-    for i in np.flatnonzero(scipy_inf & terminating):
-        result.flat[i] = _exact_polynomial_value(
-            a.flat[i : i + 1], b.flat[i : i + 1], z.flat[i]
+    # Where the series has a pole in its denominator, or has too many terms
+    # to scan, there is no value to recompute: an overflow stays unproven.
+    b_pole = (b <= 0) & (b == np.round(b)) & (b > a)
+    scannable = terminating & ~b_pole & (a >= -_CERTIFIED_SUM_MAX_TERMS)
+    result[scipy_inf & terminating & ~scannable] = np.nan
+    # No cancellation is possible at z < 0 and b > 0, where every term has
+    # the same sign.
+    summable = use_scipy & scannable & np.isfinite(z) & (z != 0) & (a < 0)
+    summable &= ~((z < 0) & (b > 0))
+    unsummed = np.zeros(z.shape, dtype=bool)
+    for i in np.flatnonzero(summable):
+        value = _terminating_value(a.flat[i], b.flat[i], z.flat[i], result.flat[i])
+        if value is not None:
+            result.flat[i] = value
+            unsummed.flat[i] = np.isnan(value)
+    unproven = scipy_inf & general & np.isnan(result)
+    if np.any(unsummed):
+        warnings.warn(
+            "hyp1f1: returning NaN. A terminating series whose rounding "
+            "error in double precision (or whose scipy value) cannot be "
+            "trusted needs more digits times terms than the budget of "
+            f"{_DECIMAL_MAX_WORK:.0e} allows.",
+            RuntimeWarning,
+            stacklevel=3,
         )
-    unproven = scipy_inf & (general | terminating) & np.isnan(result)
-    if np.any(unanswered) or np.any(unproven):
+    if np.any(unanswered) or np.any(unproven | (scipy_inf & terminating & ~scannable)):
         warnings.warn(
             "hyp1f1: returning NaN. Either the large-|z| asymptotic "
             "expansion (DLMF 13.7.2) does not reach double precision here "
@@ -915,10 +1044,10 @@ def hyp1f1(
       from 1e-300 to 1e4: 14 of the 150,000 points above (all with
       ``max(abs(a), abs(b)) >= 277`` and ``abs(z)`` from 10 to 1e4),
       ``hyp1f1(116.18, -146.25, 11.66)``, ``hyp1f1(-1401.302,
-      -3092.199, 1950.047)`` (an overflow), ``hyp1f1(1, 9999.5, -1e-300)``,
-      ``hyp1f1(9999.5, 0.5, -1)`` and ``hyp1f1(-1e4, 1, 1)`` return NaN
-      without a warning; the values of the last three are 1, 0.29107 and
-      -0.025079.
+      -3092.199, 1950.047)`` (an overflow), ``hyp1f1(1, 9999.5, -1e-300)``
+      and ``hyp1f1(9999.5, 0.5, -1)`` return NaN without a warning; the
+      values of the last two are 1 and 0.29107. A terminating series
+      (``a`` a negative integer) is the exception, below.
 
     A ``+-inf`` is returned only when a lower bound on the magnitude is
     proven to exceed the double range: from the expansion's logarithm,
@@ -931,8 +1060,7 @@ def hyp1f1(
     accounted for), which needs at most 1e7 terms
     (``2 max(abs(a), abs(b)) + 6 abs(z) + 100``); a sum that cancels past
     double precision is repeated in decimal arithmetic at the precision it
-    needs, within a budget of 2e8 digits times terms. A terminating series
-    that scipy overflows is summed exactly. A value below the double range
+    needs, within a budget of 2e8 digits times terms. A value below the double range
     is a signed 0.0. Otherwise the result is NaN with a ``RuntimeWarning``:
     past those limits, and at ``abs(z) >= 1e9`` when the expansion does not
     reach double precision. With ``a`` and ``b`` uniform on [-m, m] for
@@ -942,6 +1070,38 @@ def hyp1f1(
     and 92 of the first sample as NaN), in 0.1, 0.2 and 0.7 to 1.0 s per
     1,500-point array. scipy returns ``+inf`` for every overflow whatever
     its sign. At ``z = +-inf`` the limit is returned.
+
+    A terminating series (``a`` a negative integer, ``b`` not a pole of
+    it, ``abs(a)`` at most 1e7) at ``z > 0`` is a polynomial whose terms
+    alternate and cancel; scipy loses digits there without a warning
+    (``hyp1f1(-58, 3, 3)`` was off by 1.1e-7, ``hyp1f1(-98, 3, 3)`` by
+    1.3e-4 and ``hyp1f1(-198, 3, 3)`` was NaN). With M the largest term
+    magnitude (found from the term-ratio recurrence, to a factor of 2) the
+    sum rounds with an error of about ``eps * M``. scipy's value is kept
+    when it is finite, non-zero, no larger than the sum of the term
+    magnitudes (``(n + 1) M``) and ``eps * M / abs(value)`` is at most 4
+    eps (``M`` at most 4 times the value, so a few ulps of rounding at
+    worst). Otherwise the polynomial is summed again: in exact rational
+    arithmetic up to 500 terms, and past that in decimal arithmetic at a
+    precision from the sum itself (``(10 n + 20) 10^(1 - p) / 2`` times the
+    term magnitudes at most a tenth of half an ulp of the result), raised
+    and repeated as the sum shows it needs, within the 2e8 digits-times-terms
+    budget, past which the result is NaN with a ``RuntimeWarning`` (about
+    1.6 s at ``hyp1f1(-1e6, 3, 3)``). There is no cancellation at
+    ``z < 0`` with ``b > 0`` and those entries are not examined. Measured
+    against mpmath (60 digits) on ``a`` in {-20, -58, -98, -198, -500,
+    -1000, -2000, -5000}, ``b`` in {0.5, 1, 3, 10, 100, -0.5, -300.5} and
+    ``z`` in {1e-3, 0.5, 3, 30, 300, -3} (336 points): the 209 points
+    summed again are within 1.0e-16 relative, the 127 left to scipy within
+    2.1e-15, and scipy alone was NaN or infinite at 17 points, off by more
+    than 1e-13 at 47 and by 1e189 to 1e247 at three. On 1,500 random points (``a`` to
+    -5000, ``abs(b)`` to 1e3 of either sign, ``abs(z)`` from 1e-3 to 300),
+    381 summed again, the points left to scipy carry its error, which
+    reached 4.1e-11 at ``hyp1f1(-12, -5.907, 0.118)`` (``b`` near a pole of
+    the series, no cancellation to detect). An exact zero stays 0
+    (``hyp1f1(-1, 1, 1)``), except that one past 500 terms is NaN (the
+    decimal sum cannot tell it from rounding). ``hyp1f1_regularized``
+    inherits the repair.
 
     Special cases:
     - 1F1(0; b; z) = 1
@@ -1221,11 +1381,12 @@ def hyp1f1_regularized(
     a value outside the double range is ``+-inf``. Measured against the
     closed form in mpmath at 150 digits on a grid of ``a`` in {-200, -60, -5,
     -3.5, -2, -1, -0.5, 0, 0.5, 1, 2.5}, ``m`` in {0, 1, 2, 50, 150, 300} and
-    ``z`` in {+-3, +-40, +-300, 0.01}, the relative error is below 3e-13
-    except where the 1F1 factor with a large negative integer ``a + m + 1``
-    is itself inaccurate, which this change does not touch (#302):
-    ``(-60, -1, 3)`` is off by 1.1e-7, ``(-100, -1, 3)`` by 1.3e-4 and
-    ``(-200, -1, 3)`` is NaN. Between the grid points the error is not
+    ``z`` in {+-3, +-40, +-300, 0.01} (462 points), the relative error is
+    below 3e-13 (measured max 2.8e-13, at ``(2.5, -150, -40)``). A large
+    negative integer ``a + m + 1`` used to inherit the cancellation of
+    ``hyp1f1`` (#302: ``(-60, -1, 3)`` was off by 1.1e-7, ``(-100, -1, 3)``
+    by 1.3e-4 and ``(-200, -1, 3)`` was NaN); these are now within 9e-17.
+    Between the grid points the error is not
     measured. Where the 1F1 factor underflows
     to zero while the prefactor overflows (``hyp1f1_regularized(
     32.000000000000007, -33, -1e9)``, 5.9e-212) the product is not

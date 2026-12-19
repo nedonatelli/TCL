@@ -277,6 +277,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   previous code on 4000 random points); the pole's scale is now an
   `np.float64` `inf` instead of a Python `float`.
 
+- **`hyp1f1` no longer loses digits on a terminating series that cancels**
+  (#302). At `z > 0` with `a` a negative integer the series is a polynomial
+  whose terms alternate, and scipy's value was off silently: `hyp1f1(-58, 3, 3)`
+  by 1.1e-7, `hyp1f1(-98, 3, 3)` by 1.3e-4, and `hyp1f1(-198, 3, 3)` was NaN
+  with no warning. The largest term magnitude `M` is now found from the
+  term-ratio recurrence, and scipy's value is kept only when it is finite,
+  non-zero, within the sum of the term magnitudes and `eps * M / abs(value)`
+  is at most 4 eps. Otherwise the polynomial is summed again, exactly in
+  rational arithmetic up to 500 terms and past that in decimal arithmetic at
+  a precision chosen from the sum (raised and repeated as the sum shows it
+  needs), within the existing 2e8 digits-times-terms budget, past which the
+  result is NaN with a `RuntimeWarning`. Entries at `z < 0` with `b > 0`
+  (no cancellation) are not examined and every unflagged entry is scipy's
+  value bit for bit. Against mpmath (60 digits) on `a` in {-20, -58, -98,
+  -198, -500, -1000, -2000, -5000}, `b` in {0.5, 1, 3, 10, 100, -0.5, -300.5}
+  and `z` in {1e-3, 0.5, 3, 30, 300, -3} (336 points): the 209 points summed
+  again are within 1.0e-16, the 127 left to scipy within 2.1e-15; scipy alone
+  was NaN or infinite at 17 points and off by more than 1e-13 at 47, three of
+  them by 1e189 to 1e247 (`b = -300.5`). `hyp1f1(-1e4, 1, 1)`, which
+  returned NaN, is -0.025078870016469. `hyp1f1_regularized` at `b = -m`
+  inherits the repair: `(-60, -1, 3)`, `(-100, -1, 3)` and `(-200, -1, 3)`
+  are within 9e-17. Not fixed: scipy's value where the sum does not cancel
+  but scipy is still inexact, up to 4.1e-11 over 1,500 random points
+  (`hyp1f1(-12, -5.907, 0.118)`, `b` near a pole of the series); a
+  polynomial with an exact root past 500 terms is NaN, not 0.
+
 - **`hyp1f1_regularized` no longer overflows its prefactor at a non-positive
   integer `b`** (#300). At `b = -m` the prefactor `(a)_{m+1} z^{m+1} / (m+1)!`
   was formed in double precision, so `hyp1f1_regularized(0.5, -150, 3)` was
@@ -289,9 +315,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   150, 300} and `z` in {+-3, +-40, +-300, 0.01} the relative error is below
   3e-13; the error between those points is not measured. Exceptions, none of them from
   this change: a large negative `a` at small `m` inherits the inaccuracy of
-  `hyp1f1` (#302; `(-60, -1, 3)` is off by 1.1e-7, `(-100, -1, 3)` by 1.3e-4,
-  `(-200, -1, 3)` is NaN), and the 1F1 factor underflowing under an
-  overflowing prefactor stays NaN, e.g. `(32.000000000000007, -33, -1e9)`.
+  `hyp1f1` (fixed in #302 below: `(-60, -1, 3)` was off by 1.1e-7,
+  `(-100, -1, 3)` by 1.3e-4, `(-200, -1, 3)` was NaN), and the 1F1 factor
+  underflowing under an overflowing prefactor stays NaN, e.g.
+  `(32.000000000000007, -33, -1e9)`.
 
 - **`nmea_checksum` and the AIS checksum guard stop at the first `*`** (#298).
   They used the last `*` and the last `!`/`$`, so `"$A*00*"` hashed `A*00`
