@@ -1108,7 +1108,7 @@ def _pole_term(
     z: NDArray[np.floating],
     f: NDArray[np.floating],
 ) -> NDArray[np.floating]:
-    """``(a)_m1 z^m1 / m1! * f`` for integer ``m1 >= 1``, without overflow.
+    """``(a)_m1 z^m1 / m1! * f`` for integer ``m1 >= 1``, without intermediate overflow.
 
     The product is formed directly where that is finite and non-zero; where
     it overflows or underflows while the factors are finite it is rebuilt
@@ -1219,11 +1219,14 @@ def hyp1f1_regularized(
     rebuilt from logarithms (``gammaln``, ``log abs(z)``, sign tracked
     separately), so ``hyp1f1_regularized(0.5, -150, 3)`` is 1.01e72 and
     a value outside the double range is ``+-inf``. Measured against the
-    closed form in mpmath at 150 digits for ``a`` from -200 to 2.5, ``m``
-    up to 300 and ``abs(z)`` up to 300, the relative error is below 3e-13
-    (``a = -60``, ``m = 1``, ``z = 3`` is off by 1.1e-7 and ``a = -200``,
-    ``m = 1``, ``z = 3`` is NaN, both from the 1F1 factor with a large
-    negative parameter, which is unchanged). Where the 1F1 factor underflows
+    closed form in mpmath at 150 digits on a grid of ``a`` in {-200, -60, -5,
+    -3.5, -2, -1, -0.5, 0, 0.5, 1, 2.5}, ``m`` in {0, 1, 2, 50, 150, 300} and
+    ``z`` in {+-3, +-40, +-300, 0.01}, the relative error is below 3e-13
+    except where the 1F1 factor with a large negative integer ``a + m + 1``
+    is itself inaccurate, which this change does not touch (#302):
+    ``(-60, -1, 3)`` is off by 1.1e-7, ``(-100, -1, 3)`` by 1.3e-4 and
+    ``(-200, -1, 3)`` is NaN. Between the grid points the error is not
+    bounded by 3e-13. Where the 1F1 factor underflows
     to zero while the prefactor overflows (``hyp1f1_regularized(
     32.000000000000007, -33, -1e9)``, 5.9e-212) the product is not
     recoverable from the double 1F1 and stays NaN.

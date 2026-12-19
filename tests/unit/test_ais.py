@@ -244,16 +244,44 @@ class TestClassBPositionReports:
 class TestLongRangeType27:
     """Type 27 (long-range broadcast, ITU-R M.1371-5 Table 76).
 
-    ``VDM_TYPE27`` carries the type-27 payload ``KC5E2b@U19PFdLbMu`` (MMSI
-    206914217), a sample remembered from the gpsd/libais test material and not
-    re-fetched, so its origin is unverified; its fields were recovered
-    here by an independent bit-level decode against Table 76 (type 27, MMSI
-    bits 8-37, lon 44-61 and lat 62-78 in 1/10 minute, speed 79-84, course
-    85-93), not taken from pyais. The checksum is recomputed with
-    `nmea_checksum`. The sentinel sentence is built with pyais.encode.
+    ``_assemble_type27`` builds the sentence bit by bit from Table 76, so the
+    decode tests do not depend on pyais's encoder; one test then checks that
+    pyais's encoder produces the same sentence for the same fields. The
+    sentinel and 62-knot cases are built with pyais.encode.
     """
 
-    VDM_TYPE27 = "!AIVDM,1,1,,B,KC5E2b@U19PFdLbMu,0*74"
+    # (field, width in bits, value). Table 76: message ID 6, repeat 2, MMSI 30,
+    # position accuracy 1, RAIM 1, navigation status 4, longitude 18 and
+    # latitude 17 (signed, 1/10 minute), SOG 6 (knots), COG 9 (degrees),
+    # GNSS position status 1, spare 1: 96 bits.
+    FIELDS = (
+        ("type", 6, 27),
+        ("repeat", 2, 0),
+        ("mmsi", 30, 206914217),
+        ("accuracy", 1, 0),
+        ("raim", 1, 0),
+        ("status", 4, 2),
+        ("lon", 18, 82214),
+        ("lat", 17, 2904),
+        ("sog", 6, 57),
+        ("cog", 9, 167),
+        ("gnss", 1, 0),
+        ("spare", 1, 0),
+    )
+
+    @classmethod
+    def _assemble_type27(cls):
+        bits = "".join(
+            format(value & ((1 << width) - 1), f"0{width}b")
+            for _, width, value in cls.FIELDS
+        )
+        assert len(bits) == 96
+        payload = "".join(
+            chr(v + 48 if v < 40 else v + 56)
+            for v in (int(bits[n : n + 6], 2) for n in range(0, 96, 6))
+        )
+        body = f"AIVDM,1,1,,A,{payload},0"
+        return f"!{body}*{nmea_checksum('!' + body)}"
 
     @staticmethod
     def _sentinel_sentence():
@@ -273,20 +301,39 @@ class TestLongRangeType27:
         )
         return sentence
 
-    def test_checksum_of_the_vector_is_valid(self):
-        assert nmea_checksum(self.VDM_TYPE27) == "74"
+    def test_pyais_encoder_matches_the_hand_assembled_sentence(self):
+        from pyais.encode import encode_dict
 
-    def test_decodes_published_report(self):
-        rep = ais_position_reports(self.VDM_TYPE27)
+        (sentence,) = encode_dict(
+            {
+                "type": 27,
+                "mmsi": 206914217,
+                "accuracy": 0,
+                "raim": 0,
+                "status": 2,
+                "lon": 82214 / 600,
+                "lat": 2904 / 600,
+                "speed": 57,
+                "course": 167,
+                "gnss": 0,
+            },
+            talker_id="AI",
+            sentence_type="VDM",
+        )
+        assert sentence == self._assemble_type27()
+
+    def test_decodes_hand_assembled_report(self):
+        rep = ais_position_reports(self._assemble_type27())
         assert list(rep.mmsi) == [206914217]
-        # lon 137 deg 1.4 min, lat 4 deg 50.4 min: 1/10-minute resolution
+        # pyais rounds to 6 decimals (137.023333); the true value is
+        # 82214/600 = 137.0233333...
         assert rep.lon[0] == pytest.approx(np.radians(137.023333), rel=1e-9, abs=0)
         assert rep.lat[0] == pytest.approx(np.radians(4.84), rel=1e-9, abs=0)
         assert rep.sog[0] == pytest.approx(57 * 0.514444, rel=1e-12, abs=0)
         assert rep.cog[0] == pytest.approx(np.radians(167.0), rel=1e-12, abs=0)
 
     def test_heading_is_nan(self):
-        assert np.isnan(ais_position_reports(self.VDM_TYPE27).heading[0])
+        assert np.isnan(ais_position_reports(self._assemble_type27()).heading[0])
 
     def test_all_sentinels_become_nan(self):
         rep = ais_position_reports(self._sentinel_sentence())
@@ -298,7 +345,7 @@ class TestLongRangeType27:
         assert np.isnan(rep.heading[0])
 
     def test_mixed_with_type1_keeps_order_and_mmsis(self):
-        text = "\n".join([VDM_TYPE1, self.VDM_TYPE27, VDM_TYPE1])
+        text = "\n".join([VDM_TYPE1, self._assemble_type27(), VDM_TYPE1])
         rep = ais_position_reports(text)
         assert list(rep.mmsi) == [366053209, 206914217, 366053209]
         assert np.isnan(rep.heading[1])

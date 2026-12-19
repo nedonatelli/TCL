@@ -274,10 +274,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was NaN. Where the product overflows or underflows it is rebuilt from
   `gammaln` and `log abs(z)` with the sign tracked separately; a true overflow
   is `+-inf`, not NaN, and a zero Pochhammer (`a` in `0, -1, ..., -m`) is
-  exactly 0. Against the closed form in mpmath (150 digits) over `a` from
-  -200 to 2.5, `m` to 300 and `abs(z)` to 300 the relative error is below
-  3e-13. Still NaN: the 1F1 factor itself underflowing under an overflowing
-  prefactor, e.g. `(32.000000000000007, -33, -1e9)`.
+  exactly 0. Against the closed form in mpmath (150 digits) on a grid of `a`
+  in {-200, -60, -5, -3.5, -2, -1, -0.5, 0, 0.5, 1, 2.5}, `m` in {0, 1, 2, 50,
+  150, 300} and `z` in {+-3, +-40, +-300, 0.01} the relative error is below
+  3e-13; it is not bounded between those points. Exceptions, none of them from
+  this change: a large negative `a` at small `m` inherits the inaccuracy of
+  `hyp1f1` (#302; `(-60, -1, 3)` is off by 1.1e-7, `(-100, -1, 3)` by 1.3e-4,
+  `(-200, -1, 3)` is NaN), and the 1F1 factor underflowing under an
+  overflowing prefactor stays NaN, e.g. `(32.000000000000007, -33, -1e9)`.
 
 - **`nmea_checksum` and the AIS checksum guard stop at the first `*`** (#298).
   They used the last `*` and the last `!`/`$`, so `"$A*00*"` hashed `A*00`

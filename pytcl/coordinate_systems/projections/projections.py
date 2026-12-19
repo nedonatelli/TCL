@@ -199,7 +199,9 @@ def mercator_inverse(
     e: float = WGS84_E,
     tol: float = 1e-12,
     max_iter: int = 10,
-) -> Tuple[Any, Any]:
+) -> Tuple[
+    Union[float, NDArray[np.floating[Any]]], Union[float, NDArray[np.floating[Any]]]
+]:
     """
     Ellipsoidal Mercator projection (inverse).
 
@@ -222,7 +224,7 @@ def mercator_inverse(
 
     Returns
     -------
-    Tuple[float, float]
+    Tuple[float or ndarray, float or ndarray]
         (latitude, longitude) in radians; arrays of the broadcast shape of
         `x` and `y` for array input.
 
