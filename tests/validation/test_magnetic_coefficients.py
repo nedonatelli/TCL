@@ -28,6 +28,7 @@ import warnings
 import numpy as np
 import pytest
 
+from pytcl.core.exceptions import OutsideValidityWarning
 from pytcl.magnetism.igrf import (
     _IGRF14_COF,
     create_igrf13_coefficients,
@@ -336,9 +337,9 @@ class TestIGRF14:
         its window ended 2025.0 and every later call kept returning answers
         with no signal. In-window years must stay warning-free.
         """
-        with pytest.warns(UserWarning, match="before the first epoch"):
+        with pytest.warns(OutsideValidityWarning, match="before IGRF-14.*1900"):
             create_igrf14_coefficients(1890.0)
-        with pytest.warns(UserWarning, match="secular-variation validity"):
+        with pytest.warns(OutsideValidityWarning, match="beyond IGRF-14.*2030"):
             create_igrf14_coefficients(2031.0)
 
         with warnings.catch_warnings():

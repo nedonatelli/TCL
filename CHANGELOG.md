@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A pytcl warning hierarchy.** `PytclWarning(UserWarning)` is the root of
+  pytcl's runtime warnings; `ConvergenceWarning` means an iterative method did
+  not converge and `OutsideValidityWarning` means an input lies outside a
+  model's documented validity range and the result was computed anyway. All
+  three are in `pytcl.core.exceptions` and `pytcl.core`. Because they subclass
+  `UserWarning`, existing `UserWarning` filters keep working. Other modules
+  adopt them as they are touched.
+- **Validity windows on the magnetic models.** `MagneticCoefficients` and
+  `HighResCoefficients` gain `valid_start` and `valid_end` (decimal years,
+  default `None`, meaning no window is known and nothing is checked). The
+  built-in sets carry them: WMM2020 2020.0-2025.0, WMM2025 2025.0-2030.0,
+  IGRF-14 1900.0-2030.0 (the tables and secular-variation window; every epoch
+  selected by `create_igrf14_coefficients`), IGRF-13 2020.0-2025.0 (the one
+  epoch it embeds), and EMM2017 and WMMHR2025 from `EMM_PARAMETERS`, which
+  `emm` previously read by model name only. `wmm`, `magnetic_declination`,
+  `magnetic_inclination`, `magnetic_field_intensity`, `magnetic_field_spherical`,
+  `igrf`, `igrf_declination`, `igrf_inclination`, `magnetic_north_pole`,
+  `create_igrf14_coefficients`, `emm`, `wmmhr`, the `emm_*` helpers and every
+  function in `pytcl.magnetism.coordinates` that takes `year` warn once with
+  `OutsideValidityWarning` when the year (any element of an array) is outside
+  the window. Field values are bit-identical to before.
+
 - **Special functions, the Legendre and Helmholtz polynomials and six matrix
   routines are now compared against MATLAB.**
   `scripts/matlab_capture/capture_tier3.m` ran no MEX file: `wrapRange`,
@@ -177,6 +199,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (126 to 113).
 
 ### Changed
+
+- **NRLMSISE-00 warnings have categories.** `ghp7` non-convergence, in both
+  the compiled and pure-Python paths, is `ConvergenceWarning`; a converged
+  `ghp7` altitude outside the documented range is `OutsideValidityWarning`;
+  the `dnet` log-domain error, the `glob7s` wrong-parameter-set error and the
+  `splint` bad-grid error are `PytclWarning`. Messages are unchanged. All are
+  `UserWarning` subclasses, so existing filters still match.
+- **The magnetic coordinate functions now warn.** `pytcl.magnetism.coordinates`
+  documented that it never checked a coefficient set's window; it now does,
+  using the set's own window rather than epoch + 5 years. A caller who passed
+  a year outside the window (for example `geog_heading2mag` with `WMM2025` at
+  2000.0) now gets `OutsideValidityWarning`; the result is unchanged.
+- **The WMM, IGRF and EMM warnings are `OutsideValidityWarning`** (previously
+  plain `UserWarning`), with a shared message. `wmm` no longer derives its
+  window from `epoch + 5.0`: a hand-built `MagneticCoefficients` without
+  `valid_start`/`valid_end` is never checked. `emm` with a `HighResCoefficients`
+  that carries no window warns with `PytclWarning` that the window is unknown,
+  as before, but no longer looks the window up by `model_name`.
 
 - **The QMC Kalman functions factor the covariance as MATLAB's `cholSemiDef`
   does** (#291). `QMCKalUpdate.m` and `QMCKalMeasPred.m` call

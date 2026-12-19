@@ -12,7 +12,6 @@ References
 - https://www.ngdc.noaa.gov/IAGA/vmod/igrf.html
 """
 
-import warnings
 from typing import NamedTuple, Optional
 
 import numpy as np
@@ -20,6 +19,7 @@ import numpy as np
 from pytcl.magnetism.wmm import (
     MagneticCoefficients,
     MagneticResult,
+    _warn_if_outside_validity,
     _wmm_core,
 )
 
@@ -178,16 +178,19 @@ def create_igrf13_coefficients() -> MagneticCoefficients:
     Notes
     -----
     IGRF-13 is valid from 1900.0 to 2025.0. This function returns the
-    coefficients for the 2020.0 epoch; for earlier epochs the historical
-    tables should be interpolated.
+    coefficients for the 2020.0 epoch only; for earlier epochs the
+    historical tables should be interpolated. The returned set's validity
+    window is therefore 2020.0 to 2025.0, the span this single epoch and
+    its secular variation represent.
 
     IGRF-13's validity window ends 2025.0 and it is superseded by
     :func:`create_igrf14_coefficients` / ``IGRF14``, the default for
     :func:`igrf` since v2.8.0. IGRF-13 is retained for reproducibility of
-    results computed against it. Calls with ``year`` beyond 2025.0
-    extrapolate the 2020-2025 secular variation (``g_dot``/``h_dot``)
-    linearly past the model's official range -- treat results for
-    ``year > 2025.0`` as an unofficial extrapolation, not IGRF-13 output.
+    results computed against it. Calls with ``year`` outside 2020.0 to
+    2025.0 extrapolate the 2020-2025 secular variation
+    (``g_dot``/``h_dot``) linearly and emit `OutsideValidityWarning`;
+    treat those results as an unofficial extrapolation, not IGRF-13
+    output.
     """
     n_max = 13
     g = np.zeros((n_max + 1, n_max + 1))
@@ -204,7 +207,14 @@ def create_igrf13_coefficients() -> MagneticCoefficients:
         h_dot[n, m] = float(hd_s)
 
     return MagneticCoefficients(
-        g=g, h=h, g_dot=g_dot, h_dot=h_dot, epoch=2020.0, n_max=n_max
+        g=g,
+        h=h,
+        g_dot=g_dot,
+        h_dot=h_dot,
+        epoch=2020.0,
+        n_max=n_max,
+        valid_start=2020.0,
+        valid_end=2025.0,
     )
 
 
@@ -478,8 +488,14 @@ def create_igrf14_coefficients(year: Optional[float] = None) -> MagneticCoeffici
         main field of the five-year epoch at or below ``year``, with the
         slope of the bracketing interval as the time term, so a field
         evaluation at ``year`` linearly interpolates the two neighboring
-        epochs. Before 1900.0 the 1900-1905 slope extrapolates backwards,
-        with a warning.
+        epochs. Before 1900.0 the 1900-1905 slope extrapolates backwards.
+        The set's validity window is 1900.0 to 2030.0.
+
+    Warns
+    -----
+    OutsideValidityWarning
+        If ``year`` is before 1900.0 or beyond 2030.0, the end of the
+        published secular-variation window.
 
     Examples
     --------
@@ -499,7 +515,8 @@ def create_igrf14_coefficients(year: Optional[float] = None) -> MagneticCoeffici
     than fully normalized in Tesla).
 
     Deviation from the MATLAB original: a warning is emitted for years
-    beyond 2030.0, the end of the published secular-variation window.
+    outside 1900.0-2030.0, the span of the published tables and their
+    secular-variation window.
     ``getIGRFCoeffs.m`` extrapolates forward silently; the IGRF-13 model
     embedded in this library previously did the same past 2025.0, and
     that silence is exactly how it went stale unnoticed.
@@ -507,24 +524,15 @@ def create_igrf14_coefficients(year: Optional[float] = None) -> MagneticCoeffici
     if year is None:
         year = float(_IGRF14_EPOCHS[-1])
 
-    first = float(_IGRF14_EPOCHS[0])
-    last = float(_IGRF14_EPOCHS[-1])
-    if year < first:
-        warnings.warn(
-            f"The year is before the first epoch ({first}) of the IGRF-14 "
-            "tables; values are extrapolated backwards from the "
-            "1900-1905 interval.",
-            stacklevel=2,
-        )
-    if year > last + 5.0:
-        warnings.warn(
-            f"The year is beyond {last + 5.0}, the end of the IGRF-14 "
-            "secular-variation validity window; treat the result as an "
-            "unofficial extrapolation. For predicting the field forward "
-            "prefer the current WMM.",
-            stacklevel=2,
-        )
+    coeffs = _igrf14_coefficients_unchecked(year)
+    _warn_if_outside_validity(
+        coeffs.valid_start, coeffs.valid_end, year, coeffs.epoch, label="IGRF-14"
+    )
+    return coeffs
 
+
+def _igrf14_coefficients_unchecked(year: float) -> MagneticCoefficients:
+    last = float(_IGRF14_EPOCHS[-1])
     n_max = 13
     if year >= last:
         idx = len(_IGRF14_EPOCHS) - 1
@@ -543,6 +551,8 @@ def create_igrf14_coefficients(year: Optional[float] = None) -> MagneticCoeffici
         h_dot=h_dot.copy(),
         epoch=float(_IGRF14_EPOCHS[idx]),
         n_max=n_max,
+        valid_start=float(_IGRF14_EPOCHS[0]),
+        valid_end=last + 5.0,
     )
 
 
@@ -572,8 +582,14 @@ def igrf(
     coeffs : MagneticCoefficients, optional
         Model coefficients. Default: IGRF-14 coefficients selected for
         ``year`` by :func:`create_igrf14_coefficients`, interpolating
-        the 1900.0-2025.0 epoch tables and warning outside the model's
-        validity window.
+        the 1900.0-2025.0 epoch tables.
+
+    Warns
+    -----
+    OutsideValidityWarning
+        If `year` falls outside `coeffs`'s validity window (1900.0 to
+        2030.0 for the default IGRF-14 coefficients, 2020.0 to 2025.0 for
+        `IGRF13`).
 
     Returns
     -------
@@ -587,14 +603,27 @@ def igrf(
     >>> print(f"Total field: {result.F:.0f} nT")
     Total field: 53341 nT
     """
-    if coeffs is None:
-        coeffs = create_igrf14_coefficients(year)
+    return _igrf_checked(lat, lon, h, year, coeffs, stacklevel=4)
 
-    # Same geodetic evaluation as the WMM (WGS84 geodetic-to-geocentric
-    # conversion, Schmidt-normalized synthesis, frame rotation). Uses the
-    # unwarned core directly: IGRF coefficients carry their own validity
-    # window (checked in create_igrf14_coefficients), not WMM's five-year
-    # one, so wmm()'s window check does not apply here.
+
+def _igrf_checked(
+    lat: float,
+    lon: float,
+    h: float,
+    year: float,
+    coeffs: Optional[MagneticCoefficients],
+    stacklevel: int,
+) -> MagneticResult:
+    if coeffs is None:
+        coeffs = _igrf14_coefficients_unchecked(year)
+    _warn_if_outside_validity(
+        coeffs.valid_start,
+        coeffs.valid_end,
+        year,
+        coeffs.epoch,
+        label="IGRF",
+        stacklevel=stacklevel,
+    )
     return _wmm_core(lat, lon, h, year, coeffs)
 
 
@@ -637,7 +666,7 @@ def igrf_declination(
     >>> bool(0 < D < 0.35)  # East is positive
     True
     """
-    return igrf(lat, lon, h, year).D
+    return _igrf_checked(lat, lon, h, year, None, stacklevel=4).D
 
 
 def igrf_inclination(
@@ -679,7 +708,7 @@ def igrf_inclination(
     >>> bool(abs(I_pole) > 1.4)  # ~80+ degrees near the pole
     True
     """
-    return igrf(lat, lon, h, year).I
+    return _igrf_checked(lat, lon, h, year, None, stacklevel=4).I
 
 
 def dipole_moment(coeffs: MagneticCoefficients = IGRF14) -> float:
@@ -825,7 +854,10 @@ def magnetic_north_pole(
     from scipy.optimize import minimize
 
     if coeffs is None:
-        coeffs = create_igrf14_coefficients(year)
+        coeffs = _igrf14_coefficients_unchecked(year)
+    _warn_if_outside_validity(
+        coeffs.valid_start, coeffs.valid_end, year, coeffs.epoch, label="IGRF"
+    )
 
     lat_cap = np.radians(89.9)
 
@@ -834,7 +866,7 @@ def magnetic_north_pole(
         # synthesis's singularity guard makes H spuriously zero
         if abs(x[0]) > lat_cap:
             return 1e9
-        return float(igrf(x[0], x[1], 0.0, year, coeffs).H)
+        return float(_wmm_core(x[0], x[1], 0.0, year, coeffs).H)
 
     # Coarse grid over the Arctic to find the global basin (the H surface
     # has local minima that trap a single descent), then refine

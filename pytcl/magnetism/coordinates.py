@@ -37,6 +37,7 @@ from pytcl.magnetism.wmm import (
     WMM2025,
     MagneticCoefficients,
     _compute_magnetic_field_spherical_impl,
+    _warn_if_outside_validity,
 )
 
 __all__ = [
@@ -53,6 +54,19 @@ __all__ = [
 ]
 
 _REF_RADIUS_KM = 6371.2  # The magnetic models' reference radius.
+
+
+def _check_window(
+    coeffs: MagneticCoefficients, year: float | None, stacklevel: int = 4
+) -> None:
+    """Warn if ``year`` (default: the model epoch) is outside ``coeffs``'s window."""
+    _warn_if_outside_validity(
+        coeffs.valid_start,
+        coeffs.valid_end,
+        coeffs.epoch if year is None else year,
+        coeffs.epoch,
+        stacklevel=stacklevel,
+    )
 
 
 def _dipole_terms(
@@ -97,14 +111,14 @@ def cd_rotation_matrix(
 
     Notes
     -----
-    ``coeffs`` is not checked against any validity window here. Unlike
-    :func:`pytcl.magnetism.wmm.wmm`, this function (and the rest of this
-    module) does not warn when ``year`` (or ``coeffs.epoch``, used when
-    ``year`` is not given) falls outside the coefficient set's declared
-    validity range -- silent extrapolation is possible. A caller who
-    wants that check should call ``wmm()`` directly, or compare ``year``
-    against the coefficient set's own documented window before calling
-    in here.
+    When the Gauss coefficients are taken from ``coeffs`` (``g10`` not
+    given), `OutsideValidityWarning` is emitted if ``year`` (or
+    ``coeffs.epoch``, used when ``year`` is not given) falls outside
+    ``coeffs``'s validity window; the rotation is computed anyway. A
+    coefficient set without a window (``valid_start``/``valid_end`` of
+    ``None``) is never checked, and neither is a call that passes
+    ``g10``, ``g11`` and ``h11`` directly. The other functions in this
+    module apply the same rule to their ``coeffs`` and ``year``.
 
     Examples
     --------
@@ -112,6 +126,18 @@ def cd_rotation_matrix(
     >>> R.shape
     (3, 3)
     """
+    if g10 is None:
+        _check_window(coeffs, year)
+    return _cd_rotation(g10, g11, h11, coeffs, year)
+
+
+def _cd_rotation(
+    g10: float | None,
+    g11: float | None,
+    h11: float | None,
+    coeffs: MagneticCoefficients,
+    year: float | None,
+) -> NDArray[np.float64]:
     if g10 is None:
         g10, g11, h11 = _dipole_terms(coeffs, year)
     pole = np.array([-g11, -h11, -g10], dtype=np.float64)
@@ -152,8 +178,7 @@ def itrs2cart_cd(
 
     Notes
     -----
-    ``coeffs`` is not checked against any validity window; see
-    :func:`cd_rotation_matrix`'s Notes.
+    Validity-window checking follows :func:`cd_rotation_matrix`'s Notes.
 
     Examples
     --------
@@ -161,7 +186,9 @@ def itrs2cart_cd(
     >>> z.shape
     (3,)
     """
-    r = cd_rotation_matrix(g10, g11, h11, coeffs, year)
+    if g10 is None:
+        _check_window(coeffs, year)
+    r = _cd_rotation(g10, g11, h11, coeffs, year)
     return r @ np.asarray(z_cart, dtype=np.float64)
 
 
@@ -192,8 +219,7 @@ def cart_cd2itrs(
 
     Notes
     -----
-    ``coeffs`` is not checked against any validity window; see
-    :func:`cd_rotation_matrix`'s Notes.
+    Validity-window checking follows :func:`cd_rotation_matrix`'s Notes.
 
     Examples
     --------
@@ -203,7 +229,9 @@ def cart_cd2itrs(
     >>> bool(np.allclose(back, z))
     True
     """
-    r = cd_rotation_matrix(g10, g11, h11, coeffs, year)
+    if g10 is None:
+        _check_window(coeffs, year)
+    r = _cd_rotation(g10, g11, h11, coeffs, year)
     return r.T @ np.asarray(z_cd, dtype=np.float64)
 
 
@@ -247,8 +275,7 @@ def spher_itrs2spher_cd(
 
     Notes
     -----
-    ``coeffs`` is not checked against any validity window; see
-    :func:`cd_rotation_matrix`'s Notes.
+    Validity-window checking follows :func:`cd_rotation_matrix`'s Notes.
 
     Examples
     --------
@@ -259,7 +286,10 @@ def spher_itrs2spher_cd(
     z = np.asarray(z_spher, dtype=np.float64).reshape(-1)
     two = z.size < 3
     full = np.concatenate([[1.0], z]) if two else z
-    out = _cart2sphere(itrs2cart_cd(_sphere2cart(full), g10, g11, h11, coeffs, year))
+    if g10 is None:
+        _check_window(coeffs, year)
+    rot = _cd_rotation(g10, g11, h11, coeffs, year)
+    out = _cart2sphere(rot @ _sphere2cart(full))
     return out[1:] if two else out
 
 
@@ -290,8 +320,7 @@ def spher_cd2spher_itrs(
 
     Notes
     -----
-    ``coeffs`` is not checked against any validity window; see
-    :func:`cd_rotation_matrix`'s Notes.
+    Validity-window checking follows :func:`cd_rotation_matrix`'s Notes.
 
     Examples
     --------
@@ -304,7 +333,10 @@ def spher_cd2spher_itrs(
     z = np.asarray(z_cd, dtype=np.float64).reshape(-1)
     two = z.size < 3
     full = np.concatenate([[1.0], z]) if two else z
-    out = _cart2sphere(cart_cd2itrs(_sphere2cart(full), g10, g11, h11, coeffs, year))
+    if g10 is None:
+        _check_window(coeffs, year)
+    rot = _cd_rotation(g10, g11, h11, coeffs, year)
+    out = _cart2sphere(rot.T @ _sphere2cart(full))
     return out[1:] if two else out
 
 
@@ -318,13 +350,7 @@ def _declination_at(
     """Angle of magnetic north east of geographic north (radians)."""
     from pytcl.magnetism.wmm import _wmm_core
 
-    # Callers here (geog_heading2mag, mag_heading2geog) accept any
-    # MagneticCoefficients, IGRF14 included -- most sibling functions in
-    # this module default to it. wmm()'s validity-window warning is keyed
-    # on treating coeffs.epoch as "start of a five-year WMM window," which
-    # is wrong for IGRF-sourced coefficients (see igrf.py's own use of
-    # _wmm_core for the same reason), so this goes straight to the
-    # unwarned core rather than the public, WMM-window-checked wmm().
+    _check_window(coeffs, year, stacklevel=5)
     y = coeffs.epoch if year is None else year
     res = _wmm_core(lat, lon, h / 1000.0, y, coeffs)  # wmm takes km
     return float(res.D)
@@ -365,10 +391,9 @@ def geog_heading2mag(
 
     Notes
     -----
-    ``coeffs`` is not checked against any validity window; see
-    :func:`cd_rotation_matrix`'s Notes. This applies regardless of
-    which coefficient set is passed -- ``WMM2025``, ``IGRF14``, or
-    anything else.
+    `OutsideValidityWarning` is emitted when ``year`` (or the model epoch)
+    is outside ``coeffs``'s validity window, whichever coefficient set is
+    passed -- ``WMM2025``, ``IGRF14``, or anything else with a window.
 
     Examples
     --------
@@ -408,8 +433,7 @@ def mag_heading2geog(
 
     Notes
     -----
-    ``coeffs`` is not checked against any validity window; see
-    :func:`cd_rotation_matrix`'s Notes.
+    Validity-window checking follows :func:`cd_rotation_matrix`'s Notes.
 
     Examples
     --------
@@ -495,8 +519,7 @@ def trace2earth_mag_apex(
 
     Notes
     -----
-    ``coeffs`` is not checked against any validity window; see
-    :func:`cd_rotation_matrix`'s Notes.
+    Validity-window checking follows :func:`cd_rotation_matrix`'s Notes.
 
     Examples
     --------
@@ -504,6 +527,17 @@ def trace2earth_mag_apex(
     >>> apex.shape
     (3,)
     """
+    _check_window(coeffs, year)
+    return _trace_apex(z_cart, coeffs, year, rel_tol, abs_tol)
+
+
+def _trace_apex(
+    z_cart: ArrayLike,
+    coeffs: MagneticCoefficients,
+    year: float | None,
+    rel_tol: float,
+    abs_tol: float,
+) -> tuple[NDArray[np.float64], float]:
     x0 = np.asarray(z_cart, dtype=np.float64).reshape(3)
     y = coeffs.epoch if year is None else year
 
@@ -615,8 +649,7 @@ def itrs2magnetic_apex(
 
     Notes
     -----
-    ``coeffs`` is not checked against any validity window; see
-    :func:`cd_rotation_matrix`'s Notes.
+    Validity-window checking follows :func:`cd_rotation_matrix`'s Notes.
 
     Examples
     --------
@@ -624,17 +657,20 @@ def itrs2magnetic_apex(
     >>> z.shape
     (3,)
     """
+    _check_window(coeffs, year)
     x0 = np.asarray(z_cart, dtype=np.float64).reshape(3)
     y = coeffs.epoch if year is None else year
     a = EARTH_SEMI_MAJOR_AXIS
-    apex_point, sign_val = trace2earth_mag_apex(x0, coeffs, y, rel_tol, abs_tol)
+    apex_point, sign_val = _trace_apex(x0, coeffs, y, rel_tol, abs_tol)
     if not np.all(np.isfinite(apex_point)):
         h_a = np.inf
         phi = np.nan
     else:
         h_a = _height_of(apex_point)
         g10, g11, h11 = _dipole_terms(coeffs, y)
-        phi = float(_cart2sphere(itrs2cart_cd(apex_point, g10, g11, h11))[1])
+        phi = float(
+            _cart2sphere(_cd_rotation(g10, g11, h11, coeffs, y) @ apex_point)[1]
+        )
     with np.errstate(invalid="ignore"):
         lambda_a = -sign_val * np.arccos(np.sqrt((a + h_r) / (a + h_a)))
     v_coord = -sign_val * _magnetic_potential(x0, coeffs, y)
@@ -674,8 +710,7 @@ def itrs2qd(
 
     Notes
     -----
-    ``coeffs`` is not checked against any validity window; see
-    :func:`cd_rotation_matrix`'s Notes.
+    Validity-window checking follows :func:`cd_rotation_matrix`'s Notes.
 
     Examples
     --------
@@ -683,10 +718,11 @@ def itrs2qd(
     >>> z.shape
     (3,)
     """
+    _check_window(coeffs, year)
     x0 = np.asarray(z_cart, dtype=np.float64).reshape(3)
     y = coeffs.epoch if year is None else year
     a = EARTH_SEMI_MAJOR_AXIS
-    apex_point, sign_val = trace2earth_mag_apex(x0, coeffs, y, rel_tol, abs_tol)
+    apex_point, sign_val = _trace_apex(x0, coeffs, y, rel_tol, abs_tol)
     h = _height_of(x0)
     if not np.all(np.isfinite(apex_point)):
         h_a = np.inf
@@ -694,6 +730,8 @@ def itrs2qd(
     else:
         h_a = _height_of(apex_point)
         g10, g11, h11 = _dipole_terms(coeffs, y)
-        phi = float(_cart2sphere(itrs2cart_cd(apex_point, g10, g11, h11))[1])
+        phi = float(
+            _cart2sphere(_cd_rotation(g10, g11, h11, coeffs, y) @ apex_point)[1]
+        )
     lambda_qd = -sign_val * np.arccos(np.sqrt((a + h) / (a + h_a)))
     return np.array([lambda_qd, phi, h]), apex_point

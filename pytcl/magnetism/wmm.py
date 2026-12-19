@@ -19,6 +19,7 @@ from typing import Any, NamedTuple, Optional, Tuple
 import numpy as np
 from numpy.typing import NDArray
 
+from pytcl.core.exceptions import OutsideValidityWarning
 from pytcl.magnetism._schmidt import (
     GEOMAGNETIC_REFERENCE_RADIUS_KM,
     _schmidt_legendre_with_derivative,
@@ -90,6 +91,15 @@ class MagneticCoefficients(NamedTuple):
         Reference epoch (decimal year).
     n_max : int
         Maximum degree.
+    valid_start : float or None
+        Start (inclusive, decimal year) of the model's documented validity
+        window. ``None`` (the default) means no window is known and no
+        validity warning is ever issued; the built-in sets all carry one.
+        Public entry points that take a year emit `OutsideValidityWarning`
+        outside the window and compute the field anyway.
+    valid_end : float or None
+        End (inclusive, decimal year) of the validity window; ``None`` as
+        for ``valid_start``.
     """
 
     g: NDArray[np.floating]
@@ -98,6 +108,56 @@ class MagneticCoefficients(NamedTuple):
     h_dot: NDArray[np.floating]
     epoch: float
     n_max: int
+    valid_start: Optional[float] = None
+    valid_end: Optional[float] = None
+
+
+def _warn_if_outside_validity(
+    valid_start: Optional[float],
+    valid_end: Optional[float],
+    year: Any,
+    epoch: float,
+    label: Optional[str] = None,
+    stacklevel: int = 3,
+) -> None:
+    """Warn once if any ``year`` lies outside ``[valid_start, valid_end]``.
+
+    A ``None`` bound means no window is known and nothing is checked.
+    ``stacklevel`` is passed straight to `warnings.warn`; the default
+    attributes the warning to the caller of the function that called this
+    one.
+    """
+    if valid_start is None or valid_end is None:
+        return
+    years = np.asarray(year, dtype=np.float64)
+    name = label if label is not None else f"the model with epoch {epoch:.1f}"
+    finite = years[~np.isnan(years)]
+    if finite.size == 0:
+        return
+    lowest = float(finite.min())
+    highest = float(finite.max())
+    if lowest < valid_start:
+        warnings.warn(
+            f"The year {lowest:.1f} is before {name}'s valid window "
+            f"({valid_start:.1f} to {valid_end:.1f}); the field is "
+            f"extrapolated {valid_start - lowest:.1f} years backward from the "
+            f"{epoch:.1f} epoch and will diverge from the true field by an "
+            f"unknown amount. For years before {valid_start:.1f}, prefer an "
+            "older model release or IGRF.",
+            OutsideValidityWarning,
+            stacklevel=stacklevel,
+        )
+    elif highest > valid_end:
+        warnings.warn(
+            f"The year {highest:.1f} is beyond {name}'s valid window "
+            f"({valid_start:.1f} to {valid_end:.1f}), {highest - valid_end:.1f} "
+            f"years past {valid_end:.1f}; the field is extrapolated forward "
+            f"from the {epoch:.1f} epoch and will diverge from the true field "
+            "by an unknown, growing amount. For years after "
+            f"{valid_end:.1f}, prefer a newer model release.",
+            OutsideValidityWarning,
+            stacklevel=stacklevel,
+        )
 
 
 # Official WMM2020 coefficients (NOAA/NCEI WMM.COF, epoch 2020.0):
@@ -234,7 +294,14 @@ def create_wmm2020_coefficients() -> MagneticCoefficients:
         h_dot[n, m] = float(hd_s)
 
     return MagneticCoefficients(
-        g=g, h=h, g_dot=g_dot, h_dot=h_dot, epoch=2020.0, n_max=n_max
+        g=g,
+        h=h,
+        g_dot=g_dot,
+        h_dot=h_dot,
+        epoch=2020.0,
+        n_max=n_max,
+        valid_start=2020.0,
+        valid_end=2025.0,
     )
 
 
@@ -371,7 +438,14 @@ def create_wmm2025_coefficients() -> MagneticCoefficients:
         h_dot[n, m] = float(hd_s)
 
     return MagneticCoefficients(
-        g=g, h=h, g_dot=g_dot, h_dot=h_dot, epoch=2025.0, n_max=n_max
+        g=g,
+        h=h,
+        g_dot=g_dot,
+        h_dot=h_dot,
+        epoch=2025.0,
+        n_max=n_max,
+        valid_start=2025.0,
+        valid_end=2030.0,
     )
 
 
@@ -715,6 +789,38 @@ def configure_magnetic_cache(
         _magnetic_field_spherical_cached = new_cached
 
 
+def _magnetic_field_spherical_unchecked(
+    lat: float,
+    lon: float,
+    r: float,
+    year: float,
+    coeffs: MagneticCoefficients,
+    use_cache: bool,
+) -> Tuple[float, float, float]:
+    if use_cache:
+        # Quantize inputs for cache key
+        q_lat, q_lon, q_r, q_year = _quantize_inputs(lat, lon, r, year)
+
+        g_bytes, h_bytes, g_dot_bytes, h_dot_bytes, epoch, n_max = _coefficient_key(
+            coeffs
+        )
+
+        return _magnetic_field_spherical_cached(
+            q_lat,
+            q_lon,
+            q_r,
+            q_year,
+            n_max,
+            g_bytes,
+            h_bytes,
+            g_dot_bytes,
+            h_dot_bytes,
+            epoch,
+        )
+    # Direct computation without caching
+    return _compute_magnetic_field_spherical_impl(lat, lon, r, year, coeffs)
+
+
 def magnetic_field_spherical(
     lat: float,
     lon: float,
@@ -759,6 +865,13 @@ def magnetic_field_spherical(
     accuracy for hit rate. Use `get_magnetic_cache_info()` to check cache
     statistics and `clear_magnetic_cache()` to free memory.
 
+    Warns
+    -----
+    OutsideValidityWarning
+        If `year` falls outside `coeffs`'s validity window
+        (``coeffs.valid_start`` to ``coeffs.valid_end``, when set); the
+        field is computed anyway, extrapolating the secular variation.
+
     Examples
     --------
     >>> import numpy as np
@@ -772,29 +885,13 @@ def magnetic_field_spherical(
     >>> bool(20000 < (B_r**2 + B_theta**2 + B_phi**2)**0.5 < 70000)
     True
     """
-    if use_cache:
-        # Quantize inputs for cache key
-        q_lat, q_lon, q_r, q_year = _quantize_inputs(lat, lon, r, year)
-
-        g_bytes, h_bytes, g_dot_bytes, h_dot_bytes, epoch, n_max = _coefficient_key(
-            coeffs
-        )
-
-        return _magnetic_field_spherical_cached(
-            q_lat,
-            q_lon,
-            q_r,
-            q_year,
-            n_max,
-            g_bytes,
-            h_bytes,
-            g_dot_bytes,
-            h_dot_bytes,
-            epoch,
-        )
-    else:
-        # Direct computation without caching
-        return _compute_magnetic_field_spherical_impl(lat, lon, r, year, coeffs)
+    _warn_if_outside_validity(
+        coeffs.valid_start,
+        coeffs.valid_end,
+        year,
+        coeffs.epoch,
+    )
+    return _magnetic_field_spherical_unchecked(lat, lon, r, year, coeffs, use_cache)
 
 
 def wmm(
@@ -827,10 +924,12 @@ def wmm(
 
     Warns
     -----
-    UserWarning
-        If `year` falls outside `coeffs`'s five-year validity window
-        (epoch to epoch + 5.0); the secular-variation terms are being
-        extrapolated and the result is not an official WMM value.
+    OutsideValidityWarning
+        If `year` falls outside `coeffs`'s validity window
+        (``coeffs.valid_start`` to ``coeffs.valid_end``, when set; 2020.0
+        to 2025.0 for WMM2020 and 2025.0 to 2030.0 for WMM2025); the
+        secular-variation terms are being extrapolated and the result is
+        not an official WMM value.
 
     Examples
     --------
@@ -843,30 +942,25 @@ def wmm(
     >>> print(f"Total intensity: {result.F:.0f} nT")
     Total intensity: 51207 nT
     """
-    valid_start = coeffs.epoch
-    valid_end = coeffs.epoch + 5.0
-    label = f"WMM{int(coeffs.epoch)}"
-    if year < valid_start:
-        warnings.warn(
-            f"The year {year:.1f} is before {label}'s valid window "
-            f"({valid_start:.1f} to {valid_end:.1f}); the field is "
-            f"extrapolated {valid_start - year:.1f} years backward from the "
-            f"{coeffs.epoch:.1f} epoch and will diverge from the true field "
-            f"by an unknown amount. For years before {valid_start:.1f}, "
-            "prefer an older WMM release or IGRF.",
-            stacklevel=2,
-        )
-    elif year > valid_end:
-        warnings.warn(
-            f"The year {year:.1f} is beyond {label}'s valid window "
-            f"({valid_start:.1f} to {valid_end:.1f}), {year - valid_end:.1f} "
-            f"years past {valid_end:.1f}; the field is extrapolated forward "
-            f"from the {coeffs.epoch:.1f} epoch and will diverge from the "
-            "true field by an unknown, growing amount. For years after "
-            f"{valid_end:.1f}, prefer a newer WMM release.",
-            stacklevel=2,
-        )
+    return _wmm_checked(lat, lon, h, year, coeffs, stacklevel=4)
 
+
+def _wmm_checked(
+    lat: float,
+    lon: float,
+    h: float,
+    year: float,
+    coeffs: MagneticCoefficients,
+    stacklevel: int,
+) -> MagneticResult:
+    _warn_if_outside_validity(
+        coeffs.valid_start,
+        coeffs.valid_end,
+        year,
+        coeffs.epoch,
+        label=f"WMM{int(coeffs.epoch)}",
+        stacklevel=stacklevel,
+    )
     return _wmm_core(lat, lon, h, year, coeffs)
 
 
@@ -879,10 +973,8 @@ def _wmm_core(
 ) -> MagneticResult:
     """WMM synthesis without the validity-window warning.
 
-    Shared by :func:`wmm` and by :func:`pytcl.magnetism.igrf.igrf`, which
-    evaluates the same geodetic synthesis with IGRF coefficients that
-    carry their own, differently-shaped validity window (checked in
-    :func:`pytcl.magnetism.igrf.create_igrf14_coefficients` instead).
+    Shared by the public entry points, each of which checks the window
+    itself, once, before calling this.
     """
     # Convert geodetic (WGS84) to geocentric spherical coordinates
     a_wgs = 6378.137  # WGS84 semi-major axis, km
@@ -897,7 +989,9 @@ def _wmm_core(
     lat_gc = np.arctan2(z, p)
 
     # Compute field in geocentric spherical coordinates
-    B_r, B_theta, B_phi = magnetic_field_spherical(lat_gc, lon, r, year, coeffs)
+    B_r, B_theta, B_phi = _magnetic_field_spherical_unchecked(
+        lat_gc, lon, r, year, coeffs, True
+    )
 
     # Geocentric NED components
     X_gc = -B_theta  # theta increases southward
@@ -970,7 +1064,7 @@ def magnetic_declination(
     >>> print(f"Declination: {np.degrees(D):.1f}°")
     Declination: 7.6°
     """
-    result = wmm(lat, lon, h, year, coeffs)
+    result = _wmm_checked(lat, lon, h, year, coeffs, stacklevel=4)
     return result.D
 
 
@@ -1019,7 +1113,7 @@ def magnetic_inclination(
     >>> bool(0.8 < I < 1.3)  # ~46-74 degrees
     True
     """
-    result = wmm(lat, lon, h, year, coeffs)
+    result = _wmm_checked(lat, lon, h, year, coeffs, stacklevel=4)
     return result.I
 
 
@@ -1067,7 +1161,7 @@ def magnetic_field_intensity(
     >>> bool(55000 < F_pole < 65000)  # Polar field is stronger
     True
     """
-    result = wmm(lat, lon, h, year, coeffs)
+    result = _wmm_checked(lat, lon, h, year, coeffs, stacklevel=4)
     return result.F
 
 

@@ -206,11 +206,9 @@ what is still open.
 | `lambert_w_real` is 1 ulp inside -1/e (2.9e-9 / 1.5e-8 relative) | Inherited from scipy; open |
 | `hyp1f1_regularized` prefactor overflows at large `m` or `abs(z)` | At a non-positive integer `b = -m` the prefactor `(a)_{m+1} z^{m+1} / (m+1)!` is evaluated in double precision and returns NaN or `+-inf` for a finite value (`hyp1f1_regularized(0.5, -150, 3)` is `inf`, the value 1.01e72); open, unchanged in v2.13.0 |
 | `us_standard_atmosphere_1976` clamps above 86 km | Open; documented as clamping since v2.13.0 |
-| NRLMSISE warnings are still `UserWarning` | Open |
 | AIS message type 27 | Open; carried from the audit, not claimed by a release |
 | State-ordering converter | Open; carried from the audit, not claimed by a release |
 | The INS 15x15 error-state model rebuild | Open; the strict-xfail inventory in `tests/validation/test_ins_error_matrix.py` is the acceptance list |
-| Magnetism validity windows on `MagneticCoefficients` | Open; carried from the audit, not claimed by a release |
 | The GEBCO mask channel | Open; carried from the audit, not claimed by a release |
 | `mercator` with multi-element arrays | Open; carried from the audit, not claimed by a release |
 
