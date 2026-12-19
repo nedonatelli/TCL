@@ -249,6 +249,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`mercator` and `mercator_inverse` accept arrays.** They raised
+  `ValueError` on any multi-element input (`cos_lat > 1e-10` and the
+  convergence test were Python `if`s). `lat`/`lon` and `x`/`y` now broadcast,
+  and each element of the inverse stops at its own convergence, so an array
+  equals a loop of scalar calls bit for bit, including the pole (scale
+  `inf`). Scalar results are unchanged (checked bit-identical against the
+  previous code on 4000 random points); the pole's scale is now an
+  `np.float64` `inf` instead of a Python `float`.
+
 - **`hyp1f1_regularized` no longer overflows its prefactor at a non-positive
   integer `b`** (#300). At `b = -m` the prefactor `(a)_{m+1} z^{m+1} / (m+1)!`
   was formed in double precision, so `hyp1f1_regularized(0.5, -150, 3)` was

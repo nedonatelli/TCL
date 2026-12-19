@@ -119,8 +119,8 @@ def _wrap_longitude_difference(
 
 
 def mercator(
-    lat: float,
-    lon: float,
+    lat: Union[float, NDArray[np.floating[Any]]],
+    lon: Union[float, NDArray[np.floating[Any]]],
     lon0: float = 0.0,
     a: float = WGS84_A,
     e: float = WGS84_E,
@@ -134,10 +134,10 @@ def mercator(
 
     Parameters
     ----------
-    lat : float
+    lat : float or ndarray
         Geodetic latitude in radians.
-    lon : float
-        Longitude in radians.
+    lon : float or ndarray
+        Longitude in radians. Broadcast against `lat`.
     lon0 : float, optional
         Central meridian in radians. Default is 0.
     a : float, optional
@@ -148,12 +148,15 @@ def mercator(
     Returns
     -------
     ProjectionResult
-        Projected coordinates with scale and convergence.
+        Projected coordinates with scale and convergence; arrays of the
+        broadcast shape of `lat` and `lon` for array input.
 
     Notes
     -----
     The Mercator projection is conformal, meaning it preserves local angles.
     However, it distorts areas, especially at high latitudes.
+
+    The scale is ``inf`` where ``cos(lat) <= 1e-10``.
 
     Examples
     --------
@@ -162,6 +165,8 @@ def mercator(
     >>> print(f"x={result.x:.1f}, y={result.y:.1f}")
     x=-8348961.8, y=5591295.9
     """
+    lat, lon = np.broadcast_arrays(lat, lon)
+
     # Easting
     x = a * _wrap_longitude_difference(lon, lon0)
 
@@ -176,32 +181,34 @@ def mercator(
     # honored in the projected coordinates and ignored in the scale (gh-25).
     cos_lat = np.cos(lat)
     w = np.sqrt(1 - e**2 * sin_lat**2)
-    scale = w / cos_lat if cos_lat > 1e-10 else np.inf
+    scale = np.where(
+        cos_lat > 1e-10, w / np.where(cos_lat > 1e-10, cos_lat, 1.0), np.inf
+    )[()]
 
     # Convergence is zero for Mercator
-    convergence = 0.0
+    convergence = np.zeros(lat.shape)[()] if lat.ndim else 0.0
 
     return ProjectionResult(x, y, scale, convergence)
 
 
 def mercator_inverse(
-    x: float,
-    y: float,
+    x: Union[float, NDArray[np.floating[Any]]],
+    y: Union[float, NDArray[np.floating[Any]]],
     lon0: float = 0.0,
     a: float = WGS84_A,
     e: float = WGS84_E,
     tol: float = 1e-12,
     max_iter: int = 10,
-) -> Tuple[float, float]:
+) -> Tuple[Any, Any]:
     """
     Ellipsoidal Mercator projection (inverse).
 
     Parameters
     ----------
-    x : float
+    x : float or ndarray
         Easting coordinate in meters.
-    y : float
-        Northing coordinate in meters.
+    y : float or ndarray
+        Northing coordinate in meters. Broadcast against `x`.
     lon0 : float, optional
         Central meridian in radians. Default is 0.
     a : float, optional
@@ -216,35 +223,39 @@ def mercator_inverse(
     Returns
     -------
     Tuple[float, float]
-        (latitude, longitude) in radians.
+        (latitude, longitude) in radians; arrays of the broadcast shape of
+        `x` and `y` for array input.
 
     Examples
     --------
     >>> import numpy as np
     >>> lat, lon = mercator_inverse(1000000, 5000000)
     """
+    x, y = np.broadcast_arrays(x, y)
+
     # Longitude, canonicalized into [-pi, pi): lon0 + offset can otherwise
     # land just past the antimeridian for a central meridian near +-180
-    # degrees (gh-25 follow-up). Cast: this function's public signature is
-    # scalar-only (`Tuple[float, float]`, unchanged here); the array
-    # support `_wrap_longitude_difference` restores is for other callers
-    # in this module, so its wider Union return is narrowed back for the
-    # type checker without touching this function's own declared type.
-    lon = cast(float, _wrap_longitude_difference(x / a + lon0, 0.0))
+    # degrees (gh-25 follow-up).
+    lon = _wrap_longitude_difference(x / a + lon0, 0.0)
 
-    # Latitude using iterative solution
+    # Latitude using iterative solution. Each element stops at its own
+    # convergence, so an array gives what a loop of scalar calls gives.
     t = np.exp(-y / a)
     lat = np.pi / 2 - 2 * np.arctan(t)
 
+    active = np.ones(lat.shape, dtype=bool)
     for _ in range(max_iter):
         sin_lat = np.sin(lat)
         lat_new = np.pi / 2 - 2 * np.arctan(
             t * ((1 - e * sin_lat) / (1 + e * sin_lat)) ** (e / 2)
         )
-        if abs(lat_new - lat) < tol:
+        converged = np.abs(lat_new - lat) < tol
+        lat = np.where(active & ~converged, lat_new, lat)
+        active &= ~converged
+        if not active.any():
             break
-        lat = lat_new
 
+    lat = lat[()]
     return lat, lon
 
 

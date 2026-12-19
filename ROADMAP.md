@@ -206,10 +206,10 @@ what is still open.
 | `lambert_w_real` is 1 ulp inside -1/e (2.9e-9 / 1.5e-8 relative) | Inherited from scipy; open |
 | `us_standard_atmosphere_1976` clamps above 86 km | Open; documented as clamping since v2.13.0 |
 | AIS message type 27 | Open; carried from the audit, not claimed by a release |
+| Most map projections are scalar-only | `stereographic`, `polar_stereographic`, `oblique_stereographic`, `azimuthal_equidistant`, `azimuthal_equidistant_exact`, `lambert_conformal_conic_inverse`, `geodetic2utm`, `utm_zone` and their inverses raise on multi-element arrays; `geodetic2utm_batch` is the array route for UTM; open |
 | State-ordering converter | Open; carried from the audit, not claimed by a release |
 | The INS 15x15 error-state model rebuild | Open; the strict-xfail inventory in `tests/validation/test_ins_error_matrix.py` is the acceptance list |
 | The GEBCO mask channel | Open; carried from the audit, not claimed by a release |
-| `mercator` with multi-element arrays | Open; carried from the audit, not claimed by a release |
 
 ### Performance Limitations
 
