@@ -325,9 +325,9 @@ class TestLongRangeType27:
     def test_decodes_hand_assembled_report(self):
         rep = ais_position_reports(self._assemble_type27())
         assert list(rep.mmsi) == [206914217]
-        # pyais rounds to 6 decimals (137.023333); the true value is
-        # 82214/600 = 137.0233333...
-        assert rep.lon[0] == pytest.approx(np.radians(137.023333), rel=1e-9, abs=0)
+        # 82214/600 = 137.0233333...; pyais may round it to 6 decimals,
+        # which stays within rel=1e-8
+        assert rep.lon[0] == pytest.approx(np.radians(82214 / 600), rel=1e-8, abs=0)
         assert rep.lat[0] == pytest.approx(np.radians(4.84), rel=1e-9, abs=0)
         assert rep.sog[0] == pytest.approx(57 * 0.514444, rel=1e-12, abs=0)
         assert rep.cog[0] == pytest.approx(np.radians(167.0), rel=1e-12, abs=0)

@@ -141,7 +141,7 @@ def _warn_if_outside_validity(
     if valid_start is None or valid_end is None:
         return
     years = np.asarray(year, dtype=np.float64)
-    name = label if label is not None else f"the model with epoch {epoch:.1f}"
+    name = label if label is not None else f"the epoch-{epoch:.1f} model"
     finite = years[~np.isnan(years)]
     if finite.size == 0:
         return
@@ -149,9 +149,9 @@ def _warn_if_outside_validity(
     highest = float(finite.max())
     if lowest < valid_start:
         warnings.warn(
-            f"The year {lowest:.1f} is before {name}'s valid window "
+            f"The year {lowest:.2f} is before {name}'s valid window "
             f"({valid_start:.1f} to {valid_end:.1f}); the field is "
-            f"extrapolated {valid_start - lowest:.1f} years backward from the "
+            f"extrapolated {valid_start - lowest:.2f} years backward from the "
             f"{epoch:.1f} epoch and will diverge from the true field by an "
             "unknown amount." + _advice(advice_before, valid_start, valid_end),
             OutsideValidityWarning,
@@ -159,8 +159,8 @@ def _warn_if_outside_validity(
         )
     elif highest > valid_end:
         warnings.warn(
-            f"The year {highest:.1f} is beyond {name}'s valid window "
-            f"({valid_start:.1f} to {valid_end:.1f}), {highest - valid_end:.1f} "
+            f"The year {highest:.2f} is beyond {name}'s valid window "
+            f"({valid_start:.1f} to {valid_end:.1f}), {highest - valid_end:.2f} "
             f"years past {valid_end:.1f}; the field is extrapolated forward "
             f"from the {epoch:.1f} epoch and will diverge from the true field "
             "by an unknown, growing amount."
@@ -890,7 +890,7 @@ def magnetic_field_spherical(
     >>> lat = np.radians(40)
     >>> lon = np.radians(-105)
     >>> r = 6371.2  # Earth mean radius in km
-    >>> B_r, B_theta, B_phi = magnetic_field_spherical(lat, lon, r, 2023.0)
+    >>> B_r, B_theta, B_phi = magnetic_field_spherical(lat, lon, r, 2026.0)
     >>> # All components should be on order of tens to tens of thousands of nT
     >>> bool(20000 < (B_r**2 + B_theta**2 + B_phi**2)**0.5 < 70000)
     True

@@ -56,6 +56,7 @@ from pytcl.magnetism.emm import (
     wmmhr,
 )
 from pytcl.magnetism.igrf import create_igrf14_coefficients
+from pytcl.magnetism.wmm import _wmm_core
 
 _data_skip = (FileNotFoundError, DependencyError)
 
@@ -143,13 +144,19 @@ class TestWindowsAreDeclared:
         with pytest.warns(OutsideValidityWarning):
             igrf(LAT, LON, 0.0, year)
 
-    def test_boundary_year_uses_the_later_interval_and_matches_either(self):
-        # 2010.0 is the end of 2005-2010 and the start of 2010-2015; the
-        # field at the shared year is the same from either side.
-        assert create_igrf14_coefficients(2010.0).epoch == 2010.0
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
-            igrf(LAT, LON, 0.0, 2010.0)
+    @pytest.mark.parametrize("year", [1905.0, 1950.0, 2010.0, 2020.0, 2025.0])
+    def test_boundary_year_agrees_from_either_interval(self, year):
+        """A boundary year selects the later interval; the earlier interval,
+        evaluated at the same year, interpolates to the same field. Measured
+        identical at Denver for these years; asserted to 1e-12 relative."""
+        later = create_igrf14_coefficients(year)
+        earlier = create_igrf14_coefficients(year - 0.01)
+        assert later.epoch == year
+        assert earlier.epoch < year
+        a = _wmm_core(LAT, LON, 0.0, year, later)
+        b = _wmm_core(LAT, LON, 0.0, year, earlier)
+        for got, want in ((a.F, b.F), (a.H, b.H), (a.D, b.D), (a.I, b.I)):
+            assert float(got) == pytest.approx(float(want), rel=1e-12, abs=0)
 
     def test_single_epoch_igrf14_constant_warns_before_its_window(self):
         with pytest.warns(OutsideValidityWarning, match=r"2025\.0 to 2030\.0"):

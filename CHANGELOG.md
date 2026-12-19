@@ -29,8 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `igrf`, `igrf_declination`, `igrf_inclination`, `magnetic_north_pole`,
   `create_igrf14_coefficients`, `emm`, `wmmhr`, the `emm_*` helpers and every
   function in `pytcl.magnetism.coordinates` that takes `year` warn once with
-  `OutsideValidityWarning` when the year (any element of an array) is outside
-  the window. Field values are bit-identical to before.
+  `OutsideValidityWarning` when the year is outside the window. Field values are bit-identical to before.
 
 - **Special functions, the Legendre and Helmholtz polynomials and six matrix
   routines are now compared against MATLAB.**
@@ -211,7 +210,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   documented that it never checked a coefficient set's window; it now does,
   using the set's own window rather than epoch + 5 years. A caller who passed
   a year outside the window (for example `geog_heading2mag` with `WMM2025` at
-  2000.0) now gets `OutsideValidityWarning`; the result is unchanged.
+  2000.0) now gets `OutsideValidityWarning`; the result is unchanged. Every
+  function there defaults to `IGRF14`, so any explicit year before 2025 warns,
+  e.g. `cd_rotation_matrix(year=1990.0)`, `igrf(..., IGRF14)` and
+  `magnetic_north_pole(year, IGRF14)`. The default `IGRF14` holds the 2025.0
+  epoch only (window 2025.0-2030.0); for earlier years pass
+  `coeffs=create_igrf14_coefficients(year)`. Selecting the year's IGRF
+  interval automatically is tracked in #304.
+- **`MagneticCoefficients` and `HighResCoefficients` gained two fields each**
+  (`valid_start`, `valid_end`; 6 to 8 and 8 to 10 fields). Positional tuple
+  unpacking of either now fails; keyword and positional construction still
+  work because the new fields default to `None`. The magnetism modules are
+  MATURE, so this API adjustment ships in a minor release.
 - **The WMM, IGRF and EMM warnings are `OutsideValidityWarning`** (previously
   plain `UserWarning`), with a shared message. `wmm` no longer derives its
   window from `epoch + 5.0`: a hand-built `MagneticCoefficients` without
@@ -277,7 +287,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exactly 0. Against the closed form in mpmath (150 digits) on a grid of `a`
   in {-200, -60, -5, -3.5, -2, -1, -0.5, 0, 0.5, 1, 2.5}, `m` in {0, 1, 2, 50,
   150, 300} and `z` in {+-3, +-40, +-300, 0.01} the relative error is below
-  3e-13; it is not bounded between those points. Exceptions, none of them from
+  3e-13; the error between those points is not measured. Exceptions, none of them from
   this change: a large negative `a` at small `m` inherits the inaccuracy of
   `hyp1f1` (#302; `(-60, -1, 3)` is off by 1.1e-7, `(-100, -1, 3)` by 1.3e-4,
   `(-200, -1, 3)` is NaN), and the 1F1 factor underflowing under an

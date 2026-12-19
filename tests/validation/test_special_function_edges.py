@@ -563,7 +563,7 @@ class TestHyp1f1Regularized:
         got = float(hyp1f1_regularized(a, -m, z))
         want = _hyp1f1_reg_closed_form(a, m, z)
         assert np.isfinite(want) and want != 0.0
-        # measured max 2.8e-13 over a in [-200, 2.5], m <= 300, abs(z) <= 300
+        # measured max 2.8e-13 on the documented grid
         assert got == pytest.approx(want, rel=1e-12, abs=0)
 
     def test_roadmap_example(self):

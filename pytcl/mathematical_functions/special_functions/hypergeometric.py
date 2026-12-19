@@ -1226,7 +1226,7 @@ def hyp1f1_regularized(
     is itself inaccurate, which this change does not touch (#302):
     ``(-60, -1, 3)`` is off by 1.1e-7, ``(-100, -1, 3)`` by 1.3e-4 and
     ``(-200, -1, 3)`` is NaN. Between the grid points the error is not
-    bounded by 3e-13. Where the 1F1 factor underflows
+    measured. Where the 1F1 factor underflows
     to zero while the prefactor overflows (``hyp1f1_regularized(
     32.000000000000007, -33, -1e9)``, 5.9e-212) the product is not
     recoverable from the double 1F1 and stays NaN.
