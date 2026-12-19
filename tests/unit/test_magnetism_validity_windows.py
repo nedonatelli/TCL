@@ -77,6 +77,12 @@ _PINS = {
 }
 
 
+def _matches_pin(value, pin: str) -> bool:
+    # Pinned on macOS before the windows existed; libm differs by an ulp or two
+    # across platforms (Linux CI showed 1 ulp), so compare to 1e-14 relative.
+    return float(value) == pytest.approx(float.fromhex(pin), rel=1e-14, abs=0)
+
+
 def _field(model: str, year: float):
     if model == "WMM2020":
         return wmm(LAT, LON, 0.0, year, WMM2020)
@@ -231,8 +237,8 @@ class TestScalarModels:
         assert caught[0].filename == __file__
         for r, year in ((r_in, inside), (r_out, outside)):
             pin_f, pin_d = _PINS[(model, year)]
-            assert float(r.F).hex() == pin_f
-            assert float(r.D).hex() == pin_d
+            assert _matches_pin(r.F, pin_f)
+            assert _matches_pin(r.D, pin_d)
 
     @pytest.mark.parametrize(
         "model, start, end",
@@ -372,9 +378,9 @@ class TestEMMWindows:
             inside = emm(LAT, LON, 0.0, 2021.0, coefficients=coef)
         with pytest.warns(PytclWarning, match="validity window.*unknown"):
             outside = emm(LAT, LON, 0.0, 2100.0, coefficients=coef)
-        assert float(inside.F).hex() == "0x1.8c32659fa17e8p+15"
-        assert float(outside.F).hex() == "0x1.544d55f498933p+15"
-        assert float(outside.D).hex() == "-0x1.275757734346bp-7"
+        assert _matches_pin(inside.F, "0x1.8c32659fa17e8p+15")
+        assert _matches_pin(outside.F, "0x1.544d55f498933p+15")
+        assert _matches_pin(outside.D, "-0x1.275757734346bp-7")
 
     def test_stamped_emm2017_inside_silent_outside_warns(self):
         coef = _stamped_emm("EMM2017")
