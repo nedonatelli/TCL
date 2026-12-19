@@ -291,9 +291,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   summed again, exactly in rational arithmetic up to 500 terms and past that
   in decimal arithmetic (at least 500 digits, set from the double-double sum
   and scipy's value, repeated as needed), within the existing 2e8
-  digits-times-terms budget, which is checked before each round; past it the
-  result is NaN with a `RuntimeWarning`. The worst of 296 inputs tried
-  (`a` to -3.9e5) took 0.83 s. Non-finite scipy values at `z < 0`, `b > 0` are
+  digits-times-terms budget (charged by the digit length of `b` and `z`),
+  which is checked before each round; past it the result is NaN with a
+  `RuntimeWarning` where scipy's is not finite, and scipy's finite value
+  stands unverified otherwise (`hyp1f1(-2e4, 1.2345678901234567e101, 6.17e100)`
+  is 0.0, as in v2.13.0). The double-double step carries `b` and `z` as a
+  mantissa and an exponent, so any finite size works, subnormal `z` included.
+  The worst of 810 inputs (`a` to -3.9e5, `b` from 1e-300 to 1e300, `z` from
+  1e-320 to 1e300, either sign) took 0.61 s and of 296 others 0.62 s (samples).
+  scipy itself crashes the interpreter at `hyp1f1(-501, -1e101, -1e101)`; that is not
+  guarded. Non-finite scipy values at `z < 0`, `b > 0` are
   summed too (`hyp1f1(-4, 29.78, -30.99)` is 16.508, scipy NaN);
   `hyp1f1(-1e4, 1, 1)` and `hyp1f1(-1e5, 3, 30)` (-0.008913113650814071, which
   scipy had off by 2.4e-12) are right. Against mpmath on `a` in {-20, -58,
@@ -312,7 +319,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   961 random points of those ranges, seed 7) and `abs(a)` beyond 400 outside
   the grid; a polynomial with an exact root past 500 terms is NaN with a
   warning, not 0. An array of 1,000 mild entries (`a` -1 to -50, `b` 5 to 50,
-  `z` 0.01 to 0.3) takes 2.4 to 2.5 ms over four seeds where scipy alone takes
+  `z` 0.01 to 0.3) takes 2.45 to 2.51 ms over four seeds where scipy alone takes
   0.047 ms and the previous version 0.096 ms; 34 to 52 of its values differ
   from scipy's, none less accurate.
 

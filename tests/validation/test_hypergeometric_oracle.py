@@ -1273,3 +1273,59 @@ class TestTerminatingCancellation:
             assert np.isinf(value) and (value > 0) == (want > 0)
         else:
             assert value == pytest.approx(float(want), rel=1e-15, abs=0)
+
+    def test_tiny_b_and_z_are_not_a_decimal_sum(self, recwarn):
+        # z / b = 1, so the value is 1 - 3.9e5 to the double; it took 6 to
+        # 11 s when |b| and |z| outside 1e-100..1e100 went to decimal.
+        a, b = -3.9e5, 1.2345678901234568e-150
+        assert hyp1f1(a, b, b) == -389999.0
+        assert not recwarn
+
+    @pytest.mark.parametrize(
+        "b,z",
+        [
+            (3.0, 1.5e-323),
+            (1.2345678901234567e101, 3.0),
+            (3.0, 1.2345678901234567e-101),
+        ],
+    )
+    def test_subnormal_and_extreme_parameters(self, b, z, recwarn):
+        # 1 - n z / b to the double is 1.0 in all three.
+        assert hyp1f1(-3.9e5, b, z) == 1.0
+        assert not recwarn
+
+    @pytest.mark.parametrize("a", [-2e4, -5e4])
+    def test_underflowing_polynomial_is_zero_without_a_warning(self, a, recwarn):
+        # (1 - z / b)^n = 0.5^n underflows; the terms cancel by 3^n, past
+        # the budget, so scipy's 0.0 stands (v2.13.0 returned it too).
+        assert hyp1f1(a, 1.2345678901234567e101, 6.1728394506172835e100) == 0.0
+        assert not recwarn
+
+    @pytest.mark.parametrize("a", [-20, -40, -60])
+    def test_extreme_exponents_against_an_exact_sum(self, a):
+        from fractions import Fraction
+
+        def exact(b, z):
+            term = total = Fraction(1)
+            for k in range(1, -a + 1):
+                term = term * (a + k - 1) * Fraction(z) / ((Fraction(b) + k - 1) * k)
+                total += term
+            return total
+
+        worst = 0.0
+        for b in (1e-300, 1e-20, 0.5, -0.5, 3.0, 1e20, 1e101, 1e300):
+            for z in (1e-320, -1e-150, 3.0, -3.0, 1e20, 1e101, -1e300):
+                want = exact(b, z)
+                got = float(hyp1f1(float(a), b, z))
+                try:
+                    want_f = float(want)
+                except OverflowError:
+                    assert got == math.copysign(math.inf, float(want > 0) - 0.5)
+                    continue
+                if want_f == 0.0 or abs(want_f) == math.inf:
+                    assert got == want_f
+                    continue
+                worst = max(worst, float(abs((Fraction(got) - want) / want)))
+        # Measured max 6.9e-16 over 224 points (a to -120, a kept scipy value
+        # 3.1 ulp from the exact sum).
+        assert worst < 3e-15
