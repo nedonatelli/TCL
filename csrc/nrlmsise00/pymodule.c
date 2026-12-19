@@ -80,7 +80,9 @@ issue_reports(void)
     }
     {
         /* ghp7 non-convergence is a ConvergenceWarning; the remaining
-         * reports (dnet's log-domain error) are a plain PytclWarning. */
+         * reports (dnet's log-domain error) are a plain PytclWarning. A
+         * mixed report (a ghp7 line plus dnet lines) is issued whole as
+         * ConvergenceWarning. */
         const char *name = strstr(report_buf, "ghp7 not converging")
                                ? "ConvergenceWarning"
                                : "PytclWarning";

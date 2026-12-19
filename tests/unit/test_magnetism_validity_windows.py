@@ -11,7 +11,11 @@ import warnings
 import numpy as np
 import pytest
 
-from pytcl.core.exceptions import OutsideValidityWarning
+from pytcl.core.exceptions import (
+    DependencyError,
+    OutsideValidityWarning,
+    PytclWarning,
+)
 from pytcl.magnetism import (
     IGRF13,
     IGRF14,
@@ -45,10 +49,15 @@ from pytcl.magnetism.emm import (
     HighResCoefficients,
     create_test_coefficients,
     emm,
+    emm_declination,
+    emm_inclination,
+    emm_intensity,
     load_emm_coefficients,
     wmmhr,
 )
 from pytcl.magnetism.igrf import create_igrf14_coefficients
+
+_data_skip = (FileNotFoundError, DependencyError)
 
 LAT = np.radians(40.0)
 LON = np.radians(-105.0)
@@ -93,16 +102,61 @@ class TestWindowsAreDeclared:
             (WMM2020, 2020.0, 2025.0),
             (WMM2025, 2025.0, 2030.0),
             (IGRF13, 2020.0, 2025.0),
-            (IGRF14, 1900.0, 2030.0),
+            (IGRF14, 2025.0, 2030.0),
         ],
     )
     def test_builtin_windows(self, coeffs, start, end):
         assert (coeffs.valid_start, coeffs.valid_end) == (start, end)
 
-    @pytest.mark.parametrize("year", [1900.0, 1957.3, 2012.5, 2025.0, 2030.0])
-    def test_igrf14_window_is_the_same_for_every_epoch(self, year):
+    @pytest.mark.parametrize(
+        "year, start",
+        [
+            (1900.0, 1900.0),
+            (1904.99, 1900.0),
+            (1905.0, 1905.0),
+            (1957.3, 1955.0),
+            (2012.5, 2010.0),
+            (2020.0, 2020.0),
+            (2025.0, 2025.0),
+            (2030.0, 2025.0),
+        ],
+    )
+    def test_igrf14_window_is_the_selected_interval(self, year, start):
         c = create_igrf14_coefficients(year)
-        assert (c.valid_start, c.valid_end) == (1900.0, 2030.0)
+        assert (c.valid_start, c.valid_end) == (start, start + 5.0)
+        assert c.valid_start <= year <= c.valid_end
+
+    @pytest.mark.parametrize(
+        "year", [1900.0, 1905.0, 1957.3, 2010.0, 2024.99, 2025.0, 2030.0]
+    )
+    def test_default_igrf_path_is_silent_across_the_whole_model_range(self, year):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            create_igrf14_coefficients(year)
+            igrf(LAT, LON, 0.0, year)
+            igrf_declination(LAT, LON, 0.0, year)
+
+    @pytest.mark.parametrize("year", [1899.99, 2030.01])
+    def test_default_igrf_path_warns_just_outside_the_model_range(self, year):
+        with pytest.warns(OutsideValidityWarning):
+            create_igrf14_coefficients(year)
+        with pytest.warns(OutsideValidityWarning):
+            igrf(LAT, LON, 0.0, year)
+
+    def test_boundary_year_uses_the_later_interval_and_matches_either(self):
+        # 2010.0 is the end of 2005-2010 and the start of 2010-2015; the
+        # field at the shared year is the same from either side.
+        assert create_igrf14_coefficients(2010.0).epoch == 2010.0
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            igrf(LAT, LON, 0.0, 2010.0)
+
+    def test_single_epoch_igrf14_constant_warns_before_its_window(self):
+        with pytest.warns(OutsideValidityWarning, match=r"2025\.0 to 2030\.0"):
+            igrf(LAT, LON, 0.0, 1990.0, IGRF14)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            igrf(LAT, LON, 0.0, 2027.0, IGRF14)
 
     def test_default_construction_has_no_window(self):
         c = MagneticCoefficients(
@@ -134,10 +188,9 @@ class TestWindowsAreDeclared:
             cd_rotation_matrix(coeffs=c, year=2500.0)
 
     def test_loaded_emm_windows_come_from_the_parameter_table(self):
-        pytest.importorskip("numpy")
         try:
             coef = load_emm_coefficients("WMMHR2025", n_max=20)
-        except FileNotFoundError:
+        except _data_skip:
             pytest.skip("WMMHR2025.COF not installed")
         params = EMM_PARAMETERS["WMMHR2025"]
         assert (coef.valid_start, coef.valid_end) == (
@@ -219,6 +272,19 @@ class TestEveryYearTakingEntryPointWarnsOnce:
             ),
             lambda: itrs2magnetic_apex([6.4e6, 1e5, 2e6], coeffs=WMM2025, year=2000.0),
             lambda: itrs2qd([6.4e6, 1e5, 2e6], coeffs=WMM2025, year=2000.0),
+            lambda: wmmhr(
+                LAT, LON, 0.0, 2000.0, coefficients=_stamped_emm("WMMHR2025")
+            ),
+            lambda: emm(LAT, LON, 0.0, 2200.0, coefficients=_stamped_emm("EMM2017")),
+            lambda: emm_declination(
+                LAT, LON, 0.0, 2200.0, coefficients=_stamped_emm("EMM2017")
+            ),
+            lambda: emm_inclination(
+                LAT, LON, 0.0, 2200.0, coefficients=_stamped_emm("EMM2017")
+            ),
+            lambda: emm_intensity(
+                LAT, LON, 0.0, 2200.0, coefficients=_stamped_emm("EMM2017")
+            ),
         ],
     )
     def test_warns_exactly_once_attributed_to_the_caller(self, call):
@@ -228,6 +294,14 @@ class TestEveryYearTakingEntryPointWarnsOnce:
         ours = [w for w in caught if issubclass(w.category, OutsideValidityWarning)]
         assert len(ours) == 1
         assert ours[0].filename == __file__
+
+    def test_unknown_window_warning_is_attributed_to_the_caller(self):
+        coef = create_test_coefficients(n_max=36)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            wmmhr(LAT, LON, 0.0, 2000.0, coefficients=coef)
+            emm_intensity(LAT, LON, 0.0, 2000.0, coefficients=coef)
+        assert [w.filename for w in caught] == [__file__, __file__]
 
     def test_magnetic_north_pole_warns_once_not_once_per_evaluation(self):
         with warnings.catch_warnings(record=True) as caught:
@@ -249,10 +323,12 @@ class TestEveryYearTakingEntryPointWarnsOnce:
             warnings.simplefilter("error")
             call()
 
-    def test_coordinate_functions_accept_igrf_inside_its_own_window(self):
+    def test_coordinate_functions_warn_for_igrf14_outside_its_window(self):
+        with pytest.warns(OutsideValidityWarning):
+            geog_heading2mag([LAT, LON, 0.0], 0.5, IGRF14, year=1990.0)
         with warnings.catch_warnings():
             warnings.simplefilter("error")
-            geog_heading2mag([LAT, LON, 0.0], 0.5, IGRF14, year=1990.0)
+            geog_heading2mag([LAT, LON, 0.0], 0.5, IGRF14, year=2027.0)
 
     def test_explicit_dipole_terms_skip_the_check(self):
         with warnings.catch_warnings():
@@ -283,10 +359,11 @@ class TestArrayYears:
 
 
 class TestEMMWindows:
-    def test_emm_pins_unchanged_inside_and_outside(self):
+    def test_windowless_emm_values_are_unchanged_and_warn_unknown(self):
         coef = create_test_coefficients(n_max=36)
-        with pytest.warns(Warning):
+        with pytest.warns(PytclWarning, match="validity window.*unknown"):
             inside = emm(LAT, LON, 0.0, 2021.0, coefficients=coef)
+        with pytest.warns(PytclWarning, match="validity window.*unknown"):
             outside = emm(LAT, LON, 0.0, 2100.0, coefficients=coef)
         assert float(inside.F).hex() == "0x1.8c32659fa17e8p+15"
         assert float(outside.F).hex() == "0x1.544d55f498933p+15"
@@ -311,7 +388,7 @@ class TestEMMWindows:
     def test_real_wmmhr_file_window_end_to_end(self):
         try:
             coef = load_emm_coefficients("WMMHR2025", n_max=20)
-        except FileNotFoundError:
+        except _data_skip:
             pytest.skip("WMMHR2025.COF not installed")
         with warnings.catch_warnings():
             warnings.simplefilter("error")

@@ -4,10 +4,11 @@ The vendored C reported ghp7 non-convergence (and dnet's log-domain
 error) with a bare ``printf`` to native stdout, which
 ``warnings.catch_warnings``, ``-W error`` and pytest's capture never
 see. The pure-Python fallback has always used ``warnings.warn`` for the
-same conditions. The compiled path now issues a ``ConvergenceWarning`` (ghp7) or
-``PytclWarning`` (dnet), the fallback's categories, per model call and writes nothing to stdout; the
-returned values are bit-identical to the same call with the warning
-ignored, and match values recorded from the pre-fix extension.
+same conditions. The compiled path now issues a ``ConvergenceWarning`` (ghp7)
+or ``PytclWarning`` (dnet), the fallback's categories, per model call and
+writes nothing to stdout; the returned values are bit-identical to the same
+call with the warning ignored, and match values recorded from the pre-fix
+extension.
 """
 
 import ctypes
@@ -105,7 +106,7 @@ def _ignored(fn, *args):
 
 
 class TestGhp7NonConvergence:
-    def test_warns_userwarning_naming_ghp7(self):
+    def test_warns_convergence_warning_naming_ghp7(self):
         with pytest.warns(ConvergenceWarning, match="ghp7 not converging") as rec:
             _nrlmsise00_c.ghp7(*_GHP7_ARGS)
         assert len(rec) == 1

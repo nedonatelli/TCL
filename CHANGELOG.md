@@ -20,9 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `HighResCoefficients` gain `valid_start` and `valid_end` (decimal years,
   default `None`, meaning no window is known and nothing is checked). The
   built-in sets carry them: WMM2020 2020.0-2025.0, WMM2025 2025.0-2030.0,
-  IGRF-14 1900.0-2030.0 (the tables and secular-variation window; every epoch
-  selected by `create_igrf14_coefficients`), IGRF-13 2020.0-2025.0 (the one
-  epoch it embeds), and EMM2017 and WMMHR2025 from `EMM_PARAMETERS`, which
+  IGRF-14 from `create_igrf14_coefficients` the selected epoch to epoch + 5
+  (silent for every year 1900.0-2030.0 through `igrf`), the single-epoch
+  `IGRF14` constant 2025.0-2030.0 and IGRF-13 2020.0-2025.0 (the one epoch each
+  embeds), and EMM2017 and WMMHR2025 from `EMM_PARAMETERS`, which
   `emm` previously read by model name only. `wmm`, `magnetic_declination`,
   `magnetic_inclination`, `magnetic_field_intensity`, `magnetic_field_spherical`,
   `igrf`, `igrf_declination`, `igrf_inclination`, `magnetic_north_pole`,

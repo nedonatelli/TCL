@@ -112,17 +112,28 @@ class MagneticCoefficients(NamedTuple):
     valid_end: Optional[float] = None
 
 
+def _advice(template: str, start: float, end: float) -> str:
+    if not template:
+        return ""
+    return " " + template.format(start=f"{start:.1f}", end=f"{end:.1f}")
+
+
 def _warn_if_outside_validity(
     valid_start: Optional[float],
     valid_end: Optional[float],
     year: Any,
     epoch: float,
     label: Optional[str] = None,
+    advice_before: str = "",
+    advice_after: str = "",
     stacklevel: int = 3,
 ) -> None:
     """Warn once if any ``year`` lies outside ``[valid_start, valid_end]``.
 
     A ``None`` bound means no window is known and nothing is checked.
+    ``advice_before``/``advice_after`` are appended to the message for a
+    year before/after the window, with ``{start}``/``{end}`` replaced by the
+    bounds; the caller knows what a sensible alternative is.
     ``stacklevel`` is passed straight to `warnings.warn`; the default
     attributes the warning to the caller of the function that called this
     one.
@@ -142,8 +153,7 @@ def _warn_if_outside_validity(
             f"({valid_start:.1f} to {valid_end:.1f}); the field is "
             f"extrapolated {valid_start - lowest:.1f} years backward from the "
             f"{epoch:.1f} epoch and will diverge from the true field by an "
-            f"unknown amount. For years before {valid_start:.1f}, prefer an "
-            "older model release or IGRF.",
+            "unknown amount." + _advice(advice_before, valid_start, valid_end),
             OutsideValidityWarning,
             stacklevel=stacklevel,
         )
@@ -153,8 +163,8 @@ def _warn_if_outside_validity(
             f"({valid_start:.1f} to {valid_end:.1f}), {highest - valid_end:.1f} "
             f"years past {valid_end:.1f}; the field is extrapolated forward "
             f"from the {epoch:.1f} epoch and will diverge from the true field "
-            "by an unknown, growing amount. For years after "
-            f"{valid_end:.1f}, prefer a newer model release.",
+            "by an unknown, growing amount."
+            + _advice(advice_after, valid_start, valid_end),
             OutsideValidityWarning,
             stacklevel=stacklevel,
         )
@@ -959,6 +969,8 @@ def _wmm_checked(
         year,
         coeffs.epoch,
         label=f"WMM{int(coeffs.epoch)}",
+        advice_before="For years before {start}, prefer an older WMM release or IGRF.",
+        advice_after="For years after {end}, prefer a newer WMM release.",
         stacklevel=stacklevel,
     )
     return _wmm_core(lat, lon, h, year, coeffs)

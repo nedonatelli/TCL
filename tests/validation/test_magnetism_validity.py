@@ -33,7 +33,7 @@ import pytest
 from pytcl.core.exceptions import OutsideValidityWarning, PytclWarning
 from pytcl.magnetism.coordinates import geog_heading2mag, mag_heading2geog
 from pytcl.magnetism.emm import EMM_PARAMETERS, create_test_coefficients, emm
-from pytcl.magnetism.igrf import IGRF14
+from pytcl.magnetism.igrf import IGRF14, create_igrf14_coefficients
 from pytcl.magnetism.wmm import (
     WMM2020,
     WMM2025,
@@ -356,29 +356,28 @@ class TestMagneticFieldCache:
 # =============================================================================
 
 
-class TestCoordinatesAcceptIGRFCoefficientsWithoutFalseWarning:
+class TestCoordinatesJudgeIGRFCoefficientsByTheirOwnWindow:
     """`geog_heading2mag`/`mag_heading2geog` (and their siblings in
     coordinates.py) accept any `MagneticCoefficients`, IGRF14 included --
-    most of the module's other functions default to it. Their shared
-    `_declination_at` helper originally called the public, WMM-window-
-    checked `wmm()`, so passing `IGRF14` through it at a year outside
-    WMM2025's window (but squarely inside IGRF's) produced a false-positive
-    "before WMM2025's valid window ... prefer an older WMM release or
-    IGRF" warning -- wrong on every count: these are already IGRF
-    coefficients. Reproduces the exact call the review flagged.
-
-    `_declination_at` now measures ``coeffs`` against the window the
-    coefficient set itself carries (``valid_start``/``valid_end``), so IGRF14
-    is judged by IGRF's 1900-2030 window and WMM2025 by its own 2025-2030
-    one; neither is judged by a window derived from ``epoch``.
+    most of the module's other functions default to it. IGRF14 holds only the
+    2025.0 main field plus its 2025-2030 secular variation, so its window is
+    2025.0 to 2030.0: 1990.0 is a 35-year backward extrapolation (about 676 nT
+    at Denver against the interpolated IGRF) and must warn, with IGRF's own
+    window in the message and not a WMM window derived from ``epoch``. For
+    earlier years the interpolated ``create_igrf14_coefficients(year)`` set is
+    the in-window choice.
     """
 
-    def test_geog_heading2mag_with_igrf_coefficients_is_silent(self):
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
+    def test_geog_heading2mag_with_igrf14_before_its_window_warns(self):
+        with pytest.warns(OutsideValidityWarning, match=r"2025\.0 to 2030\.0"):
             geog_heading2mag([DENVER_LAT, DENVER_LON, 0.0], 0.5, IGRF14, year=1990.0)
 
-    def test_mag_heading2geog_with_igrf_coefficients_is_silent(self):
+    def test_mag_heading2geog_with_igrf14_before_its_window_warns(self):
+        with pytest.warns(OutsideValidityWarning, match=r"2025\.0 to 2030\.0"):
+            mag_heading2geog([DENVER_LAT, DENVER_LON, 0.0], 0.5, IGRF14, year=1990.0)
+
+    def test_interpolated_igrf_set_is_silent_in_its_own_year(self):
+        coeffs = create_igrf14_coefficients(1990.0)
         with warnings.catch_warnings():
             warnings.simplefilter("error")
-            mag_heading2geog([DENVER_LAT, DENVER_LON, 0.0], 0.5, IGRF14, year=1990.0)
+            geog_heading2mag([DENVER_LAT, DENVER_LON, 0.0], 0.5, coeffs, year=1990.0)

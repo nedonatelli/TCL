@@ -118,7 +118,10 @@ def cd_rotation_matrix(
     coefficient set without a window (``valid_start``/``valid_end`` of
     ``None``) is never checked, and neither is a call that passes
     ``g10``, ``g11`` and ``h11`` directly. The other functions in this
-    module apply the same rule to their ``coeffs`` and ``year``.
+    module apply the same rule to their ``coeffs`` and ``year``. The default
+    ``IGRF14`` holds only the 2025.0 main field and its 2025-2030 secular
+    variation, so its window is 2025.0 to 2030.0; for earlier years pass
+    ``create_igrf14_coefficients(year)``.
 
     Examples
     --------

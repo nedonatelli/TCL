@@ -489,7 +489,12 @@ def create_igrf14_coefficients(year: Optional[float] = None) -> MagneticCoeffici
         slope of the bracketing interval as the time term, so a field
         evaluation at ``year`` linearly interpolates the two neighboring
         epochs. Before 1900.0 the 1900-1905 slope extrapolates backwards.
-        The set's validity window is 1900.0 to 2030.0.
+        The set's validity window is the epoch to the epoch + 5.0, the
+        interval it can evaluate (1900.0-1905.0 up to 2025.0-2030.0); the
+        interval selected for ``year`` contains it, so a call is silent
+        for every ``year`` from 1900.0 through 2030.0 inclusive. A year on
+        an interval boundary selects the later interval (the window is
+        inclusive at both ends).
 
     Warns
     -----
@@ -526,7 +531,12 @@ def create_igrf14_coefficients(year: Optional[float] = None) -> MagneticCoeffici
 
     coeffs = _igrf14_coefficients_unchecked(year)
     _warn_if_outside_validity(
-        coeffs.valid_start, coeffs.valid_end, year, coeffs.epoch, label="IGRF-14"
+        coeffs.valid_start,
+        coeffs.valid_end,
+        year,
+        coeffs.epoch,
+        label="IGRF-14",
+        advice_after="For predicting the field forward prefer the current WMM.",
     )
     return coeffs
 
@@ -551,8 +561,8 @@ def _igrf14_coefficients_unchecked(year: float) -> MagneticCoefficients:
         h_dot=h_dot.copy(),
         epoch=float(_IGRF14_EPOCHS[idx]),
         n_max=n_max,
-        valid_start=float(_IGRF14_EPOCHS[0]),
-        valid_end=last + 5.0,
+        valid_start=float(_IGRF14_EPOCHS[idx]),
+        valid_end=float(_IGRF14_EPOCHS[idx]) + 5.0,
     )
 
 
@@ -587,9 +597,10 @@ def igrf(
     Warns
     -----
     OutsideValidityWarning
-        If `year` falls outside `coeffs`'s validity window (1900.0 to
-        2030.0 for the default IGRF-14 coefficients, 2020.0 to 2025.0 for
-        `IGRF13`).
+        If `year` falls outside `coeffs`'s validity window. The default
+        (``coeffs=None``) is silent for 1900.0 to 2030.0. A supplied
+        single-epoch set is judged by its own window: 2025.0 to 2030.0 for
+        `IGRF14`, 2020.0 to 2025.0 for `IGRF13`.
 
     Returns
     -------
@@ -622,6 +633,7 @@ def _igrf_checked(
         year,
         coeffs.epoch,
         label="IGRF",
+        advice_after="For predicting the field forward prefer the current WMM.",
         stacklevel=stacklevel,
     )
     return _wmm_core(lat, lon, h, year, coeffs)
@@ -856,7 +868,12 @@ def magnetic_north_pole(
     if coeffs is None:
         coeffs = _igrf14_coefficients_unchecked(year)
     _warn_if_outside_validity(
-        coeffs.valid_start, coeffs.valid_end, year, coeffs.epoch, label="IGRF"
+        coeffs.valid_start,
+        coeffs.valid_end,
+        year,
+        coeffs.epoch,
+        label="IGRF",
+        advice_after="For predicting the field forward prefer the current WMM.",
     )
 
     lat_cap = np.radians(89.9)

@@ -625,10 +625,24 @@ def emm(
     >>> bool(np.isfinite(result.D) and np.isfinite(result.F))
     True
     """
+    return _emm_checked(lat, lon, h, year, model, n_max, coefficients, stacklevel=3)
+
+
+def _emm_checked(
+    lat: Any,
+    lon: Any,
+    h: Any,
+    year: float,
+    model: str,
+    n_max: Optional[int],
+    coefficients: Optional[HighResCoefficients],
+    stacklevel: int,
+) -> MagneticResult:
+    """`emm` body; ``stacklevel`` counts from this frame (2 = its caller)."""
     if coefficients is None:
         coefficients = load_emm_coefficients(model, n_max)
 
-    _warn_if_outside_emm_window(coefficients, year)
+    _warn_if_outside_emm_window(coefficients, year, stacklevel + 1)
 
     # Handle array inputs by iterating (spherical harmonic sum is scalar).
     # Delegates to _emm_scalar rather than recursing into emm() itself, so
@@ -658,7 +672,9 @@ def emm(
     return _emm_scalar(lat, lon, h, year, coefficients, n_max)
 
 
-def _warn_if_outside_emm_window(coefficients: HighResCoefficients, year: float) -> None:
+def _warn_if_outside_emm_window(
+    coefficients: HighResCoefficients, year: float, stacklevel: int
+) -> None:
     """Warn if `year` falls outside the *supplied coefficients'* window.
 
     Keyed on the window carried by ``coefficients`` -- what is actually
@@ -679,7 +695,7 @@ def _warn_if_outside_emm_window(coefficients: HighResCoefficients, year: float) 
             "extrapolated arbitrarily far from its epoch "
             f"({coefficients.epoch:.1f}).",
             PytclWarning,
-            stacklevel=3,
+            stacklevel=stacklevel,
         )
         return
     _warn_if_outside_validity(
@@ -688,7 +704,9 @@ def _warn_if_outside_emm_window(coefficients: HighResCoefficients, year: float) 
         year,
         coefficients.epoch,
         label=coefficients.model_name,
-        stacklevel=4,
+        advice_before="For years before {start}, prefer an older model or IGRF.",
+        advice_after="For years after {end}, prefer a newer model release.",
+        stacklevel=stacklevel + 1,
     )
 
 
@@ -785,14 +803,8 @@ def wmmhr(
     Secular variation is only computed for degrees 1-15. Higher degree
     terms represent static crustal field.
     """
-    return emm(
-        lat,
-        lon,
-        h,
-        year,
-        model="WMMHR2025",
-        n_max=n_max,
-        coefficients=coefficients,
+    return _emm_checked(
+        lat, lon, h, year, "WMMHR2025", n_max, coefficients, stacklevel=3
     )
 
 
@@ -832,7 +844,7 @@ def emm_declination(
     float or ndarray
         Magnetic declination in radians.
     """
-    result = emm(lat, lon, h, year, model, n_max, coefficients)
+    result = _emm_checked(lat, lon, h, year, model, n_max, coefficients, stacklevel=3)
     return result.D
 
 
@@ -869,7 +881,7 @@ def emm_inclination(
     float or ndarray
         Magnetic inclination (dip) in radians.
     """
-    result = emm(lat, lon, h, year, model, n_max, coefficients)
+    result = _emm_checked(lat, lon, h, year, model, n_max, coefficients, stacklevel=3)
     return result.I
 
 
@@ -906,7 +918,7 @@ def emm_intensity(
     float or ndarray
         Total magnetic field intensity in nT.
     """
-    result = emm(lat, lon, h, year, model, n_max, coefficients)
+    result = _emm_checked(lat, lon, h, year, model, n_max, coefficients, stacklevel=3)
     return result.F
 
 
