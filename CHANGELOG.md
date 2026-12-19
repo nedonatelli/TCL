@@ -9,6 +9,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Special functions, the Legendre and Helmholtz polynomials and six matrix
+  routines are now compared against MATLAB.**
+  `scripts/matlab_capture/capture_tier3.m` ran no MEX file: `wrapRange`,
+  `NALegendreCosRat`, `normHelmholtz` and `matrixRank` have C++ sources but no
+  compiled MEX, so the `.m` files ran. `na_legendre_cos_rat`, `norm_helmholtz`
+  and the commutation, duplication and elimination matrices are bit-identical;
+  `jacobi_elliptic` agrees to 3e-15 over `m` from -3 to 4; `wrap_to_range` agrees
+  except for the documented value just below `low` and one ulp above `2*pi`
+  where MATLAB's `mod` snaps to 0; `debye` agrees with `Debye` after the
+  `x^n / n` normalization to 1e-14 (MATLAB's integral is 3e-11 off at
+  `x = 1e-6`); `total_least_squares` to 1e-15; `null_space` by its projector
+  (its rank tolerance is `matrixRank` algorithm 3, not MATLAB's default);
+  `chol_semi_def` on positive definite and rank-deficient input (it raises on
+  an indefinite matrix where MATLAB returns a factor with `L L'` far from
+  `A`). `marcum_q` matches `MarcumQ` to 2e-11 absolute where MATLAB converged;
+  MATLAB computes `1 - P`, returns 0 or noise below 1e-16, warns for
+  `alpha >= 200`, and returns 0 for `MarcumQ(mu, alpha, 0)` with `alpha > 0`
+  where `Q = 1`, while pytcl matches mpmath to 4e-14 down to 1e-300. Upstream
+  MATLAB defect: `nullspace` errors on a single row or column
+  (`matrixRank.m` line 41). The migration-map rows state each limit.
+
+- **The combinatorics, `triangle_area`, `nmea_checksum`, `nees` and `rmse` are
+  now compared against MATLAB.** All eight functions ran as `.m` (none has a
+  compiled MEX). MATLAB's `BellNumber` table entries are the nearest doubles
+  to `bell_number(n)` through `n = 218` (MATLAB returns `Inf` from 219);
+  `catalan_number` is exact through `n = 30` and within 1.1e-15 relative
+  after; `nmea_checksum` agrees on ASCII sentences; `nees` and `rmse` match per
+  sample after MATLAB's `1/x_dim` and `sqrt(x_dim)` normalizations.
+  `getNextPermutation` is not compared: `next_permutation` is a different
+  algorithm (lexicographic and stateless, where MATLAB walks Heap's order), so
+  its map row is removed and the inventory lists it as missing. Upstream
+  MATLAB defects, left unfixed in pytcl: `subfactorial` is inexact from
+  `n = 18` (`subfactorial.m` line 26; `n = 0` is outside its documented
+  domain and returns 0, where pytcl returns 1), and
+  `triangleArea` loses the area far from the origin, 0 for a triangle of area
+  0.5 at `1e8` (`triangleArea.m` line 63). `triangle_area` is more accurate
+  there and matches exact rational arithmetic.
+
+- **`triangle_area(..., return_gradient=True)`** returns MATLAB `triangleArea`'s
+  second output `dAdv1`, the derivative of the area with respect to the first
+  vertex, as `(area, gradient)`. Two-dimensional vertices only; the default
+  return is unchanged.
+
 - **The Jacchia atmosphere, NRLMSISE-00 gas table, sidereal times and EGM
   zeta-to-N coefficients are now compared against MATLAB.**
   `scripts/matlab_capture/capture_geo_tier2.m` ran MEX files compiled from the
@@ -165,6 +208,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function a docstring claims to port has a row.
 
 ### Fixed
+
+- **`nmea_checksum` and the AIS checksum guard stop at the first `*`** (#298).
+  They used the last `*` and the last `!`/`$`, so `"$A*00*"` hashed `A*00`
+  (6B, MATLAB and NMEA 0183 give 41) and a line with text after the checksum,
+  or a stray `!`/`$` there, was hashed from the wrong place. A leading NMEA
+  4.10 TAG block is skipped and the first marker after it starts the sentence.
+
+- **`jacobi_elliptic` now accepts `m < 0` and `m > 1`** (#297). It returned NaN
+  there because `scipy.special.ellipj` only takes `0 <= m <= 1`, while
+  `JacobiEllipticFuncVals` evaluates every real `m`. The reciprocal-modulus
+  (`m > 1`) and imaginary-modulus (`m < 0`) transformations now map the
+  parameter into range first; the results agree with MATLAB to 3e-15 at
+  `m` in {-3, -0.5, 1.5, 4}. Values for `0 <= m <= 1` are unchanged. Scalar
+  inputs return NumPy scalars.
 
 - **`f_coord_turn_2d` is accurate for small `omega*T` (#292).** A hard
   `|omega| < 1e-10` cutoff returned the constant-velocity matrix, omitting the

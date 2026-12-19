@@ -145,11 +145,47 @@ class PositionReports(NamedTuple):
     heading: NDArray[np.float64]
 
 
+def _sentence_after_tag_block(line: str) -> str:
+    """The sentence proper: any NMEA 4.10 TAG block (``\\s:...*hh\\``) removed."""
+    line = line.strip()
+    if line.startswith("\\"):
+        close = line.find("\\", 1)
+        if close != -1:
+            line = line[close + 1 :]
+    return line
+
+
+def _split_sentence(sentence: str) -> tuple[str | None, str]:
+    """Return ``(body, rest)``: the text between the sentence marker and the
+    first ``*``, and everything from that ``*`` on (empty if there is none).
+
+    ``body`` is None if the sentence has no leading ``!``/``$`` marker.
+    """
+    line = _sentence_after_tag_block(sentence)
+    marker = min((i for i in (line.find("!"), line.find("$")) if i != -1), default=-1)
+    if marker == -1:
+        return None, ""
+    line = line[marker + 1 :]
+    star = line.find("*")
+    if star == -1:
+        return line, ""
+    return line[:star], line[star:]
+
+
 def nmea_checksum(sentence: str) -> str:
     """Compute an NMEA sentence's ``*hh`` checksum.
 
     The checksum is the XOR of every character strictly between the leading
-    ``!``/``$`` and the trailing ``*``, rendered as two uppercase hex digits.
+    ``!``/``$`` and the first ``*``, rendered as two uppercase hex digits.
+    A leading NMEA 4.10 TAG block is skipped and the first ``!``/``$`` after
+    it (or after a receiver prefix) starts the sentence; anything after the
+    first ``*`` (the ``hh``, a line ending, trailing text) is ignored.
+
+    Unlike MATLAB's ``NMEAChecksum``, which returns ``[]`` for a sentence
+    without a leading ``$``/``!`` or a ``*``, under 3 characters, or behind a
+    TAG block, this
+    always returns a checksum: without a marker the whole text is hashed,
+    and without a ``*`` the text to the end.
 
     Parameters
     ----------
@@ -167,19 +203,9 @@ def nmea_checksum(sentence: str) -> str:
     >>> nmea_checksum("!AIVDM,1,1,,B,15M67FC000G?ufbE`FepT@3n00Sa,0*5C")
     '5C'
     """
-    body = sentence.strip()
-    # A line may carry an NMEA 4.10 TAG block (``\s:...,c:...*hh\``) and/or a
-    # receiver timestamp before the sentence itself. The sentence checksum
-    # covers only the characters between its own leading marker and its
-    # trailing ``*``, so start at the LAST marker rather than position 0.
-    # ``!`` and ``$`` cannot occur inside a six-bit-armoured AIS payload, so
-    # the last one is always the sentence start.
-    marker = max(body.rfind("!"), body.rfind("$"))
-    if marker != -1:
-        body = body[marker + 1 :]
-    star = body.rfind("*")
-    if star != -1:
-        body = body[:star]
+    body, _ = _split_sentence(sentence)
+    if body is None:
+        body = _split_sentence("!" + _sentence_after_tag_block(sentence))[0] or ""
     checksum = 0
     for char in body:
         checksum ^= ord(char)
@@ -193,14 +219,10 @@ def _checksum_is_valid(sentence: str) -> bool:
     is required to carry one, and silently accepting a truncated line is the
     failure mode this guard exists to prevent.
     """
-    stripped = sentence.strip()
-    marker = max(stripped.rfind("!"), stripped.rfind("$"))
-    if marker == -1:
+    body, rest = _split_sentence(sentence)
+    if body is None or len(rest) < 3:
         return False
-    star = stripped.rfind("*")
-    if star < marker or len(stripped) - star < 3:
-        return False
-    return stripped[star + 1 : star + 3].upper() == nmea_checksum(stripped)
+    return rest[1:3].upper() == nmea_checksum(sentence)
 
 
 def decode_ais(nmea_text: str, validate_checksum: bool = True) -> list[AISMessage]:

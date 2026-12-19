@@ -50,6 +50,10 @@ def rmse(
     """
     Compute Root Mean Square Error.
 
+    For ``axis=None`` on a ``(samples, x_dim)`` array this equals MATLAB's
+    ``calcRMSE / sqrt(x_dim)``, which sums the mean squared error over the
+    state dimension.
+
     Parameters
     ----------
     true_states : ndarray
@@ -192,6 +196,10 @@ def nees(
     Notes
     -----
     NEES = (x_true - x_est)' * P^{-1} * (x_true - x_est)
+
+    MATLAB's ``calcNEES`` returns the mean over samples divided by the state
+    dimension, and uses ``pinv``; this raises ``LinAlgError`` for a singular
+    covariance.
 
     For a consistent filter, NEES should follow a chi-squared distribution
     with degrees of freedom equal to the state dimension.

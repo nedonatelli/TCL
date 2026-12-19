@@ -90,6 +90,13 @@ def marcum_q(
     ``a = 10``, ``m = 1e7``, ``c`` in {-40, ..., 20}: 1.2e-14 at ``a = 1e3``
     and 2.8e-14 at ``a = 10``.
 
+    MATLAB TCL's ``MarcumQ`` computes ``1 - P`` and is accurate to about
+    1e-12 absolute: below ``Q = 1e-16`` it returns 0 or rounding noise, it
+    caps its series at 5000 iterations (a warning for ``a >= 200``), and
+    ``MarcumQ(mu, a, 0)`` returns 0 for ``a > 0`` where ``Q = 1``. This
+    function does not reproduce those; compared on 342 points, ``m`` in
+    {1, 2, 5, 20}, ``a`` up to 1000.
+
     Examples
     --------
     >>> float(marcum_q(0, 0))  # Q_1(0, 0) = 1

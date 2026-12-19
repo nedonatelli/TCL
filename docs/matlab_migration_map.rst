@@ -841,6 +841,11 @@ Mathematical Functions
        construction with the same exactness)
    * - ``BellNumber``
      - ``pytcl.mathematical_functions.combinatorics.combinatorics.bell_number``
+       (equivalent: pytcl returns the exact integer, MATLAB a double. MATLAB's
+       values for ``n <= 218`` are the nearest doubles to the exact integers
+       and agree with ``float(bell_number(n))`` exactly; from ``n = 219`` MATLAB
+       returns ``Inf``. Compared for ``n`` 0 to 40, 60, 100, 150 and 200, and at
+       ``n`` = 219, 220, 221 and 250)
    * - ``BetaD``
      - ``pytcl.mathematical_functions.statistics.distributions.Beta``
    * - ``calcCubPointMoments``
@@ -850,10 +855,25 @@ Mathematical Functions
        requires its points)
    * - ``CatalanNumber``
      - ``pytcl.mathematical_functions.combinatorics.combinatorics.catalan_number``
+       (equivalent, one-argument ``C(n)`` only; the two-argument ballot number
+       ``C(p, q)`` is not ported. pytcl returns the exact integer, MATLAB a
+       double that is exact through ``n = 30`` and within 1.1e-15 relative
+       after, compared for ``n`` up to 40, 60, 100 and 150)
    * - ``ChiSquareD``
      - ``pytcl.mathematical_functions.statistics.distributions.ChiSquared``
    * - ``cholSemiDef``
      - ``pytcl.mathematical_functions.basic_matrix.decompositions.chol_semi_def``
+       (equivalent, compared against ``cholSemiDef(A, 'lower')``, method 0.
+       pytcl returns the lower factor by default where MATLAB's default is
+       ``'upper'``, and uses a Cholesky with an eigendecomposition fallback
+       where MATLAB uses ``ldl`` and ``tria``; methods 1 to 4 and ``epsVal``
+       are not ported. Positive definite input gives the same factor (to 1e-13;
+       6e-11 for a condition number of 1e13). A rank-deficient factor is not
+       unique: both satisfy ``L L' = A`` with a lower-triangular factor and
+       non-negative diagonal, but pytcl's trailing pivots are up to 4e-7
+       where MATLAB's are exactly 0. A matrix with an eigenvalue below
+       ``-tol * max|eig|`` raises ``LinAlgError`` where MATLAB floors the
+       pivot and returns a factor with ``L L'`` far from ``A``)
    * - ``ClenshawCurtisPoints1D``
      - ``pytcl.mathematical_functions.numerical_integration.quadrature.clenshaw_curtis_points_1d``
    * - ``commutationMatrix``
@@ -862,6 +882,12 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.numerical_integration.quadrature.conform_map_quad_pts_1d``
    * - ``Debye``
      - ``pytcl.mathematical_functions.special_functions.debye.debye``
+       (equivalent: MATLAB returns the raw integral, pytcl the normalized
+       function, so ``Debye(x, n) = debye(n, x) * x^n / n``. Compared for kind
+       1, n from 1 to 12, x from -20 to 700, agreeing to 1e-14 relative for
+       ``|x| >= 0.01``; MATLAB's adaptive integral is off by up to 3e-11
+       relative at ``x = 1e-6``. ``Debye(0) = 0`` in MATLAB, ``D_n(0) = 1``
+       here. Kind 2 and ``ulim`` are not ported)
    * - ``duplicationMatrix``
      - ``pytcl.mathematical_functions.basic_matrix.special_matrices.duplication_matrix``
    * - ``eliminationMatrix``
@@ -913,12 +939,23 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.numerical_integration.cubature_points.genz_keister_points``
        (``algorithm`` 0 and 1 and ``epsVal``; no custom ``nu`` increment
        vector and no ``randomize``)
-   * - ``getNextPermutation``
-     - ``pytcl.mathematical_functions.combinatorics.next_permutation``
    * - ``JacobiEllipticFuncVals``
      - ``pytcl.mathematical_functions.special_functions.elliptic.jacobi_elliptic``
+       (both take the parameter ``m`` = modulus squared. Compared for 11
+       values of ``m`` from -3 to 4, including ``m < 0``, ``m > 1`` and
+       ``m = 1``, and x from -5 to 5, agreeing to 3e-15)
    * - ``MarcumQ``
      - ``pytcl.mathematical_functions.special_functions.marcum_q.marcum_q``
+       (integer order only; MATLAB's non-integer ``mu`` and ``returnOneMinus``
+       are not ported. Compared on 342 points, ``mu`` in {1, 2, 5, 20},
+       ``alpha`` to 1000. MATLAB computes ``1 - P`` and is accurate to about
+       1e-12 absolute: pytcl matches it to 2e-11 absolute wherever MATLAB
+       converged, and is correct in the deep tail, where MATLAB returns 0 or
+       noise below 1e-16 (checked against mpmath to 4e-14 relative down to 1e-300 on the 180
+       grid points with ``0 < alpha <= 30``). MATLAB's series is capped at
+       5000 iterations and warns for ``alpha >= 200``, up to 1.4e-3 relative off on the checked rows;
+       ``MarcumQ(mu, alpha, 0)`` returns 0 with a warning for ``alpha > 0``
+       where ``Q = 1``)
    * - ``MMOSPAApprox``
      - ``pytcl.performance_evaluation.mospa.mmospa_approx``
    * - ``NALegendreCosRat``
@@ -929,6 +966,13 @@ Mathematical Functions
      - ``pytcl.gravity.spherical_harmonics.norm_helmholtz``
    * - ``nullspace``
      - ``pytcl.mathematical_functions.basic_matrix.decompositions.null_space``
+       (right null space; MATLAB's left null space is ``null_space(A.T).T``.
+       Compared by the projector ``N N'``, not the basis. pytcl's default rank
+       tolerance is MATLAB ``matrixRank`` algorithm 3, not its default
+       algorithm 0, so they disagree on a matrix whose smallest singular value
+       lies between ``eps(norm(A, 1))`` and ``max(m, n) * eps * s_max``. MATLAB's
+       ``nullspace`` errors on a single-row or single-column matrix, because
+       ``matrixRank.m`` line 41 calls ``diag`` on a vector)
    * - ``perm``
      - ``pytcl.mathematical_functions.combinatorics.matrix_permanent``
        (the matrix **permanent**; ``gamma_functions.perm`` is the
@@ -972,6 +1016,12 @@ Mathematical Functions
      - ``pytcl.mathematical_functions.statistics.distributions.StudentT``
    * - ``subfactorial``
      - ``pytcl.mathematical_functions.combinatorics.combinatorics.subfactorial``
+       (pytcl returns the exact integer. MATLAB evaluates
+       ``round(exp(gammaln(n+1)-1))`` (``subfactorial.m`` line 26): exact for
+       ``n`` 1 to 17, off by up to 2.6e-14 relative from ``n = 18``
+       (2355301661033951 for 2355301661033953, still below ``2^53``), a
+       genuine defect. ``n = 0`` is outside MATLAB's documented domain (``n >= 1``),
+       where it returns 0; pytcl returns the standard value 1)
    * - ``thirdOrderNDimCubPoints``
      - ``pytcl.mathematical_functions.numerical_integration.region_cubature.cube_cubature_points`` (``degree=3``)
    * - ``thirdOrderSimplexCubPoints``
@@ -986,12 +1036,24 @@ Mathematical Functions
        ``transform_cubature_points``)
    * - ``totalLeastSquares``
      - ``pytcl.static_estimation.least_squares.total_least_squares``
+       (equivalent: one right-hand side and no weights; MATLAB's ``d``, ``t``
+       and multiple columns of ``B`` are not ported, pytcl's ``rank`` has no
+       MATLAB counterpart. ``x`` and the corrections ``E0``, ``R0`` agree to
+       1e-15)
    * - ``transformCubPoints``
      - ``pytcl.mathematical_functions.numerical_integration.cubature_points.transform_cubature_points``
    * - ``tria``
      - ``pytcl.mathematical_functions.basic_matrix.decompositions.tria``
    * - ``triangleArea``
      - ``pytcl.mathematical_functions.geometry.geometry.triangle_area``
+       (signed and ``onlyPositive`` area in 2-D agree to 1.4e-16 relative, and
+       ``return_gradient=True`` returns ``dAdv1`` bit-identically; 3-D vertices
+       are a pytcl extension where MATLAB ignores the third coordinate, and
+       reject ``return_gradient``. For vertices far from the origin MATLAB's
+       ``accurateSum`` of six rounded products loses the area, e.g. 0 for a
+       right triangle of area 0.5 at ``1e8`` (``triangleArea.m`` line 63), so
+       its ``onlyPositive`` gradient is zeroed there; pytcl differences the
+       vertices first and matches exact rational arithmetic)
    * - ``UniformD``
      - ``pytcl.mathematical_functions.statistics.distributions.Uniform``
    * - ``vec``
@@ -1001,7 +1063,11 @@ Mathematical Functions
    * - ``WishartD``
      - ``pytcl.mathematical_functions.statistics.distributions.Wishart``
    * - ``wrapRange``
-     - ``pytcl.core.array_utils.wrap_to_range`` (``mirrorWrap=false`` only)
+     - ``pytcl.core.array_utils.wrap_to_range`` (``mirrorWrap=false`` only.
+       Agrees except for a value just below ``low``, where MATLAB returns
+       ``high`` and pytcl ``low``, and a value one ulp above ``high`` for
+       ``[0, 2*pi)``, where MATLAB's ``mod`` snaps to 0 and pytcl keeps the
+       exact remainder)
 
 Navigation
 ^^^^^^^^^^
@@ -1046,12 +1112,18 @@ Performance Evaluation
      - ``pytcl.performance_evaluation.mospa.calc_mospa_error``
    * - ``calcNEES``
      - ``pytcl.performance_evaluation.estimation_metrics.nees`` (one sample,
-       unnormalized). ``calcNEES = mean(nees over samples) / x_dim``, and
+       unnormalized). ``calcNEES = mean(nees over samples) / x_dim`` per run
+       (agreement 1.5e-15 relative for constant, per-sample and per-run
+       covariances), and
        MATLAB uses ``pinv``; pytcl uses ``inv`` and raises
        ``LinAlgError`` on a singular covariance, because a singular
        covariance has no NEES and a finite pseudo-inverse value hides it.
    * - ``calcRMSE``
-     - ``pytcl.performance_evaluation.estimation_metrics.rmse``
+     - ``pytcl.performance_evaluation.estimation_metrics.rmse`` (``axis=None``
+       on a ``(samples, x_dim)`` array; MATLAB sums the mean squared error
+       over the state dimension, so ``calcRMSE = rmse * sqrt(x_dim)``, agreeing
+       to 2.2e-16 relative; MATLAB takes ``(x_dim, samples)`` or
+       ``(x_dim, runs, samples)``)
    * - ``MMOSPA2Tar2D``
      - ``pytcl.performance_evaluation.mospa.mmospa2tar_2d``
 
@@ -1111,4 +1183,12 @@ Transponders
    * - MATLAB
      - pytcl
    * - ``NMEAChecksum``
-     - ``pytcl.transponders.ais.nmea_checksum``
+     - ``pytcl.transponders.ais.nmea_checksum`` (equivalent on ASCII sentences
+       that start with ``$`` or ``!`` and hold a ``*``: agrees exactly for 13
+       captured sentences, including a trailing ``*``, text and markers after
+       the checksum, and reserved characters in the body. Both stop at the
+       first ``*``; before v2.14 pytcl used the last, see #298. MATLAB returns
+       ``[]`` for a sentence without a leading marker, without a ``*``, shorter
+       than 3 characters, or behind a TAG block; pytcl computes the checksum in each case, skipping
+       a TAG block. Non-ASCII text is XORed by code point where MATLAB XORs
+       the UTF-8 bytes)

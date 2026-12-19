@@ -489,7 +489,8 @@ def bell_number(n: int) -> int:
     """
     Bell number B_n.
 
-    B_n is the number of ways to partition a set of n elements.
+    B_n is the number of ways to partition a set of n elements. Exact
+    integer; MATLAB's ``BellNumber`` returns a double (``Inf`` from n = 219).
 
     Parameters
     ----------
@@ -512,6 +513,9 @@ def bell_number(n: int) -> int:
 def catalan_number(n: int) -> int:
     """
     Catalan number C_n.
+
+    Exact integer; MATLAB's ``CatalanNumber(n)`` returns a double that is
+    exact only through n = 30. The two-argument ballot form is not ported.
 
     Catalan numbers count many combinatorial structures including:
     - Valid parenthesizations
@@ -578,7 +582,10 @@ def subfactorial(n: int) -> int:
     """
     Subfactorial (number of derangements).
 
-    Alias for derangements_count.
+    Alias for derangements_count. Exact integer, with ``subfactorial(0) = 1``;
+    MATLAB's ``subfactorial`` is documented for n >= 1 only (it returns 0 at
+    n = 0) and uses ``round(exp(gammaln(n+1)-1))``, which loses exactness from
+    n = 18.
 
     Parameters
     ----------

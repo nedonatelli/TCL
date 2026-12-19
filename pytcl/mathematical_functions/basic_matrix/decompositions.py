@@ -63,6 +63,13 @@ def chol_semi_def(
     ``diag(1, -1)`` used to return a factor with
     ``norm(L L' - A, inf) = 1.0``.
 
+    MATLAB's default is the upper factor; this function's default is the
+    lower one. A rank-deficient matrix has several valid lower factors; here
+    the pivots of the null directions are eigenvalue noise (up to 4e-7
+    measured) rather than MATLAB's exact 0, and ``L L'`` still equals
+    ``A`` to rounding. Compared against ``cholSemiDef(A, 'lower')`` on
+    matrices up to 10 x 10.
+
     Examples
     --------
     >>> A = np.array([[4, 2], [2, 1]])  # Singular but positive semi-definite
@@ -431,6 +438,15 @@ def null_space(
     N : ndarray
         Orthonormal basis for null(A) with shape (n, k) where k is the
         dimension of the null space.
+
+    Notes
+    -----
+    The default tolerance is MATLAB TCL ``matrixRank`` algorithm 3, not its
+    default algorithm 0 (``eps(norm(A, 1))``), so a matrix whose smallest
+    singular value is near ``eps`` can have a larger null space here than in
+    ``nullspace(A)``. MATLAB's left null space is ``null_space(A.T)``.
+    ``nullspace`` itself errors for a single-row or single-column matrix
+    (``matrixRank.m`` line 41); this function handles them.
 
     Examples
     --------
