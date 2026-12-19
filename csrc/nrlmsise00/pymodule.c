@@ -78,9 +78,30 @@ issue_reports(void)
         memcpy(report_buf + sizeof(report_buf) - sizeof(REPORT_ELLIPSIS),
                REPORT_ELLIPSIS, sizeof(REPORT_ELLIPSIS));
     }
-    report_len = 0;
-    report_truncated = 0;
-    return PyErr_WarnEx(PyExc_UserWarning, report_buf, 1);
+    {
+        /* ghp7 non-convergence is a ConvergenceWarning; the remaining
+         * reports (dnet's log-domain error) are a plain PytclWarning. */
+        const char *name = strstr(report_buf, "ghp7 not converging")
+                               ? "ConvergenceWarning"
+                               : "PytclWarning";
+        PyObject *module = PyImport_ImportModule("pytcl.core.exceptions");
+        PyObject *category;
+        int rc;
+
+        report_len = 0;
+        report_truncated = 0;
+        if (module == NULL) {
+            return -1;
+        }
+        category = PyObject_GetAttrString(module, name);
+        Py_DECREF(module);
+        if (category == NULL) {
+            return -1;
+        }
+        rc = PyErr_WarnEx(category, report_buf, 1);
+        Py_DECREF(category);
+        return rc;
+    }
 }
 
 static int

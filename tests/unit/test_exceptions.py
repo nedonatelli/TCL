@@ -6,6 +6,7 @@ from pytcl.core.exceptions import (
     ComputationError,
     ConfigurationError,
     ConvergenceError,
+    ConvergenceWarning,
     DataError,
     DependencyError,
     DimensionError,
@@ -13,8 +14,10 @@ from pytcl.core.exceptions import (
     FormatError,
     MethodError,
     NumericalError,
+    OutsideValidityWarning,
     ParameterError,
     ParseError,
+    PytclWarning,
     RangeError,
     SingularMatrixError,
     StateError,
@@ -285,6 +288,35 @@ class TestDataError:
         assert err.data_type == "TLE"
         assert err.position == 68
         assert err.reason == "invalid checksum"
+
+
+class TestWarningHierarchy:
+    """pytcl's runtime warnings subclass UserWarning so old filters still match."""
+
+    def test_root_is_a_user_warning(self) -> None:
+        assert issubclass(PytclWarning, UserWarning)
+
+    @pytest.mark.parametrize("cls", [ConvergenceWarning, OutsideValidityWarning])
+    def test_subclasses(self, cls: type) -> None:
+        assert issubclass(cls, PytclWarning)
+        assert issubclass(cls, UserWarning)
+
+    def test_siblings_are_unrelated(self) -> None:
+        assert not issubclass(ConvergenceWarning, OutsideValidityWarning)
+        assert not issubclass(OutsideValidityWarning, ConvergenceWarning)
+
+    def test_exported_from_core(self) -> None:
+        import pytcl.core as core
+
+        for name in ("PytclWarning", "ConvergenceWarning", "OutsideValidityWarning"):
+            assert getattr(core, name) is globals()[name]
+            assert name in core.__all__
+
+    def test_user_warning_filter_still_catches(self) -> None:
+        with pytest.warns(UserWarning):
+            import warnings
+
+            warnings.warn("x", OutsideValidityWarning, stacklevel=1)
 
 
 class TestCatchingPatterns:

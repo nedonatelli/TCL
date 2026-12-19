@@ -31,6 +31,7 @@ from pytcl.atmosphere.nrlmsise00 import (
     nrlmsise00_pressure_altitude,
     uses_compiled_backend,
 )
+from pytcl.core.exceptions import ConvergenceWarning, OutsideValidityWarning
 
 # pytcl.atmosphere's __init__ does `from .nrlmsise00 import nrlmsise00`,
 # which shadows the `nrlmsise00` submodule attribute on the `atmosphere`
@@ -53,15 +54,15 @@ def test_out_of_range_solution_warns_with_a_converged_message():
     is a *converged* out-of-domain result, not a Newton failure, so it
     must not share wording with test_nonfinite_solution_warns_with_a_
     non_convergence_message below."""
-    with pytest.warns(UserWarning, match="converged.*outside"):
+    with pytest.warns(OutsideValidityWarning, match="converged.*outside"):
         alt_km, _ = nrlmsise00_alt_for_pressure(press_pa=1e-10, **_KWARGS)
     assert alt_km > nrlmsise00_mod._GHP7_MAX_VALID_ALT_KM
 
 
 def test_nonfinite_solution_warns_with_a_non_convergence_message():
     with (
-        pytest.warns(UserWarning, match="did not converge"),
-        pytest.warns(UserWarning, match="ghp7 not converging"),
+        pytest.warns(ConvergenceWarning, match="did not converge"),
+        pytest.warns(ConvergenceWarning, match="ghp7 not converging"),
     ):
         alt_km, _ = nrlmsise00_alt_for_pressure(press_pa=1e-30, **_KWARGS)
     assert not np.isfinite(alt_km)
@@ -95,7 +96,7 @@ def test_pressure_below_the_us76_floor_still_warns():
     """200 kPa converges to alt_km=-5.32, genuinely below US76's
     -5000 m floor -- this must still be flagged, distinguishing a real
     below-floor case from the merely-negative 105 kPa case above."""
-    with pytest.warns(UserWarning, match="converged.*outside"):
+    with pytest.warns(OutsideValidityWarning, match="converged.*outside"):
         alt_km, _ = nrlmsise00_alt_for_pressure(press_pa=200_000.0, **_KWARGS)
     assert alt_km < nrlmsise00_mod._GHP7_MIN_VALID_ALT_KM
 
@@ -134,8 +135,8 @@ def test_pressure_altitude_wrapper_warns_on_nonfinite_solution():
     """Same defect, exercised through the meters/radians entry point
     rather than nrlmsise00_alt_for_pressure directly."""
     with (
-        pytest.warns(UserWarning, match="did not converge"),
-        pytest.warns(UserWarning, match="ghp7 not converging"),
+        pytest.warns(ConvergenceWarning, match="did not converge"),
+        pytest.warns(ConvergenceWarning, match="ghp7 not converging"),
     ):
         alt_m, _, _, _ = nrlmsise00_pressure_altitude(
             172, 29000.0, 1e-30, [np.radians(60.0), np.radians(-70.0)]
