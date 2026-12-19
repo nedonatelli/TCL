@@ -114,6 +114,71 @@ class TestMercator:
         assert mercator(np.radians(40), lon0, lon0=lon0).x == 0.0
 
 
+class TestMercatorArrays:
+    """Array input is a loop of scalar calls, bit for bit."""
+
+    LAT = np.array([[0.0, 0.7, -1.2], [np.pi / 2, -np.pi / 2, 1.5]])
+    LON = np.array([[0.1, -3.0, 3.1], [0.0, 2.0, -0.4]])
+
+    def test_forward_equals_scalar_loop(self):
+        with np.errstate(all="ignore"):
+            got = mercator(self.LAT, self.LON, lon0=0.3)
+            for idx in np.ndindex(self.LAT.shape):
+                want = mercator(self.LAT[idx], self.LON[idx], lon0=0.3)
+                assert got.x[idx] == want.x
+                assert got.y[idx] == want.y
+                assert got.scale[idx] == want.scale
+                assert got.convergence[idx] == want.convergence
+        assert got.x.shape == got.y.shape == got.scale.shape == self.LAT.shape
+        assert np.isinf(got.scale[1, 0]) and np.isinf(got.scale[1, 1])
+
+    def test_forward_broadcasts_lat_against_lon(self):
+        lat = np.array([[0.2], [0.9]])
+        lon = np.array([-1.0, 0.0, 1.0])
+        got = mercator(lat, lon)
+        assert got.x.shape == got.y.shape == got.scale.shape == (2, 3)
+        for i, j in np.ndindex(2, 3):
+            want = mercator(lat[i, 0], lon[j])
+            assert got.x[i, j] == want.x
+            assert got.y[i, j] == want.y
+            assert got.scale[i, j] == want.scale
+
+    def test_forward_scalar_with_array_longitude(self):
+        got = mercator(0.5, np.array([0.1, 0.2]))
+        assert got.y.shape == (2,)
+        assert got.y[0] == got.y[1] == mercator(0.5, 0.1).y
+
+    def test_inverse_equals_scalar_loop(self):
+        x = np.array([[0.0, 1e6, -2e7], [3e5, 2e7, -1e5]])
+        y = np.array([[0.0, 5e6, -1e7], [2e7, -2e7, 1e5]])
+        lat, lon = mercator_inverse(x, y, lon0=0.3)
+        assert lat.shape == lon.shape == x.shape
+        for idx in np.ndindex(x.shape):
+            want_lat, want_lon = mercator_inverse(x[idx], y[idx], lon0=0.3)
+            assert lat[idx] == want_lat
+            assert lon[idx] == want_lon
+
+    def test_inverse_elements_converge_independently(self):
+        # tol=1e-3 stops each element after a different number of iterations
+        x = np.zeros(3)
+        y = np.array([0.0, 4e6, 1.5e7])
+        lat, _ = mercator_inverse(x, y, tol=1e-3)
+        for i in range(3):
+            assert lat[i] == mercator_inverse(0.0, y[i], tol=1e-3)[0]
+
+    def test_scalar_types_unchanged(self):
+        result = mercator(0.5, 0.25)
+        assert isinstance(result.x, np.float64)
+        assert isinstance(result.y, np.float64)
+        assert isinstance(result.scale, np.float64)
+        assert isinstance(result.convergence, float)
+        lat, lon = mercator_inverse(1e6, 5e6)
+        assert isinstance(lat, np.float64)
+        assert isinstance(lon, np.float64)
+        with np.errstate(all="ignore"):
+            assert mercator(np.pi / 2, 0.0).scale == np.inf
+
+
 class TestTransverseMercator:
     """Transverse Mercator against ``+proj=tmerc`` (PROJ uses the exact
     Poder/Engsager series; pytcl's Helmert series agrees to a few millimeters

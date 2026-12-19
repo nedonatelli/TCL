@@ -30,9 +30,10 @@ import warnings
 import numpy as np
 import pytest
 
+from pytcl.core.exceptions import OutsideValidityWarning, PytclWarning
 from pytcl.magnetism.coordinates import geog_heading2mag, mag_heading2geog
 from pytcl.magnetism.emm import EMM_PARAMETERS, create_test_coefficients, emm
-from pytcl.magnetism.igrf import IGRF14
+from pytcl.magnetism.igrf import IGRF14, create_igrf14_coefficients
 from pytcl.magnetism.wmm import (
     WMM2020,
     WMM2025,
@@ -56,12 +57,12 @@ DENVER_LON = np.radians(-105.0)
 class TestWMMValidityWindow:
     def test_warns_before_its_validity_window(self):
         """WMM2025 is valid from 2025.0; 2000.0 is 25 years early."""
-        with pytest.warns(UserWarning, match="valid.*2025"):
+        with pytest.warns(OutsideValidityWarning, match="valid.*2025"):
             wmm(DENVER_LAT, DENVER_LON, 0.0, 2000.0)
 
     def test_warns_beyond_its_validity_window(self):
         """WMM2025 is valid through 2030.0; 2100.0 is 70 years late."""
-        with pytest.warns(UserWarning, match="valid.*2030"):
+        with pytest.warns(OutsideValidityWarning, match="valid.*2030"):
             wmm(DENVER_LAT, DENVER_LON, 0.0, 2100.0)
 
     def test_inside_the_window_is_silent(self):
@@ -83,18 +84,28 @@ class TestWMMValidityWindow:
         A regression here means the fix altered wmm()'s output, which the
         patch-release constraints forbid.
         """
-        with pytest.warns(UserWarning):
+        with pytest.warns(OutsideValidityWarning):
             result = wmm(DENVER_LAT, DENVER_LON, 0.0, 2000.0)
         assert np.degrees(result.D) == pytest.approx(9.651, abs=1e-2)
         assert result.F == pytest.approx(54426.3, abs=1.0)
 
     def test_older_release_is_valid_over_its_own_window(self):
         """WMM2020 (epoch 2020.0) treats 2000.0 as before its own window."""
-        with pytest.warns(UserWarning, match="valid.*2020"):
+        with pytest.warns(OutsideValidityWarning, match="valid.*2020"):
             wmm(DENVER_LAT, DENVER_LON, 0.0, 2000.0, WMM2020)
         with warnings.catch_warnings():
             warnings.simplefilter("error")
             wmm(DENVER_LAT, DENVER_LON, 0.0, 2023.0, WMM2020)
+
+
+def _stamped(model):
+    """Synthetic coefficients carrying ``model``'s name and declared window."""
+    params = EMM_PARAMETERS[model]
+    return create_test_coefficients(n_max=36)._replace(
+        model_name=model,
+        valid_start=params["valid_start"],
+        valid_end=params["valid_end"],
+    )
 
 
 # =============================================================================
@@ -124,19 +135,19 @@ class TestEMMValidityWindow:
 
     def test_reads_its_declared_validity_parameters(self):
         """valid_start/valid_end were declared and never consulted."""
-        coef = create_test_coefficients(n_max=36)._replace(model_name="EMM2017")
+        coef = _stamped("EMM2017")
         valid_end = EMM_PARAMETERS["EMM2017"]["valid_end"]
-        with pytest.warns(UserWarning, match="valid.*2022"):
+        with pytest.warns(OutsideValidityWarning, match="valid.*2022"):
             emm(DENVER_LAT, DENVER_LON, 0.0, valid_end + 5.0, coefficients=coef)
 
     def test_warns_before_its_validity_window(self):
-        coef = create_test_coefficients(n_max=36)._replace(model_name="EMM2017")
+        coef = _stamped("EMM2017")
         valid_start = EMM_PARAMETERS["EMM2017"]["valid_start"]
-        with pytest.warns(UserWarning, match="valid.*2000"):
+        with pytest.warns(OutsideValidityWarning, match="valid.*2000"):
             emm(DENVER_LAT, DENVER_LON, 0.0, valid_start - 5.0, coefficients=coef)
 
     def test_inside_its_window_is_silent(self):
-        coef = create_test_coefficients(n_max=36)._replace(model_name="EMM2017")
+        coef = _stamped("EMM2017")
         with warnings.catch_warnings():
             warnings.simplefilter("error")
             emm(DENVER_LAT, DENVER_LON, 0.0, 2020.0, coefficients=coef)
@@ -149,7 +160,7 @@ class TestEMMValidityWindow:
         the start); EMM's two bounds are independently declared, so both
         need their own check against an off-by-one in either comparison.
         """
-        coef = create_test_coefficients(n_max=36)._replace(model_name="EMM2017")
+        coef = _stamped("EMM2017")
         valid_start = EMM_PARAMETERS["EMM2017"]["valid_start"]
         valid_end = EMM_PARAMETERS["EMM2017"]["valid_end"]
         with warnings.catch_warnings():
@@ -162,8 +173,8 @@ class TestEMMValidityWindow:
         before the fix. Value is unpinned (it depends on the synthetic test
         coefficients, not the real EMM2017 table) but must now warn.
         """
-        coef = create_test_coefficients(n_max=36)._replace(model_name="EMM2017")
-        with pytest.warns(UserWarning, match="valid.*2022"):
+        coef = _stamped("EMM2017")
+        with pytest.warns(OutsideValidityWarning, match="valid.*2022"):
             result = emm(DENVER_LAT, DENVER_LON, 0.0, 2200.0, coefficients=coef)
         assert np.isfinite(result.F)
 
@@ -172,7 +183,7 @@ class TestEMMValidityWindow:
         EMM2017 is 2000-2022. A year inside one and outside the other must
         warn only under the model it is actually outside of.
         """
-        coef = create_test_coefficients(n_max=36)._replace(model_name="WMMHR2025")
+        coef = _stamped("WMMHR2025")
         with warnings.catch_warnings():
             warnings.simplefilter("error")
             emm(
@@ -183,7 +194,7 @@ class TestEMMValidityWindow:
                 model="WMMHR2025",
                 coefficients=coef,
             )
-        with pytest.warns(UserWarning, match="valid.*2025"):
+        with pytest.warns(OutsideValidityWarning, match="valid.*2025"):
             emm(
                 DENVER_LAT,
                 DENVER_LON,
@@ -206,7 +217,7 @@ class TestEMMValidityWindow:
         """
         coef = create_test_coefficients(n_max=36)
         assert coef.model_name not in EMM_PARAMETERS
-        with pytest.warns(UserWarning) as caught:
+        with pytest.warns(PytclWarning) as caught:
             emm(DENVER_LAT, DENVER_LON, 0.0, 2200.0, coefficients=coef)
         assert len(caught) == 1
         assert "EMM2017" not in str(caught[0].message)
@@ -224,7 +235,7 @@ class TestEMMValidityWindow:
         coef = create_test_coefficients(n_max=36)
         assert coef.model_name not in EMM_PARAMETERS
         for year in (1950.0, 2026.0, 2200.0):
-            with pytest.warns(UserWarning, match="validity window.*unknown"):
+            with pytest.warns(PytclWarning, match="validity window.*unknown"):
                 emm(DENVER_LAT, DENVER_LON, 0.0, year, coefficients=coef)
 
     def test_array_input_warns_exactly_once(self):
@@ -232,7 +243,7 @@ class TestEMMValidityWindow:
         (N+1 warnings for an N-element array), and the inner warnings'
         stacklevel pointed at emm.py instead of the caller.
         """
-        coef = create_test_coefficients(n_max=36)._replace(model_name="EMM2017")
+        coef = _stamped("EMM2017")
         lats = np.radians(np.array([40.0, 41.0, 42.0]))
         lons = np.radians(np.array([-105.0, -104.0, -103.0]))
         with warnings.catch_warnings(record=True) as caught:
@@ -345,34 +356,28 @@ class TestMagneticFieldCache:
 # =============================================================================
 
 
-class TestCoordinatesAcceptIGRFCoefficientsWithoutFalseWarning:
+class TestCoordinatesJudgeIGRFCoefficientsByTheirOwnWindow:
     """`geog_heading2mag`/`mag_heading2geog` (and their siblings in
     coordinates.py) accept any `MagneticCoefficients`, IGRF14 included --
-    most of the module's other functions default to it. Their shared
-    `_declination_at` helper originally called the public, WMM-window-
-    checked `wmm()`, so passing `IGRF14` through it at a year outside
-    WMM2025's window (but squarely inside IGRF's) produced a false-positive
-    "before WMM2025's valid window ... prefer an older WMM release or
-    IGRF" warning -- wrong on every count: these are already IGRF
-    coefficients. Reproduces the exact call the review flagged.
-
-    `_declination_at` now always calls the unwarned `_wmm_core`, the same
-    fix applied to `igrf.py` and for the same reason: it is generic
-    infrastructure that accepts either family of coefficients, and there
-    is no reliable way to tell which family a given `MagneticCoefficients`
-    came from (see the report's discussion of why a generic provenance tag
-    was rejected). One consequence: WMM coefficients routed through this
-    same path also stop warning here -- callers who want the WMM window
-    warning get it by calling `wmm()` directly, which is untouched by this
-    fix and still warns (`TestWMMValidityWindow`).
+    most of the module's other functions default to it. IGRF14 holds only the
+    2025.0 main field plus its 2025-2030 secular variation, so its window is
+    2025.0 to 2030.0: 1990.0 is a 35-year backward extrapolation (about 676 nT
+    at Denver against the interpolated IGRF) and must warn, with IGRF's own
+    window in the message and not a WMM window derived from ``epoch``. For
+    earlier years the interpolated ``create_igrf14_coefficients(year)`` set is
+    the in-window choice.
     """
 
-    def test_geog_heading2mag_with_igrf_coefficients_is_silent(self):
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
+    def test_geog_heading2mag_with_igrf14_before_its_window_warns(self):
+        with pytest.warns(OutsideValidityWarning, match=r"2025\.0 to 2030\.0"):
             geog_heading2mag([DENVER_LAT, DENVER_LON, 0.0], 0.5, IGRF14, year=1990.0)
 
-    def test_mag_heading2geog_with_igrf_coefficients_is_silent(self):
+    def test_mag_heading2geog_with_igrf14_before_its_window_warns(self):
+        with pytest.warns(OutsideValidityWarning, match=r"2025\.0 to 2030\.0"):
+            mag_heading2geog([DENVER_LAT, DENVER_LON, 0.0], 0.5, IGRF14, year=1990.0)
+
+    def test_interpolated_igrf_set_is_silent_in_its_own_year(self):
+        coeffs = create_igrf14_coefficients(1990.0)
         with warnings.catch_warnings():
             warnings.simplefilter("error")
-            mag_heading2geog([DENVER_LAT, DENVER_LON, 0.0], 0.5, IGRF14, year=1990.0)
+            geog_heading2mag([DENVER_LAT, DENVER_LON, 0.0], 0.5, coeffs, year=1990.0)

@@ -1102,6 +1102,57 @@ def _hyp1f1_over_gamma(
     return result
 
 
+def _pole_term(
+    a: NDArray[np.floating],
+    m1: NDArray[np.floating],
+    z: NDArray[np.floating],
+    f: NDArray[np.floating],
+) -> NDArray[np.floating]:
+    """``(a)_m1 z^m1 / m1! * f`` for integer ``m1 >= 1``, without intermediate overflow.
+
+    The product is formed directly where that is finite and non-zero; where
+    it overflows or underflows while the factors are finite it is rebuilt
+    from logarithms, with the sign tracked separately.
+    """
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        value = sp.poch(a, m1) * z**m1 * sp.rgamma(m1 + 1.0) * f
+        pochhammer_zero = (a == np.round(a)) & (a <= 0.0) & (a > -m1)
+        redo = (
+            ~(np.isfinite(value) & (value != 0.0))
+            & ~pochhammer_zero
+            & (z != 0.0)
+            & np.isfinite(z)
+            & np.isfinite(f)
+            & (f != 0.0)
+        )
+        value = np.where(pochhammer_zero, 0.0, value)
+        if not np.any(redo):
+            return value
+        ar, mr, zr, fr = a[redo], m1[redo], z[redo], f[redo]
+        a_pole = (ar == np.round(ar)) & (ar <= 0.0)
+        # For a <= -m1 (a negative integer) Gamma(a) is a pole; use
+        # (a)_n = (-1)^n Gamma(1 - a) / Gamma(1 - a - n) instead.
+        log_poch = np.where(
+            a_pole,
+            sp.gammaln(1.0 - ar) - sp.gammaln(1.0 - ar - mr),
+            sp.gammaln(ar + mr) - sp.gammaln(ar),
+        )
+        sign_poch = np.where(
+            a_pole,
+            np.where(mr % 2 == 1, -1.0, 1.0),
+            sp.gammasgn(ar + mr) * sp.gammasgn(ar),
+        )
+        sign_z = np.where((zr < 0.0) & (mr % 2 == 1), -1.0, 1.0)
+        log_abs = (
+            log_poch
+            + mr * np.log(np.abs(zr))
+            - sp.gammaln(mr + 1.0)
+            + np.log(np.abs(fr))
+        )
+        value[redo] = sign_poch * sign_z * np.sign(fr) * np.exp(log_abs)
+    return value
+
+
 def hyp1f1_regularized(
     a: ArrayLike,
     b: ArrayLike,
@@ -1163,11 +1214,22 @@ def hyp1f1_regularized(
     starts at ``z = -25``, where the rounded value was off by 5e-11, and
     ``z = -10`` keeps its 2.4e-15; at ``z >= 0`` and at small ``abs(z)``
     nothing changes, ``hyp1f1_regularized(1.0000000000000002, -3, 1)`` is
-    e to 3.9e-16). The prefactor ``(a)_{m+1} z^{m+1} / (m+1)!`` is
-    evaluated in double precision and overflows for large ``m`` or
-    ``abs(z)``, giving NaN or ``+-inf`` for a finite value
-    (``hyp1f1_regularized(32.000000000000007, -33, -1e9)`` is NaN,
-    5.9e-212; ``hyp1f1_regularized(0.5, -150, 3)`` is ``inf``, 1.01e72).
+    e to 3.9e-16). Where the prefactor ``(a)_{m+1} z^{m+1} / (m+1)!`` times
+    the 1F1 factor overflows or underflows in double precision, it is
+    rebuilt from logarithms (``gammaln``, ``log abs(z)``, sign tracked
+    separately), so ``hyp1f1_regularized(0.5, -150, 3)`` is 1.01e72 and
+    a value outside the double range is ``+-inf``. Measured against the
+    closed form in mpmath at 150 digits on a grid of ``a`` in {-200, -60, -5,
+    -3.5, -2, -1, -0.5, 0, 0.5, 1, 2.5}, ``m`` in {0, 1, 2, 50, 150, 300} and
+    ``z`` in {+-3, +-40, +-300, 0.01}, the relative error is below 3e-13
+    except where the 1F1 factor with a large negative integer ``a + m + 1``
+    is itself inaccurate, which this change does not touch (#302):
+    ``(-60, -1, 3)`` is off by 1.1e-7, ``(-100, -1, 3)`` by 1.3e-4 and
+    ``(-200, -1, 3)`` is NaN. Between the grid points the error is not
+    measured. Where the 1F1 factor underflows
+    to zero while the prefactor overflows (``hyp1f1_regularized(
+    32.000000000000007, -33, -1e9)``, 5.9e-212) the product is not
+    recoverable from the double 1F1 and stays NaN.
 
     Where ``Gamma(b)`` leaves the double range (``b > 171.6``, or a large
     negative non-integer ``b``) or ``1F1`` itself overflows, the quotient is
@@ -1193,8 +1255,7 @@ def hyp1f1_regularized(
         result[~pole] = _hyp1f1_over_gamma(a[~pole], b[~pole], z[~pole])
         a, m1, z = a[pole], 1.0 - b[pole], z[pole]
         shifted, shift_err = _two_diff(a, -m1)
-        prefactor = sp.poch(a, m1) * z**m1 * sp.rgamma(m1 + 1.0)
-        at_pole = prefactor * _hyp1f1(shifted, m1 + 1.0, z)
+        at_pole = _pole_term(a, m1, z, _hyp1f1(shifted, m1 + 1.0, z))
         # The shifted parameter a + m + 1 is rounded. At z < 0 the value has
         # a part proportional to sin(pi a), which 1 - a near a pole of
         # Gamma(1 - a) makes sensitive to that rounding: the sensitivity is
@@ -1205,8 +1266,17 @@ def hyp1f1_regularized(
         unsafe = np.zeros(z.shape, dtype=bool)
         for i in np.flatnonzero(check):
             v0, step = float(at_pole.flat[i]), float(np.spacing(shifted.flat[i]))
-            v1 = prefactor.flat[i] * float(
-                _hyp1f1(shifted.flat[i] + step, m1.flat[i] + 1.0, z.flat[i])
+            v1 = float(
+                _pole_term(
+                    a[i : i + 1],
+                    m1[i : i + 1],
+                    z[i : i + 1],
+                    _hyp1f1(
+                        shifted[i : i + 1] + step,
+                        m1[i : i + 1] + 1.0,
+                        z[i : i + 1],
+                    ),
+                )[0]
             )
             if v0 == 0.0 or not np.isfinite(v1):
                 unsafe.flat[i] = True

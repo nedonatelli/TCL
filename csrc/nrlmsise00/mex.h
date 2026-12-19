@@ -6,8 +6,9 @@
 #define mxMalloc  malloc
 #define mxFree    free
 /* Failure reports are queued (pymodule.c) and issued as one Python
- * UserWarning per model call, the pure-Python fallback's category; a
- * bare printf bypassed the warning machinery entirely. */
+ * pytcl warning (a UserWarning subclass) per model call, the pure-Python
+ * fallback's categories; a bare printf bypassed the warning machinery
+ * entirely. */
 void nrlmsise_report(const char *fmt, ...);
 #define mexPrintf nrlmsise_report
 #endif

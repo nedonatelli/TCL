@@ -30,10 +30,11 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pytcl.core.array_utils import make_readonly
+from pytcl.core.exceptions import PytclWarning
 from pytcl.core.paths import get_data_dir
 from pytcl.diagnostics import logger
 
-from .wmm import MagneticResult
+from .wmm import MagneticResult, _warn_if_outside_validity
 
 # Model parameters
 EMM_PARAMETERS: dict[str, dict[str, Any]] = {
@@ -81,6 +82,14 @@ class HighResCoefficients(NamedTuple):
         Maximum degree for secular variation (may be < n_max).
     model_name : str
         Model identifier ("EMM2017" or "WMMHR2025").
+    valid_start : float or None
+        Start (inclusive, decimal year) of the model's validity window,
+        filled from ``EMM_PARAMETERS`` by `load_emm_coefficients`. ``None``
+        (the default, as for `create_test_coefficients`) means no window is
+        known; `emm` then warns that no check was possible.
+    valid_end : float or None
+        End (inclusive, decimal year) of the validity window; ``None`` as
+        for ``valid_start``.
     """
 
     g: NDArray[np.floating]
@@ -91,6 +100,8 @@ class HighResCoefficients(NamedTuple):
     n_max: int
     n_max_sv: int
     model_name: str
+    valid_start: Optional[float] = None
+    valid_end: Optional[float] = None
 
 
 def parse_emm_file(
@@ -412,6 +423,8 @@ def _load_coefficients_cached(
         n_max=loaded_n_max,
         n_max_sv=n_max_sv,
         model_name=model,
+        valid_start=params["valid_start"],
+        valid_end=params["valid_end"],
     )
 
 
@@ -593,11 +606,15 @@ def emm(
 
     Warns
     -----
-    UserWarning
-        If `year` falls outside `model`'s declared validity window
-        (`EMM_PARAMETERS[model]["valid_start"]` to `["valid_end"]`); the
+    OutsideValidityWarning
+        If `year` falls outside the coefficients' validity window
+        (``coefficients.valid_start`` to ``coefficients.valid_end``,
+        filled from `EMM_PARAMETERS` by `load_emm_coefficients`); the
         secular-variation terms are being extrapolated and the result is
         not an official model value.
+    PytclWarning
+        If `coefficients` carries no validity window (for example
+        `create_test_coefficients`), so no check could be made.
 
     Examples
     --------
@@ -608,10 +625,24 @@ def emm(
     >>> bool(np.isfinite(result.D) and np.isfinite(result.F))
     True
     """
+    return _emm_checked(lat, lon, h, year, model, n_max, coefficients, stacklevel=3)
+
+
+def _emm_checked(
+    lat: Any,
+    lon: Any,
+    h: Any,
+    year: float,
+    model: str,
+    n_max: Optional[int],
+    coefficients: Optional[HighResCoefficients],
+    stacklevel: int,
+) -> MagneticResult:
+    """`emm` body; ``stacklevel`` counts from this frame (2 = its caller)."""
     if coefficients is None:
         coefficients = load_emm_coefficients(model, n_max)
 
-    _warn_if_outside_emm_window(coefficients, year)
+    _warn_if_outside_emm_window(coefficients, year, stacklevel + 1)
 
     # Handle array inputs by iterating (spherical harmonic sum is scalar).
     # Delegates to _emm_scalar rather than recursing into emm() itself, so
@@ -641,63 +672,42 @@ def emm(
     return _emm_scalar(lat, lon, h, year, coefficients, n_max)
 
 
-def _warn_if_outside_emm_window(coefficients: HighResCoefficients, year: float) -> None:
+def _warn_if_outside_emm_window(
+    coefficients: HighResCoefficients, year: float, stacklevel: int
+) -> None:
     """Warn if `year` falls outside the *supplied coefficients'* window.
 
-    Keyed on ``coefficients.model_name`` and ``coefficients.epoch`` --
-    what is actually being evaluated -- rather than the ``model`` string
-    argument, which stays "EMM2017" by default even when the caller
-    passed a different (or synthetic, e.g. `create_test_coefficients`)
-    coefficient set via `coefficients=`.
+    Keyed on the window carried by ``coefficients`` -- what is actually
+    being evaluated -- rather than the ``model`` string argument, which
+    stays "EMM2017" by default even when the caller passed a different
+    (or synthetic, e.g. `create_test_coefficients`) coefficient set via
+    `coefficients=`.
 
-    A ``model_name`` this function does not recognize (any synthetic or
-    hand-built coefficient set, e.g. ``"EMM_TEST"``) must not silently
-    skip the check -- that would trade the earlier defect (a wrong
-    window applied without knowing it) for a worse one (no check at
-    all, on the one call path every in-repo test actually takes, since
-    the real ``.COF`` files are not vendored). It warns that the window
-    is unknown instead, so the extrapolation is at least audible.
+    A coefficient set with no window (any synthetic or hand-built one)
+    must not silently skip the check: it warns that the window is unknown
+    instead, so the extrapolation is at least audible.
     """
-    params = EMM_PARAMETERS.get(coefficients.model_name)
-    if params is None:
+    if coefficients.valid_start is None or coefficients.valid_end is None:
         warnings.warn(
             f"The validity window for coefficient set "
             f"{coefficients.model_name!r} is unknown, so no "
             "extrapolation check was performed; the field may be "
             "extrapolated arbitrarily far from its epoch "
             f"({coefficients.epoch:.1f}).",
-            stacklevel=3,
+            PytclWarning,
+            stacklevel=stacklevel,
         )
         return
-    valid_start = params["valid_start"]
-    valid_end = params["valid_end"]
-    # The coefficients' own parsed epoch, not the static table value --
-    # unlike WMM's derived window (epoch to epoch + 5.0), EMM's
-    # valid_start/valid_end are declared independently and are not
-    # computed from epoch, so this is only used to phrase the message
-    # ("N years backward/forward from the epoch").
-    epoch = coefficients.epoch
-    if year < valid_start:
-        warnings.warn(
-            f"The year {year:.1f} is before {coefficients.model_name}'s "
-            f"valid window ({valid_start:.1f} to {valid_end:.1f}); the "
-            f"field is extrapolated {valid_start - year:.1f} years "
-            f"backward from the {epoch:.1f} epoch and will diverge from "
-            f"the true field by an unknown amount. For years before "
-            f"{valid_start:.1f}, prefer an older model or IGRF.",
-            stacklevel=3,
-        )
-    elif year > valid_end:
-        warnings.warn(
-            f"The year {year:.1f} is beyond {coefficients.model_name}'s "
-            f"valid window ({valid_start:.1f} to {valid_end:.1f}), "
-            f"{year - valid_end:.1f} years past {valid_end:.1f}; the "
-            f"field is extrapolated forward from the {epoch:.1f} epoch "
-            "and will diverge from the true field by an unknown, "
-            f"growing amount. For years after {valid_end:.1f}, prefer "
-            "a newer model release.",
-            stacklevel=3,
-        )
+    _warn_if_outside_validity(
+        coefficients.valid_start,
+        coefficients.valid_end,
+        year,
+        coefficients.epoch,
+        label=coefficients.model_name,
+        advice_before="For years before {start}, prefer an older model or IGRF.",
+        advice_after="For years after {end}, prefer a newer model release.",
+        stacklevel=stacklevel + 1,
+    )
 
 
 def _emm_scalar(
@@ -781,7 +791,7 @@ def wmmhr(
 
     Warns
     -----
-    UserWarning
+    OutsideValidityWarning
         If `year` falls outside WMMHR2025's 2025.0-2030.0 validity
         window; see `emm`.
 
@@ -793,14 +803,8 @@ def wmmhr(
     Secular variation is only computed for degrees 1-15. Higher degree
     terms represent static crustal field.
     """
-    return emm(
-        lat,
-        lon,
-        h,
-        year,
-        model="WMMHR2025",
-        n_max=n_max,
-        coefficients=coefficients,
+    return _emm_checked(
+        lat, lon, h, year, "WMMHR2025", n_max, coefficients, stacklevel=3
     )
 
 
@@ -840,7 +844,7 @@ def emm_declination(
     float or ndarray
         Magnetic declination in radians.
     """
-    result = emm(lat, lon, h, year, model, n_max, coefficients)
+    result = _emm_checked(lat, lon, h, year, model, n_max, coefficients, stacklevel=3)
     return result.D
 
 
@@ -877,7 +881,7 @@ def emm_inclination(
     float or ndarray
         Magnetic inclination (dip) in radians.
     """
-    result = emm(lat, lon, h, year, model, n_max, coefficients)
+    result = _emm_checked(lat, lon, h, year, model, n_max, coefficients, stacklevel=3)
     return result.I
 
 
@@ -914,7 +918,7 @@ def emm_intensity(
     float or ndarray
         Total magnetic field intensity in nT.
     """
-    result = emm(lat, lon, h, year, model, n_max, coefficients)
+    result = _emm_checked(lat, lon, h, year, model, n_max, coefficients, stacklevel=3)
     return result.F
 
 

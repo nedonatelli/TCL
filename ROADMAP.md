@@ -204,15 +204,12 @@ what is still open.
 | CuPy tests skip on machines without an NVIDIA GPU | By design; exercised manually on real NVIDIA hardware for 2.0.0 and 2.1.0 (see the CHANGELOG). The manual `GPU` workflow (`.github/workflows/gpu.yml`) has no default runner: `workflow_dispatch` requires a `runner` input, the label of a registered self-hosted runner on an NVIDIA machine, and the job runs on `runs-on: ${{ inputs.runner }}`. No GitHub-hosted GPU runner is provisioned for this repository and no self-hosted runner is registered, so the workflow cannot run yet; the one run against the old `gpu-t4-4-core` default queued and was canceled. Every hardware run to date remains ad hoc |
 | Debye functions are 20-30x slower on large arrays at large x | Open; not claimed by a release |
 | `lambert_w_real` is 1 ulp inside -1/e (2.9e-9 / 1.5e-8 relative) | Inherited from scipy; open |
-| `hyp1f1_regularized` prefactor overflows at large `m` or `abs(z)` | At a non-positive integer `b = -m` the prefactor `(a)_{m+1} z^{m+1} / (m+1)!` is evaluated in double precision and returns NaN or `+-inf` for a finite value (`hyp1f1_regularized(0.5, -150, 3)` is `inf`, the value 1.01e72); open, unchanged in v2.13.0 |
 | `us_standard_atmosphere_1976` clamps above 86 km | Open; documented as clamping since v2.13.0 |
-| NRLMSISE warnings are still `UserWarning` | Open |
-| AIS message type 27 | Open; carried from the audit, not claimed by a release |
+| `hyp1f1` loses accuracy on large negative integer `a` (#302) | The public `hyp1f1` cancels: `hyp1f1(-58, 3, 3)` is off by 1.1e-7, `hyp1f1(-98, 3, 3)` by 1.3e-4 and `hyp1f1(-198, 3, 3)` is NaN; `hyp1f1_regularized` at small `m` inherits it; open |
+| Most map projections are scalar-only (#303) | `stereographic`, `stereographic_inverse`, `polar_stereographic`, `oblique_stereographic`, `oblique_stereographic_inverse`, `azimuthal_equidistant`, `azimuthal_equidistant_inverse`, `azimuthal_equidistant_exact`, `azimuthal_equidistant_exact_inverse`, `lambert_conformal_conic_inverse`, `geodetic2utm` and `utm_zone` raise on multi-element arrays; `geodetic2utm_batch` is the array route for UTM; open |
 | State-ordering converter | Open; carried from the audit, not claimed by a release |
 | The INS 15x15 error-state model rebuild | Open; the strict-xfail inventory in `tests/validation/test_ins_error_matrix.py` is the acceptance list |
-| Magnetism validity windows on `MagneticCoefficients` | Open; carried from the audit, not claimed by a release |
 | The GEBCO mask channel | Open; carried from the audit, not claimed by a release |
-| `mercator` with multi-element arrays | Open; carried from the audit, not claimed by a release |
 
 ### Performance Limitations
 

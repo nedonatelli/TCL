@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A pytcl warning hierarchy.** `PytclWarning(UserWarning)` is the root of
+  pytcl's runtime warnings; `ConvergenceWarning` means an iterative method did
+  not converge and `OutsideValidityWarning` means an input lies outside a
+  model's documented validity range and the result was computed anyway. All
+  three are in `pytcl.core.exceptions` and `pytcl.core`. Because they subclass
+  `UserWarning`, existing `UserWarning` filters keep working. Other modules
+  adopt them as they are touched.
+- **Validity windows on the magnetic models.** `MagneticCoefficients` and
+  `HighResCoefficients` gain `valid_start` and `valid_end` (decimal years,
+  default `None`, meaning no window is known and nothing is checked). The
+  built-in sets carry them: WMM2020 2020.0-2025.0, WMM2025 2025.0-2030.0,
+  IGRF-14 from `create_igrf14_coefficients` the selected epoch to epoch + 5
+  (silent for every year 1900.0-2030.0 through `igrf`), the single-epoch
+  `IGRF14` constant 2025.0-2030.0 and IGRF-13 2020.0-2025.0 (the one epoch each
+  embeds), and EMM2017 and WMMHR2025 from `EMM_PARAMETERS`, which
+  `emm` previously read by model name only. `wmm`, `magnetic_declination`,
+  `magnetic_inclination`, `magnetic_field_intensity`, `magnetic_field_spherical`,
+  `igrf`, `igrf_declination`, `igrf_inclination`, `magnetic_north_pole`,
+  `create_igrf14_coefficients`, `emm`, `wmmhr`, the `emm_*` helpers and every
+  function in `pytcl.magnetism.coordinates` that takes `year` warn once with
+  `OutsideValidityWarning` when the year is outside the window. Field values are bit-identical to before.
+
 - **Special functions, the Legendre and Helmholtz polynomials and six matrix
   routines are now compared against MATLAB.**
   `scripts/matlab_capture/capture_tier3.m` ran no MEX file: `wrapRange`,
@@ -178,6 +200,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **NRLMSISE-00 warnings have categories.** `ghp7` non-convergence, in both
+  the compiled and pure-Python paths, is `ConvergenceWarning`; a converged
+  `ghp7` altitude outside the documented range is `OutsideValidityWarning`;
+  the `dnet` log-domain error, the `glob7s` wrong-parameter-set error and the
+  `splint` bad-grid error are `PytclWarning`. Messages are unchanged. All are
+  `UserWarning` subclasses, so existing filters still match.
+- **The magnetic coordinate functions now warn.** `pytcl.magnetism.coordinates`
+  documented that it never checked a coefficient set's window; it now does,
+  using the set's own window rather than epoch + 5 years. A caller who passed
+  a year outside the window (for example `geog_heading2mag` with `WMM2025` at
+  2000.0) now gets `OutsideValidityWarning`; the result is unchanged. Every
+  function there defaults to `IGRF14`, so any explicit year before 2025 warns,
+  e.g. `cd_rotation_matrix(year=1990.0)`, `igrf(..., IGRF14)` and
+  `magnetic_north_pole(year, IGRF14)`. The default `IGRF14` holds the 2025.0
+  epoch only (window 2025.0-2030.0); for earlier years pass
+  `coeffs=create_igrf14_coefficients(year)`. Selecting the year's IGRF
+  interval automatically is tracked in #304.
+- **`MagneticCoefficients` and `HighResCoefficients` gained two fields each**
+  (`valid_start`, `valid_end`; 6 to 8 and 8 to 10 fields). Positional tuple
+  unpacking of either now fails; keyword and positional construction still
+  work because the new fields default to `None`. The magnetism modules are
+  MATURE, so this API adjustment ships in a minor release.
+- **The WMM, IGRF and EMM warnings are `OutsideValidityWarning`** (previously
+  plain `UserWarning`), with a shared message. `wmm` no longer derives its
+  window from `epoch + 5.0`: a hand-built `MagneticCoefficients` without
+  `valid_start`/`valid_end` is never checked. `emm` with a `HighResCoefficients`
+  that carries no window warns with `PytclWarning` that the window is unknown,
+  as before, but no longer looks the window up by `model_name`.
+
 - **The QMC Kalman functions factor the covariance as MATLAB's `cholSemiDef`
   does** (#291). `QMCKalUpdate.m` and `QMCKalMeasPred.m` call
   `cholSemiDef(P, 'lower', 1)`, which multiplies their draws by `L*sqrt(D)` from
@@ -208,6 +259,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function a docstring claims to port has a row.
 
 ### Fixed
+
+- **`ais_position_reports` now returns type 27 (long-range broadcast)
+  reports** (#301). Only types 1, 2, 3, 18 and 19 were kept. Type 27 (ITU-R
+  M.1371-5 Table 76) has whole-knot speed (63 is not available), whole-degree
+  course (511 is not available), position at 1/10-minute resolution (lat 91,
+  lon 181 are not available) and no heading, which is NaN. Each sentinel maps
+  to NaN. pyais 3.2.2 returns these sentinels unchanged, as it does for the
+  other types.
+
+- **`mercator` and `mercator_inverse` accept arrays.** They raised
+  `ValueError` on any multi-element input (`cos_lat > 1e-10` and the
+  convergence test were Python `if`s). `lat`/`lon` and `x`/`y` now broadcast,
+  and each element of the inverse stops at its own convergence, so an array
+  equals a loop of scalar calls bit for bit, including the pole (scale
+  `inf`). Scalar results are unchanged (checked bit-identical against the
+  previous code on 4000 random points); the pole's scale is now an
+  `np.float64` `inf` instead of a Python `float`.
+
+- **`hyp1f1_regularized` no longer overflows its prefactor at a non-positive
+  integer `b`** (#300). At `b = -m` the prefactor `(a)_{m+1} z^{m+1} / (m+1)!`
+  was formed in double precision, so `hyp1f1_regularized(0.5, -150, 3)` was
+  `inf` for 1.01e72 and a zero Pochhammer symbol times an overflowing `z^{m+1}`
+  was NaN. Where the product overflows or underflows it is rebuilt from
+  `gammaln` and `log abs(z)` with the sign tracked separately; a true overflow
+  is `+-inf`, not NaN, and a zero Pochhammer (`a` in `0, -1, ..., -m`) is
+  exactly 0. Against the closed form in mpmath (150 digits) on a grid of `a`
+  in {-200, -60, -5, -3.5, -2, -1, -0.5, 0, 0.5, 1, 2.5}, `m` in {0, 1, 2, 50,
+  150, 300} and `z` in {+-3, +-40, +-300, 0.01} the relative error is below
+  3e-13; the error between those points is not measured. Exceptions, none of them from
+  this change: a large negative `a` at small `m` inherits the inaccuracy of
+  `hyp1f1` (#302; `(-60, -1, 3)` is off by 1.1e-7, `(-100, -1, 3)` by 1.3e-4,
+  `(-200, -1, 3)` is NaN), and the 1F1 factor underflowing under an
+  overflowing prefactor stays NaN, e.g. `(32.000000000000007, -33, -1e9)`.
 
 - **`nmea_checksum` and the AIS checksum guard stop at the first `*`** (#298).
   They used the last `*` and the last `!`/`$`, so `"$A*00*"` hashed `A*00`

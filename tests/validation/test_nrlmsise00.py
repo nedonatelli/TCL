@@ -26,6 +26,7 @@ from pytcl.atmosphere.nrlmsise00 import (
     nrlmsise00_alt_for_pressure,
     uses_compiled_backend,
 )
+from pytcl.core.exceptions import ConvergenceWarning, PytclWarning
 
 FIXTURE_DIR = Path(__file__).parent.parent / "fixtures" / "nrlmsise00"
 
@@ -290,7 +291,7 @@ class TestPressureLadder:
             model._glatf(60.0)
             inp = mod._Input(172, 29000.0, 0.0, 60.0, -70.0, 16.0, 150.0, 150.0, 4.0)
             flags = mod._Flags([sw0] + [1.0] * 23)
-            with pytest.warns(UserWarning, match="not converging"):
+            with pytest.warns(ConvergenceWarning, match="not converging"):
                 z, out = model._ghp7(inp, flags, 1.0)
             assert np.isfinite(z)
 
@@ -325,11 +326,11 @@ class TestTranscriptionInternals:
     def test_dnet_degenerate_density_recovery(self):
         from pytcl.atmosphere.nrlmsise00 import _dnet
 
-        with pytest.warns(UserWarning, match="dnet log error"):
+        with pytest.warns(PytclWarning, match="dnet log error"):
             assert _dnet(0.0, 0.0, 28.0, 28.9, 16.0) == 1.0
-        with pytest.warns(UserWarning, match="dnet log error"):
+        with pytest.warns(PytclWarning, match="dnet log error"):
             assert _dnet(5.0, 0.0, 28.0, 28.9, 16.0) == 5.0
-        with pytest.warns(UserWarning, match="dnet log error"):
+        with pytest.warns(PytclWarning, match="dnet log error"):
             assert _dnet(0.0, 7.0, 28.0, 28.9, 16.0) == 7.0
 
     def test_dnet_returns_dominant_density_at_large_ratio(self):
@@ -342,7 +343,7 @@ class TestTranscriptionInternals:
 
         # Negative (not zero) densities pass the zero-recovery ladder
         # and reach log(dm/dde) < 0: nan, exactly as the C's log(-x).
-        with pytest.warns(UserWarning, match="dnet log error"):
+        with pytest.warns(PytclWarning, match="dnet log error"):
             with np.errstate(invalid="ignore"):
                 assert np.isnan(_dnet(2.0, -5.0, 28.0, 28.9, 16.0))
 
@@ -359,7 +360,7 @@ class TestTranscriptionInternals:
         # The C prints its diagnostic then divides by zero (inf); the
         # transcription warns identically, then Python's float division
         # raises where C would produce inf.
-        with pytest.warns(UserWarning, match="bad XA"):
+        with pytest.warns(PytclWarning, match="bad XA"):
             with pytest.raises(ZeroDivisionError):
                 _splint([0.0, 0.0], [1.0, 2.0], [0.0, 0.0], 0.0)
 

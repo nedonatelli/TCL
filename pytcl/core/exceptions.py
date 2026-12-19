@@ -31,6 +31,10 @@ Exception Hierarchy
 
     PytclDeprecationWarning (DeprecationWarning subclass)
 
+    PytclWarning (UserWarning subclass)
+    ├── ConvergenceWarning (iterative method did not converge)
+    └── OutsideValidityWarning (input outside a model's validity range)
+
 Examples
 --------
 Catching specific exception types:
@@ -906,6 +910,26 @@ class PytclDeprecationWarning(DeprecationWarning):
     """
 
 
+class PytclWarning(UserWarning):
+    """
+    Root of pytcl's runtime warnings.
+
+    Subclassing UserWarning keeps existing ``UserWarning`` filters working.
+    """
+
+
+class ConvergenceWarning(PytclWarning):
+    """An iterative method did not converge; the result may be unreliable."""
+
+
+class OutsideValidityWarning(PytclWarning):
+    """
+    An input lies outside a model's documented validity range.
+
+    The result is computed anyway.
+    """
+
+
 # =============================================================================
 # Exports
 # =============================================================================
@@ -937,4 +961,7 @@ __all__ = [
     "ParseError",
     # Warnings
     "PytclDeprecationWarning",
+    "PytclWarning",
+    "ConvergenceWarning",
+    "OutsideValidityWarning",
 ]

@@ -45,6 +45,11 @@ from pytcl.atmosphere._nrlmsise00_data import (
     PTM,
 )
 from pytcl.atmosphere.models import US76_MIN_ALTITUDE_M
+from pytcl.core.exceptions import (
+    ConvergenceWarning,
+    OutsideValidityWarning,
+    PytclWarning,
+)
 
 
 class NRLMSISEOutput(NamedTuple):
@@ -634,7 +639,11 @@ class _Model:
         if p[99] == 0:
             p[99] = pset
         if p[99] != pset:
-            warnings.warn("Wrong parameter set for glob7s", stacklevel=2)
+            warnings.warn(
+                "Wrong parameter set for glob7s",
+                PytclWarning,
+                stacklevel=2,
+            )
             return -1.0
         cd32 = np.cos(dr * (inp.doy - p[31]))
         cd18 = np.cos(2.0 * dr * (inp.doy - p[17]))
@@ -1505,6 +1514,7 @@ class _Model:
             if line == ltest:
                 warnings.warn(
                     f"ghp7 not converging for press {press:e}, diff {diff:e}",
+                    ConvergenceWarning,
                     stacklevel=2,
                 )
                 return z, out
@@ -1556,7 +1566,11 @@ def _dnet(dde: float, dm: float, zhm: float, xmm: float, xm: float) -> float:
     """Turbopause correction (root mean density)."""
     a = zhm / (xmm - xm)
     if not ((dm > 0) and (dde > 0)):
-        warnings.warn(f"dnet log error {dm:e} {dde:e} {xm:e}", stacklevel=2)
+        warnings.warn(
+            f"dnet log error {dm:e} {dde:e} {xm:e}",
+            PytclWarning,
+            stacklevel=2,
+        )
         if (dde == 0) and (dm == 0):
             dde = 1.0
         if dm == 0:
@@ -1615,7 +1629,11 @@ def _splint(xa, ya, y2a, x: float) -> float:
             klo = k
     h = xa[khi] - xa[klo]
     if h == 0.0:
-        warnings.warn("bad XA input to splint", stacklevel=2)
+        warnings.warn(
+            "bad XA input to splint",
+            PytclWarning,
+            stacklevel=2,
+        )
     a = (xa[khi] - x) / h
     b = (x - xa[klo]) / h
     return (
@@ -1954,6 +1972,7 @@ def nrlmsise00_alt_for_pressure(
             f"ghp7 did not converge for pressure={float(press_pa)!r} Pa: "
             f"the Newton iteration produced a non-finite altitude "
             f"(alt_km={float(z)!r})",
+            ConvergenceWarning,
             stacklevel=2,
         )
     elif not (_GHP7_MIN_VALID_ALT_KM <= z <= _GHP7_MAX_VALID_ALT_KM):
@@ -1962,6 +1981,7 @@ def nrlmsise00_alt_for_pressure(
             f"alt_km={float(z)!r}, outside NRLMSISE-00's documented "
             f"{_GHP7_MIN_VALID_ALT_KM:.1f} to {_GHP7_MAX_VALID_ALT_KM:.0f} "
             "km altitude range",
+            OutsideValidityWarning,
             stacklevel=2,
         )
     return z, out

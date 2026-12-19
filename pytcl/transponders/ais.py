@@ -16,6 +16,13 @@ available" sentinels itself -- it returns them unchanged (lat 91 deg, lon
 181 deg, speed-over-ground 102.3 kn (1023 decideci-knots), course-over-ground
 360.0 deg (3600 decidegrees), heading 511) -- so this module detects the raw
 sentinel values coming back from pyais and converts each to NaN.
+
+Type 27 (long-range broadcast, ITU-R M.1371-5 Table 76) has its own
+resolution and sentinels, and no heading field. Verified the same way, with
+pyais 3.2.2 on a spec-constructed sentence: lat 91.0 deg, lon 181.0 deg,
+speed 63.0 kn (6 bits, whole knots) and course 511.0 deg (9 bits, whole
+degrees) come back unchanged, and `ais_position_reports` reports its
+heading as NaN.
 """
 
 from __future__ import annotations
@@ -37,9 +44,9 @@ __all__ = [
     "ais_position_reports",
 ]
 
-#: msg_type values that carry a Class A or Class B position report
-#: (ITU-R M.1371 types 1, 2, 3, 18, 19).
-_POSITION_REPORT_TYPES = frozenset({1, 2, 3, 18, 19})
+#: msg_type values that carry a Class A, Class B or long-range position
+#: report (ITU-R M.1371 types 1, 2, 3, 18, 19, 27).
+_POSITION_REPORT_TYPES = frozenset({1, 2, 3, 18, 19, 27})
 
 # ITU-R M.1371 "not available" sentinels, as returned unmodified by pyais
 # 3.2.1 (see module docstring for how this was verified).
@@ -48,6 +55,11 @@ _LON_SENTINEL = 181.0
 _SOG_SENTINEL = 102.3  # 1023 / 10 knots
 _COG_SENTINEL = 360.0  # 3600 / 10 degrees
 _HEADING_SENTINEL = 511
+
+# Type 27 carries speed and course at whole-knot and whole-degree resolution.
+_LONG_RANGE_TYPE = 27
+_LONG_RANGE_SOG_SENTINEL = 63.0
+_LONG_RANGE_COG_SENTINEL = 511.0
 
 _KNOTS_TO_MPS = 0.514444
 
@@ -328,7 +340,7 @@ def ais_position_reports(
     times: Sequence[float] | None = None,
     validate_checksum: bool = True,
 ) -> PositionReports:
-    """Extract position reports (types 1, 2, 3, 18, 19) as parallel arrays.
+    """Extract position reports (types 1, 2, 3, 18, 19, 27) as parallel arrays.
 
     Parameters
     ----------
@@ -350,7 +362,8 @@ def ais_position_reports(
     -------
     PositionReports
         One row per position-report message, in decode order. Units:
-        lat/lon/cog/heading radians, sog m/s.
+        lat/lon/cog/heading radians, sog m/s. Type 27 reports have no
+        heading, which is NaN.
 
     Raises
     ------
@@ -401,9 +414,18 @@ def ais_position_reports(
         t.append(float(times[i]) if times is not None else float("nan"))
         lat.append(np.radians(_normalize(f["lat"], _LAT_SENTINEL)))
         lon.append(np.radians(_normalize(f["lon"], _LON_SENTINEL)))
-        sog.append(_normalize(f["speed"], _SOG_SENTINEL) * _KNOTS_TO_MPS)
-        cog.append(np.radians(_normalize(f["course"], _COG_SENTINEL)))
-        heading.append(np.radians(_normalize(f["heading"], _HEADING_SENTINEL)))
+        if msg.msg_type == _LONG_RANGE_TYPE:
+            sog_sentinel, cog_sentinel = (
+                _LONG_RANGE_SOG_SENTINEL,
+                _LONG_RANGE_COG_SENTINEL,
+            )
+            heading_deg = float("nan")
+        else:
+            sog_sentinel, cog_sentinel = _SOG_SENTINEL, _COG_SENTINEL
+            heading_deg = _normalize(f["heading"], _HEADING_SENTINEL)
+        sog.append(_normalize(f["speed"], sog_sentinel) * _KNOTS_TO_MPS)
+        cog.append(np.radians(_normalize(f["course"], cog_sentinel)))
+        heading.append(np.radians(heading_deg))
 
     return PositionReports(
         mmsi=np.array(mmsi, dtype=np.int64),

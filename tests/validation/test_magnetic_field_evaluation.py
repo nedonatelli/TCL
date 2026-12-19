@@ -382,13 +382,13 @@ class TestGeocentricLatitudeNearThePole:
         wmm_module = importlib.import_module("pytcl.magnetism.wmm")
 
         seen = []
-        real = wmm_module.magnetic_field_spherical
+        real = wmm_module._magnetic_field_spherical_unchecked
 
         def spy(lat_gc, *args, **kwargs):
             seen.append(lat_gc)
             return real(lat_gc, *args, **kwargs)
 
-        monkeypatch.setattr(wmm_module, "magnetic_field_spherical", spy)
+        monkeypatch.setattr(wmm_module, "_magnetic_field_spherical_unchecked", spy)
         wmm_module.wmm(np.pi / 2 - colat, 0.3, 0.0, 2026.0)
         assert np.pi / 2 - seen[0] == pytest.approx(
             colat / (1 - self.E2), rel=1e-6, abs=4.5e-16

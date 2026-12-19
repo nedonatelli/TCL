@@ -241,6 +241,129 @@ class TestClassBPositionReports:
             assert np.isnan(rep.heading[0])
 
 
+class TestLongRangeType27:
+    """Type 27 (long-range broadcast, ITU-R M.1371-5 Table 76).
+
+    ``_assemble_type27`` builds the sentence bit by bit from Table 76, so the
+    decode tests do not depend on pyais's encoder; one test then checks that
+    pyais's encoder produces the same sentence for the same fields. The
+    sentinel and 62-knot cases are built with pyais.encode.
+    """
+
+    # (field, width in bits, value). Table 76: message ID 6, repeat 2, MMSI 30,
+    # position accuracy 1, RAIM 1, navigation status 4, longitude 18 and
+    # latitude 17 (signed, 1/10 minute), SOG 6 (knots), COG 9 (degrees),
+    # GNSS position status 1, spare 1: 96 bits.
+    FIELDS = (
+        ("type", 6, 27),
+        ("repeat", 2, 0),
+        ("mmsi", 30, 206914217),
+        ("accuracy", 1, 0),
+        ("raim", 1, 0),
+        ("status", 4, 2),
+        ("lon", 18, 82214),
+        ("lat", 17, 2904),
+        ("sog", 6, 57),
+        ("cog", 9, 167),
+        ("gnss", 1, 0),
+        ("spare", 1, 0),
+    )
+
+    @classmethod
+    def _assemble_type27(cls):
+        bits = "".join(
+            format(value & ((1 << width) - 1), f"0{width}b")
+            for _, width, value in cls.FIELDS
+        )
+        assert len(bits) == 96
+        payload = "".join(
+            chr(v + 48 if v < 40 else v + 56)
+            for v in (int(bits[n : n + 6], 2) for n in range(0, 96, 6))
+        )
+        body = f"AIVDM,1,1,,A,{payload},0"
+        return f"!{body}*{nmea_checksum('!' + body)}"
+
+    @staticmethod
+    def _sentinel_sentence():
+        from pyais.encode import encode_dict
+
+        (sentence,) = encode_dict(
+            {
+                "type": 27,
+                "mmsi": 123456789,
+                "lat": 91.0,
+                "lon": 181.0,
+                "speed": 63,
+                "course": 511,
+            },
+            talker_id="AI",
+            sentence_type="VDM",
+        )
+        return sentence
+
+    def test_pyais_encoder_matches_the_hand_assembled_sentence(self):
+        from pyais.encode import encode_dict
+
+        (sentence,) = encode_dict(
+            {
+                "type": 27,
+                "mmsi": 206914217,
+                "accuracy": 0,
+                "raim": 0,
+                "status": 2,
+                "lon": 82214 / 600,
+                "lat": 2904 / 600,
+                "speed": 57,
+                "course": 167,
+                "gnss": 0,
+            },
+            talker_id="AI",
+            sentence_type="VDM",
+        )
+        assert sentence == self._assemble_type27()
+
+    def test_decodes_hand_assembled_report(self):
+        rep = ais_position_reports(self._assemble_type27())
+        assert list(rep.mmsi) == [206914217]
+        # 82214/600 = 137.0233333...; pyais may round it to 6 decimals,
+        # which stays within rel=1e-8
+        assert rep.lon[0] == pytest.approx(np.radians(82214 / 600), rel=1e-8, abs=0)
+        assert rep.lat[0] == pytest.approx(np.radians(4.84), rel=1e-9, abs=0)
+        assert rep.sog[0] == pytest.approx(57 * 0.514444, rel=1e-12, abs=0)
+        assert rep.cog[0] == pytest.approx(np.radians(167.0), rel=1e-12, abs=0)
+
+    def test_heading_is_nan(self):
+        assert np.isnan(ais_position_reports(self._assemble_type27()).heading[0])
+
+    def test_all_sentinels_become_nan(self):
+        rep = ais_position_reports(self._sentinel_sentence())
+        assert list(rep.mmsi) == [123456789]
+        assert np.isnan(rep.lat[0])
+        assert np.isnan(rep.lon[0])
+        assert np.isnan(rep.sog[0])
+        assert np.isnan(rep.cog[0])
+        assert np.isnan(rep.heading[0])
+
+    def test_mixed_with_type1_keeps_order_and_mmsis(self):
+        text = "\n".join([VDM_TYPE1, self._assemble_type27(), VDM_TYPE1])
+        rep = ais_position_reports(text)
+        assert list(rep.mmsi) == [366053209, 206914217, 366053209]
+        assert np.isnan(rep.heading[1])
+        assert not np.isnan(rep.heading[0])
+
+    def test_speed_of_62_knots_is_not_a_sentinel(self):
+        from pyais.encode import encode_dict
+
+        (sentence,) = encode_dict(
+            {"type": 27, "mmsi": 5, "lat": 10.0, "lon": 20.0, "speed": 62},
+            talker_id="AI",
+            sentence_type="VDM",
+        )
+        assert ais_position_reports(sentence).sog[0] == pytest.approx(
+            62 * 0.514444, rel=1e-12, abs=0
+        )
+
+
 class TestDependencyError:
     def test_dependency_error_without_pyais(self, monkeypatch):
         import pytcl.transponders.ais as mod

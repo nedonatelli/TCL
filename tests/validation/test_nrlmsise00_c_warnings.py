@@ -4,10 +4,11 @@ The vendored C reported ghp7 non-convergence (and dnet's log-domain
 error) with a bare ``printf`` to native stdout, which
 ``warnings.catch_warnings``, ``-W error`` and pytest's capture never
 see. The pure-Python fallback has always used ``warnings.warn`` for the
-same conditions. The compiled path now issues a ``UserWarning`` (the
-fallback's category) per model call and writes nothing to stdout; the
-returned values are bit-identical to the same call with the warning
-ignored, and match values recorded from the pre-fix extension.
+same conditions. The compiled path now issues a ``ConvergenceWarning`` (ghp7)
+or ``PytclWarning`` (dnet), the fallback's categories, per model call and
+writes nothing to stdout; the returned values are bit-identical to the same
+call with the warning ignored, and match values recorded from the pre-fix
+extension.
 """
 
 import ctypes
@@ -21,6 +22,7 @@ from pytcl.atmosphere.nrlmsise00 import (
     nrlmsise00_alt_for_pressure,
     uses_compiled_backend,
 )
+from pytcl.core.exceptions import ConvergenceWarning, PytclWarning
 
 pytestmark = pytest.mark.skipif(
     not uses_compiled_backend(), reason="compiled NRLMSISE-00 extension unavailable"
@@ -104,8 +106,8 @@ def _ignored(fn, *args):
 
 
 class TestGhp7NonConvergence:
-    def test_warns_userwarning_naming_ghp7(self):
-        with pytest.warns(UserWarning, match="ghp7 not converging") as rec:
+    def test_warns_convergence_warning_naming_ghp7(self):
+        with pytest.warns(ConvergenceWarning, match="ghp7 not converging") as rec:
             _nrlmsise00_c.ghp7(*_GHP7_ARGS)
         assert len(rec) == 1
         assert str(rec[0].message) == (
@@ -113,7 +115,7 @@ class TestGhp7NonConvergence:
         )
 
     def test_warning_does_not_change_values(self):
-        with pytest.warns(UserWarning, match="ghp7"):
+        with pytest.warns(ConvergenceWarning, match="ghp7"):
             alt, (d, t) = _nrlmsise00_c.ghp7(*_GHP7_ARGS)
         q_alt, (q_d, q_t) = _ignored(_nrlmsise00_c.ghp7, *_GHP7_ARGS)
         assert alt.hex() == q_alt.hex()
@@ -129,11 +131,11 @@ class TestGhp7NonConvergence:
     def test_raises_under_error_filter(self):
         with warnings.catch_warnings():
             warnings.simplefilter("error")
-            with pytest.raises(UserWarning, match="ghp7"):
+            with pytest.raises(ConvergenceWarning, match="ghp7"):
                 _nrlmsise00_c.ghp7(*_GHP7_ARGS)
 
     def test_nothing_written_to_stdout(self, capfd):
-        with pytest.warns(UserWarning, match="ghp7"):
+        with pytest.warns(ConvergenceWarning, match="ghp7"):
             _nrlmsise00_c.ghp7(*_GHP7_ARGS)
         _flush_c_stdio()
         assert capfd.readouterr().out == ""
@@ -141,7 +143,9 @@ class TestGhp7NonConvergence:
     def test_suppressible(self, capfd):
         with warnings.catch_warnings():
             warnings.simplefilter("error")
-            warnings.filterwarnings("ignore", message=".*ghp7", category=UserWarning)
+            warnings.filterwarnings(
+                "ignore", message=".*ghp7", category=ConvergenceWarning
+            )
             alt, _ = _nrlmsise00_c.ghp7(*_GHP7_ARGS)
         _flush_c_stdio()
         assert alt.hex() == _ignored(_nrlmsise00_c.ghp7, *_GHP7_ARGS)[0].hex()
@@ -159,7 +163,7 @@ class TestGhp7NonConvergence:
                 lst=16.0,
             )
         ghp7 = [w for w in rec if "not converging" in str(w.message)]
-        assert all(w.category is UserWarning for w in ghp7)
+        assert all(w.category is ConvergenceWarning for w in ghp7)
         assert [str(w.message) for w in ghp7] == [
             "ERROR: ghp7 not converging for press 1.000000e-14, diff -3.188880e-01"
         ]
@@ -175,7 +179,7 @@ class TestGhp7NonConvergence:
 
 class TestDnetLogError:
     def test_one_aggregated_warning_per_call(self):
-        with pytest.warns(UserWarning, match="dnet log error") as rec:
+        with pytest.warns(PytclWarning, match="dnet log error") as rec:
             _nrlmsise00_c.gtd7(*_GTD7_ARGS)
         assert len(rec) == 1
         assert re.fullmatch(
@@ -186,7 +190,7 @@ class TestDnetLogError:
         ), str(rec[0].message)
 
     def test_warning_does_not_change_values(self):
-        with pytest.warns(UserWarning, match="dnet"):
+        with pytest.warns(PytclWarning, match="dnet"):
             d, t = _nrlmsise00_c.gtd7(*_GTD7_ARGS)
         q_d, q_t = _ignored(_nrlmsise00_c.gtd7, *_GTD7_ARGS)
         assert _hex(d) == _hex(q_d)
@@ -200,11 +204,11 @@ class TestDnetLogError:
     def test_raises_under_error_filter(self):
         with warnings.catch_warnings():
             warnings.simplefilter("error")
-            with pytest.raises(UserWarning, match="dnet"):
+            with pytest.raises(PytclWarning, match="dnet"):
                 _nrlmsise00_c.gtd7(*_GTD7_ARGS)
 
     def test_nothing_written_to_stdout(self, capfd):
-        with pytest.warns(UserWarning, match="dnet"):
+        with pytest.warns(PytclWarning, match="dnet"):
             _nrlmsise00_c.gtd7(*_GTD7_ARGS)
         _flush_c_stdio()
         assert capfd.readouterr().out == ""
