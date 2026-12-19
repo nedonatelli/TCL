@@ -278,30 +278,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `np.float64` `inf` instead of a Python `float`.
 
 - **`hyp1f1` no longer loses digits on a terminating series that cancels**
-  (#302). At `z > 0` with `a` a negative integer the series is a polynomial
-  whose terms alternate, and scipy's value was off silently: `hyp1f1(-58, 3, 3)`
-  by 1.1e-7, `hyp1f1(-98, 3, 3)` by 1.3e-4, and `hyp1f1(-198, 3, 3)` was NaN
-  with no warning. The largest term magnitude `M` is now found from the
-  term-ratio recurrence, and scipy's value is kept only when it is finite,
-  non-zero, within the sum of the term magnitudes and `eps * M / abs(value)`
-  is at most 4 eps. Otherwise the polynomial is summed again, exactly in
-  rational arithmetic up to 500 terms and past that in decimal arithmetic at
-  a precision chosen from the sum (raised and repeated as the sum shows it
-  needs), within the existing 2e8 digits-times-terms budget, past which the
-  result is NaN with a `RuntimeWarning`. Entries at `z < 0` with `b > 0`
-  (no cancellation) are not examined and every unflagged entry is scipy's
-  value bit for bit. Against mpmath (60 digits) on `a` in {-20, -58, -98,
-  -198, -500, -1000, -2000, -5000}, `b` in {0.5, 1, 3, 10, 100, -0.5, -300.5}
-  and `z` in {1e-3, 0.5, 3, 30, 300, -3} (336 points): the 209 points summed
-  again are within 1.0e-16, the 127 left to scipy within 2.1e-15; scipy alone
-  was NaN or infinite at 17 points and off by more than 1e-13 at 47, three of
-  them by 1e189 to 1e247 (`b = -300.5`). `hyp1f1(-1e4, 1, 1)`, which
-  returned NaN, is -0.025078870016469. `hyp1f1_regularized` at `b = -m`
-  inherits the repair: `(-60, -1, 3)`, `(-100, -1, 3)` and `(-200, -1, 3)`
-  are within 9e-17. Not fixed: scipy's value where the sum does not cancel
-  but scipy is still inexact, up to 4.1e-11 over 1,500 random points
-  (`hyp1f1(-12, -5.907, 0.118)`, `b` near a pole of the series); a
-  polynomial with an exact root past 500 terms is NaN, not 0.
+  (#302). With `a` a negative integer the series is a polynomial whose terms
+  cancel at `z > 0`, and at `z < 0` with `b < 0`; scipy's value there was off
+  silently, by an amount that is not a function of the cancellation:
+  `hyp1f1(-58, 3, 3)` by 1.1e-7, `hyp1f1(-98, 3, 3)` by 1.3e-4,
+  `hyp1f1(-198, 3, 3)` was NaN, `hyp1f1(-267, -32.25, 2.52)` was off by 6e16
+  and `hyp1f1(-40, -26.33, 2.45)` had the wrong sign. Each such entry is now
+  summed in double precision with compensation and a rounding bound. scipy's
+  value is kept (bit for bit) where it agrees with that sum within the bound
+  and the bound is at most 1e-11 of the sum; otherwise the polynomial is
+  summed again, exactly in rational arithmetic up to 500 terms and past that
+  in decimal arithmetic (at least 500 digits, set from the sum of the term
+  magnitudes, repeated as needed), within the existing 2e8 digits-times-terms
+  budget, which is checked before each round; past it the result is NaN with
+  a `RuntimeWarning` (worst measured element 0.75 s). Non-finite scipy values
+  at `z < 0`, `b > 0` are summed too (`hyp1f1(-4, 29.78, -30.99)` is 16.508,
+  scipy NaN); `hyp1f1(-1e4, 1, 1)` and `hyp1f1(-1e5, 3, 30)`
+  (-0.008913113650814071, which scipy had off by 2.4e-12) are right. Against
+  mpmath on `a` in {-20, -58, -98, -198, -500, -1000, -2000, -5000}, `b` in
+  {0.5, 1, 3, 10, 100, -0.5, -300.5} and `z` in {1e-3, 0.5, 3, 30, 300, -3}
+  (336 points): the 200 points summed again are within 1.0e-16 and the 136
+  kept within 3.1e-15; scipy alone was non-finite at 18 points and off by
+  over 1e-13 at 30 more, three by 9.0e188 to 5.1e246. On 2,999 random points
+  (`a` -1 to -400, `abs(b)` 0.1 to 1e3 of either sign, `abs(z)` 1e-3 to 1e3,
+  not `z < 0` with `b > 0`) 625 were summed again, within 1.1e-16, and the
+  kept ones are within 1.3e-12 (scipy alone: 63 over 1e-12, up to 1.9e34).
+  `hyp1f1_regularized` at `b = -m` inherits the repair: `(-60, -1, 3)`,
+  `(-100, -1, 3)` and `(-200, -1, 3)` are within 9e-17. Not examined, so not
+  claimed: finite scipy values at `z < 0` with `b > 0` (3.0e-13 at most over
+  961 random points of those ranges) and `abs(a)` beyond 400 outside the
+  grid; a polynomial with an exact root past 500 terms is NaN with a warning,
+  not 0. An array of 1,000 mild entries (`a` -1 to -50, `b` 5 to 50, `z`
+  0.01 to 0.3) takes 1.8 ms where it took 0.096 ms.
 
 - **`hyp1f1_regularized` no longer overflows its prefactor at a non-positive
   integer `b`** (#300). At `b = -m` the prefactor `(a)_{m+1} z^{m+1} / (m+1)!`

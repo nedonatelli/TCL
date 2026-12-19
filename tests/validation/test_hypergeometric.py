@@ -553,7 +553,7 @@ def _hyp1f1_before_scipy_first(a, b, z):
     return result
 
 
-def test_hyp1f1_scipy_first_gate_is_bitwise_unchanged():
+def test_hyp1f1_scipy_first_gate_is_bitwise_unchanged(monkeypatch):
     """Skipping the expansion for finite scipy values changes no value."""
     rng = np.random.default_rng(20261119)
     n = 150
@@ -608,13 +608,26 @@ def test_hyp1f1_scipy_first_gate_is_bitwise_unchanged():
         & ~((b <= 0) & (b == np.round(b)))
     )
     assert gated.sum() > 100
+    resummed = []
+    real = hypergeometric._terminating_value
+
+    def spied(ai, bi, zi, scipy_value):
+        value = real(ai, bi, zi, scipy_value)
+        if value is not None:
+            resummed.append((ai, bi, zi))
+        return value
+
+    monkeypatch.setattr(hypergeometric, "_terminating_value", spied)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         new = hypergeometric._hyp1f1(a, b, z)
         old = _hyp1f1_before_scipy_first(a, b, z)
     assert np.isinf(old).any() and np.isfinite(old).any()
-    # Terminating series are re-summed where they cancel (#302); the gate
-    # under test concerns the other entries.
-    keep = ~((a <= 0) & (a == np.round(a)))
+    # Terminating series that _terminating_value replaced (#302) are the
+    # only entries allowed to differ; every other one is bit for bit.
+    keep = np.ones(a.shape, dtype=bool)
+    for ai, bi, zi in resummed:
+        keep &= ~((a == ai) & (b == bi) & (z == zi))
+    assert keep.sum() > a.size - 400
     assert np.array_equal(new[keep], old[keep], equal_nan=True)
     assert np.array_equal(np.signbit(new[keep]), np.signbit(old[keep]))
