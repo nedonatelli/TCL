@@ -297,8 +297,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `RuntimeWarning` where scipy's is not finite, and otherwise scipy's finite
   value is returned with a `RuntimeWarning` that it is unverified (it can be
   wrong: `hyp1f1(-527687, -2.5, 0.00018556499307905919)` is -493.0403 from
-  scipy, -493.4327 by mpmath; `hyp1f1(-2e4, 1.2345678901234567e101, 6.17e100)`
-  is 0.0, as in v2.13.0, now with that warning). The double-double step carries `b` and `z` as a
+  scipy, -493.4327 by mpmath; `hyp1f1(-2e4, 1.2345678901234567e101,
+  6.1728394506172835e100)` is 0.5^20000, 0.0 as in v2.13.0, now with that
+  warning). The double-double step carries `b` and `z` as a
   mantissa and an exponent, so any finite size works, subnormal `z` included.
   The worst of 810 inputs (`a` to -3.9e5, `b` from 1e-300 to 1e300, `z` from
   1e-320 to 1e300, either sign) took 0.61 s and of 296 others 0.62 s; the
@@ -323,7 +324,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `(-100, -1, 3)` and `(-200, -1, 3)` are within 9e-17. Not examined, so not
   claimed: finite scipy values at `z < 0` with `b > 0` (3.0e-13 at most over
   961 random points of those ranges, seed 7) and `abs(a)` beyond 400 outside
-  the grid; a polynomial with an exact root summed in decimal is NaN with a
+  the grid; at `abs(a)` above 1e7 scipy's value is returned unchecked and
+  without a warning, NaN included (`hyp1f1(-10000001, 3, 3)`; #307 tracks a
+  warning); a polynomial with an exact root summed in decimal is NaN with a
   warning, not 0. An array of 1,000 mild entries (`a` -1 to -50, `b` 5 to 50,
   `z` 0.01 to 0.3) takes 2.45 to 2.51 ms over four seeds where scipy alone takes
   0.047 ms and the previous version 0.096 ms; 34 to 52 of its values differ
@@ -339,11 +342,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exactly 0. Against the closed form in mpmath (150 digits) on a grid of `a`
   in {-200, -60, -5, -3.5, -2, -1, -0.5, 0, 0.5, 1, 2.5}, `m` in {0, 1, 2, 50,
   150, 300} and `z` in {+-3, +-40, +-300, 0.01} the relative error is below
-  3e-13; the error between those points is not measured. Exceptions, none of them from
-  this change: a large negative `a` at small `m` inherits the inaccuracy of
-  `hyp1f1` (fixed in #302 below: `(-60, -1, 3)` was off by 1.1e-7,
-  `(-100, -1, 3)` by 1.3e-4, `(-200, -1, 3)` was NaN), and the 1F1 factor
-  underflowing under an overflowing prefactor stays NaN, e.g.
+  3e-13 (measured max 2.83e-13 at `(-3.5, -150, 0.01)`); the error between
+  those points is not measured. Exception, not from this change: the 1F1
+  factor underflowing under an overflowing prefactor stays NaN, e.g.
   `(32.000000000000007, -33, -1e9)`.
 
 - **`nmea_checksum` and the AIS checksum guard stop at the first `*`** (#298).
@@ -1381,7 +1382,7 @@ Each is a fix to a wrong answer, or an addition:
   at the precision it needs, within a budget of 2e8 digits times terms.
   Over three samples (m = 200, 500, 1000, 1,500 points each) every scipy
   overflow is now proven. Newly proven values were checked against the
-  series summed term by term in mpmath: all 23 cancelling cases at a
+  series summed term by term in mpmath: all 23 canceling cases at a
   precision sized to their cancellation, and 14 long ones (for `z < 0`
   through Kummer's form, whose terms are all positive; the direct series
   there cancels by about `abs(z) log10(e)` digits and gave a wrong-signed

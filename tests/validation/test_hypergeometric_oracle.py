@@ -1005,7 +1005,8 @@ class TestRegularizedBeyondGammaRange:
 
 
 class TestTerminatingCancellation:
-    """1F1(-n; b; z) at z > 0 cancels, and scipy loses digits silently (#302).
+    """1F1(-n; b; z) cancels at z > 0, and at z < 0 with b < 0, and scipy
+    loses digits silently there (#302).
 
     (-58, 3, 3) was off by 1.1e-7, (-98, 3, 3) by 1.3e-4 and (-198, 3, 3)
     was NaN. Oracle: mpmath at 60 digits, which sums a terminating series
@@ -1100,16 +1101,16 @@ class TestTerminatingCancellation:
         z = np.concatenate([z1, z2])
         got = hyp1f1(a, b, z)
         want = sp.hyp1f1(a, b, z)
-        # scipy's NaN at (-12, 23.15, -29.25) (true 8694.17) is replaced;
-        # every finite value is kept bit for bit.
+        # scipy's non-finite values are replaced (on macOS arm64 one NaN, at
+        # (-12, 23.15, -29.25), true 8694.17); every finite value is kept
+        # bit for bit.
         finite = np.isfinite(want)
         assert np.array_equal(got[finite].view(np.int64), want[finite].view(np.int64))
         assert np.isfinite(got).all()
         replaced = [call[:3] for call in spy if call[3] is not None]
         assert replaced == list(zip(a[~finite], b[~finite], z[~finite], strict=True))
-        assert len(replaced) == 1
 
-    def test_only_the_cancelling_entries_are_summed_again(self, spy):
+    def test_only_the_canceling_entries_are_summed_again(self, spy):
         a = np.array([-20.0, -20.0, -98.0, -98.0, 0.0, -98.5])
         b = np.array([3.0, 3.0, 3.0, 3.0, 3.0, 3.0])
         z = np.array([-3.0, 0.0, -3.0, 3.0, 3.0, 3.0])
@@ -1188,9 +1189,9 @@ class TestTerminatingCancellation:
         assert hyp1f1(a, b, z) == pytest.approx(float(want), rel=2e-16, abs=0)
 
     def test_degree_100000_value_scipy_gets_2e_12_wrong(self, recwarn):
-        # 1F1(-1e5; 3; 30): scipy -0.008913113650792576, off by 2.4e-12; the
-        # value is from the 1e5-term decimal sum (one round).
-        want = -0.0089131136508140715
+        # 1F1(-1e5; 3; 30): scipy -0.008913113650792576, off by 2.4e-12.
+        with mpmath.workdps(60):
+            want = float(mpmath.hyp1f1(-100000, 3, 30))
         assert hyp1f1(-1e5, 3.0, 30.0) == pytest.approx(want, rel=1e-15, abs=0)
         assert not recwarn
 
