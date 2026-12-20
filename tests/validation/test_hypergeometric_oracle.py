@@ -1295,11 +1295,49 @@ class TestTerminatingCancellation:
         assert not recwarn
 
     @pytest.mark.parametrize("a", [-2e4, -5e4])
-    def test_underflowing_polynomial_is_zero_without_a_warning(self, a, recwarn):
+    def test_underflowing_polynomial_is_zero_with_a_warning(self, a):
         # (1 - z / b)^n = 0.5^n underflows; the terms cancel by 3^n, past
-        # the budget, so scipy's 0.0 stands (v2.13.0 returned it too).
-        assert hyp1f1(a, 1.2345678901234567e101, 6.1728394506172835e100) == 0.0
-        assert not recwarn
+        # the budget, so scipy's 0.0 stands (v2.13.0 returned it too), but
+        # unverified.
+        with pytest.warns(RuntimeWarning, match="unverified"):
+            got = hyp1f1(a, 1.2345678901234567e101, 6.1728394506172835e100)
+        assert got == 0.0
+
+    @pytest.mark.parametrize(
+        "a,b,z",
+        [
+            (-500.0, 5e-324, 3.3),
+            (-300.0, 5e-324, 3.3),
+            (-500.0, 1.2345678901234568e-150, 33.3),
+        ],
+    )
+    def test_long_operands_skip_the_rational_sum(self, a, b, z, monkeypatch):
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        # 5e-324 is 1076 bits as a rational: the rational sum took 25 s at
+        # n = 500 and 5.7 s at n = 300, so the decimal sum is used.
+        def refuse(*args):
+            raise AssertionError("rational sum")
+
+        monkeypatch.setattr(hypergeometric, "_exact_polynomial_value", refuse)
+        got = hyp1f1(a, b, z)
+        with mpmath.workdps(80):
+            want = mpmath.hyp1f1(int(a), b, z)
+        if abs(want) > mpmath.mpf(np.finfo(float).max):
+            # 3.59e324 and 2.18e324.
+            assert np.isinf(got) and (got > 0) == (want > 0)
+        else:
+            assert got == pytest.approx(float(want), rel=2e-16, abs=0)
+
+    def test_budget_refusal_flags_scipys_finite_value(self):
+        import scipy.special as sp
+
+        # Past the budget at 527,688 terms. scipy gives -493.0403065551114;
+        # the value is -493.43274904317121 (mpmath at 40 digits), 8e-4 off.
+        a, b, z = -527687.0, -2.5, 0.00018556499307905919
+        with pytest.warns(RuntimeWarning, match="unverified"):
+            got = hyp1f1(a, b, z)
+        assert got == sp.hyp1f1(a, b, z)
 
     @pytest.mark.parametrize("a", [-20, -40, -60])
     def test_extreme_exponents_against_an_exact_sum(self, a):
