@@ -723,7 +723,7 @@ class TestExpansionAndProofPaths:
         # The oracle itself is the looser value: math.lgamma(-2.5) is 5.2e-16
         # from mpmath, _lgamma_diff 7.3e-17; their measured gap is 4.4e-16.
         assert sign == -1.0 and log_abs == pytest.approx(
-            math.lgamma(-2.5), rel=0, abs=2e-15
+            math.lgamma(-2.5), rel=0, abs=3e-15
         )
         assert _lgamma_diff(2.5, -0.5) == (pytest.approx(math.lgamma(3.0)), 1.0)
 

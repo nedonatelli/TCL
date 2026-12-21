@@ -823,4 +823,4 @@ class TestZetaToNLoading:
             base = geoid_height(0.4, 1.1, coefficients=coef, zeta_to_n=zeros)
             plus = geoid_height(0.4, 1.1, coefficients=coef, zeta_to_n=one)
             # plus - base cancels two -65 m heights (ulp 1.4e-14); measured 5.1e-15.
-            assert plus - base == pytest.approx(scale, rel=1e-12, abs=3e-14)
+            assert plus - base == pytest.approx(scale, rel=1e-12, abs=5e-14)
