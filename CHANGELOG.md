@@ -297,7 +297,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `RuntimeWarning` where scipy's is not finite, and otherwise scipy's finite
   value is returned with a `RuntimeWarning` that it is unverified (it can be
   wrong: `hyp1f1(-527687, -2.5, 0.00018556499307905919)` is -493.0403 from
-  scipy, -493.4327 by mpmath). The double-double step carries `b` and `z` as a
+  scipy, -493.4327 by mpmath; `hyp1f1(-2e4, 1.2345678901234567e101,
+  6.1728394506172835e100)` is 0.5^20000, 0.0 as in v2.13.0, now with that
+  warning). The double-double step carries `b` and `z` as a
   mantissa and an exponent, so any finite size works, subnormal `z` included.
   The worst of 810 inputs (`a` to -3.9e5, `b` from 1e-300 to 1e300, `z` from
   1e-320 to 1e300, either sign) took 0.61 s and of 296 others 0.62 s; the
@@ -339,7 +341,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer passed to scipy: it goes through the double-double, rational and
   decimal sums with no scipy value to keep, and is NaN with the budget
   `RuntimeWarning` where the sum is refused. The four inputs above are 0.0,
-  -0.0, 0.0 and 0.5471566423907614, matching mpmath. Past 1e7 terms the
+  -0.0, 0.0 and 0.5471566423907614, matching mpmath. scipy also crashes at
+  `b = -inf`, `z = -inf` (`hyp1f1(-50, -inf, -inf)`,
+  `hyp1f1(-1e300, -inf, -inf)`): with `a` a negative integer and
+  `b = -inf`, scipy is no longer called, and the value is the series limit,
+  1, at finite `z` and NaN at infinite `z`. Past 1e7 terms the
   series is not summed, and scipy's value was returned unchecked and
   silently; it is now treated as past the budget: a finite value is
   returned with the unverified `RuntimeWarning`
@@ -354,8 +360,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   past 1e7 terms is not known.
 
 - **`hyp1f1(0, b, z)` is 1.** scipy returned `inf` at any negative integer
-  `b`, `z = 0` included (`hyp1f1(0, -3, 3)`, `hyp1f1(0, -1e300, -1e300)`);
-  it is now 1 for every `b` and every non-NaN `z`.
+  `b` and at `b = -inf`, `z = 0` included (`hyp1f1(0, -3, 3)`,
+  `hyp1f1(0, -1e300, -1e300)`); it is now 1 for every non-NaN `b` and `z`,
+  infinite ones included.
 
 - **`hyp1f1_regularized` no longer overflows its prefactor at a non-positive
   integer `b`** (#300). At `b = -m` the prefactor `(a)_{m+1} z^{m+1} / (m+1)!`

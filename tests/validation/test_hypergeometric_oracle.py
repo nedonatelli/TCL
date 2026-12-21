@@ -1375,6 +1375,7 @@ class TestTerminatingCancellation:
 
 _CALL_IN_A_SUBPROCESS = """
 import json, warnings
+from math import inf
 from pytcl.mathematical_functions.special_functions import hyp1f1
 with warnings.catch_warnings(record=True) as caught:
     warnings.simplefilter("always")
@@ -1402,10 +1403,12 @@ class TestScipyCrashRegion:
     """scipy's hyp1f1 crashes the interpreter (SIGSEGV) on some terminating
     series (#306): measured in subprocesses (scipy 1.17.1, macOS arm64), at
     a <= -50 with b at or below about -4.51e15 and z below about b / 100,
-    and at none of 240 points with b above -1e15 and abs(z) up to 1e300.
-    Terminating entries with b <= -1e15 are summed without calling scipy. Every call that could reach scipy there runs in a
-    subprocess or behind a spy that refuses it, so a regression fails a test
-    instead of killing pytest. Oracle: mpmath with its precision cap raised
+    and at none of 240 points with b above -1e15 and abs(z) up to 1e300;
+    also at b = -inf with z = -inf. Terminating entries with b <= -1e15
+    are summed without calling scipy, and b = -inf is its series limit.
+    Every call that could reach scipy there runs in a subprocess or behind
+    a spy that refuses it, so a regression fails a test instead of killing
+    pytest. Oracle: mpmath with its precision cap raised
     (these values are 1e-24780 to 1e23880, from terms that cancel by
     thousands of digits)."""
 
@@ -1464,6 +1467,20 @@ class TestScipyCrashRegion:
         self._assert_matches(got, self._want(a, b, z))
         assert not caught
 
+    @pytest.mark.parametrize("a", [-50.0, -1e300])
+    def test_minus_infinite_b_and_z_return_nan_in_a_subprocess(self, a):
+        # z / b has no limit; scipy crashed here.
+        got, caught = _hyp1f1_in_a_subprocess(a, -math.inf, -math.inf)
+        assert np.isnan(got)
+        assert not caught
+
+    def test_minus_infinite_b_is_the_series_limit(self, scipy_calls, recwarn):
+        z = np.array([3.0, -1e300, 0.0, math.inf])
+        got = hyp1f1(-50.0, -math.inf, z)
+        assert np.array_equal(got[:3], np.ones(3)) and np.isnan(got[3])
+        assert not scipy_calls
+        assert not recwarn
+
     @pytest.mark.parametrize("a, b, z", UNSUMMED)
     def test_unsummed_inputs_are_nan_in_a_subprocess(self, a, b, z):
         got, caught = _hyp1f1_in_a_subprocess(a, b, z)
@@ -1490,7 +1507,7 @@ class TestZeroNumeratorParameter:
     """1F1(0; b; z) = 1; scipy returns inf at any negative integer b."""
 
     def test_is_one_for_any_b_and_z(self, recwarn):
-        b = np.array([-1e300, -1e101, -1e16, -3.0, -0.5, 3.0, 1e300])
+        b = np.array([-math.inf, -1e300, -1e16, -3.0, -0.5, 3.0, 1e300, math.inf])
         z = np.array([-1e300, -1e16, 0.0, 3.0, 1e300, math.inf, -math.inf])
         bb, zz = np.meshgrid(b, z)
         assert np.array_equal(hyp1f1(0.0, bb, zz), np.ones(bb.shape))
@@ -1498,6 +1515,7 @@ class TestZeroNumeratorParameter:
 
     def test_nan_argument_stays_nan(self):
         assert np.isnan(hyp1f1(0.0, -3.0, math.nan))
+        assert np.isnan(hyp1f1(0.0, math.nan, 3.0))
 
 
 class TestPastTheSummedRange:

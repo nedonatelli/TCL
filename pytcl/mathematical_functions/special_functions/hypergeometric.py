@@ -1074,7 +1074,10 @@ def _hyp1f1(a: ArrayLike, b: ArrayLike, z: ArrayLike) -> NDArray[np.floating]:
     )
     # scipy returns inf for 1F1(0; b; z) at a negative integer b, z = 0
     # included; the series is 1 whatever b and z are.
-    unit = terminating & (a == 0) & ~np.isnan(z)
+    unit = (a == 0) & ~np.isnan(b) & ~np.isnan(z)
+    # At b = -inf every term of 1F1(-n; b; z) past the first is 0 for finite
+    # z, and z / b has no limit at infinite z. scipy crashes at z = -inf.
+    b_minus_inf = np.isfinite(a) & (a < 0) & (a == np.round(a)) & (b == -np.inf)
     result = np.full(z.shape, np.nan)
     # For 0 < z < 1e9 the expansion can only return a proven overflow, so the
     # call is made only where scipy did not return a finite value (inf, or NaN
@@ -1096,8 +1099,9 @@ def _hyp1f1(a: ArrayLike, b: ArrayLike, z: ArrayLike) -> NDArray[np.floating]:
     uncertified = far & np.isnan(result)
     unanswered = uncertified & beyond
     use_scipy = (~far & ~polynomial_limit) | (uncertified & ~beyond)
-    use_scipy &= ~routed & ~unit
+    use_scipy &= ~routed & ~unit & ~b_minus_inf
     result[unit] = 1.0
+    result[b_minus_inf & np.isfinite(z)] = 1.0
     result[use_scipy] = sp.hyp1f1(a[use_scipy], b[use_scipy], z[use_scipy])
     scipy_inf = use_scipy & np.isinf(result) & np.isfinite(z)
     overflowed = scipy_inf & general
@@ -1358,8 +1362,11 @@ def hyp1f1(
     if it is finite, scipy's value is returned with a ``RuntimeWarning``
     that it is unverified. It can be wrong: ``hyp1f1(-527687, -2.5,
     0.00018556499307905919)`` is -493.0403065551114 from scipy and
-    -493.43274904317121 by mpmath (8e-4 relative). A series of more than
-    4e5 terms always goes past the budget.
+    -493.43274904317121 by mpmath (8e-4 relative). It can also be right
+    where it cannot be checked: ``hyp1f1(-2e4, 1.2345678901234567e101,
+    6.1728394506172835e100)`` (``z = b / 2``) is 0.5^20000, which
+    underflows to 0.0, and the terms cancel by 3^20000. A series of more
+    than 4e5 terms always goes past the budget.
     The double-double step carries every parameter as a mantissa and an
     exponent, so it has no limit on the size of ``b`` or ``z`` (``z`` may be
     subnormal). Time per element, measured: the worst of 810 inputs
@@ -1389,7 +1396,12 @@ def hyp1f1(
     conservative cut below the measured region, is never passed to scipy:
     it is summed as above with no scipy value to keep, and is NaN with the
     budget ``RuntimeWarning`` where the sum is refused. The crash inputs
-    above are 0.0, -0.0, 0.0 and 0.5471566423907614, matching mpmath. At
+    above are 0.0, -0.0, 0.0 and 0.5471566423907614, matching mpmath.
+    scipy also crashes at ``b = -inf`` with ``z = -inf`` (``hyp1f1(-50,
+    -inf, -inf)``, ``(-1e300, -inf, -inf)``); with ``a`` a negative integer
+    and ``b = -inf``, scipy is not called and the value is the limit of the
+    series, 1, at finite ``z`` and NaN at infinite ``z`` (``z / b`` has no
+    limit there). At
     ``z < 0`` with ``b > 0`` every term has one sign: finite scipy values
     are not examined and non-finite ones are summed again
     (``hyp1f1(-4, 29.78, -30.99)`` is 16.508, scipy gives NaN). Measured
@@ -1426,8 +1438,9 @@ def hyp1f1(
     values differ from scipy's, none less accurate.
 
     Special cases:
-    - 1F1(0; b; z) = 1, for any ``b`` and non-NaN ``z`` (scipy returns
-      ``inf`` at a negative integer ``b``, ``z = 0`` included)
+    - 1F1(0; b; z) = 1 for any non-NaN ``b`` and ``z``, infinite ones
+      included (scipy returns ``inf`` at a negative integer ``b`` and at
+      ``b = -inf``, ``z = 0`` included)
     - 1F1(a; a; z) = exp(z)
     - 1F1(1; 2; 2z) = sinh(z) * exp(z) / z
 
