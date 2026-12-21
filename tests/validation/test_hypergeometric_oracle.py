@@ -1143,8 +1143,11 @@ class TestTerminatingCancellation:
 
         a, b, z = -2.0e7, 3.0, 1e-3
         want = sp.hyp1f1(a, b, z)
-        got = hyp1f1(a, b, z)
-        assert got == want or (np.isnan(got) and np.isnan(want))
+        # Past 1e7 terms the series is not summed, so scipy's finite value is
+        # unverified (#307).
+        with pytest.warns(RuntimeWarning, match="unverified"):
+            got = hyp1f1(a, b, z)
+        assert np.isfinite(want) and got == want
         assert not spy
 
     def test_terminating_overflow_past_the_exact_range_is_decimal(self, recwarn):
@@ -1296,13 +1299,14 @@ class TestTerminatingCancellation:
         assert not recwarn
 
     @pytest.mark.parametrize("a", [-2e4, -5e4])
-    def test_underflowing_polynomial_is_zero_with_a_warning(self, a):
-        # (1 - z / b)^n = 0.5^n underflows; the terms cancel by 3^n, past
-        # the budget, so scipy's 0.0 stands (v2.13.0 returned it too), but
-        # unverified.
-        with pytest.warns(RuntimeWarning, match="unverified"):
+    def test_underflowing_polynomial_past_the_scipy_cut_is_nan(self, a):
+        # (1 - z / b)^n = 0.5^n underflows to 0.0 and the terms cancel by
+        # 3^n, past the budget. abs(b) >= 1e15 is summed without calling
+        # scipy (#306), so there is no scipy value to fall back on (v2.13.0
+        # returned scipy's 0.0).
+        with pytest.warns(RuntimeWarning, match="budget"):
             got = hyp1f1(a, 1.2345678901234567e101, 6.1728394506172835e100)
-        assert got == 0.0
+        assert np.isnan(got)
 
     @pytest.mark.parametrize(
         "a,b,z",
@@ -1368,3 +1372,145 @@ class TestTerminatingCancellation:
         # Measured max 6.9e-16 over 224 points (a to -120, a kept scipy value
         # 3.1 ulp from the exact sum).
         assert worst < 3e-15
+
+
+_CALL_IN_A_SUBPROCESS = """
+import json, warnings
+from pytcl.mathematical_functions.special_functions import hyp1f1
+with warnings.catch_warnings(record=True) as caught:
+    warnings.simplefilter("always")
+    value = float(hyp1f1({a!r}, {b!r}, {z!r}))
+print(json.dumps({{"value": repr(value), "warnings": [str(w.message) for w in caught]}}))
+"""
+
+
+def _hyp1f1_in_a_subprocess(a, b, z):
+    """hyp1f1(a, b, z) and its warning messages, from a fresh interpreter."""
+    import json
+
+    done = subprocess.run(
+        [sys.executable, "-c", _CALL_IN_A_SUBPROCESS.format(a=a, b=b, z=z)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert done.returncode == 0, (done.returncode, done.stderr)
+    out = json.loads(done.stdout)
+    return float(out["value"]), out["warnings"]
+
+
+class TestScipyCrashRegion:
+    """scipy's hyp1f1 crashes the interpreter (SIGSEGV) on some terminating
+    series (#306): measured in subprocesses (scipy 1.17.1, macOS arm64), at
+    a <= -50 with b at or below about -4.51e15 and z below about b / 100.
+    Terminating entries with abs(b) or abs(z) >= 1e15 are summed without
+    calling scipy. Every call that could reach scipy there runs in a
+    subprocess or behind a spy that refuses it, so a regression fails a test
+    instead of killing pytest. Oracle: mpmath with its precision cap raised
+    (these values are 1e-24780 to 1e23880, from terms that cancel by
+    thousands of digits)."""
+
+    # The first four are #306's; the last three are inside the region found
+    # while fixing it, below the 1e101 the issue measured.
+    CRASHED_SCIPY = [
+        (-501.0, -1e101, -1e101),
+        (-60.0, -1e101, -1e101),
+        (-60.0, -1e300, -1e300),
+        (-120.0, -1e101, -1e300),
+        (-50.0, -1e16, -1e16),
+        (-60.0, -1e16, -1e14),
+        (-501.0, -1e20, -1e20),
+    ]
+    # Past the 1e7 summed terms; the last is terminating (every double past
+    # 2^53 is an integer) and crashed scipy.
+    UNSUMMED = [
+        (-2e7, -1e101, -1e101),
+        (-1e8, -1e300, -1e300),
+        (-1e101, -1e300, -1e300),
+    ]
+
+    @staticmethod
+    def _want(a, b, z):
+        with mpmath.workdps(30):
+            return _mp_double(mpmath.hyp1f1(int(a), b, z, maxprec=400_000))
+
+    @staticmethod
+    def _assert_matches(got, want):
+        if math.isfinite(want) and want != 0.0:
+            # Measured: 0.5471566423907614 exactly (the one finite value).
+            assert got == pytest.approx(want, rel=5e-16, abs=0)
+        else:
+            assert got == want and math.copysign(1.0, got) == math.copysign(1.0, want)
+
+    @pytest.fixture
+    def scipy_calls(self, monkeypatch):
+        import scipy.special as sp
+
+        calls = []
+        real = sp.hyp1f1
+
+        def spied(a, b, z):
+            a, b, z = np.broadcast_arrays(a, b, z)
+            calls.extend(zip(a.ravel(), b.ravel(), z.ravel(), strict=True))
+            if np.any((np.abs(b) >= 1e15) | (np.abs(z) >= 1e15)):
+                raise AssertionError("scipy's hyp1f1 called past the cut")
+            return real(a, b, z)
+
+        monkeypatch.setattr(sp, "hyp1f1", spied)
+        return calls
+
+    @pytest.mark.parametrize("a, b, z", CRASHED_SCIPY)
+    def test_crash_inputs_return_in_a_subprocess(self, a, b, z):
+        got, caught = _hyp1f1_in_a_subprocess(a, b, z)
+        self._assert_matches(got, self._want(a, b, z))
+        assert not caught
+
+    @pytest.mark.parametrize("a, b, z", UNSUMMED)
+    def test_unsummed_inputs_are_nan_in_a_subprocess(self, a, b, z):
+        got, caught = _hyp1f1_in_a_subprocess(a, b, z)
+        assert np.isnan(got)
+        assert len(caught) == 1 and "budget" in caught[0]
+
+    def test_scipy_is_not_called_past_the_cut(self, scipy_calls, recwarn):
+        kept = [(-58.0, 3.0, 3.0), (-60.0, 9.99e14, 3.0), (-60.0, -3.5, 9.99e14)]
+        a, b, z = (np.array(c) for c in zip(*(self.CRASHED_SCIPY + kept), strict=True))
+        got = hyp1f1(a, b, z)
+        assert scipy_calls == kept
+        for gi, ai, bi, zi in zip(got, a, b, z, strict=True):
+            self._assert_matches(gi, self._want(ai, bi, zi))
+        assert not recwarn
+
+    def test_refused_sum_past_the_cut_is_nan_with_warning(self, scipy_calls):
+        # 5,001 terms of 1F1(-5000; -1e16; -1e16) cancel past the budget.
+        with pytest.warns(RuntimeWarning, match="budget"):
+            assert np.isnan(hyp1f1(-5000.0, -1e16, -1e16))
+        assert not scipy_calls
+
+
+class TestPastTheSummedRange:
+    """Past 1e7 terms a terminating series is not summed, and scipy's value
+    was returned unchecked and silently (#307); it now carries the warnings
+    of a series refused by the budget."""
+
+    def test_finite_scipy_value_is_flagged_unverified(self):
+        import scipy.special as sp
+
+        # #307 measured scipy's value 3.4e-13 off (mpmath).
+        a, b, z = -49411108.0, -0.5, 2.4382233129238437e-06
+        with pytest.warns(RuntimeWarning, match="unverified"):
+            got = hyp1f1(a, b, z)
+        assert got == sp.hyp1f1(a, b, z)
+
+    @pytest.mark.parametrize(
+        "a, b, z",
+        [
+            (-10000001.0, 3.0, 3.0),
+            (-22493905.0, 1.0, 5.813236948981702e-07),
+            (-10000000.0, 3.0, 3.0),
+        ],
+    )
+    def test_non_finite_scipy_value_is_nan_with_warning(self, a, b, z):
+        # The last is the summed range's own limit, refused by the budget:
+        # the warning no longer stops at abs(a) = 1e7.
+        with pytest.warns(RuntimeWarning, match="budget"):
+            assert np.isnan(hyp1f1(a, b, z))

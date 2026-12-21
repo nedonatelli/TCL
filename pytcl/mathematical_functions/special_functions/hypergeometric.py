@@ -152,6 +152,13 @@ def _hypergeometric_series(
 # z < 0 when b > 0 and b - a > 0.
 _HYP1F1_ASYMPTOTIC_MIN_ABS_Z = 1e2
 _HYP1F1_SCIPY_MAX_ABS_Z = 1e9
+# scipy's hyp1f1 crashes the interpreter (SIGSEGV, #306) on terminating
+# series; on grids run in subprocesses (scipy 1.17.1, macOS arm64) only with
+# a <= -50, b at or below -4.51e15 (-4503599627370497 did not) and z below
+# about b / 100. The boundary is measured, not derived, so the cut is set by
+# magnitude, either sign, on b or z alone, 4.5 times inside the smallest
+# crashing abs(b); entries past it are summed without calling scipy.
+_HYP1F1_SCIPY_MAX_ABS_PARAM = 1e15
 _LOG_DOUBLE_MAX = math.log(np.finfo(np.float64).max)
 _LOG_DOUBLE_TINY = math.log(np.finfo(np.float64).smallest_subnormal)
 _LOG_EPS = math.log(np.finfo(np.float64).eps)
@@ -1054,6 +1061,19 @@ def _hyp1f1(a: ArrayLike, b: ArrayLike, z: ArrayLike) -> NDArray[np.floating]:
         large & (z < 0) & (pole_distance > 0.0) & (pole_distance < _POLE_DISTANCE)
     )
     far = large & (beyond | (z > 0) | ((b > 0) & (b - a > 0)) | near_pole)
+    b_pole = (b <= 0) & (b == np.round(b)) & (b > a)
+    in_range = a >= -_CERTIFIED_SUM_MAX_TERMS
+    routed = (
+        terminating
+        & ~b_pole
+        & (a < 0)
+        & np.isfinite(z)
+        & (z != 0)
+        & (
+            (np.abs(b) >= _HYP1F1_SCIPY_MAX_ABS_PARAM)
+            | (np.abs(z) >= _HYP1F1_SCIPY_MAX_ABS_PARAM)
+        )
+    )
     result = np.full(z.shape, np.nan)
     # For 0 < z < 1e9 the expansion can only return a proven overflow, so the
     # call is made only where scipy did not return a finite value (inf, or NaN
@@ -1074,7 +1094,7 @@ def _hyp1f1(a: ArrayLike, b: ArrayLike, z: ArrayLike) -> NDArray[np.floating]:
         )
     uncertified = far & np.isnan(result)
     unanswered = uncertified & beyond
-    use_scipy = (~far & ~polynomial_limit) | (uncertified & ~beyond)
+    use_scipy = ((~far & ~polynomial_limit) | (uncertified & ~beyond)) & ~routed
     result[use_scipy] = sp.hyp1f1(a[use_scipy], b[use_scipy], z[use_scipy])
     scipy_inf = use_scipy & np.isinf(result) & np.isfinite(z)
     overflowed = scipy_inf & general
@@ -1084,17 +1104,15 @@ def _hyp1f1(a: ArrayLike, b: ArrayLike, z: ArrayLike) -> NDArray[np.floating]:
         if np.isnan(value):
             value = _certified_overflow(ai, bi, zi)
         result.flat[i] = value
-    # Where the series has a pole in its denominator, or has too many terms
-    # to scan, there is no value to recompute: an overflow stays unproven.
-    b_pole = (b <= 0) & (b == np.round(b)) & (b > a)
-    scannable = terminating & ~b_pole & (a >= -_CERTIFIED_SUM_MAX_TERMS)
-    result[scipy_inf & terminating & ~scannable] = np.nan
+    # Where the series has a pole in its denominator there is no value to
+    # recompute: an overflow stays unproven.
+    result[scipy_inf & terminating & b_pole] = np.nan
     # At z < 0 with b > 0 every term has one sign and nothing cancels, so
     # scipy's finite values are not examined; its non-finite ones are.
-    summable = use_scipy & scannable & np.isfinite(z) & (z != 0) & (a < 0)
-    summable &= ~((z < 0) & (b > 0) & np.isfinite(result))
+    examined = (use_scipy | routed) & terminating & ~b_pole & np.isfinite(z)
+    examined &= (z != 0) & (a < 0) & ~((z < 0) & (b > 0) & np.isfinite(result))
     refused: set[str] = set()
-    for i in np.flatnonzero(summable):
+    for i in np.flatnonzero(examined & in_range):
         try:
             value = _terminating_value(a.flat[i], b.flat[i], z.flat[i], result.flat[i])
         except _SumRefused as why:
@@ -1108,11 +1126,19 @@ def _hyp1f1(a: ArrayLike, b: ArrayLike, z: ArrayLike) -> NDArray[np.floating]:
         else:
             if value is not None:
                 result.flat[i] = value
+    # Past _CERTIFIED_SUM_MAX_TERMS terms the series is not summed (from about
+    # 4e5 terms on no decimal round fits the budget) and is treated as refused.
+    unsummed = examined & ~in_range
+    if np.any(unsummed & np.isfinite(result)):
+        refused.add("unverified")
+    if np.any(unsummed & ~np.isfinite(result)):
+        result[unsummed & ~np.isfinite(result)] = np.nan
+        refused.add("budget")
     unproven = scipy_inf & general & np.isnan(result)
     if "budget" in refused:
         warnings.warn(
-            "hyp1f1: returning NaN. Summing a terminating series that "
-            "cancels needs more digits times terms than the budget of "
+            "hyp1f1: returning NaN. Summing a terminating series to double "
+            "precision needs more digits times terms than the budget of "
             f"{_DECIMAL_MAX_WORK:.0e} allows.",
             RuntimeWarning,
             stacklevel=3,
@@ -1120,7 +1146,7 @@ def _hyp1f1(a: ArrayLike, b: ArrayLike, z: ArrayLike) -> NDArray[np.floating]:
     if "unverified" in refused:
         warnings.warn(
             "hyp1f1: returning scipy's value unverified. A terminating series "
-            "cancels and summing it to double precision needs more digits "
+            "can cancel, and summing it to double precision needs more digits "
             f"times terms than the budget of {_DECIMAL_MAX_WORK:.0e} allows; "
             "scipy's value there can be wrong.",
             RuntimeWarning,
@@ -1135,7 +1161,7 @@ def _hyp1f1(a: ArrayLike, b: ArrayLike, z: ArrayLike) -> NDArray[np.floating]:
             RuntimeWarning,
             stacklevel=3,
         )
-    if np.any(unanswered) or np.any(unproven | (scipy_inf & terminating & ~scannable)):
+    if np.any(unanswered) or np.any(unproven | (scipy_inf & terminating & b_pole)):
         warnings.warn(
             "hyp1f1: returning NaN. Either the large-|z| asymptotic "
             "expansion (DLMF 13.7.2) does not reach double precision here "
@@ -1329,17 +1355,16 @@ def hyp1f1(
     if it is finite, scipy's value is returned with a ``RuntimeWarning``
     that it is unverified. It can be wrong: ``hyp1f1(-527687, -2.5,
     0.00018556499307905919)`` is -493.0403065551114 from scipy and
-    -493.43274904317121 by mpmath (8e-4 relative). It can also be right
-    where it cannot be checked: ``hyp1f1(-2e4, 1.2345678901234567e101,
-    6.1728394506172835e100)`` (``z = b / 2``) is 0.5^20000, which
-    underflows to 0.0, and the terms cancel by 3^20000. A series of more than 4e5 terms always goes past the
-    budget.
+    -493.43274904317121 by mpmath (8e-4 relative). A series of more than
+    4e5 terms always goes past the budget.
     The double-double step carries every parameter as a mantissa and an
     exponent, so it has no limit on the size of ``b`` or ``z`` (``z`` may be
     subnormal). Time per element, measured: the worst of 810 inputs
     (``a`` in -501, -2000, -1e4, -1e5, -3.9e5; ``b`` in 1e-300, 1e-150,
     1e-20, 0.5, -0.5, 3, 1e20, 1e101, 1e300; ``z`` of either sign at 1e-320,
-    1e-300, 1e-150, 1e-20, 3, 3e3, 1e20, 1e101, 1e300) was 0.61 s, and of
+    1e-300, 1e-150, 1e-20, 3, 3e3, 1e20, 1e101, 1e300) was 0.61 s (0.66 s
+    rerun with the 450 that have ``abs(b)`` or ``abs(z)`` at least 1e15
+    summed without scipy, the worst of those 0.40 s), and of
     296 more (``a`` from -501 to -3.9e5, ``b`` of 0.5, 3, -0.5, -300.5, 1e3
     and -1000.5, ``z`` from -300 to 1e5, and four overflow inputs that took
     9 s in an earlier version) 0.62 s, both ``hyp1f1(-3.9e5, 3, 3)`` (NaN,
@@ -1348,16 +1373,27 @@ def hyp1f1(
     ``hyp1f1(-1e6, 3, 3)`` and ``hyp1f1(-6e6, 3, 3)`` are refused after
     the double-double pass, before any decimal round, in under half a
     second.
-    scipy itself crashes the interpreter (#306) on inputs with ``a <= -60``
-    and ``b`` and ``z`` both at most -1e101, e.g. ``hyp1f1(-60, -1e101,
-    -1e101)`` and ``hyp1f1(-501, -1e101, -1e101)``. On a grid of ``a`` in
-    {-20, -30, -40, -60, -120, -501}, ``b`` in {-1e101, -1e300} and 18
-    values of ``z`` of either sign from 1e-320 to 1e300, it crashed only
-    there. These are not guarded. At ``z < 0`` with ``b > 0``
-    every term has one sign: finite values are not examined and non-finite
-    ones are summed again (``hyp1f1(-4, 29.78, -30.99)`` is 16.508, scipy
-    gives NaN). Measured against mpmath (60 to 150 digits): on ``a`` in
-    {-20, -58, -98, -198, -500, -1000, -2000, -5000}, ``b`` in {0.5, 1, 3,
+    scipy's ``hyp1f1`` crashes the interpreter (SIGSEGV, #306) on some
+    terminating series: ``hyp1f1(-60, -1e101, -1e101)``, ``(-501, -1e101,
+    -1e101)``, ``(-50, -1e16, -1e16)`` and ``(-60, -1e16, -1e14)`` among
+    them. On grids run in subprocesses (scipy 1.17.1, macOS arm64) it
+    crashed only with ``a <= -50`` (none of the 12 values of ``a`` from -2
+    to -49 tried did), ``b`` at or below -4.51e15 (-4503599627370497 did not)
+    and ``z`` below about ``b / 100``; it did not crash at 78 points where
+    ``b`` is a pole, nor at 160 non-terminating points with ``b`` from
+    -1e16 to -1e300. That boundary is a sample, not derived, so a
+    terminating series (other than at a pole of ``b``) with ``abs(b)`` or
+    ``abs(z)`` at least 1e15, of either sign, is never passed to scipy: it
+    is summed as above with no scipy value to keep, and is NaN with the
+    budget ``RuntimeWarning`` where the sum is refused, e.g.
+    ``hyp1f1(-2e4, 1.2345678901234567e101, 6.1728394506172835e100)``
+    (``z = b / 2``), which is 0.5^20000 (0.0 in double precision; scipy
+    gives 0.0) with terms that cancel by 3^20000. The crash inputs above
+    are 0.0, -0.0, 0.0 and 0.5471566423907614, matching mpmath. At
+    ``z < 0`` with ``b > 0`` every term has one sign: finite scipy values
+    are not examined and non-finite ones are summed again
+    (``hyp1f1(-4, 29.78, -30.99)`` is 16.508, scipy gives NaN). Measured
+    against mpmath (60 to 150 digits): on ``a`` in {-20, -58, -98, -198, -500, -1000, -2000, -5000}, ``b`` in {0.5, 1, 3,
     10, 100, -0.5, -300.5} and ``z`` in {1e-3, 0.5, 3, 30, 300, -3} (336
     points) the 189 points that differ from scipy are within 1.0e-16 and
     the 147 kept are within 1.3e-15 (scipy alone: 18 non-finite, 30 more
@@ -1372,9 +1408,14 @@ def hyp1f1(
     points of the same ranges, seed 7), and ``abs(a)`` above 400 at random
     ``b`` and ``z``, and scipy's finite values past the budget, which are
     returned with the unverified ``RuntimeWarning`` above. At ``abs(a)``
-    above 1e7 the series is not scanned at all: scipy's value is returned
-    unchecked and without a warning, NaN included (``hyp1f1(-10000001, 3,
-    3)`` is NaN silently; #307 tracks a warning). An exact zero
+    above 1e7 the series is not summed (#307) and is treated as past the
+    budget: a finite scipy value is returned with the unverified
+    ``RuntimeWarning`` (``hyp1f1(-49411108, -0.5, 2.4382233129238437e-06)``
+    is 3.4e-13 off) and a non-finite one is NaN with the budget
+    ``RuntimeWarning`` (``hyp1f1(-10000001, 3, 3)``); with ``abs(b)`` or
+    ``abs(z)`` at least 1e15 it is NaN with that warning and scipy is not
+    called. Finite values at ``z < 0`` with ``b > 0`` are not examined
+    there either. An exact zero
     stays 0 (``hyp1f1(-1, 1, 1)``) up to 500 terms when the rational sum is
     predicted under a second; where the decimal sum is used it is NaN with
     a ``RuntimeWarning`` (the decimal sum cannot tell it from rounding). ``hyp1f1_regularized`` inherits the
