@@ -112,7 +112,7 @@ def _iterate_masked(
     current value from then on (or takes that final update, if
     `accept_converged_step`); one that never gets there takes the last
     update, as a scalar loop that breaks on convergence does. An array
-    therefore gives exactly what a loop of scalar calls gives, and
+    therefore stops each element where a loop of scalar calls would, and
     non-convergence is silent for each element as it is for a scalar.
     """
     value = start
@@ -552,7 +552,9 @@ def transverse_mercator_inverse(
     tan_fp = np.tan(lat_fp)
 
     N_fp = a / np.sqrt(1 - e2 * (sin_fp * sin_fp))
-    R_fp = _meridional_radius_e2(lat_fp, a, e2)
+    # Not _meridional_radius_e2: its `sin ** 2` squares a scalar with libm pow
+    # and an array with a plain product, which differ in the last bit.
+    R_fp = a * (1 - e2) / (1 - e2 * (sin_fp * sin_fp)) ** 1.5
 
     t = tan_fp
     t2 = t * t
@@ -632,10 +634,7 @@ def utm_zone(
     and Svalbard, decided per element.
     """
     lon, lat = np.broadcast_arrays(lon, lat)
-    lon_deg = np.degrees(lon)
-    lat_deg = np.degrees(lat)
-
-    bad = ~np.isfinite(lon_deg)
+    bad = ~np.isfinite(lon)
     if bad.any():
         where = (
             f" at index {tuple(int(i) for i in np.argwhere(bad)[0])}"
@@ -643,6 +642,13 @@ def utm_zone(
             else ""
         )
         raise ValueError(f"Longitude is not finite{where}")
+
+    # Above about 3e306 rad the conversion overflows; such an angle carries no
+    # information about its zone, so reduce it in radians first.
+    with np.errstate(over="ignore"):
+        lon_deg = np.degrees(lon)
+    lon_deg = np.where(np.isinf(lon_deg), np.degrees(np.fmod(lon, 2 * np.pi)), lon_deg)
+    lat_deg = np.degrees(lat)
 
     # fmod is exact, so reducing first leaves the 360 degree steps below
     # identical to taking them one at a time, but bounded for huge angles.
@@ -722,7 +728,7 @@ def geodetic2utm(
     UTMResult
         UTM coordinates with zone information; for array input the fields
         are arrays of the broadcast shape (``hemisphere`` an array of
-        ``'N'``/``'S'``). Each element equals the scalar call.
+        ``'N'``/``'S'``). Each element matches the scalar call to within rounding.
 
     Examples
     --------
@@ -1621,7 +1627,8 @@ def _tan_quarter(phi: Any) -> Any:
 
 def _tan_quarter_squared(phi: Any) -> Any:
     """(1 + sin phi) / (1 - sin phi), finite and accurate up to the pole."""
-    return _tan_quarter(phi) * _tan_quarter(phi)
+    tan_quarter = _tan_quarter(phi)
+    return tan_quarter * tan_quarter
 
 
 def _chi_from_w(w: float) -> float:

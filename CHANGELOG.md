@@ -275,32 +275,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `azimuthal_equidistant_exact`, `azimuthal_equidistant_exact_inverse`,
   `geodetic2utm`, `utm_zone` and `utm_central_meridian` raised on
   multi-element arrays. They now broadcast their coordinate arguments and
-  return arrays of the broadcast shape. Verified: each array result equals a
-  loop of scalar calls exactly, on mixed arrays that include the center
-  point, poles, antipode, zone boundaries and the Norway and Svalbard zones,
-  and on 4,000 random points per function (macOS arm64, numpy 2.4). The
-  iterative inverses stop each element at its own convergence; an element
-  that does not converge within `max_iter` takes its last iterate silently,
-  as a scalar call does.
+  return arrays of the broadcast shape. Each element matches the scalar call
+  to within rounding. Verified on mixed arrays that include the center point,
+  poles, antipode, zone boundaries and the Norway and Svalbard zones (exact
+  equality), and on 4,000 random points per function, where the largest
+  difference was zero on macOS arm64 with numpy 2.4; the tests allow a
+  relative 1e-14 because numpy's vectorized power and trigonometric loops on
+  other CPUs need not round the same way as its scalar path. The iterative
+  inverses stop each element at its own convergence; an element that does not
+  converge within `max_iter` takes its last iterate silently, as a scalar
+  call does.
 - **Last-ulp changes in the projections.** numpy squares a scalar with libm
   `pow` but an array with `v * v`, which differ by one ulp for about 0.1% of
-  inputs. The projection modules now square by multiplication everywhere, so
-  scalar and array calls agree; results may differ from v2.13 in the last few
-  ulps (at most about 1e-15 relative) for some inputs, in `mercator`,
-  `transverse_mercator` and its inverse, and the functions above.
+  inputs. The projection functions now square by multiplication, so scalar
+  and array calls agree, and scalar results may differ from v2.13 in the last
+  few ulps for some inputs (`mercator`, `transverse_mercator` and its
+  inverse, and the functions above). Measured on random inputs against
+  v2.13: `lambert_conformal_conic_inverse` up to 8 ulp (1.6e-15 relative),
+  `azimuthal_equidistant_inverse` up to 2 ulp, `oblique_stereographic` and
+  `stereographic` (oblique) up to 2 ulp; `stereographic_inverse` moved a
+  latitude by up to 32 ulp (5.7e-15 relative, 1.1e-16 rad) on sampled
+  inputs.
 - **`utm_zone` and `geodetic2utm` no longer hang on a non-finite or huge
   longitude.** An infinite longitude, or a very large one (1e18 radians), looped
   forever. A non-finite longitude now raises `ValueError` (naming the index
   for an array); a huge finite one is reduced exactly and returns its zone.
   NaN still raises `ValueError`, now with a different message.
-- **Scalar return types at degenerate points.** Values are unchanged; these
+- **Scalar return types.** Values are unchanged; these
   now return `np.float64` where they returned the builtin type of the input:
   `azimuthal_equidistant` at the center (`x`, `y`);
   `azimuthal_equidistant_inverse` and `stereographic_inverse` at the center
   (latitude and longitude, which echoed `lat0` and `lon0`, even when `int`);
   `polar_stereographic` at the pole (`scale`, which echoed `k0`, even when
-  `int`) and its `convergence`, which echoed the longitude and is now
-  `np.float64` for float input (`np.int64` for `int` input). The exact
+  `int`) and, at every point, its `convergence`, which echoed the longitude
+  and is now `np.float64` for float input (`np.int64` for `int` input). The exact
   azimuthal equidistant pair, `utm_zone`, `geodetic2utm` and
   `oblique_stereographic` return the types they did.
 
