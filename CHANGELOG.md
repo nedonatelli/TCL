@@ -277,11 +277,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   multi-element arrays. They now broadcast their coordinate arguments and
   return arrays of the broadcast shape. Each element matches the scalar call
   to within rounding. Verified on mixed arrays that include the center point,
-  poles, antipode, zone boundaries and the Norway and Svalbard zones (exact
-  equality), and on 4,000 random points per function, where the largest
-  difference was zero on macOS arm64 with numpy 2.4; the tests allow a
-  relative 1e-14 because numpy's vectorized power and trigonometric loops on
-  other CPUs need not round the same way as its scalar path. The iterative
+  poles, antipode, zone boundaries and the Norway and Svalbard zones, and on
+  4,000 random points per function: zones and hemispheres are identical, and
+  floats agree to a relative 1e-12 (the tests' tolerance). The largest
+  difference was zero on macOS arm64 with numpy 2.4 and about 9e-14 relative
+  on Linux x86, where numpy's vectorized power and trigonometric loops round
+  differently from its scalar path. The iterative
   inverses stop each element at its own convergence; an element that does not
   converge within `max_iter` takes its last iterate silently, as a scalar
   call does.
