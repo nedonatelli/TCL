@@ -277,6 +277,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   previous code on 4000 random points); the pole's scale is now an
   `np.float64` `inf` instead of a Python `float`.
 
+- **`hyp1f1` no longer loses digits on a terminating series that cancels**
+  (#302). With `a` a negative integer the series is a polynomial whose terms
+  cancel at `z > 0`, and at `z < 0` with `b < 0`; scipy's value there was off
+  silently, by an amount that is not a function of the cancellation:
+  `hyp1f1(-58, 3, 3)` by 1.1e-7, `hyp1f1(-98, 3, 3)` by 1.3e-4,
+  `hyp1f1(-198, 3, 3)` was NaN, `hyp1f1(-267, -32.25, 2.52)` was off by 6e16
+  and `hyp1f1(-40, -26.33, 2.45)` had the wrong sign. Each such entry is now
+  summed in double-double arithmetic with a rounding bound. scipy's value is
+  kept (bit for bit) where the bound is at most eps/8 of the sum and scipy is
+  within 4 ulps of it; where the bound holds and scipy is further, the sum
+  rounded to double is returned (within 0.75 ulp). Otherwise the polynomial is
+  summed again, exactly in rational arithmetic up to 500 terms where its
+  predicted time (n^3 times the squared bit lengths of `b` and `z`) is under
+  about a second, and otherwise in decimal arithmetic (at least 500 digits, set from the double-double sum
+  and scipy's value, repeated as needed), within the existing 2e8
+  digits-times-terms budget (charged by the digit length of `b` and `z`),
+  which is checked before each round; past it the result is NaN with a
+  `RuntimeWarning` where scipy's is not finite, and otherwise scipy's finite
+  value is returned with a `RuntimeWarning` that it is unverified (it can be
+  wrong: `hyp1f1(-527687, -2.5, 0.00018556499307905919)` is -493.0403 from
+  scipy, -493.4327 by mpmath; `hyp1f1(-2e4, 1.2345678901234567e101,
+  6.1728394506172835e100)` is 0.5^20000, 0.0 as in v2.13.0, now with that
+  warning). The double-double step carries `b` and `z` as a
+  mantissa and an exponent, so any finite size works, subnormal `z` included.
+  The worst of 810 inputs (`a` to -3.9e5, `b` from 1e-300 to 1e300, `z` from
+  1e-320 to 1e300, either sign) took 0.61 s and of 296 others 0.62 s; the
+  rational sum at the limit of its predicted time took at most 1.06 s over 60
+  inputs (`b`, `z` from 5e-324 to 1e300), where `hyp1f1(-500, 5e-324, 3.3)`
+  had taken 25 s (samples). scipy itself crashes the interpreter (#306) at
+  `a <= -60` with `b` and `z` both at most -1e101, e.g.
+  `hyp1f1(-60, -1e101, -1e101)`; that is not guarded. Non-finite scipy values at `z < 0`, `b > 0` are
+  summed too (`hyp1f1(-4, 29.78, -30.99)` is 16.508, scipy NaN);
+  `hyp1f1(-1e4, 1, 1)` and `hyp1f1(-1e5, 3, 30)` (-0.008913113650814071, which
+  scipy had off by 2.4e-12) are right. Against mpmath on `a` in {-20, -58,
+  -98, -198, -500, -1000, -2000, -5000}, `b` in {0.5, 1, 3, 10, 100, -0.5,
+  -300.5} and `z` in {1e-3, 0.5, 3, 30, 300, -3} (336 points): the 189 points
+  that differ from scipy are within 1.0e-16 and the 147 kept within 1.3e-15;
+  scipy alone was non-finite at 18 points and off by over 1e-13 at 30 more,
+  three by 9.0e188 to 5.1e246. On three random samples (numpy seeds 1, 2 and
+  11; 4,524 points with `a` -1 to -400, `abs(b)` 0.1 to 1e3 of either sign,
+  `abs(z)` 1e-3 to 1e3, not `z < 0` with `b > 0`) the maximum error was 1.1e-16
+  over the 1,338 points that differ from scipy and 8.0e-16 over the 3,186 kept
+  (scipy alone: 96 over 1e-12, up to 1.9e34, and non-finite values).
+  `hyp1f1_regularized` at `b = -m` inherits the repair: `(-60, -1, 3)`,
+  `(-100, -1, 3)` and `(-200, -1, 3)` are within 9e-17. Not examined, so not
+  claimed: finite scipy values at `z < 0` with `b > 0` (3.0e-13 at most over
+  961 random points of those ranges, seed 7) and `abs(a)` beyond 400 outside
+  the grid; at `abs(a)` above 1e7 scipy's value is returned unchecked and
+  without a warning, NaN included (`hyp1f1(-10000001, 3, 3)`; #307 tracks a
+  warning); a polynomial with an exact root summed in decimal is NaN with a
+  warning, not 0. An array of 1,000 mild entries (`a` -1 to -50, `b` 5 to 50,
+  `z` 0.01 to 0.3) takes 2.45 to 2.51 ms over four seeds where scipy alone takes
+  0.047 ms and the previous version 0.096 ms; 34 to 52 of its values differ
+  from scipy's, none less accurate.
+
 - **`hyp1f1_regularized` no longer overflows its prefactor at a non-positive
   integer `b`** (#300). At `b = -m` the prefactor `(a)_{m+1} z^{m+1} / (m+1)!`
   was formed in double precision, so `hyp1f1_regularized(0.5, -150, 3)` was
@@ -287,11 +342,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exactly 0. Against the closed form in mpmath (150 digits) on a grid of `a`
   in {-200, -60, -5, -3.5, -2, -1, -0.5, 0, 0.5, 1, 2.5}, `m` in {0, 1, 2, 50,
   150, 300} and `z` in {+-3, +-40, +-300, 0.01} the relative error is below
-  3e-13; the error between those points is not measured. Exceptions, none of them from
-  this change: a large negative `a` at small `m` inherits the inaccuracy of
-  `hyp1f1` (#302; `(-60, -1, 3)` is off by 1.1e-7, `(-100, -1, 3)` by 1.3e-4,
-  `(-200, -1, 3)` is NaN), and the 1F1 factor underflowing under an
-  overflowing prefactor stays NaN, e.g. `(32.000000000000007, -33, -1e9)`.
+  3e-13 (measured max 2.83e-13 at `(-3.5, -150, 0.01)`); the error between
+  those points is not measured. Exception, not from this change: the 1F1
+  factor underflowing under an overflowing prefactor stays NaN, e.g.
+  `(32.000000000000007, -33, -1e9)`.
 
 - **`nmea_checksum` and the AIS checksum guard stop at the first `*`** (#298).
   They used the last `*` and the last `!`/`$`, so `"$A*00*"` hashed `A*00`
@@ -1328,7 +1382,7 @@ Each is a fix to a wrong answer, or an addition:
   at the precision it needs, within a budget of 2e8 digits times terms.
   Over three samples (m = 200, 500, 1000, 1,500 points each) every scipy
   overflow is now proven. Newly proven values were checked against the
-  series summed term by term in mpmath: all 23 cancelling cases at a
+  series summed term by term in mpmath: all 23 canceling cases at a
   precision sized to their cancellation, and 14 long ones (for `z < 0`
   through Kummer's form, whose terms are all positive; the direct series
   there cancels by about `abs(z) log10(e)` digits and gave a wrong-signed

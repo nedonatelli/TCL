@@ -553,7 +553,7 @@ def _hyp1f1_before_scipy_first(a, b, z):
     return result
 
 
-def test_hyp1f1_scipy_first_gate_is_bitwise_unchanged():
+def test_hyp1f1_scipy_first_gate_is_bitwise_unchanged(monkeypatch):
     """Skipping the expansion for finite scipy values changes no value."""
     rng = np.random.default_rng(20261119)
     n = 150
@@ -608,10 +608,46 @@ def test_hyp1f1_scipy_first_gate_is_bitwise_unchanged():
         & ~((b <= 0) & (b == np.round(b)))
     )
     assert gated.sum() > 100
+    resummed = []
+    real = hypergeometric._terminating_value
+
+    def spied(ai, bi, zi, scipy_value):
+        value = real(ai, bi, zi, scipy_value)
+        if value is not None:
+            resummed.append((ai, bi, zi))
+        return value
+
+    monkeypatch.setattr(hypergeometric, "_terminating_value", spied)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         new = hypergeometric._hyp1f1(a, b, z)
         old = _hyp1f1_before_scipy_first(a, b, z)
     assert np.isinf(old).any() and np.isfinite(old).any()
-    assert np.array_equal(new, old, equal_nan=True)
-    assert np.array_equal(np.signbit(new), np.signbit(old))
+    # Terminating series that _terminating_value replaced (#302) are the
+    # only entries allowed to differ; every other one is bit for bit.
+    keep = np.ones(a.shape, dtype=bool)
+    for ai, bi, zi in resummed:
+        keep &= ~((a == ai) & (b == bi) & (z == zi))
+    assert keep.sum() > a.size - 400
+    assert np.array_equal(new[keep], old[keep], equal_nan=True)
+    assert np.array_equal(np.signbit(new[keep]), np.signbit(old[keep]))
+    # A replaced entry is no worse than scipy's against mpmath (finite
+    # oracle values only; scipy's non-finite ones count as worse).
+    import mpmath
+
+    with mpmath.workdps(60):
+        for i in np.flatnonzero(~keep):
+            want = mpmath.hyp1f1(int(a[i]), b[i], z[i])
+            if not (abs(want) < mpmath.mpf(1e300) and want != 0):
+                continue
+            err_new = (
+                abs(mpmath.mpf(float(new[i])) - want)
+                if np.isfinite(new[i])
+                else mpmath.inf
+            )
+            err_old = (
+                abs(mpmath.mpf(float(old[i])) - want)
+                if np.isfinite(old[i])
+                else mpmath.inf
+            )
+            assert err_new <= err_old

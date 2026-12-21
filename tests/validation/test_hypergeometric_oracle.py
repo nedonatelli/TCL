@@ -1002,3 +1002,369 @@ class TestRegularizedBeyondGammaRange:
         # than 1e7 terms, so the documented result is NaN (mpmath: the
         # quotient is 1.1e867335, beyond the double range either way).
         assert np.isnan(hyp1f1_regularized(1.0, 200.0, 2e6))
+
+
+class TestTerminatingCancellation:
+    """1F1(-n; b; z) cancels at z > 0, and at z < 0 with b < 0, and scipy
+    loses digits silently there (#302).
+
+    (-58, 3, 3) was off by 1.1e-7, (-98, 3, 3) by 1.3e-4 and (-198, 3, 3)
+    was NaN. Oracle: mpmath at 60 digits, which sums a terminating series
+    exactly.
+    """
+
+    GRID_A = [-20, -58, -98, -198, -500, -1000, -2000, -5000]
+    GRID_B = [0.5, 1, 3, 10, 100, -0.5, -300.5]
+    GRID_Z = [1e-3, 0.5, 3, 30, 300, -3]
+
+    @staticmethod
+    def _relative_error(got, want):
+        if want == 0:
+            return 0.0 if got == 0 else math.inf
+        if abs(want) >= mpmath.mpf(np.finfo(float).max):
+            return 0.0 if got == math.copysign(math.inf, float(want)) else math.inf
+        if abs(want) < mpmath.mpf(np.finfo(float).smallest_subnormal):
+            return 0.0 if got == 0 else math.inf
+        if not np.isfinite(got):
+            return math.inf
+        return float(abs((mpmath.mpf(float(got)) - want) / want))
+
+    @pytest.fixture
+    def spy(self, monkeypatch):
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        calls = []
+        real = hypergeometric._terminating_value
+
+        def spied(a, b, z, scipy_value):
+            value = real(a, b, z, scipy_value)
+            calls.append((a, b, z, value))
+            return value
+
+        monkeypatch.setattr(hypergeometric, "_terminating_value", spied)
+        return calls
+
+    def test_grid_against_mpmath(self, recwarn):
+        a, b, z = np.meshgrid(self.GRID_A, self.GRID_B, self.GRID_Z, indexing="ij")
+        got = hyp1f1(a.ravel(), b.ravel(), z.ravel())
+        worst = 0.0
+        with mpmath.workdps(60):
+            for ai, bi, zi, gi in zip(
+                a.ravel(), b.ravel(), z.ravel(), got, strict=True
+            ):
+                want = mpmath.hyp1f1(int(ai), bi, zi)
+                worst = max(worst, self._relative_error(gi, want))
+        # Measured max 1.3e-15 over these 336 points: the 147 left to scipy
+        # (within 4 ulps of the double-double sum) carry its error, the 189
+        # recomputed are within 1.0e-16. scipy alone: 18 non-finite (17 of them wrong), 30 more
+        # finite points off by more than 1e-13 (three by 9.0e188, 7.2e217
+        # and 5.1e246), and 1.3e-4 off at (-98, 3, 3).
+        assert worst < 5e-15
+        assert not recwarn
+
+    @pytest.mark.parametrize("a", [-58.0, -98.0, -198.0])
+    def test_issue_302_points(self, a, recwarn):
+        with mpmath.workdps(60):
+            want = mpmath.hyp1f1(int(a), 3, 3)
+        # Measured 7.7e-17, 3.8e-17 and 4.8e-17 (the exact sum is rounded
+        # once, so at most 1.1e-16).
+        assert hyp1f1(a, 3.0, 3.0) == pytest.approx(float(want), rel=5e-16, abs=0)
+        assert not recwarn
+
+    def test_the_value_scipy_returns_nan_for_is_right_in_an_array(self):
+        got = hyp1f1(
+            np.array([-198.0, -198.0, -500.0]),
+            np.array([3.0, 3.0, 3.0]),
+            np.array([3.0, -3.0, 3.0]),
+        )
+        with mpmath.workdps(60):
+            want = [mpmath.hyp1f1(-198, 3, 3), mpmath.hyp1f1(-198, 3, -3)]
+            want.append(mpmath.hyp1f1(-500, 3, 3))
+        for g, w in zip(got, want, strict=True):
+            assert g == pytest.approx(float(w), rel=1e-15, abs=0)
+
+    def test_unflagged_entries_are_scipys_bit_for_bit(self, spy):
+        import scipy.special as sp
+
+        rng = np.random.default_rng(302)
+        n = 400
+        # Terms of one sign (z < 0, b > 0): nothing to cancel.
+        a1 = -np.floor(rng.uniform(1, 400, n))
+        b1 = rng.uniform(0.5, 50, n)
+        z1 = -rng.uniform(0.01, 30, n)
+        # z > 0 with a few small terms: the sum keeps all its digits.
+        a2 = -np.floor(rng.uniform(1, 3, n))
+        b2 = rng.uniform(5, 50, n)
+        z2 = rng.uniform(0.01, 0.3, n)
+        a = np.concatenate([a1, a2])
+        b = np.concatenate([b1, b2])
+        z = np.concatenate([z1, z2])
+        got = hyp1f1(a, b, z)
+        want = sp.hyp1f1(a, b, z)
+        # scipy's non-finite values are replaced (on macOS arm64 one NaN, at
+        # (-12, 23.15, -29.25), true 8694.17); every finite value is kept
+        # bit for bit.
+        finite = np.isfinite(want)
+        assert np.array_equal(got[finite].view(np.int64), want[finite].view(np.int64))
+        assert np.isfinite(got).all()
+        replaced = [call[:3] for call in spy if call[3] is not None]
+        assert replaced == list(zip(a[~finite], b[~finite], z[~finite], strict=True))
+
+    def test_only_the_canceling_entries_are_summed_again(self, spy):
+        a = np.array([-20.0, -20.0, -98.0, -98.0, 0.0, -98.5])
+        b = np.array([3.0, 3.0, 3.0, 3.0, 3.0, 3.0])
+        z = np.array([-3.0, 0.0, -3.0, 3.0, 3.0, 3.0])
+        hyp1f1(a, b, z)
+        assert [call[:3] for call in spy] == [(-98.0, 3.0, 3.0)]
+        assert spy[0][3] is not None
+
+    def test_exact_zeros_stay_exact(self, recwarn):
+        # 1F1(-1; b; b) = 1 - 1 = 0, and scipy's 0.0 must not become
+        # rounding noise.
+        got = hyp1f1(
+            np.array([-1.0, -1.0, -1.0]),
+            np.array([1.0, 0.5, 7.0]),
+            np.array([1.0, 0.5, 7.0]),
+        )
+        assert np.array_equal(got, np.zeros(3))
+        assert not recwarn
+
+    def test_budget_bounds_the_decimal_sum(self, monkeypatch):
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        monkeypatch.setattr(hypergeometric, "_DECIMAL_MAX_WORK", 100_000)
+        with pytest.warns(RuntimeWarning, match="budget"):
+            assert np.isnan(hyp1f1(-5000.0, 3.0, 3.0))
+        # Within the exact range the budget does not apply.
+        assert np.isfinite(hyp1f1(-198.0, 3.0, 3.0))
+
+    def test_series_too_long_to_scan_keeps_scipys_value(self, spy):
+        import scipy.special as sp
+
+        a, b, z = -2.0e7, 3.0, 1e-3
+        want = sp.hyp1f1(a, b, z)
+        got = hyp1f1(a, b, z)
+        assert got == want or (np.isnan(got) and np.isnan(want))
+        assert not spy
+
+    def test_terminating_overflow_past_the_exact_range_is_decimal(self, recwarn):
+        # scipy gives inf for the 600-term series; its sign is +, from
+        # z^600 > 0 and (-600)_600 > 0.
+        assert hyp1f1(-600.0, 1.0, 1e300) == math.inf
+        assert hyp1f1(-601.0, 1.0, 1e300) == -math.inf
+        assert not recwarn
+
+    @pytest.mark.parametrize(
+        "a,b,z", [(-60.0, -1.0, 3.0), (-100.0, -1.0, 3.0), (-200.0, -1.0, 3.0)]
+    )
+    def test_regularized_at_a_pole_no_longer_inherits_the_error(self, a, b, z):
+        # #300 listed these as off by 1.1e-7, 1.3e-4 and NaN. Closed form
+        # (a)_{m+1} z^{m+1} / (m+1)! 1F1(a+m+1; m+2; z) at 150 digits.
+        m = int(-b)
+        with mpmath.workdps(150):
+            want = (
+                mpmath.rf(a, m + 1)
+                * mpmath.mpf(z) ** (m + 1)
+                / mpmath.factorial(m + 1)
+                * mpmath.hyp1f1(a + m + 1, m + 2, z)
+            )
+        # Measured max 8.8e-17 over the three.
+        assert hyp1f1_regularized(a, b, z) == pytest.approx(
+            float(want), rel=4e-16, abs=0
+        )
+
+    @pytest.mark.parametrize(
+        "a,b,z",
+        [
+            (-267.0, -32.252816398540539, 2.5222879591028673),
+            (-40.0, -26.325512104927565, 2.446893114564336),
+        ],
+    )
+    def test_scipy_garbage_at_negative_b_is_not_kept(self, a, b, z):
+        # Terms to 8e25 sum to -1.2e11 here and scipy returned -7.3e27
+        # (6e16 relative); the second is a wrong sign (-227.1 for 45.93).
+        with mpmath.workdps(150):
+            want = mpmath.hyp1f1(int(a), b, z)
+        # Measured 3.1e-17 and 7.0e-18.
+        assert hyp1f1(a, b, z) == pytest.approx(float(want), rel=2e-16, abs=0)
+
+    def test_degree_100000_value_scipy_gets_2e_12_wrong(self, recwarn):
+        # 1F1(-1e5; 3; 30): scipy -0.008913113650792576, off by 2.4e-12.
+        with mpmath.workdps(60):
+            want = float(mpmath.hyp1f1(-100000, 3, 30))
+        assert hyp1f1(-1e5, 3.0, 30.0) == pytest.approx(want, rel=1e-15, abs=0)
+        assert not recwarn
+
+    @pytest.mark.parametrize(
+        "a,b,z",
+        [
+            (-4.0, 29.776985532259882, -30.992745095355872),
+            (-2.0, 853.0372963676124, -1528.8855749378417),
+        ],
+    )
+    def test_silent_scipy_nan_at_negative_z_is_summed(self, a, b, z):
+        # scipy returns NaN for these low-degree polynomials (no
+        # cancellation, so the finite values there are not examined).
+        with mpmath.workdps(60):
+            want = mpmath.hyp1f1(int(a), b, z)
+        # Measured 4.8e-17 and 3.1e-17.
+        assert hyp1f1(a, b, z) == pytest.approx(float(want), rel=2e-16, abs=0)
+
+    def test_budget_refuses_before_a_round_it_cannot_afford(self, monkeypatch):
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        calls = []
+        real = hypergeometric._terminating_sum_decimal
+        monkeypatch.setattr(
+            hypergeometric,
+            "_terminating_sum_decimal",
+            lambda *args: calls.append(args) or real(*args),
+        )
+        with pytest.warns(RuntimeWarning, match="budget"):
+            assert np.isnan(hyp1f1(-6.0e6, 3.0, 3.0))
+        assert not calls
+
+    def test_round_cap_has_its_own_warning(self, monkeypatch):
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        monkeypatch.setattr(hypergeometric, "_TERMINATING_MIN_PRECISION", 30)
+        monkeypatch.setattr(hypergeometric, "_TERMINATING_MAX_ROUNDS", 1)
+        with pytest.warns(RuntimeWarning, match="precisions"):
+            assert np.isnan(hyp1f1(-5000.0, 3.0, 3.0))
+
+    def test_kept_error_is_a_few_ulps_where_it_was_1e_11(self):
+        # Round 1 kept scipy's value here within a 1e-11 tolerance: 6.2e-12
+        # off. The double-double sum puts the keep test at 4 ulps.
+        a, b, z = -106.0, -2.0958422875075695, 0.06326983209079101
+        with mpmath.workdps(150):
+            want = mpmath.hyp1f1(int(a), b, z)
+        # Measured 2.8e-17.
+        assert hyp1f1(a, b, z) == pytest.approx(float(want), rel=1.5e-16, abs=0)
+
+    def test_double_double_certifies_without_a_rational_sum(self, monkeypatch):
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        def refuse(*args):
+            raise AssertionError("rational sum")
+
+        monkeypatch.setattr(hypergeometric, "_exact_polynomial_value", refuse)
+        rng = np.random.default_rng(3)
+        a = -np.floor(rng.uniform(1, 51, 300))
+        b = rng.uniform(5, 50, 300)
+        z = rng.uniform(0.01, 0.3, 300)
+        got = hyp1f1(a, b, z)
+        with mpmath.workdps(40):
+            for ai, bi, zi, gi in zip(a, b, z, got, strict=True):
+                want = mpmath.hyp1f1(int(ai), bi, zi)
+                assert gi == pytest.approx(float(want), rel=1e-15, abs=0)
+
+    @pytest.mark.parametrize(
+        "a,b,z", [(-1e4, 0.5, 1e4), (-1.2e4, 0.5, 1.2e4), (-1e4, 3.0, 3e3)]
+    )
+    def test_overflowing_polynomial_returns_a_value_or_nan(self, a, b, z):
+        # 3.1e2171 for the first (mpmath): beyond the double range. These
+        # took 9.1 s, 9.1 s and 2.6 s in decimal logarithms; no timing is
+        # asserted, only that the call returns inf or a finite value.
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            value = hyp1f1(a, b, z)
+        with mpmath.workdps(30):
+            want = mpmath.hyp1f1(int(a), b, z)
+        if abs(want) > mpmath.mpf(np.finfo(float).max):
+            assert np.isinf(value) and (value > 0) == (want > 0)
+        else:
+            assert value == pytest.approx(float(want), rel=1e-15, abs=0)
+
+    def test_tiny_b_and_z_are_not_a_decimal_sum(self, recwarn):
+        # z / b = 1, so the value is 1 - 3.9e5 to the double; it took 6 to
+        # 11 s when |b| and |z| outside 1e-100..1e100 went to decimal.
+        a, b = -3.9e5, 1.2345678901234568e-150
+        assert hyp1f1(a, b, b) == -389999.0
+        assert not recwarn
+
+    @pytest.mark.parametrize(
+        "b,z",
+        [
+            (3.0, 1.5e-323),
+            (1.2345678901234567e101, 3.0),
+            (3.0, 1.2345678901234567e-101),
+        ],
+    )
+    def test_subnormal_and_extreme_parameters(self, b, z, recwarn):
+        # 1 - n z / b to the double is 1.0 in all three.
+        assert hyp1f1(-3.9e5, b, z) == 1.0
+        assert not recwarn
+
+    @pytest.mark.parametrize("a", [-2e4, -5e4])
+    def test_underflowing_polynomial_is_zero_with_a_warning(self, a):
+        # (1 - z / b)^n = 0.5^n underflows; the terms cancel by 3^n, past
+        # the budget, so scipy's 0.0 stands (v2.13.0 returned it too), but
+        # unverified.
+        with pytest.warns(RuntimeWarning, match="unverified"):
+            got = hyp1f1(a, 1.2345678901234567e101, 6.1728394506172835e100)
+        assert got == 0.0
+
+    @pytest.mark.parametrize(
+        "a,b,z",
+        [
+            (-500.0, 5e-324, 3.3),
+            (-300.0, 5e-324, 3.3),
+            (-500.0, 1.2345678901234568e-150, 33.3),
+        ],
+    )
+    def test_long_operands_skip_the_rational_sum(self, a, b, z, monkeypatch):
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        # 5e-324 is 1076 bits as a rational: the rational sum took 25 s at
+        # n = 500 and 5.7 s at n = 300, so the decimal sum is used.
+        def refuse(*args):
+            raise AssertionError("rational sum")
+
+        monkeypatch.setattr(hypergeometric, "_exact_polynomial_value", refuse)
+        got = hyp1f1(a, b, z)
+        with mpmath.workdps(80):
+            want = mpmath.hyp1f1(int(a), b, z)
+        if abs(want) > mpmath.mpf(np.finfo(float).max):
+            # 3.59e324 and 2.18e324.
+            assert np.isinf(got) and (got > 0) == (want > 0)
+        else:
+            assert got == pytest.approx(float(want), rel=2e-16, abs=0)
+
+    def test_budget_refusal_flags_scipys_finite_value(self):
+        import scipy.special as sp
+
+        # Past the budget at 527,688 terms. scipy gives -493.0403065551114;
+        # the value is -493.43274904317121 (mpmath at 40 digits), 8e-4 off.
+        a, b, z = -527687.0, -2.5, 0.00018556499307905919
+        with pytest.warns(RuntimeWarning, match="unverified"):
+            got = hyp1f1(a, b, z)
+        assert got == sp.hyp1f1(a, b, z)
+
+    @pytest.mark.parametrize("a", [-20, -40, -60])
+    def test_extreme_exponents_against_an_exact_sum(self, a):
+        from fractions import Fraction
+
+        def exact(b, z):
+            term = total = Fraction(1)
+            for k in range(1, -a + 1):
+                term = term * (a + k - 1) * Fraction(z) / ((Fraction(b) + k - 1) * k)
+                total += term
+            return total
+
+        worst = 0.0
+        for b in (1e-300, 1e-20, 0.5, -0.5, 3.0, 1e20, 1e101, 1e300):
+            for z in (1e-320, -1e-150, 3.0, -3.0, 1e20, 1e101, -1e300):
+                want = exact(b, z)
+                got = float(hyp1f1(float(a), b, z))
+                try:
+                    want_f = float(want)
+                except OverflowError:
+                    assert got == math.copysign(math.inf, float(want > 0) - 0.5)
+                    continue
+                if want_f == 0.0 or abs(want_f) == math.inf:
+                    assert got == want_f
+                    continue
+                worst = max(worst, float(abs((Fraction(got) - want) / want)))
+        # Measured max 6.9e-16 over 224 points (a to -120, a kept scipy value
+        # 3.1 ulp from the exact sum).
+        assert worst < 3e-15

@@ -156,10 +156,16 @@ _LOG_DOUBLE_MAX = math.log(np.finfo(np.float64).max)
 _LOG_DOUBLE_TINY = math.log(np.finfo(np.float64).smallest_subnormal)
 _LOG_EPS = math.log(np.finfo(np.float64).eps)
 _LN2 = math.log(2.0)
+_LN10 = math.log(10.0)
 _CERTIFIED_SUM_MAX_TERMS = 10_000_000
 # Work budget of the decimal fallback for series that cancel past double
-# precision, in digits times terms: about 2 ns each (819 digits over 7,680
-# terms took 14 ms), so at most about half a second per element.
+# precision, in digits times terms: about 2 ns each at 800 digits (819 digits
+# over 7,680 terms took 14 ms) plus about 0.8 us per term of interpreter
+# overhead at any precision, so a certified-series element takes at most about
+# half a second; a terminating series is charged at least
+# ``_TERMINATING_MIN_PRECISION`` digits per term, more for long operands; the
+# worst of 1,106 inputs tried (a to -3.9e5, b and z from 1e-320 to 1e300) took
+# 0.62 s.
 _DECIMAL_MAX_WORK = 200_000_000
 _TERM_FLOOR = 2.0**-64
 _ASYMPTOTIC_MAX_TERMS = 200
@@ -721,6 +727,310 @@ def _hyp1f1_large_z(a: float, b: float, z: float, overflowed: bool = False) -> f
     return value
 
 
+# A terminating series 1F1(-n; b; z) is a polynomial of n + 1 terms that
+# cancels when the largest term exceeds the value. scipy's error there is
+# not a function of that ratio (it reached 6e16 relative at
+# hyp1f1(-267, -32.25, 2.52), where the terms sum to 1e11 against a largest
+# term of 8e25), so scipy's value is checked against the sum of the terms
+# in double-double arithmetic (~106 bits) with a rounding bound
+# (``_terminating_double_double``). Where that bound is at most
+# _TERMINATING_RETURN_TOL of the sum, scipy's value is kept when it is
+# within _TERMINATING_KEEP_ULPS ulps of the sum and the sum rounded to
+# double is returned otherwise; where it is not (the terms exceed the sum by
+# more than about 5.6e13 / n), the polynomial is summed again, in exact
+# rational arithmetic or in decimal arithmetic (``_terminating_value``).
+_TERMINATING_RETURN_TOL = float(np.finfo(np.float64).eps) / 8.0
+_TERMINATING_KEEP_ULPS = 4
+_TERMINATING_MAX_ROUNDS = 8
+# Per-term cost of a Decimal sum is mostly interpreter overhead below a few
+# hundred digits (0.8 us per term at 30 digits, 1.3 us at 300, 2.4 us at
+# 1000), so no round is run, or charged, below this many digits: the 2e8
+# digits-times-terms budget then caps a round at 4e5 terms.
+_TERMINATING_MIN_PRECISION = 500
+# The rational sum's numerators and denominators grow by the bit lengths of
+# b and z (as exact rationals) each term, and the gcds that normalize them
+# are quadratic in their size, so its time is about c n^3 L^2 for n terms and
+# L bits of b and z together. Measured c (n 100 to 500, L 6 to 2101): 1.3e-13
+# to 1.95e-13 at L above 1000 and below 8e-14 at L up to 274; 2e-13 s is
+# taken, so this caps the rational sum at about a second. Past it the
+# decimal sum, charged by operand digits, is used instead.
+_EXACT_MAX_WORK = 5e12
+_DD_U2 = 2.0**-106
+_DD_DROP_EXPONENT = -900
+
+
+class _SumRefused(Exception):
+    """A terminating series that could not be summed within the budget."""
+
+
+@njit(cache=True)
+def _dd_two_sum(x, y):
+    s = x + y
+    v = s - x
+    return s, (x - (s - v)) + (y - v)
+
+
+@njit(cache=True)
+def _dd_quick_two_sum(x, y):
+    s = x + y
+    return s, y - (s - x)
+
+
+@njit(cache=True)
+def _dd_two_prod(x, y):
+    p = x * y
+    tx = 134217729.0 * x
+    xh = tx - (tx - x)
+    xl = x - xh
+    ty = 134217729.0 * y
+    yh = ty - (ty - y)
+    yl = y - yh
+    return p, ((xh * yh - p) + xh * yl + xl * yh) + xl * yl
+
+
+@njit(cache=True)
+def _dd_add(xh, xl, yh, yl):
+    sh, sl = _dd_two_sum(xh, yh)
+    th, tl = _dd_two_sum(xl, yl)
+    vh, vl = _dd_quick_two_sum(sh, sl + th)
+    return _dd_quick_two_sum(vh, tl + vl)
+
+
+@njit(cache=True)
+def _dd_mul_d(xh, xl, y):
+    ch, cl = _dd_two_prod(xh, y)
+    return _dd_quick_two_sum(ch, cl + xl * y)
+
+
+@njit(cache=True)
+def _dd_mul(xh, xl, yh, yl):
+    ch, cl = _dd_two_prod(xh, yh)
+    return _dd_quick_two_sum(ch, cl + (xh * yl + (xl * yh + xl * yl)))
+
+
+@njit(cache=True)
+def _dd_div(xh, xl, yh, yl):
+    q1 = xh / yh
+    ph, pl = _dd_mul_d(yh, yl, q1)
+    rh, rl = _dd_add(xh, xl, -ph, -pl)
+    q2 = rh / yh
+    ph, pl = _dd_mul_d(yh, yl, q2)
+    rh, rl = _dd_add(rh, rl, -ph, -pl)
+    q3 = rh / yh
+    qh, ql = _dd_quick_two_sum(q1, q2)
+    return _dd_add(qh, ql, q3, 0.0)
+
+
+@njit(cache=True)
+def _terminating_top(a, b, z, n):
+    """The largest term exponent of 1F1(a; b; z): ``_series_pass1`` with the
+    parameters split into mantissa and exponent, so that no ratio overflows
+    or underflows for any finite b and z (b may be 1e-300, z subnormal).
+    """
+    zm, ze = math.frexp(z)
+    m, e = 0.5, 1
+    top = 1
+    for k in range(n):
+        dm, de = math.frexp(b + k)
+        rm, re = math.frexp((a + k) * zm / (dm * (k + 1.0)))
+        m, de2 = math.frexp(m * rm)
+        e = e + re + de2 + ze - de
+        if e > top:
+            top = e
+    return top
+
+
+@njit(cache=True)
+def _dd_series(a, b, z, n, top):
+    """The n + 1 terms of 1F1(a; b; z), a an integer, summed in double-double.
+
+    Terms are carried as a double-double mantissa in [0.5, 1) and an integer
+    exponent, and scaled by 2^-top; those below 2^-900 are counted, not
+    summed. Each factor of the ratio is split into a mantissa and a power of
+    two (z once, b + k per step), so the arithmetic stays between 1e-8 and
+    1e8 whatever the exponents of b and z. Returns the sum (high, low), the
+    sum of the magnitudes of the kept terms, and the number dropped.
+    """
+    zm, ze = math.frexp(z)
+    th, tl = 0.5, 0.0
+    e = 1
+    sh, sl = 0.0, 0.0
+    mag = 0.0
+    dropped = 0
+    for k in range(n + 1):
+        if k:
+            kk = k - 1.0
+            nh, nl = _dd_two_prod(a + kk, zm)
+            dh, dl = _dd_two_sum(b, kk)
+            _, de = math.frexp(dh)
+            dh = math.ldexp(dh, -de)
+            dl = math.ldexp(dl, -de)
+            dh, dl = _dd_mul_d(dh, dl, k * 1.0)
+            rh, rl = _dd_div(nh, nl, dh, dl)
+            th, tl = _dd_mul(th, tl, rh, rl)
+            _, dt = math.frexp(th)
+            th = math.ldexp(th, -dt)
+            tl = math.ldexp(tl, -dt)
+            e += dt + ze - de
+        if e - top > _DD_DROP_EXPONENT:
+            xh = math.ldexp(th, e - top)
+            xl = math.ldexp(tl, e - top)
+            sh, sl = _dd_add(sh, sl, xh, xl)
+            mag += abs(xh)
+        else:
+            dropped += 1
+    return sh, sl, mag, dropped
+
+
+def _terminating_double_double(
+    a: float, b: float, z: float, n: int, top: int
+) -> tuple[float, float, float, float]:
+    """Sum of the terms of 1F1(a; b; z) for a negative integer ``a``, as
+    ``(high, low, error, magnitude)`` in units of 2^top, with a bound
+    ``error`` on the absolute error.
+
+    ``_terminating_top`` gives ``top``. Each recurrence step is one product
+    (exact, Dekker), one sum (exact, TwoSum), a double-double times double
+    product (at most 3 u^2 without an FMA), a double-double quotient (the
+    three-term Newton form: the residual is formed by that product and an
+    accurate addition, so about 6 to 7 u^2 to first order; taken as 16) and
+    a double-double product (about 7 u^2), with u = 2^-53: about 17 u^2 by
+    first-order analysis, 25 u^2 assumed, so term k is off by at most
+    25 k u^2 of itself. Each of the n + 1 accurate additions (Joldes,
+    Muller and Popescu, ACM TOMS 44(2), 2017, Algorithm 6) adds at most
+    3 u^2 times a partial sum, which is at most the sum of the magnitudes
+    ``mag``. The bound used is 40 (n + 2) u^2 mag, with ``mag`` inflated for
+    its own rounding, plus 2^-899 for each term dropped. Powers of two are
+    exact, so the scaling adds no error.
+    """
+    sh, sl, mag, dropped = _dd_series(a, b, z, n, top)
+    mag *= 1.0 + 4.0 * (n + 2) * 2.0**-53
+    error = 40.0 * (n + 2) * _DD_U2 * mag + dropped * 2.0 ** (_DD_DROP_EXPONENT + 1)
+    return sh, sl, error, mag
+
+
+def _terminating_sum_decimal(
+    a: float, b: float, z: float, n: int, prec: int
+) -> tuple[Any, Any]:
+    """The n + 1 terms of 1F1(a; b; z) summed in ``prec``-digit decimal.
+
+    Returns the sum and the sum of the term magnitudes. Each parameter is
+    rounded to ``prec`` digits and term k by the recurrence, which with
+    u = 10^(1 - prec) / 2 is an error under 8 (k + 2) u in term k, as in
+    ``_certified_series_decimal``; the sum of the rounding errors of the
+    additions is under (n + 2) u times the sum of magnitudes, so the sum is
+    off by under (10 n + 20) u times the magnitudes, inflated by 1%.
+    """
+    import decimal
+
+    ctx = decimal.Context(prec=prec, Emax=10**9, Emin=-(10**9))
+    exact = ctx.create_decimal_from_float
+    ad, bd, zd = exact(a), exact(b), exact(z)
+    one = ctx.create_decimal(1)
+    term = total = magnitude = one
+    for k in range(n):
+        kd = ctx.create_decimal(k)
+        term = ctx.divide(
+            ctx.multiply(ctx.multiply(term, ctx.add(ad, kd)), zd),
+            ctx.multiply(ctx.add(bd, kd), ctx.add(kd, one)),
+        )
+        total = ctx.add(total, term)
+        magnitude = ctx.add(magnitude, abs(term))
+    return total, magnitude
+
+
+def _terminating_value(
+    a: float, b: float, z: float, scipy_value: float
+) -> float | None:
+    """The value of 1F1(a; b; z) for a negative integer ``a``, or None where
+    ``scipy_value`` stands.
+
+    The terms are summed in double-double arithmetic with a rounding bound
+    (``_terminating_double_double``). If the bound is at most
+    ``_TERMINATING_RETURN_TOL`` (eps / 8, so a quarter ulp at most) of the
+    sum, ``scipy_value`` stands when it is finite and within
+    ``_TERMINATING_KEEP_ULPS`` ulps of the sum, and otherwise the sum rounded
+    to double is returned (within 0.75 ulp of the value). If it is not, the
+    polynomial is summed again: exactly in rational arithmetic up to
+    ``_EXACT_MAX_TERMS`` terms if n^3 times the square of the bit lengths
+    of b and z is at most ``_EXACT_MAX_WORK``, otherwise in decimal
+    arithmetic.
+
+    The decimal precision p must satisfy (10 n + 20) 10^(1 - p) / 2 times
+    the sum of magnitudes (inflated by 1%) at most a tenth of half an ulp
+    of the result, 0.1 * 2^-53 abs(sum), so that the conversion to double
+    is the only rounding, to within a tenth of an ulp. The sum is unknown
+    beforehand: the first precision is taken from the double-double sum and
+    its bound (at least ``_TERMINATING_MIN_PRECISION``), and after each sum
+    p is recomputed from the sum just formed and the sum repeated until the
+    p used reaches it. The digit counts come from the exponents of the
+    decimal numbers (over by at most one digit), not from logarithms. A sum
+    no larger than its own rounding bound (which includes an exact 0) says
+    nothing about the value and doubles p instead. Raises ``_SumRefused``
+    before a round whose p times n would take the total past
+    ``_DECIMAL_MAX_WORK``, or after ``_TERMINATING_MAX_ROUNDS`` rounds, so a
+    polynomial whose value is exactly 0 and that is summed in decimal is
+    refused, not returned as 0.
+    """
+    n = int(-a)
+    top = _terminating_top(a, b, z, n)
+    sh, sl, error, magnitude = _terminating_double_double(a, b, z, n, top)
+    if error <= _TERMINATING_RETURN_TOL * abs(sh):
+        if math.isfinite(scipy_value):
+            gap = abs((math.ldexp(scipy_value, -top) - sh) - sl)
+            if gap <= _TERMINATING_KEEP_ULPS * math.ulp(sh):
+                return None
+        try:
+            return math.ldexp(sh, top)
+        except OverflowError:
+            return math.copysign(math.inf, sh)
+    operand_bits = sum(
+        p.bit_length() + q.bit_length()
+        for p, q in (b.as_integer_ratio(), z.as_integer_ratio())
+    )
+    if n <= _EXACT_MAX_TERMS and n**3 * operand_bits**2 <= _EXACT_MAX_WORK:
+        return _exact_polynomial_value(np.array([a]), np.array([b]), z)
+    # Digits the sum of magnitudes exceeds the value by: from the
+    # double-double sum where it is above its own bound; else from the larger
+    # of that bound and scipy's value (a scipy value above the sum of
+    # magnitudes adds nothing).
+    floor = max(abs(sh), error)
+    ratio_digits = max(0.0, (math.log(magnitude) - math.log(floor)) / _LN10)
+    if abs(sh) <= error and math.isfinite(scipy_value) and scipy_value != 0.0:
+        log_magnitude = math.log(magnitude) + top * _LN2
+        ratio_digits = max(
+            ratio_digits, (log_magnitude - math.log(abs(scipy_value))) / _LN10
+        )
+    margin = math.log10(10.0 * n + 20.0) + 17.7
+    prec = max(_TERMINATING_MIN_PRECISION, math.ceil(ratio_digits + margin) + 3)
+    import decimal
+
+    operand_digits = sum(len(decimal.Decimal(x).as_tuple().digits) for x in (b, z))
+    work = 0.0
+    for _ in range(_TERMINATING_MAX_ROUNDS):
+        # Multiplying by the exact decimal expansion of b and z costs more
+        # per digit than by a short operand: 3 ns per digit-term at 1 digit,
+        # about 3 + 0.0135 L ns at L digits of b and z together (measured at
+        # 500 to 2000 digits). Charged at 3 + 0.03 L.
+        work += prec * n * (1.0 + 0.01 * min(operand_digits, 2 * prec))
+        if work > _DECIMAL_MAX_WORK:
+            raise _SumRefused("budget")
+        total, magnitude = _terminating_sum_decimal(a, b, z, n, prec)
+        digits = (
+            math.inf
+            if total == 0
+            else float(magnitude.adjusted() - total.adjusted() + 1)
+        )
+        if digits > prec - math.log10(10.0 * n + 20.0) - 1.0:
+            prec *= 2
+            continue
+        needed = math.ceil(digits + margin) + 1
+        if prec >= needed:
+            return float(total)
+        prec = needed
+    raise _SumRefused("rounds")
+
+
 def _hyp1f1(a: ArrayLike, b: ArrayLike, z: ArrayLike) -> NDArray[np.floating]:
     """scipy's hyp1f1, routed away from where it hangs or overflows wrongly."""
     a, b, z = np.broadcast_arrays(
@@ -774,12 +1084,58 @@ def _hyp1f1(a: ArrayLike, b: ArrayLike, z: ArrayLike) -> NDArray[np.floating]:
         if np.isnan(value):
             value = _certified_overflow(ai, bi, zi)
         result.flat[i] = value
-    for i in np.flatnonzero(scipy_inf & terminating):
-        result.flat[i] = _exact_polynomial_value(
-            a.flat[i : i + 1], b.flat[i : i + 1], z.flat[i]
+    # Where the series has a pole in its denominator, or has too many terms
+    # to scan, there is no value to recompute: an overflow stays unproven.
+    b_pole = (b <= 0) & (b == np.round(b)) & (b > a)
+    scannable = terminating & ~b_pole & (a >= -_CERTIFIED_SUM_MAX_TERMS)
+    result[scipy_inf & terminating & ~scannable] = np.nan
+    # At z < 0 with b > 0 every term has one sign and nothing cancels, so
+    # scipy's finite values are not examined; its non-finite ones are.
+    summable = use_scipy & scannable & np.isfinite(z) & (z != 0) & (a < 0)
+    summable &= ~((z < 0) & (b > 0) & np.isfinite(result))
+    refused: set[str] = set()
+    for i in np.flatnonzero(summable):
+        try:
+            value = _terminating_value(a.flat[i], b.flat[i], z.flat[i], result.flat[i])
+        except _SumRefused as why:
+            # Past the budget a finite scipy value stands (it is what v2.13.0
+            # returned), flagged as unverified; a non-finite one cannot.
+            if str(why) == "rounds" or not np.isfinite(result.flat[i]):
+                result.flat[i] = np.nan
+                refused.add(str(why))
+            else:
+                refused.add("unverified")
+        else:
+            if value is not None:
+                result.flat[i] = value
+    unproven = scipy_inf & general & np.isnan(result)
+    if "budget" in refused:
+        warnings.warn(
+            "hyp1f1: returning NaN. Summing a terminating series that "
+            "cancels needs more digits times terms than the budget of "
+            f"{_DECIMAL_MAX_WORK:.0e} allows.",
+            RuntimeWarning,
+            stacklevel=3,
         )
-    unproven = scipy_inf & (general | terminating) & np.isnan(result)
-    if np.any(unanswered) or np.any(unproven):
+    if "unverified" in refused:
+        warnings.warn(
+            "hyp1f1: returning scipy's value unverified. A terminating series "
+            "cancels and summing it to double precision needs more digits "
+            f"times terms than the budget of {_DECIMAL_MAX_WORK:.0e} allows; "
+            "scipy's value there can be wrong.",
+            RuntimeWarning,
+            stacklevel=3,
+        )
+    if "rounds" in refused:
+        warnings.warn(
+            "hyp1f1: returning NaN. A terminating series did not reach a "
+            "sum known to double precision within "
+            f"{_TERMINATING_MAX_ROUNDS} decimal precisions (its value may be "
+            "exactly 0).",
+            RuntimeWarning,
+            stacklevel=3,
+        )
+    if np.any(unanswered) or np.any(unproven | (scipy_inf & terminating & ~scannable)):
         warnings.warn(
             "hyp1f1: returning NaN. Either the large-|z| asymptotic "
             "expansion (DLMF 13.7.2) does not reach double precision here "
@@ -915,10 +1271,10 @@ def hyp1f1(
       from 1e-300 to 1e4: 14 of the 150,000 points above (all with
       ``max(abs(a), abs(b)) >= 277`` and ``abs(z)`` from 10 to 1e4),
       ``hyp1f1(116.18, -146.25, 11.66)``, ``hyp1f1(-1401.302,
-      -3092.199, 1950.047)`` (an overflow), ``hyp1f1(1, 9999.5, -1e-300)``,
-      ``hyp1f1(9999.5, 0.5, -1)`` and ``hyp1f1(-1e4, 1, 1)`` return NaN
-      without a warning; the values of the last three are 1, 0.29107 and
-      -0.025079.
+      -3092.199, 1950.047)`` (an overflow), ``hyp1f1(1, 9999.5, -1e-300)``
+      and ``hyp1f1(9999.5, 0.5, -1)`` return NaN without a warning; the
+      values of the last two are 1 and 0.29107. A terminating series
+      (``a`` a negative integer) is the exception, below.
 
     A ``+-inf`` is returned only when a lower bound on the magnitude is
     proven to exceed the double range: from the expansion's logarithm,
@@ -931,8 +1287,7 @@ def hyp1f1(
     accounted for), which needs at most 1e7 terms
     (``2 max(abs(a), abs(b)) + 6 abs(z) + 100``); a sum that cancels past
     double precision is repeated in decimal arithmetic at the precision it
-    needs, within a budget of 2e8 digits times terms. A terminating series
-    that scipy overflows is summed exactly. A value below the double range
+    needs, within a budget of 2e8 digits times terms. A value below the double range
     is a signed 0.0. Otherwise the result is NaN with a ``RuntimeWarning``:
     past those limits, and at ``abs(z) >= 1e9`` when the expansion does not
     reach double precision. With ``a`` and ``b`` uniform on [-m, m] for
@@ -942,6 +1297,91 @@ def hyp1f1(
     and 92 of the first sample as NaN), in 0.1, 0.2 and 0.7 to 1.0 s per
     1,500-point array. scipy returns ``+inf`` for every overflow whatever
     its sign. At ``z = +-inf`` the limit is returned.
+
+    A terminating series (``a`` a negative integer with ``abs(a)`` at most
+    1e7, ``b`` not a pole of it) is a polynomial whose terms cancel at
+    ``z > 0`` or at ``z < 0`` with ``b < 0``, and scipy's value there can be
+    wrong without a warning, by an amount that is not a function of the
+    cancellation (``hyp1f1(-58, 3, 3)`` was off by 1.1e-7, ``(-98, 3, 3)`` by
+    1.3e-4, ``(-198, 3, 3)`` was NaN, ``(-267, -32.25, 2.52)`` was off by
+    6e16 and ``(-40, -26.33, 2.45)`` had the wrong sign). Each such entry
+    is summed in double-double arithmetic (about 106 bits) with a rounding
+    bound of ``40 (n + 2) 2^-106`` times the sum of the term magnitudes. If
+    that bound is at most eps/8 of the sum, scipy's value is kept, bit for
+    bit, when it is finite and within 4 ulps of the sum; otherwise the sum
+    rounded to double is returned (within 0.75 ulp of the value). If the
+    bound is larger (the terms exceed the sum by more than about 5.6e13 / n),
+    the polynomial is summed again: in exact rational arithmetic up to 500
+    terms where its predicted time is under about a second (it grows as
+    n^3 times the square of the bit lengths of ``b`` and ``z`` as exact
+    rationals: ``b = 5e-324`` is 1076 bits, and ``hyp1f1(-500, 5e-324,
+    3.3)`` took 25 s that way; the worst of 60 inputs at the limit, ``b``
+    and ``z`` from 5e-324 to 1e300, took 1.06 s, a sample, not a bound),
+    and otherwise in decimal arithmetic at a precision of at least 500
+    digits, set from the double-double sum and scipy's value so that
+    the rounding is under a tenth of half an ulp of the result, raised and
+    repeated as the sum shows it needs (at most 8 rounds). The work of all
+    rounds, digits times terms, with each charged by the digit length of
+    ``b`` and ``z`` (their exact decimal expansions: a multiplication by a
+    400-digit operand costs about 5 times one by a short operand), is
+    limited to the budget above and checked before each round. Past it the
+    result is NaN with a ``RuntimeWarning`` if scipy's value is not finite;
+    if it is finite, scipy's value is returned with a ``RuntimeWarning``
+    that it is unverified. It can be wrong: ``hyp1f1(-527687, -2.5,
+    0.00018556499307905919)`` is -493.0403065551114 from scipy and
+    -493.43274904317121 by mpmath (8e-4 relative). It can also be right
+    where it cannot be checked: ``hyp1f1(-2e4, 1.2345678901234567e101,
+    6.1728394506172835e100)`` (``z = b / 2``) is 0.5^20000, which
+    underflows to 0.0, and the terms cancel by 3^20000. A series of more than 4e5 terms always goes past the
+    budget.
+    The double-double step carries every parameter as a mantissa and an
+    exponent, so it has no limit on the size of ``b`` or ``z`` (``z`` may be
+    subnormal). Time per element, measured: the worst of 810 inputs
+    (``a`` in -501, -2000, -1e4, -1e5, -3.9e5; ``b`` in 1e-300, 1e-150,
+    1e-20, 0.5, -0.5, 3, 1e20, 1e101, 1e300; ``z`` of either sign at 1e-320,
+    1e-300, 1e-150, 1e-20, 3, 3e3, 1e20, 1e101, 1e300) was 0.61 s, and of
+    296 more (``a`` from -501 to -3.9e5, ``b`` of 0.5, 3, -0.5, -300.5, 1e3
+    and -1000.5, ``z`` from -300 to 1e5, and four overflow inputs that took
+    9 s in an earlier version) 0.62 s, both ``hyp1f1(-3.9e5, 3, 3)`` (NaN,
+    refused after a first round); these are samples, not a bound.
+    ``hyp1f1(-1e5, 3, 30)`` is -0.008913113650814071 in 0.4 s, and
+    ``hyp1f1(-1e6, 3, 3)`` and ``hyp1f1(-6e6, 3, 3)`` are refused after
+    the double-double pass, before any decimal round, in under half a
+    second.
+    scipy itself crashes the interpreter (#306) on inputs with ``a <= -60``
+    and ``b`` and ``z`` both at most -1e101, e.g. ``hyp1f1(-60, -1e101,
+    -1e101)`` and ``hyp1f1(-501, -1e101, -1e101)``. On a grid of ``a`` in
+    {-20, -30, -40, -60, -120, -501}, ``b`` in {-1e101, -1e300} and 18
+    values of ``z`` of either sign from 1e-320 to 1e300, it crashed only
+    there. These are not guarded. At ``z < 0`` with ``b > 0``
+    every term has one sign: finite values are not examined and non-finite
+    ones are summed again (``hyp1f1(-4, 29.78, -30.99)`` is 16.508, scipy
+    gives NaN). Measured against mpmath (60 to 150 digits): on ``a`` in
+    {-20, -58, -98, -198, -500, -1000, -2000, -5000}, ``b`` in {0.5, 1, 3,
+    10, 100, -0.5, -300.5} and ``z`` in {1e-3, 0.5, 3, 30, 300, -3} (336
+    points) the 189 points that differ from scipy are within 1.0e-16 and
+    the 147 kept are within 1.3e-15 (scipy alone: 18 non-finite, 30 more
+    off by over 1e-13, three by 9.0e188 to 5.1e246). On three random
+    samples (numpy seeds 1, 2 and 11, 4,524 points in all, with ``a`` from
+    -1 to -400, ``abs(b)`` from 0.1 to 1e3 of either sign, ``abs(z)`` from
+    1e-3 to 1e3, and not ``z < 0`` with ``b > 0``), the maximum error was
+    1.1e-16 over the 1,338 that differ from scipy and 8.0e-16 over the
+    3,186 kept (scipy alone: 96 points over 1e-12, up to 1.9e34, and
+    non-finite values). Not examined, and so not claimed: the finite values
+    scipy returns at ``z < 0``, ``b > 0`` (3.0e-13 at most over 961 random
+    points of the same ranges, seed 7), and ``abs(a)`` above 400 at random
+    ``b`` and ``z``, and scipy's finite values past the budget, which are
+    returned with the unverified ``RuntimeWarning`` above. At ``abs(a)``
+    above 1e7 the series is not scanned at all: scipy's value is returned
+    unchecked and without a warning, NaN included (``hyp1f1(-10000001, 3,
+    3)`` is NaN silently; #307 tracks a warning). An exact zero
+    stays 0 (``hyp1f1(-1, 1, 1)``) up to 500 terms when the rational sum is
+    predicted under a second; where the decimal sum is used it is NaN with
+    a ``RuntimeWarning`` (the decimal sum cannot tell it from rounding). ``hyp1f1_regularized`` inherits the
+    repair. For 1,000 elements of ``a`` in -1..-50, ``b`` in 5..50 and ``z``
+    in 0.01..0.3 the call takes 2.4 to 2.5 ms (four seeds) against 0.047 ms
+    for scipy alone and 0.096 ms before, with no rational sum, and 34 to 52
+    values differ from scipy's, none less accurate.
 
     Special cases:
     - 1F1(0; b; z) = 1
@@ -1221,11 +1661,12 @@ def hyp1f1_regularized(
     a value outside the double range is ``+-inf``. Measured against the
     closed form in mpmath at 150 digits on a grid of ``a`` in {-200, -60, -5,
     -3.5, -2, -1, -0.5, 0, 0.5, 1, 2.5}, ``m`` in {0, 1, 2, 50, 150, 300} and
-    ``z`` in {+-3, +-40, +-300, 0.01}, the relative error is below 3e-13
-    except where the 1F1 factor with a large negative integer ``a + m + 1``
-    is itself inaccurate, which this change does not touch (#302):
-    ``(-60, -1, 3)`` is off by 1.1e-7, ``(-100, -1, 3)`` by 1.3e-4 and
-    ``(-200, -1, 3)`` is NaN. Between the grid points the error is not
+    ``z`` in {+-3, +-40, +-300, 0.01} (462 points), the relative error is
+    below 3e-13 (measured max 2.83e-13, at ``(-3.5, -150, 0.01)``). A large
+    negative integer ``a + m + 1`` used to inherit the cancellation of
+    ``hyp1f1`` (#302: ``(-60, -1, 3)`` was off by 1.1e-7, ``(-100, -1, 3)``
+    by 1.3e-4 and ``(-200, -1, 3)`` was NaN); these are now within 9e-17.
+    Between the grid points the error is not
     measured. Where the 1F1 factor underflows
     to zero while the prefactor overflows (``hyp1f1_regularized(
     32.000000000000007, -33, -1e9)``, 5.9e-212) the product is not
@@ -1389,8 +1830,10 @@ def _exact_polynomial_value(a: Any, b: Any, z: float) -> float:
     conversion, which gives ``+-inf`` past the double range. Returns NaN
     when an input is not finite, a denominator
     parameter hits a pole, or the series has more than
-    ``_EXACT_MAX_TERMS`` terms (the rational arithmetic is superlinear in
-    the term count: 0.1 s at 500 terms, 4.6 s at 2000).
+    ``_EXACT_MAX_TERMS`` terms. The time grows as about n^3 times the
+    square of the bit lengths of the parameters as exact rationals
+    (measured: 0.12 s at 500 terms with b = 1.3 and z = 3.3, 25 s at 500
+    terms with b = 5e-324 and z = 3.3).
     """
     if not (np.isfinite(z) and np.all(np.isfinite(a)) and np.all(np.isfinite(b))):
         return float("nan")
