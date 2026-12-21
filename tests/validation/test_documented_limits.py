@@ -96,7 +96,9 @@ class TestProjectionsHonorTheirEllipsoidArguments:
         this would be a silent behavior change rather than a bug fix.
         """
         expected = np.sqrt(1 - WGS84_E2 * np.sin(self.LAT) ** 2) / np.cos(self.LAT)
-        assert mercator(self.LAT, self.LON).scale == pytest.approx(expected, rel=1e-15)
+        assert mercator(self.LAT, self.LON).scale == pytest.approx(
+            expected, rel=1e-15, abs=0
+        )
 
     def test_mercator_scale_follows_the_supplied_eccentricity(self):
         """On a sphere the scale factor is exactly ``sec(lat)``.
@@ -105,13 +107,15 @@ class TestProjectionsHonorTheirEllipsoidArguments:
         is the assertion that separates the two.
         """
         spherical = mercator(self.LAT, self.LON, e=0.0)
-        assert spherical.scale == pytest.approx(1.0 / np.cos(self.LAT), rel=1e-14)
+        assert spherical.scale == pytest.approx(
+            1.0 / np.cos(self.LAT), rel=1e-14, abs=0
+        )
 
     @pytest.mark.parametrize("e", [0.0, 0.05, 0.0818191908426, 0.15])
     def test_mercator_scale_varies_with_eccentricity(self, e):
         expected = np.sqrt(1 - e**2 * np.sin(self.LAT) ** 2) / np.cos(self.LAT)
         assert mercator(self.LAT, self.LON, e=e).scale == pytest.approx(
-            expected, rel=1e-14
+            expected, rel=1e-14, abs=0
         )
 
     def test_transverse_mercator_defaults_are_unchanged(self):

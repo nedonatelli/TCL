@@ -170,7 +170,7 @@ def test_gating_is_squared_and_matrix_utils_is_not():
     S = np.diag([2.0, 1.0, 0.5])
     squared = gating.mahalanobis_distance(y, S)
     assert matrix_utils.compute_mahalanobis_distance(y, S) == pytest.approx(
-        math.sqrt(squared), rel=RTOL
+        math.sqrt(squared), rel=RTOL, abs=0
     )
     assert squared == pytest.approx(0.5 + 0.25 + 0.125)
 

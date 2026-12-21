@@ -232,7 +232,7 @@ def test_escape_velocity_at_radius_matches_v2111():
             old.escape_velocity_at_radius(mu, r)
         )
     assert special_orbits.escape_velocity_at_radius(398600.4418, 6371.0) == (
-        pytest.approx(11.186135691389076, rel=1e-14)
+        pytest.approx(11.186135691389076, rel=1e-14, abs=0)
     )
 
 

@@ -611,12 +611,12 @@ class TestOrbitalQuantities:
     def test_vis_viva_family(self):
         r, a = 7000.0, 9000.0
         v = vis_viva(r, a)
-        assert v == pytest.approx(np.sqrt(GM_EARTH * (2 / r - 1 / a)), rel=1e-15)
+        assert v == pytest.approx(np.sqrt(GM_EARTH * (2 / r - 1 / a)), rel=1e-15, abs=0)
         assert vis_viva(7000.0, 7000.0) == pytest.approx(
-            circular_velocity(7000.0), rel=1e-15
+            circular_velocity(7000.0), rel=1e-15, abs=0
         )
         assert escape_velocity(7000.0) == pytest.approx(
-            np.sqrt(2) * circular_velocity(7000.0), rel=1e-15
+            np.sqrt(2) * circular_velocity(7000.0), rel=1e-15, abs=0
         )
 
     def test_period_mean_motion_consistency(self):
@@ -1065,4 +1065,4 @@ class TestSpecialOrbits:
         el = OrbitalElements(a=9000.0, e=0.35, i=0.8, raan=1.2, omega=2.5, nu=0.9)
         st = orbital_elements_to_state(el)
         e_vec = eccentricity_vector(st.r, st.v, GM_EARTH)
-        assert np.linalg.norm(e_vec) == pytest.approx(el.e, rel=1e-12)
+        assert np.linalg.norm(e_vec) == pytest.approx(el.e, rel=1e-12, abs=0)

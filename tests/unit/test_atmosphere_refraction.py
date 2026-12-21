@@ -41,8 +41,8 @@ class TestSimpleAstroRefParamsMatlab:
         rows = _load("astro_ref_params.csv")
         for rh, P, T, wl, a_ref, b_ref in rows:
             a, b = simple_astro_ref_params(rh, P, T, wl)
-            assert a == pytest.approx(a_ref, rel=RTOL_EXACT)
-            assert b == pytest.approx(b_ref, rel=RTOL_EXACT)
+            assert a == pytest.approx(a_ref, rel=RTOL_EXACT, abs=0)
+            assert b == pytest.approx(b_ref, rel=RTOL_EXACT, abs=0)
 
     def test_zero_pressure_zeroes_water_vapor_term(self):
         # SOFA refco guards the water-vapor pressure against p == 0.
@@ -77,8 +77,8 @@ class TestSinclairAtmosphereMatlab:
             )
             # Compare n-1, not n: n is ~1.0003, so rtol on n itself would
             # hide five orders of magnitude of error in the physics.
-            assert res.n - 1 == pytest.approx(n_ref - 1, rel=RTOL_SINCLAIR)
-            assert res.dndr == pytest.approx(dndr_ref, rel=RTOL_SINCLAIR)
+            assert res.n - 1 == pytest.approx(n_ref - 1, rel=RTOL_SINCLAIR, abs=0)
+            assert res.dndr == pytest.approx(dndr_ref, rel=RTOL_SINCLAIR, abs=0)
             assert res.temperature == pytest.approx(t_ref, rel=RTOL_EXACT)
             assert res.pressure == pytest.approx(p_ref, rel=RTOL_SINCLAIR)
 
@@ -103,11 +103,11 @@ class TestRemoveAddAstroRefractionMatlab:
         for alg, z0, rh, T, zt_ref, dz_ref, zb_ref, dzb_ref in rows:
             rtol = RTOL_ALG0 if int(alg) == 0 else RTOL_EXACT
             zt, dz = remove_astro_refraction(int(alg), obs, z0, rh, 101325.0, T)
-            assert dz == pytest.approx(dz_ref, rel=rtol)
+            assert dz == pytest.approx(dz_ref, rel=rtol, abs=0)
             assert zt == pytest.approx(zt_ref, rel=1e-12, abs=1e-9)
             zb, dzb = add_astro_refraction(int(alg), obs, zt_ref, rh, 101325.0, T)
             assert zb == pytest.approx(zb_ref, rel=1e-12, abs=1e-9)
-            assert dzb == pytest.approx(dzb_ref, rel=rtol)
+            assert dzb == pytest.approx(dzb_ref, rel=rtol, abs=0)
 
     @pytest.mark.matlab_validated
     def test_matches_matlab_alt_observer(self):

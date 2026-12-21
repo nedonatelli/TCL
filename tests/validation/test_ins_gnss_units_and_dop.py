@@ -64,7 +64,7 @@ class TestPositionStdConversion:
         meridian_radius, _ = radii_of_curvature(lat)
 
         std = position_std_to_error_state_units(10.0, lat, ALT)
-        assert std[0] == pytest.approx(10.0 / (meridian_radius + ALT), rel=1e-12)
+        assert std[0] == pytest.approx(10.0 / (meridian_radius + ALT), rel=1e-12, abs=0)
 
     @pytest.mark.parametrize("lat_deg", [-80.0, -45.0, 0.0, 45.0, 80.0])
     def test_longitude_component_is_the_prime_vertical_relation(self, lat_deg):
@@ -79,7 +79,7 @@ class TestPositionStdConversion:
 
         std = position_std_to_error_state_units(10.0, lat, ALT)
         expected = 10.0 / ((transverse_radius + ALT) * np.cos(lat))
-        assert std[1] == pytest.approx(expected, rel=1e-12)
+        assert std[1] == pytest.approx(expected, rel=1e-12, abs=0)
 
     def test_height_is_left_in_meters(self):
         """The third state is already meters; converting it would be the bug."""

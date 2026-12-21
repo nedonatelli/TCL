@@ -144,9 +144,12 @@ class TestRickerWavelet:
         wav = ricker_wavelet(127)  # Odd length for exact symmetry
         center = len(wav) // 2
 
-        # Check symmetry
+        # Check symmetry; abs=0 because t enters squared, so mirrored samples,
+        # including the exact zeros, are bitwise equal.
         for i in range(center):
-            assert wav[center - i - 1] == pytest.approx(wav[center + i + 1], rel=1e-10)
+            assert wav[center - i - 1] == pytest.approx(
+                wav[center + i + 1], rel=1e-10, abs=0
+            )
 
 
 # =============================================================================

@@ -125,7 +125,7 @@ class TestNormalGravity:
         res = gravity_wgs84(lat, 0.1, 250.0)
         assert_allclose(res.magnitude, normal_gravity(lat, 250.0), rtol=1e-12)
         assert np.hypot(res.g_down, res.g_north) == pytest.approx(
-            res.magnitude, rel=1e-15
+            res.magnitude, rel=1e-15, abs=0
         )
         assert res.g_east == 0.0
 
