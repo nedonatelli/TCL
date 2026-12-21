@@ -1438,6 +1438,7 @@ def hyp1f1(
     values differ from scipy's, none less accurate.
 
     Special cases:
+
     - 1F1(0; b; z) = 1 for any non-NaN ``b`` and ``z``, infinite ones
       included (scipy returns ``inf`` at a negative integer ``b`` and at
       ``b = -inf``, ``z = 0`` included)
