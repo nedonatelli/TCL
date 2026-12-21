@@ -268,6 +268,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The map projections accept arrays** (#303). `stereographic`,
+  `stereographic_inverse`, `polar_stereographic`, `oblique_stereographic`,
+  `oblique_stereographic_inverse`, `lambert_conformal_conic` and its inverse,
+  `azimuthal_equidistant`, `azimuthal_equidistant_inverse`,
+  `azimuthal_equidistant_exact`, `azimuthal_equidistant_exact_inverse`,
+  `geodetic2utm`, `utm_zone` and `utm_central_meridian` raised on
+  multi-element arrays. They now broadcast their coordinate arguments and
+  return arrays of the broadcast shape; every element equals the scalar call
+  on that element exactly, including the center point, poles, antipode, the
+  Norway and Svalbard zones and `utm_zone`'s normalization of longitudes
+  outside [-180, 180). The iterative inverses stop each element at its own
+  convergence, and an element that does not converge within `max_iter` takes
+  its last iterate silently, as a scalar call does. `utm_zone` raises
+  `ValueError` for a NaN longitude, as before, now naming the index for an
+  array. Scalar results are unchanged; the degenerate branches (the center
+  point of the azimuthal equidistant projections and their inverses, the
+  convergence of `polar_stereographic`) now return `np.float64` rather than
+  a builtin `float`.
 - **`ais_position_reports` now returns type 27 (long-range broadcast)
   reports** (#301). Only types 1, 2, 3, 18 and 19 were kept. Type 27 (ITU-R
   M.1371-5 Table 76) has whole-knot speed (63 is not available), whole-degree
