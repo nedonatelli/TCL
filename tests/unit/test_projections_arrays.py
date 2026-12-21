@@ -47,26 +47,29 @@ def _fields(result):
     return tuple(result)
 
 
+def _assert_fields_match_loop(got, scalar_call, shape):
+    for field in got:
+        assert np.shape(field) == shape
+    for idx in np.ndindex(shape):
+        want = scalar_call(idx)
+        for g, w in zip(got, want, strict=True):
+            np.testing.assert_array_equal(g[idx], w, err_msg=str(idx))
+
+
 def _assert_forward_matches_loop(func, lat, lon, *args, **kwargs):
     lat, lon = np.broadcast_arrays(lat, lon)
     got = func(lat, lon, *args, **kwargs)
-    for field in got:
-        assert np.shape(field) == lat.shape
-    for idx in np.ndindex(lat.shape):
-        want = func(lat[idx], lon[idx], *args, **kwargs)
-        for g, w in zip(got, want, strict=True):
-            assert g[idx] == w, (idx, g[idx], w)
+    _assert_fields_match_loop(
+        got, lambda idx: func(lat[idx], lon[idx], *args, **kwargs), lat.shape
+    )
 
 
 def _assert_inverse_matches_loop(func, x, y, *args, **kwargs):
     x, y = np.broadcast_arrays(x, y)
     got = func(x, y, *args, **kwargs)
-    for field in got:
-        assert np.shape(field) == x.shape
-    for idx in np.ndindex(x.shape):
-        want = func(x[idx], y[idx], *args, **kwargs)
-        for g, w in zip(got, want, strict=True):
-            assert g[idx] == w, (idx, g[idx], w)
+    _assert_fields_match_loop(
+        got, lambda idx: func(x[idx], y[idx], *args, **kwargs), x.shape
+    )
 
 
 FORWARD = {
@@ -346,8 +349,25 @@ class TestUtmZoneArrays:
     def test_nan_longitude_raises_naming_the_index(self):
         with pytest.raises(ValueError, match=r"index \(1,\)"):
             utm_zone(np.array([0.1, np.nan]))
-        with pytest.raises(ValueError, match="NaN"):
+        with pytest.raises(ValueError, match="not finite"):
             utm_zone(np.nan)
+
+    @pytest.mark.parametrize("bad", [np.inf, -np.inf])
+    def test_infinite_longitude_raises_instead_of_hanging(self, bad):
+        with pytest.raises(ValueError, match="not finite"):
+            utm_zone(bad)
+        with pytest.raises(ValueError, match=r"index \(2,\)"):
+            utm_zone(np.array([0.1, 0.2, bad]))
+        with pytest.raises(ValueError, match="not finite"):
+            geodetic2utm(0.5, bad)
+
+    @pytest.mark.parametrize("lon", [1e300, -1e300, 1e18, -1e18, 1e7])
+    def test_huge_finite_longitude_terminates_in_range(self, lon):
+        zone = utm_zone(lon)
+        assert 1 <= zone <= 60
+        got = utm_zone(np.array([lon, 0.1]))
+        assert got[0] == zone
+        assert geodetic2utm(0.5, lon).zone == zone
 
 
 class TestUtmCentralMeridianArrays:
@@ -461,3 +481,92 @@ class TestExactAzimuthalEquidistantArrays:
             np.empty((0,)), np.empty((0,)), LAT0, LON0
         )
         assert lat.shape == lon.shape == (0,)
+
+
+def test_degenerate_branch_scalars_are_float64():
+    res = azimuthal_equidistant(LAT0, LON0, LAT0, LON0)
+    assert type(res.x) is type(res.y) is np.float64
+    assert type(res.convergence) is float
+    assert type(stereographic_inverse(0.0, 0.0, POLE, 0.0)[0]) is np.float64
+    assert type(azimuthal_equidistant_inverse(0.0, 0.0, LAT0, LON0)[0]) is np.float64
+    assert type(polar_stereographic(POLE, 0.0).scale) is np.float64
+
+
+# Random, non-round inputs: squares and products of such values are where
+# numpy's scalar and array arithmetic could differ in the last bit, which
+# the round numbers above cannot show.
+N_RANDOM = 4000
+RANDOM_FORWARD = FORWARD
+RANDOM_INVERSE = INVERSE
+
+
+@pytest.mark.parametrize("name", RANDOM_FORWARD)
+def test_random_forward_equals_scalar_loop(name):
+    func, args, kwargs = RANDOM_FORWARD[name]
+    rng = np.random.default_rng(303)
+    lat = rng.uniform(-POLE, POLE, N_RANDOM)
+    lon = rng.uniform(-np.pi, np.pi, N_RANDOM)
+    with np.errstate(all="ignore"):
+        _assert_forward_matches_loop(func, lat, lon, *args, **kwargs)
+
+
+@pytest.mark.parametrize("name", RANDOM_INVERSE)
+def test_random_inverse_equals_scalar_loop(name):
+    func, args, kwargs = RANDOM_INVERSE[name]
+    rng = np.random.default_rng(304)
+    x = rng.uniform(-5e6, 5e6, N_RANDOM)
+    y = rng.uniform(-5e6, 5e6, N_RANDOM)
+    with np.errstate(all="ignore"):
+        _assert_inverse_matches_loop(func, x, y, *args, **kwargs)
+
+
+def test_random_mercator_equals_scalar_loop():
+    from pytcl.coordinate_systems.projections import mercator, mercator_inverse
+
+    rng = np.random.default_rng(305)
+    lat = rng.uniform(-1.5, 1.5, N_RANDOM)
+    lon = rng.uniform(-np.pi, np.pi, N_RANDOM)
+    _assert_forward_matches_loop(mercator, lat, lon, 0.3)
+    x = rng.uniform(-2e7, 2e7, N_RANDOM)
+    y = rng.uniform(-1.5e7, 1.5e7, N_RANDOM)
+    _assert_inverse_matches_loop(mercator_inverse, x, y, 0.3)
+
+
+def test_random_transverse_mercator_equals_scalar_loop():
+    from pytcl.coordinate_systems.projections import (
+        transverse_mercator,
+        transverse_mercator_inverse,
+    )
+
+    rng = np.random.default_rng(306)
+    lat = rng.uniform(-1.4, 1.4, N_RANDOM)
+    lon = rng.uniform(-0.1, 0.1, N_RANDOM)
+    _assert_forward_matches_loop(transverse_mercator, lat, lon, 0.0, 0.0, 0.9996)
+    x = rng.uniform(-2e5, 2e5, N_RANDOM)
+    y = rng.uniform(-9e6, 9e6, N_RANDOM)
+    _assert_inverse_matches_loop(transverse_mercator_inverse, x, y, 0.0, 0.0, 0.9996)
+
+
+def test_random_geodetic2utm_and_utm_zone_equal_scalar_loop():
+    rng = np.random.default_rng(307)
+    lat = rng.uniform(-1.45, 1.45, N_RANDOM)
+    lon = rng.uniform(-8.0, 8.0, N_RANDOM)
+    got = geodetic2utm(lat, lon)
+    for idx in range(N_RANDOM):
+        want = geodetic2utm(lat[idx], lon[idx])
+        for g, w in zip(got, want, strict=True):
+            np.testing.assert_array_equal(g[idx], w)
+    np.testing.assert_array_equal(
+        utm_zone(lon, lat), [utm_zone(lon[i], lat[i]) for i in range(N_RANDOM)]
+    )
+
+
+def test_random_exact_aeqd_equals_scalar_loop():
+    pytest.importorskip("geographiclib")
+    rng = np.random.default_rng(308)
+    lat = rng.uniform(-POLE, POLE, N_RANDOM)
+    lon = rng.uniform(-np.pi, np.pi, N_RANDOM)
+    _assert_forward_matches_loop(azimuthal_equidistant_exact, lat, lon, LAT0, LON0)
+    x = rng.uniform(-5e6, 5e6, N_RANDOM)
+    y = rng.uniform(-5e6, 5e6, N_RANDOM)
+    _assert_inverse_matches_loop(azimuthal_equidistant_exact_inverse, x, y, LAT0, LON0)

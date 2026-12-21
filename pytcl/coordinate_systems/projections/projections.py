@@ -218,7 +218,7 @@ def mercator(
     # WGS84_E2 regardless of the `e` argument, so a custom ellipsoid was
     # honored in the projected coordinates and ignored in the scale (gh-25).
     cos_lat = np.cos(lat)
-    w = np.sqrt(1 - e**2 * sin_lat**2)
+    w = np.sqrt(1 - e**2 * (sin_lat * sin_lat))
     scale = np.where(
         cos_lat > 1e-10, w / np.where(cos_lat > 1e-10, cos_lat, 1.0), np.inf
     )[()]
@@ -390,7 +390,7 @@ def transverse_mercator(
     sin_lat = np.sin(lat)
     cos_lat = np.cos(lat)
     tan_lat = np.tan(lat)
-    eta2 = ep2 * cos_lat**2
+    eta2 = ep2 * (cos_lat * cos_lat)
 
     # Longitude difference, wrapped so a central meridian near +-180 degrees
     # doesn't see a point on the far side of the antimeridian as ~360
@@ -399,23 +399,25 @@ def transverse_mercator(
 
     # Compute projection using series
     t = tan_lat
-    t2 = t**2
+    t2 = t * t
     t4 = t**4
 
     c = eta2
-    c2 = c**2
+    c2 = c * c
 
-    cos2 = cos_lat**2
+    cos2 = cos_lat * cos_lat
     cos4 = cos_lat**4
     cos6 = cos_lat**6
 
     dl = dlon
-    dl2 = dl**2
+    dl2 = dl * dl
     dl4 = dl**4
     dl6 = dl**6
 
     # Meridian arc length
-    N = a / np.sqrt(1 - e2 * sin_lat**2)  # Radius of curvature in prime vertical
+    N = a / np.sqrt(
+        1 - e2 * (sin_lat * sin_lat)
+    )  # Radius of curvature in prime vertical
 
     # Arc length from equator to latitude. `sigma = sigma - ...` (not `-=`)
     # so the series is computed out of place: `sigma = lat` aliases the
@@ -549,18 +551,18 @@ def transverse_mercator_inverse(
     cos_fp = np.cos(lat_fp)
     tan_fp = np.tan(lat_fp)
 
-    N_fp = a / np.sqrt(1 - e2 * sin_fp**2)
+    N_fp = a / np.sqrt(1 - e2 * (sin_fp * sin_fp))
     R_fp = _meridional_radius_e2(lat_fp, a, e2)
 
     t = tan_fp
-    t2 = t**2
+    t2 = t * t
     t4 = t**4
 
-    c = ep2 * cos_fp**2
-    c2 = c**2
+    c = ep2 * (cos_fp * cos_fp)
+    c2 = c * c
 
     d = x / (k0 * N_fp)
-    d2 = d**2
+    d2 = d * d
     d4 = d**4
     d6 = d**6
 
@@ -622,7 +624,7 @@ def utm_zone(
     Raises
     ------
     ValueError
-        If a longitude is NaN.
+        If a longitude is NaN or infinite.
 
     Notes
     -----
@@ -633,17 +635,20 @@ def utm_zone(
     lon_deg = np.degrees(lon)
     lat_deg = np.degrees(lat)
 
-    nan = np.isnan(lon_deg)
-    if nan.any():
+    bad = ~np.isfinite(lon_deg)
+    if bad.any():
         where = (
-            f" at index {tuple(int(i) for i in np.argwhere(nan)[0])}"
-            if nan.ndim
+            f" at index {tuple(int(i) for i in np.argwhere(bad)[0])}"
+            if bad.ndim
             else ""
         )
-        raise ValueError(f"Longitude is NaN{where}")
+        raise ValueError(f"Longitude is not finite{where}")
 
-    # Normalize longitude to -180 to 180 by repeated 360 degree steps, which
-    # is what the scalar path rounds like.
+    # fmod is exact, so reducing first leaves the 360 degree steps below
+    # identical to taking them one at a time, but bounded for huge angles.
+    lon_deg = np.fmod(lon_deg, 360.0)
+
+    # Normalize longitude to -180 to 180
     while (low := lon_deg < -180).any():
         lon_deg = np.where(low, lon_deg + 360, lon_deg)
     while (high := lon_deg >= 180).any():
@@ -1023,7 +1028,7 @@ def stereographic_inverse(
     R = N0 * np.sqrt(1 - e2) / (1 - e2 * sin_lat0**2)
 
     # Distance from center
-    rho = np.sqrt(x**2 + y**2)
+    rho = np.sqrt(x * x + y * y)
 
     # The center itself has no direction; 1.0 keeps its lanes finite and
     # its result is replaced below.
@@ -1046,7 +1051,7 @@ def stereographic_inverse(
     )
 
     # Invert conformal latitude
-    def conformal_lat_step(lat: Any) -> Any:
+    def _conformal_lat_step(lat: Any) -> Any:
         sin_lat = np.sin(lat)
         return (
             2
@@ -1057,7 +1062,7 @@ def stereographic_inverse(
             - np.pi / 2
         )
 
-    lat = _iterate_masked(chi, conformal_lat_step, tol, max_iter)
+    lat = _iterate_masked(chi, _conformal_lat_step, tol, max_iter)
 
     return np.where(at_center, lat0, lat)[()], np.where(at_center, lon0, lon)[()]
 
@@ -1129,7 +1134,7 @@ def polar_stereographic(
     # Scale factor k = rho / (a * m); at the pole the limit is k0
     cos_phi = np.cos(phi)
     off_pole = cos_phi > 1e-12
-    m = np.where(off_pole, cos_phi, 1.0) / np.sqrt(1 - e2 * sin_phi**2)
+    m = np.where(off_pole, cos_phi, 1.0) / np.sqrt(1 - e2 * (sin_phi * sin_phi))
     scale = np.where(off_pole, rho / (a * m), k0)[()]
 
     # Grid convergence: +dlon (north aspect), -dlon (south aspect)
@@ -1203,7 +1208,7 @@ def lambert_conformal_conic(
     # Compute m and t for each latitude
     def compute_m(phi: Any) -> Any:
         sin_phi = np.sin(phi)
-        return np.cos(phi) / np.sqrt(1 - e2 * sin_phi**2)
+        return np.cos(phi) / np.sqrt(1 - e2 * (sin_phi * sin_phi))
 
     def compute_t(phi: Any) -> Any:
         sin_phi = np.sin(phi)
@@ -1309,7 +1314,7 @@ def lambert_conformal_conic_inverse(
 
     def compute_m(phi: float) -> float:
         sin_phi = np.sin(phi)
-        return np.cos(phi) / np.sqrt(1 - e2 * sin_phi**2)
+        return np.cos(phi) / np.sqrt(1 - e2 * (sin_phi * sin_phi))
 
     def compute_t(phi: float) -> float:
         sin_phi = np.sin(phi)
@@ -1333,20 +1338,20 @@ def lambert_conformal_conic_inverse(
 
     # Compute rho and theta
     rho_prime = rho0 - y
-    rho = np.sign(n) * np.sqrt(x**2 + rho_prime**2)
+    rho = np.sign(n) * np.sqrt(x * x + rho_prime * rho_prime)
     theta = np.arctan2(np.sign(n) * x, np.sign(n) * rho_prime)
 
     # Compute t from rho
     t = (rho / (a * F * k0)) ** (1 / n)
 
     # Compute latitude iteratively
-    def latitude_step(lat: Any) -> Any:
+    def _latitude_step(lat: Any) -> Any:
         sin_lat = np.sin(lat)
         return np.pi / 2 - 2 * np.arctan(
             t * ((1 - e * sin_lat) / (1 + e * sin_lat)) ** (e / 2)
         )
 
-    lat = _iterate_masked(np.pi / 2 - 2 * np.arctan(t), latitude_step, tol, max_iter)
+    lat = _iterate_masked(np.pi / 2 - 2 * np.arctan(t), _latitude_step, tol, max_iter)
 
     # Longitude, canonicalized into [-pi, pi): lon0 + offset can otherwise
     # land just past the antimeridian for a central meridian near +-180
@@ -1528,7 +1533,7 @@ def azimuthal_equidistant_inverse(
     x, y = np.broadcast_arrays(x, y)
     R = _authalic_radius(a, e2)
 
-    rho = np.sqrt(x**2 + y**2)
+    rho = np.sqrt(x * x + y * y)
 
     # The center has no direction; 1.0 keeps its lanes finite and its
     # result is replaced below.
@@ -1616,7 +1621,7 @@ def _tan_quarter(phi: Any) -> Any:
 
 def _tan_quarter_squared(phi: Any) -> Any:
     """(1 + sin phi) / (1 - sin phi), finite and accurate up to the pole."""
-    return _tan_quarter(phi) ** 2
+    return _tan_quarter(phi) * _tan_quarter(phi)
 
 
 def _chi_from_w(w: float) -> float:
@@ -1726,7 +1731,7 @@ def oblique_stereographic(
 
     # Composite conformal scale: ellipsoid -> conformal sphere
     # (n R cos(chi) / (nu cos(lat))) times sphere -> plane (2 k0 / B).
-    nu = a / np.sqrt(1 - e2 * sin_lat**2)
+    nu = a / np.sqrt(1 - e2 * (sin_lat * sin_lat))
     scale = _float_or_array(2 * n * R * k0 * cos_chi / (B * nu * np.cos(lat)))
 
     # Grid convergence via the ray back to the projection center, which is
@@ -1819,16 +1824,18 @@ def oblique_stereographic_inverse(
     # back through n and c; _tan_quarter keeps it finite at the poles.
     psi = (np.log(_tan_quarter(chi)) - 0.5 * np.log(c)) / n
 
-    def newton_step(lat: Any) -> Any:
+    def _newton_step(lat: Any) -> Any:
         sin_lat = np.sin(lat)
         psi_i = np.log(
             _tan_quarter(lat) * ((1 - e * sin_lat) / (1 + e * sin_lat)) ** (e / 2)
         )
-        return lat - (psi_i - psi) * np.cos(lat) * (1 - e2 * sin_lat**2) / (1 - e2)
+        return lat - (psi_i - psi) * np.cos(lat) * (1 - e2 * (sin_lat * sin_lat)) / (
+            1 - e2
+        )
 
     lat = _iterate_masked(
         2 * np.arctan(np.exp(psi)) - np.pi / 2,
-        newton_step,
+        _newton_step,
         1e-14,
         25,
         accept_converged_step=True,
@@ -1901,7 +1908,7 @@ def azimuthal_equidistant_exact(
 
     lat, lon = np.broadcast_arrays(lat, lon)
 
-    def project(lat_i: float, lon_i: float) -> Tuple[float, float, float]:
+    def _project(lat_i: float, lon_i: float) -> Tuple[float, float, float]:
         g = geod.Inverse(
             np.degrees(lat0),
             np.degrees(lon0),
@@ -1935,10 +1942,10 @@ def azimuthal_equidistant_exact(
 
     # geographiclib solves one geodesic at a time.
     if lat.ndim == 0:
-        x, y, convergence = project(float(lat), float(lon))
+        x, y, convergence = _project(float(lat), float(lon))
         return ProjectionResult(x, y, 1.0, convergence)
     solved = np.array(
-        [project(la, lo) for la, lo in zip(lat.flat, lon.flat, strict=True)]
+        [_project(la, lo) for la, lo in zip(lat.flat, lon.flat, strict=True)]
     )
     x, y, convergence = solved.reshape(lat.shape + (3,)).transpose(
         (-1,) + tuple(range(lat.ndim))
@@ -2003,7 +2010,7 @@ def azimuthal_equidistant_exact_inverse(
     geod = _karney_geodesic(a, e2)
     x, y = np.broadcast_arrays(x, y)
 
-    def unproject(x_i: float, y_i: float) -> Tuple[float, float]:
+    def _unproject(x_i: float, y_i: float) -> Tuple[float, float]:
         s = float(np.hypot(x_i, y_i))
         if s < 1e-9:
             return float(lat0), float(lon0)
@@ -2013,9 +2020,9 @@ def azimuthal_equidistant_exact_inverse(
 
     # geographiclib solves one geodesic at a time.
     if x.ndim == 0:
-        return unproject(float(x), float(y))
+        return _unproject(float(x), float(y))
     solved = np.array(
-        [unproject(xi, yi) for xi, yi in zip(x.flat, y.flat, strict=True)]
+        [_unproject(xi, yi) for xi, yi in zip(x.flat, y.flat, strict=True)]
     )
     lat, lon = solved.reshape(x.shape + (2,)).transpose((-1,) + tuple(range(x.ndim)))
     return lat, lon
