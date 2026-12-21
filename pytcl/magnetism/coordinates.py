@@ -32,7 +32,7 @@ from scipy.integrate import solve_ivp
 
 from pytcl.coordinate_systems.conversions.geodetic import ecef2geodetic
 from pytcl.core.constants import EARTH_SEMI_MAJOR_AXIS
-from pytcl.magnetism.igrf import IGRF14
+from pytcl.magnetism.igrf import IGRF14, _igrf14_coefficients_unchecked
 from pytcl.magnetism.wmm import (
     WMM2025,
     MagneticCoefficients,
@@ -54,6 +54,16 @@ __all__ = [
 ]
 
 _REF_RADIUS_KM = 6371.2  # The magnetic models' reference radius.
+
+
+def _resolve_coeffs(
+    coeffs: MagneticCoefficients | None, year: float | None
+) -> MagneticCoefficients:
+    if coeffs is not None:
+        return coeffs
+    if year is None:
+        return IGRF14
+    return _igrf14_coefficients_unchecked(year)
 
 
 def _check_window(
@@ -82,7 +92,7 @@ def cd_rotation_matrix(
     g10: float | None = None,
     g11: float | None = None,
     h11: float | None = None,
-    coeffs: MagneticCoefficients = IGRF14,
+    coeffs: MagneticCoefficients | None = None,
     year: float | None = None,
 ) -> NDArray[np.float64]:
     """
@@ -100,7 +110,9 @@ def cd_rotation_matrix(
         Degree-1 Gauss coefficients. Either give all three or none.
     coeffs : MagneticCoefficients, optional
         Model supplying the coefficients when not given directly.
-        Default IGRF14.
+        Default: the IGRF-14 set for ``year``
+        (``create_igrf14_coefficients(year)``), or ``IGRF14`` when
+        ``year`` is None.
     year : float, optional
         Decimal year for secular variation. Default: the model epoch.
 
@@ -119,9 +131,9 @@ def cd_rotation_matrix(
     ``None``) is never checked, and neither is a call that passes
     ``g10``, ``g11`` and ``h11`` directly. The other functions in this
     module apply the same rule to their ``coeffs`` and ``year``. The default
-    ``IGRF14`` holds only the 2025.0 main field and its 2025-2030 secular
-    variation, so its window is 2025.0 to 2030.0; for earlier years pass
-    ``create_igrf14_coefficients(year)``.
+    (``coeffs=None``) selects the IGRF-14 set for ``year``, so it is silent
+    for 1900.0 to 2030.0; a supplied single-epoch set such as ``IGRF14`` is
+    judged by its own window (2025.0 to 2030.0).
 
     Examples
     --------
@@ -130,6 +142,7 @@ def cd_rotation_matrix(
     (3, 3)
     """
     if g10 is None:
+        coeffs = _resolve_coeffs(coeffs, year)
         _check_window(coeffs, year)
     return _cd_rotation(g10, g11, h11, coeffs, year)
 
@@ -138,11 +151,11 @@ def _cd_rotation(
     g10: float | None,
     g11: float | None,
     h11: float | None,
-    coeffs: MagneticCoefficients,
+    coeffs: MagneticCoefficients | None,
     year: float | None,
 ) -> NDArray[np.float64]:
     if g10 is None:
-        g10, g11, h11 = _dipole_terms(coeffs, year)
+        g10, g11, h11 = _dipole_terms(_resolve_coeffs(coeffs, year), year)
     pole = np.array([-g11, -h11, -g10], dtype=np.float64)
     pole = pole / np.linalg.norm(pole)
     phi_n = np.arctan2(pole[1], pole[0])
@@ -159,7 +172,7 @@ def itrs2cart_cd(
     g10: float | None = None,
     g11: float | None = None,
     h11: float | None = None,
-    coeffs: MagneticCoefficients = IGRF14,
+    coeffs: MagneticCoefficients | None = None,
     year: float | None = None,
 ) -> NDArray[np.float64]:
     """
@@ -190,6 +203,7 @@ def itrs2cart_cd(
     (3,)
     """
     if g10 is None:
+        coeffs = _resolve_coeffs(coeffs, year)
         _check_window(coeffs, year)
     r = _cd_rotation(g10, g11, h11, coeffs, year)
     return r @ np.asarray(z_cart, dtype=np.float64)
@@ -200,7 +214,7 @@ def cart_cd2itrs(
     g10: float | None = None,
     g11: float | None = None,
     h11: float | None = None,
-    coeffs: MagneticCoefficients = IGRF14,
+    coeffs: MagneticCoefficients | None = None,
     year: float | None = None,
 ) -> NDArray[np.float64]:
     """
@@ -233,6 +247,7 @@ def cart_cd2itrs(
     True
     """
     if g10 is None:
+        coeffs = _resolve_coeffs(coeffs, year)
         _check_window(coeffs, year)
     r = _cd_rotation(g10, g11, h11, coeffs, year)
     return r.T @ np.asarray(z_cd, dtype=np.float64)
@@ -254,7 +269,7 @@ def spher_itrs2spher_cd(
     g10: float | None = None,
     g11: float | None = None,
     h11: float | None = None,
-    coeffs: MagneticCoefficients = IGRF14,
+    coeffs: MagneticCoefficients | None = None,
     year: float | None = None,
 ) -> NDArray[np.float64]:
     """
@@ -290,6 +305,7 @@ def spher_itrs2spher_cd(
     two = z.size < 3
     full = np.concatenate([[1.0], z]) if two else z
     if g10 is None:
+        coeffs = _resolve_coeffs(coeffs, year)
         _check_window(coeffs, year)
     rot = _cd_rotation(g10, g11, h11, coeffs, year)
     out = _cart2sphere(rot @ _sphere2cart(full))
@@ -301,7 +317,7 @@ def spher_cd2spher_itrs(
     g10: float | None = None,
     g11: float | None = None,
     h11: float | None = None,
-    coeffs: MagneticCoefficients = IGRF14,
+    coeffs: MagneticCoefficients | None = None,
     year: float | None = None,
 ) -> NDArray[np.float64]:
     """
@@ -337,6 +353,7 @@ def spher_cd2spher_itrs(
     two = z.size < 3
     full = np.concatenate([[1.0], z]) if two else z
     if g10 is None:
+        coeffs = _resolve_coeffs(coeffs, year)
         _check_window(coeffs, year)
     rot = _cd_rotation(g10, g11, h11, coeffs, year)
     out = _cart2sphere(rot.T @ _sphere2cart(full))
@@ -482,7 +499,7 @@ _INF_HEIGHT = 1e37  # The reference's declare-it-infinite threshold (m).
 
 def trace2earth_mag_apex(
     z_cart: ArrayLike,
-    coeffs: MagneticCoefficients = IGRF14,
+    coeffs: MagneticCoefficients | None = None,
     year: float | None = None,
     rel_tol: float = 1e-6,
     abs_tol: float = 1e-9,
@@ -504,7 +521,9 @@ def trace2earth_mag_apex(
     z_cart : array_like
         (3,) ITRS position in meters.
     coeffs : MagneticCoefficients, optional
-        Field model. Default IGRF14.
+        Field model. Default: the IGRF-14 set for ``year``
+        (``create_igrf14_coefficients(year)``), or ``IGRF14`` when
+        ``year`` is None.
     year : float, optional
         Decimal year. Default: the model epoch.
     rel_tol, abs_tol : float, optional
@@ -530,6 +549,7 @@ def trace2earth_mag_apex(
     >>> apex.shape
     (3,)
     """
+    coeffs = _resolve_coeffs(coeffs, year)
     _check_window(coeffs, year)
     return _trace_apex(z_cart, coeffs, year, rel_tol, abs_tol)
 
@@ -614,7 +634,7 @@ def _magnetic_potential(
 def itrs2magnetic_apex(
     z_cart: ArrayLike,
     h_r: float = 0.0,
-    coeffs: MagneticCoefficients = IGRF14,
+    coeffs: MagneticCoefficients | None = None,
     year: float | None = None,
     rel_tol: float = 1e-6,
     abs_tol: float = 1e-9,
@@ -660,6 +680,7 @@ def itrs2magnetic_apex(
     >>> z.shape
     (3,)
     """
+    coeffs = _resolve_coeffs(coeffs, year)
     _check_window(coeffs, year)
     x0 = np.asarray(z_cart, dtype=np.float64).reshape(3)
     y = coeffs.epoch if year is None else year
@@ -682,7 +703,7 @@ def itrs2magnetic_apex(
 
 def itrs2qd(
     z_cart: ArrayLike,
-    coeffs: MagneticCoefficients = IGRF14,
+    coeffs: MagneticCoefficients | None = None,
     year: float | None = None,
     rel_tol: float = 1e-6,
     abs_tol: float = 1e-9,
@@ -721,6 +742,7 @@ def itrs2qd(
     >>> z.shape
     (3,)
     """
+    coeffs = _resolve_coeffs(coeffs, year)
     _check_window(coeffs, year)
     x0 = np.asarray(z_cart, dtype=np.float64).reshape(3)
     y = coeffs.epoch if year is None else year

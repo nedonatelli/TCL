@@ -15,11 +15,13 @@ mathematical oracle for the tracer.
 """
 
 import csv
+import warnings
 from pathlib import Path
 
 import numpy as np
 import pytest
 
+from pytcl.core.exceptions import OutsideValidityWarning
 from pytcl.magnetism.coordinates import (
     _dipole_terms,
     cart_cd2itrs,
@@ -33,7 +35,7 @@ from pytcl.magnetism.coordinates import (
     spher_itrs2spher_cd,
     trace2earth_mag_apex,
 )
-from pytcl.magnetism.igrf import IGRF14
+from pytcl.magnetism.igrf import IGRF14, create_igrf14_coefficients
 from pytcl.magnetism.wmm import WMM2025, MagneticCoefficients
 
 FIXTURE = Path(__file__).parent.parent / "fixtures" / "matlab" / "magnetic_coords.csv"
@@ -239,3 +241,118 @@ class TestDipoleClosedForm:
             # given by the trace direction.
             _, sign = trace2earth_mag_apex(TRACE_PTS[:, k])
             assert np.sign(z[0]) == -sign
+
+
+# Degree-1 rows of the IAGA igrf14coeffs.txt table (nT), transcribed
+# independently of pytcl's embedded copy: epoch -> (g10, g11, h11).
+IAGA_DEGREE1 = {
+    1950.0: (-30554.0, -2250.0, 5815.0),
+    1990.0: (-29775.0, -1848.0, 5406.0),
+    1995.0: (-29692.0, -1784.0, 5306.0),
+    2010.0: (-29496.57, -1586.42, 4944.26),
+    2015.0: (-29441.46, -1501.77, 4795.99),
+}
+IAGA_SV_2025 = (12.6, 10.0, -21.5)
+IAGA_2025 = (-29350.0, -1410.3, 4545.5)
+
+
+def _iaga_dipole(year: float) -> tuple[float, float, float]:
+    if year >= 2025.0:
+        return tuple(
+            c + (year - 2025.0) * sv
+            for c, sv in zip(IAGA_2025, IAGA_SV_2025, strict=True)
+        )
+    lo = max(e for e in IAGA_DEGREE1 if e <= year)
+    hi = min(e for e in IAGA_DEGREE1 if e > year)
+    f = (year - lo) / (hi - lo)
+    return tuple(
+        a + f * (b - a) for a, b in zip(IAGA_DEGREE1[lo], IAGA_DEGREE1[hi], strict=True)
+    )
+
+
+DEFAULT_YEARS = [1950.0, 1990.0, 1992.5, 2010.0, 2027.0]
+DENVER_ITRS = np.array([-1.2699e6, -4.7970e6, 4.0e6])
+
+
+class TestDefaultCoefficientsSelectIgrfSetForYear:
+    @pytest.mark.parametrize("year", DEFAULT_YEARS)
+    def test_default_rotation_matches_iaga_table(self, year):
+        g10, g11, h11 = _iaga_dipole(year)
+        np.testing.assert_allclose(
+            cd_rotation_matrix(year=year),
+            cd_rotation_matrix(g10, g11, h11),
+            rtol=0,
+            atol=1e-12,
+        )
+
+    @pytest.mark.parametrize("year", DEFAULT_YEARS)
+    def test_default_is_bit_identical_to_explicit_set(self, year):
+        coeffs = create_igrf14_coefficients(year)
+        assert np.array_equal(
+            cd_rotation_matrix(year=year), cd_rotation_matrix(coeffs=coeffs, year=year)
+        )
+        assert np.array_equal(
+            itrs2cart_cd(DENVER_ITRS, year=year),
+            itrs2cart_cd(DENVER_ITRS, coeffs=coeffs, year=year),
+        )
+        assert np.array_equal(
+            cart_cd2itrs(DENVER_ITRS, year=year),
+            cart_cd2itrs(DENVER_ITRS, coeffs=coeffs, year=year),
+        )
+        assert np.array_equal(
+            spher_itrs2spher_cd(Z_SPH, year=year),
+            spher_itrs2spher_cd(Z_SPH, coeffs=coeffs, year=year),
+        )
+        assert np.array_equal(
+            spher_cd2spher_itrs(Z_SPH, year=year),
+            spher_cd2spher_itrs(Z_SPH, coeffs=coeffs, year=year),
+        )
+
+    @pytest.mark.parametrize("year", [1990.0, 2010.0])
+    def test_apex_functions_use_the_years_set(self, year):
+        coeffs = create_igrf14_coefficients(year)
+        for default, explicit in (
+            (
+                trace2earth_mag_apex(Z_TEST, year=year),
+                trace2earth_mag_apex(Z_TEST, coeffs, year),
+            ),
+            (
+                itrs2magnetic_apex(Z_TEST, year=year),
+                itrs2magnetic_apex(Z_TEST, coeffs=coeffs, year=year),
+            ),
+            (itrs2qd(Z_TEST, year=year), itrs2qd(Z_TEST, coeffs=coeffs, year=year)),
+        ):
+            for a, b in zip(default, explicit, strict=True):
+                assert np.array_equal(a, b)
+
+    def test_year_none_is_unchanged(self):
+        assert np.array_equal(cd_rotation_matrix(), cd_rotation_matrix(coeffs=IGRF14))
+        assert np.array_equal(itrs2cart_cd(Z_TEST), itrs2cart_cd(Z_TEST, coeffs=IGRF14))
+        assert np.array_equal(
+            trace2earth_mag_apex(Z_TEST)[0],
+            trace2earth_mag_apex(Z_TEST, IGRF14)[0],
+        )
+
+    @pytest.mark.parametrize("year", [1950.0, 1990.0, 2010.0])
+    def test_explicit_igrf14_keeps_the_extrapolation(self, year):
+        g10, g11, h11 = _dipole_terms(IGRF14, year)
+        with pytest.warns(OutsideValidityWarning):
+            explicit = cd_rotation_matrix(coeffs=IGRF14, year=year)
+        np.testing.assert_allclose(
+            explicit,
+            cd_rotation_matrix(g10, g11, h11),
+            rtol=0,
+            atol=1e-12,
+        )
+
+    def test_silent_inside_1900_2030(self):
+        for year in (1900.0, 1950.0, 2030.0):
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")
+                cd_rotation_matrix(year=year)
+                trace2earth_mag_apex(Z_TEST, year=year)
+
+    @pytest.mark.parametrize("year", [1890.0, 2035.0])
+    def test_warns_outside_1900_2030(self, year):
+        with pytest.warns(OutsideValidityWarning):
+            cd_rotation_matrix(year=year)

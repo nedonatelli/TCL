@@ -200,6 +200,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`magnetism.coordinates` selects the IGRF-14 set for the requested year
+  (#304).** `cd_rotation_matrix`, `itrs2cart_cd`, `cart_cd2itrs`,
+  `spher_itrs2spher_cd`, `spher_cd2spher_itrs`, `trace2earth_mag_apex`,
+  `itrs2magnetic_apex` and `itrs2qd` now default `coeffs=None`, which means
+  `create_igrf14_coefficients(year)` (as `igrf` does) instead of the 2025.0
+  `IGRF14` constant. Results change for any `year` outside 2025-2030: at
+  Denver the dipole axis moves 0.73 degrees for 1950, 0.26 for 1990 and 0.17
+  for 2010, and these years no longer warn inside 1900-2030. Calls with
+  `year=None`, or with an explicit `coeffs`, are bit-identical to before. For
+  the old behavior pass `coeffs=IGRF14`.
 - **NRLMSISE-00 warnings have categories.** `ghp7` non-convergence, in both
   the compiled and pure-Python paths, is `ConvergenceWarning`; a converged
   `ghp7` altitude outside the documented range is `OutsideValidityWarning`;
@@ -214,9 +224,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function there defaults to `IGRF14`, so any explicit year before 2025 warns,
   e.g. `cd_rotation_matrix(year=1990.0)`, `igrf(..., IGRF14)` and
   `magnetic_north_pole(year, IGRF14)`. The default `IGRF14` holds the 2025.0
-  epoch only (window 2025.0-2030.0); for earlier years pass
-  `coeffs=create_igrf14_coefficients(year)`. Selecting the year's IGRF
-  interval automatically is tracked in #304.
+  epoch only (window 2025.0-2030.0); the `magnetism.coordinates` functions
+  have since stopped defaulting to it (see #304 below).
 - **`MagneticCoefficients` and `HighResCoefficients` gained two fields each**
   (`valid_start`, `valid_end`; 6 to 8 and 8 to 10 fields). Positional tuple
   unpacking of either now fails; keyword and positional construction still
