@@ -360,11 +360,11 @@ class TestCoordinatesJudgeIGRFCoefficientsByTheirOwnWindow:
     """`geog_heading2mag`/`mag_heading2geog` (and their siblings in
     coordinates.py) accept any `MagneticCoefficients`, IGRF14 included. IGRF14
     holds only the 2025.0 main field plus its 2025-2030 secular variation, so
-    its window is 2025.0 to 2030.0: 1990.0 is a 35-year backward extrapolation (about 676 nT
-    at Denver against the interpolated IGRF) and must warn, with IGRF's own
-    window in the message and not a WMM window derived from ``epoch``. For
-    earlier years the interpolated ``create_igrf14_coefficients(year)`` set is
-    the in-window choice.
+    its window is 2025.0 to 2030.0: 1990.0 is a 35-year backward
+    extrapolation (about 676 nT at Denver against the interpolated IGRF) and
+    must warn, with IGRF's own window in the message and not a WMM window
+    derived from ``epoch``. For earlier years the interpolated
+    ``create_igrf14_coefficients(year)`` set is the in-window choice.
     """
 
     def test_geog_heading2mag_with_igrf14_before_its_window_warns(self):
