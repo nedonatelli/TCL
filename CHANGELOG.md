@@ -205,11 +205,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `spher_itrs2spher_cd`, `spher_cd2spher_itrs`, `trace2earth_mag_apex`,
   `itrs2magnetic_apex` and `itrs2qd` now default `coeffs=None`, which means
   `create_igrf14_coefficients(year)` (as `igrf` does) instead of the 2025.0
-  `IGRF14` constant. Results change for any `year` outside 2025-2030: at
-  Denver the dipole axis moves 0.73 degrees for 1950, 0.26 for 1990 and 0.17
-  for 2010, and these years no longer warn inside 1900-2030. Calls with
-  `year=None`, or with an explicit `coeffs`, are bit-identical to before. For
-  the old behavior pass `coeffs=IGRF14`.
+  `IGRF14` constant. Results change for years before 2025.0 (later years
+  still use the 2025.0 set): at Denver the dipole axis moves 0.73 degrees for
+  1950, 0.26 for 1990 and 0.17 for 2010. Calls with `year=None`, or with an
+  explicit `coeffs`, are unchanged. For the old behavior pass
+  `coeffs=IGRF14`. The default is silent for 1900.0-2030.0 and warns
+  `OutsideValidityWarning` outside it.
 - **NRLMSISE-00 warnings have categories.** `ghp7` non-convergence, in both
   the compiled and pure-Python paths, is `ConvergenceWarning`; a converged
   `ghp7` altitude outside the documented range is `OutsideValidityWarning`;
@@ -218,14 +219,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `UserWarning` subclasses, so existing filters still match.
 - **The magnetic coordinate functions now warn.** `pytcl.magnetism.coordinates`
   documented that it never checked a coefficient set's window; it now does,
-  using the set's own window rather than epoch + 5 years. A caller who passed
-  a year outside the window (for example `geog_heading2mag` with `WMM2025` at
-  2000.0) now gets `OutsideValidityWarning`; the result is unchanged. Every
-  function there defaults to `IGRF14`, so any explicit year before 2025 warns,
-  e.g. `cd_rotation_matrix(year=1990.0)`, `igrf(..., IGRF14)` and
-  `magnetic_north_pole(year, IGRF14)`. The default `IGRF14` holds the 2025.0
-  epoch only (window 2025.0-2030.0); the `magnetism.coordinates` functions
-  have since stopped defaulting to it (see #304 below).
+  using the set's own window rather than epoch + 5 years. A caller who passes
+  a year outside the window of a supplied set (for example `geog_heading2mag`
+  with its default `WMM2025` at 2000.0, or any function with
+  `coeffs=IGRF14` at 1990.0) now gets `OutsideValidityWarning`; the result is
+  unchanged. The IGRF defaults of the other functions are selected by year
+  (see the #304 entry above), so they warn only outside 1900.0-2030.0.
 - **`MagneticCoefficients` and `HighResCoefficients` gained two fields each**
   (`valid_start`, `valid_end`; 6 to 8 and 8 to 10 fields). Positional tuple
   unpacking of either now fails; keyword and positional construction still

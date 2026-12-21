@@ -21,6 +21,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from pytcl.coordinate_systems.conversions.geodetic import geodetic2ecef
 from pytcl.core.exceptions import OutsideValidityWarning
 from pytcl.magnetism.coordinates import (
     _dipole_terms,
@@ -271,7 +272,7 @@ def _iaga_dipole(year: float) -> tuple[float, float, float]:
 
 
 DEFAULT_YEARS = [1950.0, 1990.0, 1992.5, 2010.0, 2027.0]
-DENVER_ITRS = np.array([-1.2699e6, -4.7970e6, 4.0e6])
+DENVER_ITRS = geodetic2ecef(np.radians(40.0), np.radians(-105.0), 0.0)
 
 
 class TestDefaultCoefficientsSelectIgrfSetForYear:
