@@ -332,29 +332,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `(-501, -1e101, -1e101)`, `(-50, -1e16, -1e16)` and `(-60, -1e16, -1e14)`.
   On grids run in subprocesses (scipy 1.17.1, macOS arm64) it crashed only
   with `a <= -50`, `b` at or below -4.51e15 and `z` below about `b / 100`,
-  well below the -1e101 #306 reported; none of 78 points with `b` a pole and
-  160 non-terminating points crashed. Since that boundary is a sample, a
-  terminating series (not at a pole of `b`) with `abs(b)` or `abs(z)` at
-  least 1e15, either sign, is no longer passed to scipy: it goes through the
-  double-double, rational and decimal sums with no scipy value to keep, and
-  is NaN with the budget `RuntimeWarning` where the sum is refused. The four
-  inputs above are 0.0, -0.0, 0.0 and 0.5471566423907614, matching mpmath.
-  This changes `hyp1f1(-2e4, 1.2345678901234567e101,
-  6.1728394506172835e100)` from scipy's 0.0 (right, 0.5^20000) with the
-  unverified warning to NaN with the budget warning; on the 810-input timing
-  grid, 12 of the 450 entries now routed are refused this way. Past 1e7
-  terms the series is not summed, and scipy's value was returned unchecked
-  and silently; it is now treated as past the budget: a finite value is
+  well below the -1e101 #306 reported; none of 78 points with `b` a pole,
+  160 non-terminating points, or 240 points with `b` above -1e15 and `z`
+  up to +-1e300 crashed. A terminating series (not at a pole of `b`) with
+  `b <= -1e15`, a conservative cut below that sampled boundary, is no
+  longer passed to scipy: it goes through the double-double, rational and
+  decimal sums with no scipy value to keep, and is NaN with the budget
+  `RuntimeWarning` where the sum is refused. The four inputs above are 0.0,
+  -0.0, 0.0 and 0.5471566423907614, matching mpmath. Past 1e7 terms the
+  series is not summed, and scipy's value was returned unchecked and
+  silently; it is now treated as past the budget: a finite value is
   returned with the unverified `RuntimeWarning`
   (`hyp1f1(-49411108, -0.5, 2.4382233129238437e-06)`, 3.4e-13 off) and a
   non-finite one is NaN with the budget `RuntimeWarning`
   (`hyp1f1(-10000001, 3, 3)`, `hyp1f1(-22493905, 1, 5.813236948981702e-07)`),
   so the behavior no longer changes silently at `abs(a) = 1e7`. With
-  `abs(b)` or `abs(z)` at least 1e15 such an entry is NaN with that warning
-  and scipy is not called. As below 1e7, finite values at `z < 0` with
-  `b > 0` (terms of one sign) are not flagged. Values elsewhere are
-  unchanged, bit for bit; the budget and unverified warnings no longer say
-  the series cancels, which past 1e7 terms is not known.
+  `b <= -1e15` such an entry is NaN with that warning and scipy is not
+  called. As below 1e7, finite values at `z < 0` with `b > 0` (terms of one
+  sign) are not flagged. Values elsewhere are unchanged, bit for bit; the
+  budget and unverified warnings no longer say the series cancels, which
+  past 1e7 terms is not known.
+
+- **`hyp1f1(0, b, z)` is 1.** scipy returned `inf` at any negative integer
+  `b`, `z = 0` included (`hyp1f1(0, -3, 3)`, `hyp1f1(0, -1e300, -1e300)`);
+  it is now 1 for every `b` and every non-NaN `z`.
 
 - **`hyp1f1_regularized` no longer overflows its prefactor at a non-positive
   integer `b`** (#300). At `b = -m` the prefactor `(a)_{m+1} z^{m+1} / (m+1)!`

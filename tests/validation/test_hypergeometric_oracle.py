@@ -1299,14 +1299,13 @@ class TestTerminatingCancellation:
         assert not recwarn
 
     @pytest.mark.parametrize("a", [-2e4, -5e4])
-    def test_underflowing_polynomial_past_the_scipy_cut_is_nan(self, a):
-        # (1 - z / b)^n = 0.5^n underflows to 0.0 and the terms cancel by
-        # 3^n, past the budget. abs(b) >= 1e15 is summed without calling
-        # scipy (#306), so there is no scipy value to fall back on (v2.13.0
-        # returned scipy's 0.0).
-        with pytest.warns(RuntimeWarning, match="budget"):
+    def test_underflowing_polynomial_is_zero_with_a_warning(self, a):
+        # (1 - z / b)^n = 0.5^n underflows; the terms cancel by 3^n, past
+        # the budget, so scipy's 0.0 stands (v2.13.0 returned it too), but
+        # unverified. b > 0 is outside the scipy crash cut (#306).
+        with pytest.warns(RuntimeWarning, match="unverified"):
             got = hyp1f1(a, 1.2345678901234567e101, 6.1728394506172835e100)
-        assert np.isnan(got)
+        assert got == 0.0
 
     @pytest.mark.parametrize(
         "a,b,z",
@@ -1402,9 +1401,9 @@ def _hyp1f1_in_a_subprocess(a, b, z):
 class TestScipyCrashRegion:
     """scipy's hyp1f1 crashes the interpreter (SIGSEGV) on some terminating
     series (#306): measured in subprocesses (scipy 1.17.1, macOS arm64), at
-    a <= -50 with b at or below about -4.51e15 and z below about b / 100.
-    Terminating entries with abs(b) or abs(z) >= 1e15 are summed without
-    calling scipy. Every call that could reach scipy there runs in a
+    a <= -50 with b at or below about -4.51e15 and z below about b / 100,
+    and at none of 240 points with b above -1e15 and abs(z) up to 1e300.
+    Terminating entries with b <= -1e15 are summed without calling scipy. Every call that could reach scipy there runs in a
     subprocess or behind a spy that refuses it, so a regression fails a test
     instead of killing pytest. Oracle: mpmath with its precision cap raised
     (these values are 1e-24780 to 1e23880, from terms that cancel by
@@ -1452,7 +1451,7 @@ class TestScipyCrashRegion:
         def spied(a, b, z):
             a, b, z = np.broadcast_arrays(a, b, z)
             calls.extend(zip(a.ravel(), b.ravel(), z.ravel(), strict=True))
-            if np.any((np.abs(b) >= 1e15) | (np.abs(z) >= 1e15)):
+            if np.any(b <= -1e15):
                 raise AssertionError("scipy's hyp1f1 called past the cut")
             return real(a, b, z)
 
@@ -1472,7 +1471,7 @@ class TestScipyCrashRegion:
         assert len(caught) == 1 and "budget" in caught[0]
 
     def test_scipy_is_not_called_past_the_cut(self, scipy_calls, recwarn):
-        kept = [(-58.0, 3.0, 3.0), (-60.0, 9.99e14, 3.0), (-60.0, -3.5, 9.99e14)]
+        kept = [(-58.0, 3.0, 3.0), (-60.0, -9.99e14, 3.0), (-60.0, 1e101, 3.0)]
         a, b, z = (np.array(c) for c in zip(*(self.CRASHED_SCIPY + kept), strict=True))
         got = hyp1f1(a, b, z)
         assert scipy_calls == kept
@@ -1485,6 +1484,20 @@ class TestScipyCrashRegion:
         with pytest.warns(RuntimeWarning, match="budget"):
             assert np.isnan(hyp1f1(-5000.0, -1e16, -1e16))
         assert not scipy_calls
+
+
+class TestZeroNumeratorParameter:
+    """1F1(0; b; z) = 1; scipy returns inf at any negative integer b."""
+
+    def test_is_one_for_any_b_and_z(self, recwarn):
+        b = np.array([-1e300, -1e101, -1e16, -3.0, -0.5, 3.0, 1e300])
+        z = np.array([-1e300, -1e16, 0.0, 3.0, 1e300, math.inf, -math.inf])
+        bb, zz = np.meshgrid(b, z)
+        assert np.array_equal(hyp1f1(0.0, bb, zz), np.ones(bb.shape))
+        assert not recwarn
+
+    def test_nan_argument_stays_nan(self):
+        assert np.isnan(hyp1f1(0.0, -3.0, math.nan))
 
 
 class TestPastTheSummedRange:
