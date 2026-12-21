@@ -290,12 +290,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inputs. The projection functions now square by multiplication, so scalar
   and array calls agree, and scalar results may differ from v2.13 in the last
   few ulps for some inputs (`mercator`, `transverse_mercator` and its
-  inverse, and the functions above). Measured on random inputs against
-  v2.13: `lambert_conformal_conic_inverse` up to 8 ulp (1.6e-15 relative),
-  `azimuthal_equidistant_inverse` up to 2 ulp, `oblique_stereographic` and
-  `stereographic` (oblique) up to 2 ulp; `stereographic_inverse` moved a
-  latitude by up to 32 ulp (5.7e-15 relative, 1.1e-16 rad) on sampled
-  inputs.
+  inverse, and the functions above). Largest differences from v2.13 observed
+  on 3,000 random inputs per function (samples, not bounds):
+  `lambert_conformal_conic_inverse` 8 ulp (1.6e-15 relative),
+  `azimuthal_equidistant_inverse` 2 ulp, forward oblique `stereographic` 2 ulp.
+  A single input found in review moved a `stereographic_inverse` latitude by
+  32 ulp (5.7e-15 relative, 1.1e-16 rad); none of the 3,000 sampled inputs
+  moved it.
 - **`utm_zone` and `geodetic2utm` no longer hang on a non-finite or huge
   longitude.** An infinite longitude, or a very large one (1e18 radians), looped
   forever. A non-finite longitude now raises `ValueError` (naming the index
@@ -308,8 +309,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (latitude and longitude, which echoed `lat0` and `lon0`, even when `int`);
   `polar_stereographic` at the pole (`scale`, which echoed `k0`, even when
   `int`) and, at every point, its `convergence`, which echoed the longitude
-  and is now `np.float64` for float input (`np.int64` for `int` input). The exact
-  azimuthal equidistant pair, `utm_zone`, `geodetic2utm` and
+  and is now `np.float64` for float input (`np.int64` for `int` input).
+  The exact azimuthal equidistant pair, `utm_zone`, `geodetic2utm` and
   `oblique_stereographic` return the types they did.
 
 - **`ais_position_reports` now returns type 27 (long-range broadcast)
