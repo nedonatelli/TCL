@@ -288,8 +288,8 @@ class HDF5Storage(StorageBackend):
 
         try:
             return list(self._file[group].keys())
-        except KeyError:
-            raise KeyError(f"Group '{group}' not found in HDF5 file") from None
+        except KeyError as err:
+            raise KeyError(f"Group '{group}' not found in HDF5 file") from err
 
     def get_metadata(self, name: str) -> Dict[str, Any]:
         """Get metadata for a dataset or group.
