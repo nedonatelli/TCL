@@ -787,7 +787,12 @@ class TestRoundTripIntegrity:
             covs = np.array([np.eye(4) * (1 + 0.01 * k) for k in range(n_steps)])
             times = np.arange(n_steps, dtype=np.float64)
             src_db.store_track_history(tid, states, covs, times)
-            original_states[tid] = {"states": states, "covs": covs, "times": times}
+            original_states[tid] = {
+                "x0": x0,
+                "states": states,
+                "covs": covs,
+                "times": times,
+            }
 
         # Phase 2: export to HDF5
         h5_path = str(tmp_path / "roundtrip.h5")
@@ -803,12 +808,23 @@ class TestRoundTripIntegrity:
         store.export_to_sql(dst_db, scenario_id="rt")
         store.close()
 
-        # Verify
-        for tid in original_states:
+        # Every hop copies float64 values without arithmetic, so the round
+        # trip must be bit-exact. The history holds the initiate_track state
+        # and the first stored step, both at t=0 (ORDER BY timestamp leaves
+        # their order unspecified), then the remaining steps.
+        for tid, orig in original_states.items():
             history = dst_db.get_track_history(tid)
-            # States should match (allow for initial state from initiate_track)
-            assert history["states"].shape[1] == 4
-            assert len(history["timestamps"]) >= n_steps
+            np.testing.assert_array_equal(
+                history["timestamps"], np.concatenate([[0.0], orig["times"]])
+            )
+            at_zero = history["states"][:2]
+            expected_at_zero = np.array([orig["x0"], orig["states"][0]])
+            np.testing.assert_array_equal(
+                at_zero[np.lexsort(at_zero.T)],
+                expected_at_zero[np.lexsort(expected_at_zero.T)],
+            )
+            np.testing.assert_array_equal(history["states"][2:], orig["states"][1:])
+            np.testing.assert_array_equal(history["covariances"][2:], orig["covs"][1:])
         dst_db.close()
 
 
