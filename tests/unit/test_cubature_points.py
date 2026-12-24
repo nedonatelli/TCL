@@ -9,6 +9,7 @@ import itertools
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -738,7 +739,9 @@ class TestSphericalRadialBetaGeneralization:
     assertion they claimed far more than was ever measured.
     """
 
-    _DEFAULT_CASES = [(n, degree) for n in (1, 2, 3, 4) for degree in (3, 5, 7, 9)]
+    _DEFAULT_CASES: ClassVar[list] = [
+        (n, degree) for n in (1, 2, 3, 4) for degree in (3, 5, 7, 9)
+    ]
 
     @pytest.mark.parametrize("n,degree", _DEFAULT_CASES)
     def test_explicit_beta_0_bit_identical_to_omitted(self, n, degree):
@@ -1233,7 +1236,7 @@ class TestGenzKeister:
     # monomial that breaks m=15 there, (6, 6, 6, 6, 6), needs five
     # simultaneously nonzero exponents that no n<=4 case here could ever
     # construct -- the exact blind spot that let the n<=4-only floor ship.
-    _FLOOR_CASES = [
+    _FLOOR_CASES: ClassVar[list] = [
         (0, 1, 16),
         (0, 2, 15),
         (0, 3, 15),
@@ -1336,7 +1339,7 @@ class TestGenzKeister:
 
     # ---- milestone bonus: n=1 marginal exceeds the generic bound ----
 
-    _MILESTONE_CASES = [
+    _MILESTONE_CASES: ClassVar[list] = [
         (0, 1, 5),  # base rule: 0, +-sqrt(3) IS the 3-point Gauss-Hermite rule
         (0, 4, 15),  # nu=[3,...] stage complete
         (0, 9, 29),  # nu=[3,5,...] stage complete
@@ -1771,7 +1774,7 @@ class TestSeventhOrderAlgorithms:
     must claim no more than this table.
     """
 
-    CASES = [  # (algorithm, n, expected_num_points)
+    CASES: ClassVar[list] = [  # (algorithm, n, expected_num_points)
         (1, 3, 2**3 + 2 * 9 + 1),
         (1, 4, 2**4 + 2 * 16 + 1),
         (1, 6, 2**6 + 2 * 36 + 1),
@@ -1864,7 +1867,9 @@ class TestSeventhOrderMatlabFixtures:
     # docstrings and TestSeventhOrderAlgorithms.CASES's inline note) --
     # a "matches MATLAB" comparison for them would necessarily fail by
     # design and would not indicate a defect in this port.
-    _PARITY_CASES = [c for c in TestSeventhOrderAlgorithms.CASES if c[0] not in (3, 8)]
+    _PARITY_CASES: ClassVar[list] = [
+        c for c in TestSeventhOrderAlgorithms.CASES if c[0] not in (3, 8)
+    ]
 
     @pytest.mark.parametrize("algorithm,n,_", _PARITY_CASES)
     def test_matches_matlab(self, algorithm, n, _):
@@ -1888,7 +1893,7 @@ class TestSmolyakPoints:
 
     # The brief's verified grid: every (n, level) here (algorithm 0) is
     # what the docstring may claim without consulting the MEASURED table.
-    SWEEP = [(n, lv) for n in (1, 2, 3, 4, 5) for lv in (0, 1, 2, 3)]
+    SWEEP: ClassVar[list] = [(n, lv) for n in (1, 2, 3, 4, 5) for lv in (0, 1, 2, 3)]
 
     # Measured total-degree exactness per (algorithm, n, level), with a
     # measured-FAILING monomial of degree+1 pinning sharpness (guards
@@ -1901,7 +1906,7 @@ class TestSmolyakPoints:
     # every measured cell; cells with n <= level additionally exceed it
     # (the GK milestone bonus degrees surfacing through the combination),
     # which is why this table, not 2*level+1, is the claim.
-    MEASURED = [
+    MEASURED: ClassVar[list] = [
         # algorithm 0: levels 0..3, n = 1..8
         (0, 1, 0, 1, (2,)),
         (0, 1, 1, 5, (6,)),

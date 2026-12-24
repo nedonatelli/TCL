@@ -32,7 +32,7 @@ Generate a v2.0.0 template:
 import os
 import re
 import warnings
-from typing import Any, Dict, List
+from typing import Any, ClassVar, Dict, List
 
 import numpy as np
 
@@ -112,7 +112,7 @@ class MigrationHelper:
         )
 
     # Patterns for detecting filter usage
-    _FILTER_PATTERNS: Dict[str, List[str]] = {
+    _FILTER_PATTERNS: ClassVar[Dict[str, List[str]]] = {
         "kf": [r"\bkf_predict", r"\bkf_update", r"\bkf_predict_update"],
         "ekf": [r"ekf_predict", r"ekf_update", r"ekf_predict_auto"],
         "ukf": [r"\bukf_predict", r"\bukf_update"],
@@ -131,7 +131,7 @@ class MigrationHelper:
         "hinf": [r"hinf_predict", r"hinf_update"],
     }
 
-    _STORAGE_PATTERNS: Dict[str, List[str]] = {
+    _STORAGE_PATTERNS: ClassVar[Dict[str, List[str]]] = {
         "pickle": [r"pickle\.dump", r"pickle\.load", r"\.pkl", r"\.pickle"],
         "numpy": [r"np\.save\b", r"np\.load\b", r"\.npy", r"\.npz"],
         "csv": [r"\.csv", r"np\.savetxt", r"np\.loadtxt", r"to_csv"],

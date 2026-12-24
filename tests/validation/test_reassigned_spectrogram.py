@@ -28,6 +28,8 @@ time-frequency and time-scale representations by the reassignment method",
 IEEE Trans. Signal Processing 43(5), 1068-1089.
 """
 
+from typing import ClassVar
+
 import numpy as np
 import pytest
 
@@ -246,12 +248,12 @@ class TestKnownLocalization:
 class TestConservationAndContract:
     """Properties any spectrogram-shaped return has to satisfy."""
 
-    SIGNALS = {
+    SIGNALS: ClassVar[dict] = {
         "tone": lambda t: np.sin(2 * np.pi * 100.0 * t),
         "chirp": lambda t: np.sin(2 * np.pi * (50.0 * t + 0.5 * 200.0 * t**2)),
         "noise": lambda t: np.random.default_rng(0).standard_normal(t.size),
     }
-    IDS = list(SIGNALS)
+    IDS: ClassVar[list] = list(SIGNALS)
 
     @pytest.mark.parametrize("name", IDS)
     def test_total_energy_is_preserved(self, name):

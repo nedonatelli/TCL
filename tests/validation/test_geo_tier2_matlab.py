@@ -24,6 +24,7 @@ import importlib.util
 import warnings
 from functools import lru_cache
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -274,7 +275,7 @@ class TestGetEGMZeta2NCoeffsAgainstMatlab:
     """
 
     MODELS = (("EGM2008", "egm2008"), ("EGM96", "egm96"))
-    EXCERPT = {
+    EXCERPT: ClassVar[dict] = {
         "EGM2008": ("Zeta-to-N_to2160_egm2008", "geo_zeta_egm2008_to20.txt"),
         "EGM96": ("corrcoef", "geo_zeta_egm96_to20.txt"),
     }

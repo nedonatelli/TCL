@@ -17,6 +17,8 @@ Reference: NOAA/NASA/USAF, *U.S. Standard Atmosphere, 1976*, NOAA-S/T 76-1562,
 Table I (temperature and speed of sound against geopotential altitude).
 """
 
+from typing import ClassVar
+
 import numpy as np
 import pytest
 
@@ -61,7 +63,7 @@ class TestAgainstPublishedSpeedOfSound:
     transcribed decimal on trust.
     """
 
-    POINTS = [
+    POINTS: ClassVar[list] = [
         (0.0, SEA_LEVEL_TEMPERATURE_K, "sea level, where the two scales coincide"),
         (
             5_000.0,
@@ -71,7 +73,9 @@ class TestAgainstPublishedSpeedOfSound:
         (11_000.0, ISOTHERMAL_TEMPERATURE_K, "tropopause"),
         (20_000.0, ISOTHERMAL_TEMPERATURE_K, "top of the isothermal layer"),
     ]
-    IDS = [f"{geopotential / 1000:.0f}km" for geopotential, _, _ in POINTS]
+    IDS: ClassVar[list] = [
+        f"{geopotential / 1000:.0f}km" for geopotential, _, _ in POINTS
+    ]
 
     @pytest.mark.parametrize("geopotential,temperature,description", POINTS, ids=IDS)
     def test_mach_one_equals_the_published_speed_of_sound(
@@ -136,7 +140,13 @@ class TestAgainstPublishedSpeedOfSound:
 class TestConversionProperties:
     """Behavior that must hold for any Mach number and altitude."""
 
-    ALTITUDES = [0.0, 1_000.0, _geometric_altitude(11_000.0), 20_000.0, 30_000.0]
+    ALTITUDES: ClassVar[list] = [
+        0.0,
+        1_000.0,
+        _geometric_altitude(11_000.0),
+        20_000.0,
+        30_000.0,
+    ]
 
     @pytest.mark.parametrize("altitude", ALTITUDES)
     @pytest.mark.parametrize("mach", [0.0, 0.5, 0.8, 1.0, 2.0, 5.0])

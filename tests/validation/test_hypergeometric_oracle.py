@@ -5,6 +5,7 @@ import subprocess
 import sys
 import warnings
 from fractions import Fraction
+from typing import ClassVar
 
 import mpmath
 import numpy as np
@@ -136,7 +137,7 @@ def _limit(f, z):
 class TestInfiniteArgument:
     """pFq at z = +-inf against closed forms and DLMF 16.11 asymptotics."""
 
-    CLOSED = [
+    CLOSED: ClassVar[list] = [
         (([], []), np.exp),
         (([0.5], [0.5]), np.exp),
         (([-1.0], [2.0]), lambda z: 1 - z / 2),
@@ -283,7 +284,7 @@ class TestLargeFiniteArgument:
     hung in scipy therefore also run in a subprocess with a 60 s timeout
     (``test_hung_cases_return_in_a_subprocess``)."""
 
-    HUNG_IN_SCIPY = [  # killed after 60 s
+    HUNG_IN_SCIPY: ClassVar[list] = [  # killed after 60 s
         (-0.5, 1.0, 1e15),
         (1.0, -1.5, 1e15),
         (0.5, 1.5, 1e15),
@@ -291,8 +292,13 @@ class TestLargeFiniteArgument:
         (2.5, -1.5, -1e16),
         (2.5, 1.5, -1e15),
     ]
-    SLOW_IN_SCIPY = [(1.0, 1.0, 1e13), (0.5, 0.5, -1e13)]  # 14 s and 36 s
-    EXPANSION_REGION = [  # scipy returns at once; the first is 0.0 there
+    SLOW_IN_SCIPY: ClassVar[list] = [
+        (1.0, 1.0, 1e13),
+        (0.5, 0.5, -1e13),
+    ]  # 14 s and 36 s
+    EXPANSION_REGION: ClassVar[
+        list
+    ] = [  # scipy returns at once; the first is 0.0 there
         (0.5, 1.5, -1e300),
         (-10.5, 3.0, -1e20),
         (25.5, 40.25, -1e13),
@@ -1021,9 +1027,9 @@ class TestTerminatingCancellation:
     exactly.
     """
 
-    GRID_A = [-20, -58, -98, -198, -500, -1000, -2000, -5000]
-    GRID_B = [0.5, 1, 3, 10, 100, -0.5, -300.5]
-    GRID_Z = [1e-3, 0.5, 3, 30, 300, -3]
+    GRID_A: ClassVar[list] = [-20, -58, -98, -198, -500, -1000, -2000, -5000]
+    GRID_B: ClassVar[list] = [0.5, 1, 3, 10, 100, -0.5, -300.5]
+    GRID_Z: ClassVar[list] = [1e-3, 0.5, 3, 30, 300, -3]
 
     @staticmethod
     def _relative_error(got, want):
@@ -1422,7 +1428,7 @@ class TestScipyCrashRegion:
 
     # The first four are #306's; the last three are inside the region found
     # while fixing it, below the 1e101 the issue measured.
-    CRASHED_SCIPY = [
+    CRASHED_SCIPY: ClassVar[list] = [
         (-501.0, -1e101, -1e101),
         (-60.0, -1e101, -1e101),
         (-60.0, -1e300, -1e300),
@@ -1433,7 +1439,7 @@ class TestScipyCrashRegion:
     ]
     # Past the 1e7 summed terms; the last is terminating (every double past
     # 2^53 is an integer) and crashed scipy.
-    UNSUMMED = [
+    UNSUMMED: ClassVar[list] = [
         (-2e7, -1e101, -1e101),
         (-1e8, -1e300, -1e300),
         (-1e101, -1e300, -1e300),

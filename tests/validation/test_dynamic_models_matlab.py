@@ -15,6 +15,7 @@ values row-major.
 
 from functools import lru_cache
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -92,7 +93,7 @@ class TestFCoordTurn2DAgainstMatlab:
     other ``discPoint`` linearizations have no pytcl counterpart.
     """
 
-    PERM = [0, 2, 1, 3, 4]
+    PERM: ClassVar[list] = [0, 2, 1, 3, 4]
 
     @staticmethod
     def _atol(omega):

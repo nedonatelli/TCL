@@ -17,6 +17,8 @@ through: the cubic terms contribute only milliarcseconds over a century, and
 that is precisely the magnitude a wrong digit would move them by.
 """
 
+from typing import ClassVar
+
 import numpy as np
 import pytest
 
@@ -37,7 +39,7 @@ class TestPrecessionAnglesIau76:
     # Julian centuries from J2000.0. Includes negative epochs, because the
     # odd-power terms change sign there and a transcription that dropped a
     # minus would still pass a forward-only check.
-    CENTURIES = [-1.0, -0.5, -0.01, 0.0, 0.01, 0.1, 0.5, 1.0, 2.0]
+    CENTURIES: ClassVar[list] = [-1.0, -0.5, -0.01, 0.0, 0.01, 0.1, 0.5, 1.0, 2.0]
 
     @pytest.mark.parametrize("T", CENTURIES)
     def test_angles_match_the_erfa_reference_implementation(self, T):
@@ -105,7 +107,7 @@ class TestGpsToUtc:
     # inserted at the end of June 2015 and another at the end of December 2016.
     # A conversion that hard-coded a single offset passes at one date and fails
     # at the others.
-    DATES = [
+    DATES: ClassVar[list] = [
         ("2010-01-01T00:00:00", 34),
         ("2015-01-01T00:00:00", 35),
         ("2015-07-01T12:00:00", 36),
@@ -113,7 +115,7 @@ class TestGpsToUtc:
         ("2020-01-01T00:00:00", 37),
         ("2026-01-01T00:00:00", 37),
     ]
-    IDS = [iso[:10] for iso, _ in DATES]
+    IDS: ClassVar[list] = [iso[:10] for iso, _ in DATES]
 
     # A Julian Date near 2020 is about 2.46e6, so one ulp of a float64 JD is
     # 4.0e-5 s. Differencing two such dates cannot resolve better than that,

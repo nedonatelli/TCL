@@ -19,6 +19,8 @@ so the zero-centered pair is compared through a matching ``scale_func`` and the
 median-centered pair through ``statsmodels.robust.scale.mad`` passed to ``RLM``.
 """
 
+from typing import ClassVar
+
 import numpy as np
 import pytest
 
@@ -300,7 +302,7 @@ class TestRansac:
     # a pair placed symmetrically (t and m-1-t), signed so that e is orthogonal
     # to [1, t]. The OLS fit is then exactly the line and its residuals are e.
     # Thresholds at 2.5 MAD = 3.7065: 1.5 -> 2.22, 2.0 -> 2.97, 3.0 -> 4.45.
-    PAIRS = [0.1, -0.1, -0.3, -0.4, -0.5, -0.6, 0.7, 0.8, 0.9, -1.0]
+    PAIRS: ClassVar[list] = [0.1, -0.1, -0.3, -0.4, -0.5, -0.6, 0.7, 0.8, 0.9, -1.0]
     PAIRS += [1.0, 1.5, 2.0, -2.6, 3.0, -3.5, -4.0, 4.0, 5.0, -6.0]
 
     def test_default_threshold_is_2p5_mad_of_ols_residuals(self):

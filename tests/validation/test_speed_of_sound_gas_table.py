@@ -17,6 +17,7 @@ import csv
 import math
 from collections import defaultdict
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -128,7 +129,7 @@ class TestSpeedOfSoundGasTableAgainstMatlab:
 
 
 class TestGasTempWrapper:
-    LLA = [60 * math.pi / 180, -70 * math.pi / 180, 400e3]
+    LLA: ClassVar[list] = [60 * math.pi / 180, -70 * math.pi / 180, 400e3]
 
     def test_matches_the_core_model(self):
         table, t, d = nrlmsise00_gas_temp(172, 29000.0, self.LLA)
@@ -182,7 +183,7 @@ class TestGasTempWrapper:
 
 
 class TestPressureAltitudeWrapper:
-    LL = [60 * math.pi / 180, -70 * math.pi / 180]
+    LL: ClassVar[list] = [60 * math.pi / 180, -70 * math.pi / 180]
 
     def test_matches_the_core_model_in_meters(self):
         alt_m, table, t, d = nrlmsise00_pressure_altitude(172, 29000.0, 1000.0, self.LL)

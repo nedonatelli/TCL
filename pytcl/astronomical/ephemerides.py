@@ -51,7 +51,7 @@ References
 
 """
 
-from typing import Any, Literal, Optional, Tuple
+from typing import Any, ClassVar, Literal, Optional, Tuple
 
 import numpy as np
 from numpy.typing import NDArray
@@ -133,11 +133,11 @@ class DEEphemeris:
     """
 
     # Valid ephemeris versions
-    _VALID_VERSIONS = {"DE405", "DE430", "DE432s", "DE440"}
+    _VALID_VERSIONS: ClassVar[set[str]] = {"DE405", "DE430", "DE432s", "DE440"}
 
     # Supported bodies and their DE IDs
     # See: https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/naif_ids.html
-    _BODY_IDS = {
+    _BODY_IDS: ClassVar[dict[str, int]] = {
         "mercury": 1,
         "venus": 2,
         # 399 is the correct NAIF id but, unlike every other entry here,

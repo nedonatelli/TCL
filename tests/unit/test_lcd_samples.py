@@ -24,6 +24,7 @@ indicate a transcription error per the campaign brief.
 
 import os
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -570,7 +571,7 @@ class TestGaussianLCDSamplesMatlabFixtures:
     "Cost-value tolerance ... is a placeholder pending real data").
     """
 
-    CASES = [(1, 5), (2, 10), (2, 20), (3, 15), (4, 20)]
+    CASES: ClassVar[list] = [(1, 5), (2, 10), (2, 20), (3, 15), (4, 20)]
 
     B_MAX = 70.0
     ABS_TOL = 1e-14

@@ -11,6 +11,7 @@ sanity checks run with no optional dependency.
 
 import os
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -101,7 +102,7 @@ class TestSunGeometry:
 
 
 class TestPhysicalSanity:
-    POINT = [np.radians(40.0), np.radians(-75.0), 400e3]
+    POINT: ClassVar[list] = [np.radians(40.0), np.radians(-75.0), 400e3]
 
     def test_solar_activity_raises_density(self):
         lo = jacchia_atmos_param(2451545.0, 0.25, self.POINT, 90.0, 90.0, 1.0)
