@@ -555,7 +555,12 @@ class RTree:
             query = X[i]
             indices: List[int] = []
 
-            def search(node: RTreeNode) -> None:
+            def search(
+                node: RTreeNode,
+                *,
+                query: NDArray[np.floating] = query,
+                indices: List[int] = indices,
+            ) -> None:
                 if node.bbox is None:
                     return
 

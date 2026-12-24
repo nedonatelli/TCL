@@ -33,6 +33,7 @@ References
    Signal Processing Letters, vol. 17, no. 2, pp. 177-180, Feb. 2010.
 """
 
+from functools import partial
 from typing import Callable, List, NamedTuple, Optional, Sequence, Tuple, Union
 
 import numpy as np
@@ -733,15 +734,11 @@ def ekalman_batch_smoother(
     f_list = _as_funs(f, n)
     h_list = _as_funs(h, n)
     if f_jacob is None:
-        f_jacob_list = [
-            (lambda fk: lambda x: numerical_jacobian(fk, x))(fk) for fk in f_list
-        ]
+        f_jacob_list = [partial(numerical_jacobian, fk) for fk in f_list]
     else:
         f_jacob_list = _as_funs(f_jacob, n)
     if h_jacob is None:
-        h_jacob_list = [
-            (lambda hk: lambda x: numerical_jacobian(hk, x))(hk) for hk in h_list
-        ]
+        h_jacob_list = [partial(numerical_jacobian, hk) for hk in h_list]
     else:
         h_jacob_list = _as_funs(h_jacob, n)
     r = _rep3(r, n)

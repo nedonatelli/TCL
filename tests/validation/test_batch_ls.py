@@ -53,10 +53,9 @@ def _hj(x):
 
 def _folded():
     f_pows = [np.linalg.matrix_power(F, k) for k in range(4)]
-    hs = [(lambda fk: lambda x: np.array([(fk[0, :] @ x) ** 2]))(fk) for fk in f_pows]
+    hs = [lambda x, fk=fk: np.array([(fk[0, :] @ x) ** 2]) for fk in f_pows]
     hjs = [
-        (lambda fk: lambda x: np.atleast_2d(2.0 * (fk[0, :] @ x) * fk[0, :]))(fk)
-        for fk in f_pows
+        lambda x, fk=fk: np.atleast_2d(2.0 * (fk[0, :] @ x) * fk[0, :]) for fk in f_pows
     ]
     return hs, hjs
 

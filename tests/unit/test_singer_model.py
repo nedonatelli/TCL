@@ -135,7 +135,7 @@ class TestSingerSmallBetaAccuracy:
             qc = 2 / tau_m
             for i in range(3):
                 for j in range(3):
-                    v = qc * mp.quad(lambda t: phi(t)[i] * phi(t)[j], [0, T])
+                    v = qc * mp.quad(lambda t, i=i, j=j: phi(t)[i] * phi(t)[j], [0, T])
                     assert float(v) == pytest.approx(Q_ref[i, j], rel=1e-14, abs=0)
 
     @pytest.mark.parametrize("beta", np.logspace(-10, 1, 45))

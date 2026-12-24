@@ -354,7 +354,7 @@ def _compute_de2_grad(
     for i in range(length):
         si_sq = col_sq[i]
 
-        def f(b: float) -> float:
+        def f(b: float, *, si_sq: float = si_sq) -> float:
             denom = 1.0 + 2.0 * b**2
             return (
                 (2.0 * b / denom)
