@@ -98,9 +98,9 @@ def min_cost_flow_dijkstra_potentials(
 
     # Main loop
     current_supplies = supplies.copy()
-    iteration = 0
-
-    for iteration in range(max_iterations):
+    n_iter = 0
+    for _ in range(max_iterations):
+        n_iter += 1
         # Find source (excess) and sink (deficit) nodes
         source = -1
         sink = -1
@@ -204,4 +204,4 @@ def min_cost_flow_dijkstra_potentials(
     result_flow = np.array([e["flow"] for e in edge_data])
     total_cost = sum(e["flow"] * e["cost"] for e in edge_data)
 
-    return result_flow, total_cost, iteration + 1
+    return result_flow, total_cost, n_iter

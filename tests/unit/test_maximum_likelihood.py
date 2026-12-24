@@ -170,6 +170,29 @@ class TestMLENewtonRaphson:
         assert result.covariance[0, 0] > 0
 
 
+@pytest.mark.parametrize("fit", ["newton_raphson", "scoring"])
+def test_zero_iteration_budget_returns_the_initial_estimate(fit):
+    """``max_iter=0`` raised UnboundLocalError instead of returning theta_init."""
+    data = np.array([1.0, 2.0, 3.0])
+
+    def log_lik(theta):
+        return -0.5 * np.sum((data - theta[0]) ** 2)
+
+    def score(theta):
+        return np.array([np.sum(data - theta[0])])
+
+    theta0 = np.array([0.5])
+    if fit == "newton_raphson":
+        result = mle_newton_raphson(log_lik, score, theta0, max_iter=0)
+    else:
+        result = mle_scoring(
+            log_lik, score, lambda t: np.array([[3.0]]), theta0, max_iter=0
+        )
+    assert result.n_iter == 0
+    assert not result.converged
+    np.testing.assert_array_equal(result.theta, theta0)
+
+
 def _ll(t):
     return -0.5 * (t[0] + t[1] - 1.0) ** 2
 

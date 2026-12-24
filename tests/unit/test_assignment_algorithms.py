@@ -911,6 +911,15 @@ class TestAssign3DAuction:
         # Should have made some assignments
         assert result.tuples.shape[0] >= 1
 
+    def test_zero_iteration_budget(self):
+        """``max_iter=0`` raised UnboundLocalError; it now skips bidding and
+        falls through to the greedy completion."""
+        cost = np.arange(27, dtype=float).reshape(3, 3, 3)
+        result = assign3d_auction(cost, max_iter=0)
+        assert result.n_iterations == 0
+        assert not result.converged
+        assert result.tuples.shape == (3, 3)
+
 
 class TestAssign3D:
     """Tests for unified assign3d interface."""

@@ -598,7 +598,9 @@ def assign3d_auction(
 
     converged = False
 
-    for iteration in range(max_iter):
+    n_iter = 0
+    for _ in range(max_iter):
+        n_iter += 1
         # Find unassigned i
         unassigned = [i for i in range(n1) if assign_i[i] is None]
 
@@ -697,7 +699,7 @@ def assign3d_auction(
         tuples=tuples,
         cost=total_cost,
         converged=converged,
-        n_iterations=iteration + 1,
+        n_iterations=n_iter,
         gap=np.inf,  # Auction doesn't provide gap
     )
 

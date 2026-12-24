@@ -687,7 +687,9 @@ def mle_newton_raphson(
 
     hess_func = hessian if hessian is not None else numerical_hessian
 
-    for iteration in range(max_iter):
+    n_iter = 0
+    for _ in range(max_iter):
+        n_iter += 1
         g = score(theta)
         H = hess_func(theta)
 
@@ -744,7 +746,7 @@ def mle_newton_raphson(
         log_likelihood=ll_value,
         fisher_info=fisher,
         covariance=cov,
-        n_iter=iteration + 1,
+        n_iter=n_iter,
         converged=converged,
     )
 
@@ -816,7 +818,9 @@ def mle_scoring(
 
     converged = False
 
-    for iteration in range(max_iter):
+    n_iter = 0
+    for _ in range(max_iter):
+        n_iter += 1
         g = score(theta)
         F = fisher_info(theta)
 
@@ -857,7 +861,7 @@ def mle_scoring(
         log_likelihood=float(log_likelihood(theta)),
         fisher_info=F,
         covariance=cov,
-        n_iter=iteration + 1,
+        n_iter=n_iter,
         converged=converged,
     )
 
