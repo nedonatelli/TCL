@@ -90,6 +90,44 @@ class UTMResult(NamedTuple):
     convergence: float
 
 
+def _float_or_array(value: Any) -> Any:
+    """A Python ``float`` for a 0-d value, otherwise the array unchanged.
+
+    Keeps the builtin ``float`` that scalar calls of the projections
+    returned before they accepted arrays.
+    """
+    return float(value) if np.ndim(value) == 0 else value
+
+
+def _iterate_masked(
+    start: NDArray[np.floating[Any]],
+    step: Any,
+    tol: float,
+    max_iter: int,
+    accept_converged_step: bool = False,
+) -> NDArray[np.floating[Any]]:
+    """Iteration where each element stops at its own convergence.
+
+    An element whose update changes it by less than `tol` keeps its
+    current value from then on (or takes that final update, if
+    `accept_converged_step`); one that never gets there takes the last
+    update, as a scalar loop that breaks on convergence does. An array
+    therefore stops each element where a loop of scalar calls would, and
+    non-convergence is silent for each element as it is for a scalar.
+    """
+    value = start
+    active = np.ones(value.shape, dtype=bool)
+    for _ in range(max_iter):
+        value_new = step(value)
+        converged = np.abs(value_new - value) < tol
+        take = active if accept_converged_step else active & ~converged
+        value = np.where(take, value_new, value)
+        active &= ~converged
+        if not active.any():
+            break
+    return value
+
+
 # =============================================================================
 # Mercator Projection
 # =============================================================================
@@ -180,7 +218,7 @@ def mercator(
     # WGS84_E2 regardless of the `e` argument, so a custom ellipsoid was
     # honored in the projected coordinates and ignored in the scale (gh-25).
     cos_lat = np.cos(lat)
-    w = np.sqrt(1 - e**2 * sin_lat**2)
+    w = np.sqrt(1 - e**2 * (sin_lat * sin_lat))
     scale = np.where(
         cos_lat > 1e-10, w / np.where(cos_lat > 1e-10, cos_lat, 1.0), np.inf
     )[()]
@@ -352,7 +390,7 @@ def transverse_mercator(
     sin_lat = np.sin(lat)
     cos_lat = np.cos(lat)
     tan_lat = np.tan(lat)
-    eta2 = ep2 * cos_lat**2
+    eta2 = ep2 * (cos_lat * cos_lat)
 
     # Longitude difference, wrapped so a central meridian near +-180 degrees
     # doesn't see a point on the far side of the antimeridian as ~360
@@ -361,23 +399,25 @@ def transverse_mercator(
 
     # Compute projection using series
     t = tan_lat
-    t2 = t**2
+    t2 = t * t
     t4 = t**4
 
     c = eta2
-    c2 = c**2
+    c2 = c * c
 
-    cos2 = cos_lat**2
+    cos2 = cos_lat * cos_lat
     cos4 = cos_lat**4
     cos6 = cos_lat**6
 
     dl = dlon
-    dl2 = dl**2
+    dl2 = dl * dl
     dl4 = dl**4
     dl6 = dl**6
 
     # Meridian arc length
-    N = a / np.sqrt(1 - e2 * sin_lat**2)  # Radius of curvature in prime vertical
+    N = a / np.sqrt(
+        1 - e2 * (sin_lat * sin_lat)
+    )  # Radius of curvature in prime vertical
 
     # Arc length from equator to latitude. `sigma = sigma - ...` (not `-=`)
     # so the series is computed out of place: `sigma = lat` aliases the
@@ -511,18 +551,20 @@ def transverse_mercator_inverse(
     cos_fp = np.cos(lat_fp)
     tan_fp = np.tan(lat_fp)
 
-    N_fp = a / np.sqrt(1 - e2 * sin_fp**2)
-    R_fp = _meridional_radius_e2(lat_fp, a, e2)
+    N_fp = a / np.sqrt(1 - e2 * (sin_fp * sin_fp))
+    # Not _meridional_radius_e2: its `sin ** 2` squares a scalar with libm pow
+    # and an array with a plain product, which differ in the last bit.
+    R_fp = a * (1 - e2) / (1 - e2 * (sin_fp * sin_fp)) ** 1.5
 
     t = tan_fp
-    t2 = t**2
+    t2 = t * t
     t4 = t**4
 
-    c = ep2 * cos_fp**2
-    c2 = c**2
+    c = ep2 * (cos_fp * cos_fp)
+    c2 = c * c
 
     d = x / (k0 * N_fp)
-    d2 = d**2
+    d2 = d * d
     d4 = d**4
     d6 = d**6
 
@@ -560,98 +602,133 @@ def transverse_mercator_inverse(
 # =============================================================================
 
 
-def utm_zone(lon: float, lat: float = 0.0) -> int:
+def utm_zone(
+    lon: Union[float, NDArray[np.floating[Any]]],
+    lat: Union[float, NDArray[np.floating[Any]]] = 0.0,
+) -> Union[int, NDArray[np.intp]]:
     """
     Determine UTM zone number from longitude.
 
     Parameters
     ----------
-    lon : float
+    lon : float or ndarray
         Longitude in radians.
-    lat : float, optional
+    lat : float or ndarray, optional
         Latitude in radians (used for Norway/Svalbard exceptions).
+        Broadcast against `lon`.
 
     Returns
     -------
-    int
-        UTM zone number (1-60).
+    int or ndarray
+        UTM zone number (1-60); an integer array of the broadcast shape of
+        `lon` and `lat` for array input.
+
+    Raises
+    ------
+    ValueError
+        If a longitude is NaN or infinite.
 
     Notes
     -----
     Standard zones are 6 degrees wide. Special zones exist for Norway
-    and Svalbard.
+    and Svalbard, decided per element.
     """
-    lon_deg = np.degrees(lon)
+    lon, lat = np.broadcast_arrays(lon, lat)
+    bad = ~np.isfinite(lon)
+    if bad.any():
+        where = (
+            f" at index {tuple(int(i) for i in np.argwhere(bad)[0])}"
+            if bad.ndim
+            else ""
+        )
+        raise ValueError(f"Longitude is not finite{where}")
+
+    # Above about 3e306 rad the conversion overflows; such an angle carries no
+    # information about its zone, so reduce it in radians first.
+    with np.errstate(over="ignore"):
+        lon_deg = np.degrees(lon)
+    lon_deg = np.where(np.isinf(lon_deg), np.degrees(np.fmod(lon, 2 * np.pi)), lon_deg)
     lat_deg = np.degrees(lat)
 
+    # fmod is exact, so reducing first leaves the 360 degree steps below
+    # identical to taking them one at a time, but bounded for huge angles.
+    lon_deg = np.fmod(lon_deg, 360.0)
+
     # Normalize longitude to -180 to 180
-    while lon_deg < -180:
-        lon_deg += 360
-    while lon_deg >= 180:
-        lon_deg -= 360
+    while (low := lon_deg < -180).any():
+        lon_deg = np.where(low, lon_deg + 360, lon_deg)
+    while (high := lon_deg >= 180).any():
+        lon_deg = np.where(high, lon_deg - 360, lon_deg)
 
     # Standard zone calculation
-    zone = int((lon_deg + 180) / 6) + 1
+    zone = ((lon_deg + 180) / 6).astype(np.intp) + 1
 
     # Norway exception (zone 32 extended)
-    if 56 <= lat_deg < 64 and 3 <= lon_deg < 12:
-        zone = 32
+    zone = np.where(
+        (56 <= lat_deg) & (lat_deg < 64) & (3 <= lon_deg) & (lon_deg < 12), 32, zone
+    )
 
     # Svalbard exceptions
-    if 72 <= lat_deg < 84:
-        if 0 <= lon_deg < 9:
-            zone = 31
-        elif 9 <= lon_deg < 21:
-            zone = 33
-        elif 21 <= lon_deg < 33:
-            zone = 35
-        elif 33 <= lon_deg < 42:
-            zone = 37
+    svalbard = (72 <= lat_deg) & (lat_deg < 84)
+    for lo, hi, special in ((0, 9, 31), (9, 21, 33), (21, 33, 35), (33, 42, 37)):
+        zone = np.where(svalbard & (lo <= lon_deg) & (lon_deg < hi), special, zone)
 
-    return zone
+    return int(zone) if zone.ndim == 0 else zone
 
 
-def utm_central_meridian(zone: int) -> float:
+def utm_central_meridian(
+    zone: Union[int, NDArray[np.integer[Any]]],
+) -> Union[float, NDArray[np.floating[Any]]]:
     """
     Get central meridian for UTM zone.
 
     Parameters
     ----------
-    zone : int
+    zone : int or ndarray
         UTM zone number (1-60).
 
     Returns
     -------
-    float
-        Central meridian in radians.
+    float or ndarray
+        Central meridian in radians; an array of the shape of `zone` for
+        array input.
 
     Raises
     ------
     ValueError
-        If ``zone`` is outside 1..60.
+        If ``zone`` is outside 1..60 (for an array, if any element is).
     """
-    if not 1 <= zone <= 60:
-        raise ValueError(f"UTM zone must be in 1..60, got {zone}")
-    return np.radians((zone - 1) * 6 - 180 + 3)
+    zone_arr = np.asarray(zone)
+    outside = ~((1 <= zone_arr) & (zone_arr <= 60))
+    if outside.any():
+        raise ValueError(f"UTM zone must be in 1..60, got {zone_arr[outside].flat[0]}")
+    return np.radians((zone_arr - 1) * 6 - 180 + 3)
 
 
-def geodetic2utm(lat: float, lon: float, zone: Optional[int] = None) -> UTMResult:
+def geodetic2utm(
+    lat: Union[float, NDArray[np.floating[Any]]],
+    lon: Union[float, NDArray[np.floating[Any]]],
+    zone: Optional[Union[int, NDArray[np.integer[Any]]]] = None,
+) -> UTMResult:
     """
     Convert geodetic coordinates to UTM.
 
     Parameters
     ----------
-    lat : float
+    lat : float or ndarray
         Geodetic latitude in radians.
-    lon : float
-        Longitude in radians.
-    zone : int, optional
-        Force specific UTM zone. If None, computed from longitude.
+    lon : float or ndarray
+        Longitude in radians. Broadcast against `lat`.
+    zone : int or ndarray, optional
+        Force specific UTM zone. If None, computed from longitude and
+        latitude per element (including the Norway and Svalbard zones).
 
     Returns
     -------
     UTMResult
-        UTM coordinates with zone information.
+        UTM coordinates with zone information; for array input the fields
+        are arrays of the broadcast shape (``hemisphere`` an array of
+        ``'N'``/``'S'``). Each element matches the scalar call to within rounding.
 
     Examples
     --------
@@ -661,9 +738,13 @@ def geodetic2utm(lat: float, lon: float, zone: Optional[int] = None) -> UTMResul
     ...       f"E={result.easting:.1f}, N={result.northing:.1f}")
     Zone 18N: E=460592.4, N=4983072.0
     """
-    # Determine zone
     if zone is None:
+        lat, lon = np.broadcast_arrays(lat, lon)
         zone = utm_zone(lon, lat)
+    else:
+        lat, lon, zone_b = np.broadcast_arrays(lat, lon, zone)
+        if lat.ndim:
+            zone = zone_b.copy()
 
     # Central meridian
     lon0 = utm_central_meridian(zone)
@@ -677,12 +758,11 @@ def geodetic2utm(lat: float, lon: float, zone: Optional[int] = None) -> UTMResul
     # Apply false easting/northing
     easting = result.x + 500000.0
 
-    if lat >= 0:
-        northing = result.y
-        hemisphere = "N"
-    else:
-        northing = result.y + 10000000.0
-        hemisphere = "S"
+    north = lat >= 0
+    northing = np.where(north, result.y, result.y + 10000000.0)[()]
+    hemisphere = np.where(north, "N", "S")[()]
+    if lat.ndim == 0:
+        hemisphere = str(hemisphere)
 
     return UTMResult(
         easting, northing, zone, hemisphere, result.scale, result.convergence
@@ -743,8 +823,8 @@ def utm2geodetic(
 
 
 def stereographic(
-    lat: float,
-    lon: float,
+    lat: Union[float, NDArray[np.floating[Any]]],
+    lon: Union[float, NDArray[np.floating[Any]]],
     lat0: float,
     lon0: float,
     k0: float = 1.0,
@@ -759,10 +839,10 @@ def stereographic(
 
     Parameters
     ----------
-    lat : float
+    lat : float or ndarray
         Geodetic latitude in radians.
-    lon : float
-        Longitude in radians.
+    lon : float or ndarray
+        Longitude in radians. Broadcast against `lat`.
     lat0 : float
         Center latitude in radians.
     lon0 : float
@@ -777,7 +857,8 @@ def stereographic(
     Returns
     -------
     ProjectionResult
-        Projected coordinates with scale and convergence.
+        Projected coordinates with scale and convergence; arrays of the
+        broadcast shape of `lat` and `lon` for array input.
 
     Notes
     -----
@@ -810,10 +891,11 @@ def stereographic(
     if e2 > 0 and abs(lat0) < np.pi / 2:
         return oblique_stereographic(lat, lon, lat0, lon0, k0, a, e2)
 
+    lat, lon = np.broadcast_arrays(lat, lon)
     e = np.sqrt(e2)
 
     # Conformal latitudes
-    def conformal_lat(phi: float) -> float:
+    def conformal_lat(phi: Any) -> Any:
         sin_phi = np.sin(phi)
         return (
             2
@@ -866,14 +948,14 @@ def stereographic(
         -cos_chi0 * sin_dlon,
         cos_chi * sin_chi0 - sin_chi * cos_chi0 * cos_dlon,
     )
-    convergence = float(wrap_to_pi(back_azimuth - azimuth - np.pi))
+    convergence = _float_or_array(wrap_to_pi(back_azimuth - azimuth - np.pi))
 
     return ProjectionResult(x, y, scale, convergence)
 
 
 def stereographic_inverse(
-    x: float,
-    y: float,
+    x: Union[float, NDArray[np.floating[Any]]],
+    y: Union[float, NDArray[np.floating[Any]]],
     lat0: float,
     lon0: float,
     k0: float = 1.0,
@@ -881,16 +963,18 @@ def stereographic_inverse(
     e2: float = WGS84_E2,
     tol: float = 1e-12,
     max_iter: int = 10,
-) -> Tuple[float, float]:
+) -> Tuple[
+    Union[float, NDArray[np.floating[Any]]], Union[float, NDArray[np.floating[Any]]]
+]:
     """
     Oblique stereographic projection (inverse).
 
     Parameters
     ----------
-    x : float
+    x : float or ndarray
         Easting in meters.
-    y : float
-        Northing in meters.
+    y : float or ndarray
+        Northing in meters. Broadcast against `x`.
     lat0 : float
         Center latitude in radians.
     lon0 : float
@@ -910,8 +994,9 @@ def stereographic_inverse(
 
     Returns
     -------
-    Tuple[float, float]
-        (latitude, longitude) in radians.
+    Tuple[float or ndarray, float or ndarray]
+        (latitude, longitude) in radians; arrays of the broadcast shape of
+        `x` and `y` for array input.
 
     Notes
     -----
@@ -919,10 +1004,15 @@ def stereographic_inverse(
     (``e2 > 0`` and ``|lat0| < pi/2``) delegates to
     :func:`oblique_stereographic_inverse` (EPSG method 9809, PROJ
     ``+proj=sterea``), which ignores ``tol`` and ``max_iter``.
+
+    Each element of an array iterates to its own convergence and takes the
+    last iterate if it does not converge within `max_iter`, silently, as a
+    scalar call does.
     """
     if e2 > 0 and abs(lat0) < np.pi / 2:
         return oblique_stereographic_inverse(x, y, lat0, lon0, k0, a, e2)
 
+    x, y = np.broadcast_arrays(x, y)
     e = np.sqrt(e2)
 
     # Conformal latitude of center
@@ -944,10 +1034,12 @@ def stereographic_inverse(
     R = N0 * np.sqrt(1 - e2) / (1 - e2 * sin_lat0**2)
 
     # Distance from center
-    rho = np.sqrt(x**2 + y**2)
+    rho = np.sqrt(x * x + y * y)
 
-    if rho < 1e-10:
-        return lat0, lon0
+    # The center itself has no direction; 1.0 keeps its lanes finite and
+    # its result is replaced below.
+    at_center = rho < 1e-10
+    rho = np.where(at_center, 1.0, rho)
 
     c = 2 * np.arctan(rho / (2 * k0 * R))
     sin_c = np.sin(c)
@@ -958,21 +1050,16 @@ def stereographic_inverse(
 
     # Longitude, canonicalized into [-pi, pi): lon0 + offset can otherwise
     # land just past the antimeridian for a center near +-180 degrees
-    # (gh-25 follow-up). Cast: narrows the helper's wider Union return
-    # back to this function's own unchanged scalar-only declared type.
-    lon = cast(
-        float,
-        _wrap_longitude_difference(
-            lon0 + np.arctan2(x * sin_c, rho * cos_chi0 * cos_c - y * sin_chi0 * sin_c),
-            0.0,
-        ),
+    # (gh-25 follow-up).
+    lon = _wrap_longitude_difference(
+        lon0 + np.arctan2(x * sin_c, rho * cos_chi0 * cos_c - y * sin_chi0 * sin_c),
+        0.0,
     )
 
     # Invert conformal latitude
-    lat = chi
-    for _ in range(max_iter):
+    def _conformal_lat_step(lat: Any) -> Any:
         sin_lat = np.sin(lat)
-        lat_new = (
+        return (
             2
             * np.arctan(
                 np.tan(np.pi / 4 + chi / 2)
@@ -980,16 +1067,15 @@ def stereographic_inverse(
             )
             - np.pi / 2
         )
-        if abs(lat_new - lat) < tol:
-            break
-        lat = lat_new
 
-    return lat, lon
+    lat = _iterate_masked(chi, _conformal_lat_step, tol, max_iter)
+
+    return np.where(at_center, lat0, lat)[()], np.where(at_center, lon0, lon)[()]
 
 
 def polar_stereographic(
-    lat: float,
-    lon: float,
+    lat: Union[float, NDArray[np.floating[Any]]],
+    lon: Union[float, NDArray[np.floating[Any]]],
     north: bool = True,
     k0: float = 0.994,
     a: float = WGS84_A,
@@ -1002,10 +1088,10 @@ def polar_stereographic(
 
     Parameters
     ----------
-    lat : float
+    lat : float or ndarray
         Geodetic latitude in radians.
-    lon : float
-        Longitude in radians.
+    lon : float or ndarray
+        Longitude in radians. Broadcast against `lat`.
     north : bool, optional
         True for North Pole center, False for South Pole. Default is True.
     k0 : float, optional
@@ -1018,7 +1104,8 @@ def polar_stereographic(
     Returns
     -------
     ProjectionResult
-        Projected coordinates with scale and convergence.
+        Projected coordinates with scale and convergence; arrays of the
+        broadcast shape of `lat` and `lon` for array input.
 
     Notes
     -----
@@ -1032,6 +1119,7 @@ def polar_stereographic(
     >>> # Arctic location
     >>> result = polar_stereographic(np.radians(80), np.radians(45))
     """
+    lat, lon = np.broadcast_arrays(lat, lon)
     e = np.sqrt(e2)
 
     # Work in the north-polar aspect; mirror for the south
@@ -1051,14 +1139,12 @@ def polar_stereographic(
 
     # Scale factor k = rho / (a * m); at the pole the limit is k0
     cos_phi = np.cos(phi)
-    if cos_phi > 1e-12:
-        m = cos_phi / np.sqrt(1 - e2 * sin_phi**2)
-        scale = rho / (a * m)
-    else:
-        scale = k0
+    off_pole = cos_phi > 1e-12
+    m = np.where(off_pole, cos_phi, 1.0) / np.sqrt(1 - e2 * (sin_phi * sin_phi))
+    scale = np.where(off_pole, rho / (a * m), k0)[()]
 
     # Grid convergence: +dlon (north aspect), -dlon (south aspect)
-    convergence = lam
+    convergence = lam[()]
 
     return ProjectionResult(x, y, scale, convergence)
 
@@ -1069,8 +1155,8 @@ def polar_stereographic(
 
 
 def lambert_conformal_conic(
-    lat: float,
-    lon: float,
+    lat: Union[float, NDArray[np.floating[Any]]],
+    lon: Union[float, NDArray[np.floating[Any]]],
     lat0: float,
     lon0: float,
     lat1: float,
@@ -1087,10 +1173,10 @@ def lambert_conformal_conic(
 
     Parameters
     ----------
-    lat : float
+    lat : float or ndarray
         Geodetic latitude in radians.
-    lon : float
-        Longitude in radians.
+    lon : float or ndarray
+        Longitude in radians. Broadcast against `lat`.
     lat0 : float
         Origin latitude in radians.
     lon0 : float
@@ -1109,7 +1195,8 @@ def lambert_conformal_conic(
     Returns
     -------
     ProjectionResult
-        Projected coordinates with scale and convergence.
+        Projected coordinates with scale and convergence; arrays of the
+        broadcast shape of `lat` and `lon` for array input.
 
     Examples
     --------
@@ -1121,14 +1208,15 @@ def lambert_conformal_conic(
     ...     lat1=np.radians(33), lat2=np.radians(45)
     ... )
     """
+    lat, lon = np.broadcast_arrays(lat, lon)
     e = np.sqrt(e2)
 
     # Compute m and t for each latitude
-    def compute_m(phi: float) -> float:
+    def compute_m(phi: Any) -> Any:
         sin_phi = np.sin(phi)
-        return np.cos(phi) / np.sqrt(1 - e2 * sin_phi**2)
+        return np.cos(phi) / np.sqrt(1 - e2 * (sin_phi * sin_phi))
 
-    def compute_t(phi: float) -> float:
+    def compute_t(phi: Any) -> Any:
         sin_phi = np.sin(phi)
         return np.tan(np.pi / 4 - phi / 2) / (
             ((1 - e * sin_phi) / (1 + e * sin_phi)) ** (e / 2)
@@ -1173,8 +1261,8 @@ def lambert_conformal_conic(
 
 
 def lambert_conformal_conic_inverse(
-    x: float,
-    y: float,
+    x: Union[float, NDArray[np.floating[Any]]],
+    y: Union[float, NDArray[np.floating[Any]]],
     lat0: float,
     lon0: float,
     lat1: float,
@@ -1184,16 +1272,18 @@ def lambert_conformal_conic_inverse(
     e2: float = WGS84_E2,
     tol: float = 1e-12,
     max_iter: int = 10,
-) -> Tuple[float, float]:
+) -> Tuple[
+    Union[float, NDArray[np.floating[Any]]], Union[float, NDArray[np.floating[Any]]]
+]:
     """
     Lambert Conformal Conic projection (inverse).
 
     Parameters
     ----------
-    x : float
+    x : float or ndarray
         Easting in meters.
-    y : float
-        Northing in meters.
+    y : float or ndarray
+        Northing in meters. Broadcast against `x`.
     lat0 : float
         Origin latitude in radians.
     lon0 : float
@@ -1215,14 +1305,22 @@ def lambert_conformal_conic_inverse(
 
     Returns
     -------
-    Tuple[float, float]
-        (latitude, longitude) in radians.
+    Tuple[float or ndarray, float or ndarray]
+        (latitude, longitude) in radians; arrays of the broadcast shape of
+        `x` and `y` for array input.
+
+    Notes
+    -----
+    Each element of an array iterates to its own convergence and takes the
+    last iterate if it does not converge within `max_iter`, silently, as a
+    scalar call does.
     """
+    x, y = np.broadcast_arrays(x, y)
     e = np.sqrt(e2)
 
     def compute_m(phi: float) -> float:
         sin_phi = np.sin(phi)
-        return np.cos(phi) / np.sqrt(1 - e2 * sin_phi**2)
+        return np.cos(phi) / np.sqrt(1 - e2 * (sin_phi * sin_phi))
 
     def compute_t(phi: float) -> float:
         sin_phi = np.sin(phi)
@@ -1246,31 +1344,27 @@ def lambert_conformal_conic_inverse(
 
     # Compute rho and theta
     rho_prime = rho0 - y
-    rho = np.sign(n) * np.sqrt(x**2 + rho_prime**2)
+    rho = np.sign(n) * np.sqrt(x * x + rho_prime * rho_prime)
     theta = np.arctan2(np.sign(n) * x, np.sign(n) * rho_prime)
 
     # Compute t from rho
     t = (rho / (a * F * k0)) ** (1 / n)
 
     # Compute latitude iteratively
-    lat = np.pi / 2 - 2 * np.arctan(t)
-    for _ in range(max_iter):
+    def _latitude_step(lat: Any) -> Any:
         sin_lat = np.sin(lat)
-        lat_new = np.pi / 2 - 2 * np.arctan(
+        return np.pi / 2 - 2 * np.arctan(
             t * ((1 - e * sin_lat) / (1 + e * sin_lat)) ** (e / 2)
         )
-        if abs(lat_new - lat) < tol:
-            break
-        lat = lat_new
+
+    lat = _iterate_masked(np.pi / 2 - 2 * np.arctan(t), _latitude_step, tol, max_iter)
 
     # Longitude, canonicalized into [-pi, pi): lon0 + offset can otherwise
     # land just past the antimeridian for a central meridian near +-180
-    # degrees (gh-25 follow-up). Cast: narrows the helper's wider Union
-    # return back to this function's own unchanged scalar-only declared
-    # type.
-    lon = cast(float, _wrap_longitude_difference(theta / n + lon0, 0.0))
+    # degrees (gh-25 follow-up).
+    lon = _wrap_longitude_difference(theta / n + lon0, 0.0)
 
-    return lat, lon
+    return lat[()], lon
 
 
 # =============================================================================
@@ -1288,8 +1382,8 @@ def _authalic_radius(a: float, e2: float) -> float:
 
 
 def azimuthal_equidistant(
-    lat: float,
-    lon: float,
+    lat: Union[float, NDArray[np.floating[Any]]],
+    lon: Union[float, NDArray[np.floating[Any]]],
     lat0: float,
     lon0: float,
     a: float = WGS84_A,
@@ -1303,10 +1397,10 @@ def azimuthal_equidistant(
 
     Parameters
     ----------
-    lat : float
+    lat : float or ndarray
         Geodetic latitude in radians.
-    lon : float
-        Longitude in radians.
+    lon : float or ndarray
+        Longitude in radians. Broadcast against `lat`.
     lat0 : float
         Center latitude in radians.
     lon0 : float
@@ -1319,7 +1413,8 @@ def azimuthal_equidistant(
     Returns
     -------
     ProjectionResult
-        Projected coordinates with scale and convergence.
+        Projected coordinates with scale and convergence; arrays of the
+        broadcast shape of `lat` and `lon` for array input.
 
     Notes
     -----
@@ -1341,6 +1436,8 @@ def azimuthal_equidistant(
     >>> result = azimuthal_equidistant(np.radians(40), np.radians(-75),
     ...                                np.radians(38.9), np.radians(-77))
     """
+    lat, lon = np.broadcast_arrays(lat, lon)
+
     # Use spherical approximation with authalic radius
     R = _authalic_radius(a, e2)
 
@@ -1358,8 +1455,10 @@ def azimuthal_equidistant(
     cos_c = np.clip(cos_c, -1, 1)
     c = np.arccos(cos_c)
 
-    if c < 1e-10:
-        return ProjectionResult(0.0, 0.0, 1.0, 0.0)
+    # The center has no direction; c = 1 keeps its lanes finite and its
+    # result is replaced below.
+    at_center = c < 1e-10
+    c = np.where(at_center, 1.0, c)
 
     # Azimuth from center
     k = R * c / np.sin(c)
@@ -1371,7 +1470,7 @@ def azimuthal_equidistant(
     # conformal, so there is no single scale factor -- the tangential scale
     # is c / sin(c), which grows without bound away from the center (about
     # 1.11 at 5,000 km). ``ProjectionResult.scale`` reports the radial one.
-    scale = 1.0
+    scale = _float_or_array(np.ones(c.shape)[()])
 
     # Grid convergence: the angle from true north to grid north. Unlike the
     # conformal projections above, the projected meridian here is not simply
@@ -1387,36 +1486,41 @@ def azimuthal_equidistant(
         -cos_lat0 * sin_dlon,
         cos_lat * sin_lat0 - sin_lat * cos_lat0 * cos_dlon,
     )
-    convergence = float(
-        wrap_to_pi(
-            -azimuth
-            - np.arctan2(
-                (c / np.sin(c)) * np.sin(back_azimuth),
-                -np.cos(back_azimuth),
-            )
+    convergence = wrap_to_pi(
+        -azimuth
+        - np.arctan2(
+            (c / np.sin(c)) * np.sin(back_azimuth),
+            -np.cos(back_azimuth),
         )
     )
 
-    return ProjectionResult(x, y, scale, convergence)
+    return ProjectionResult(
+        np.where(at_center, 0.0, x)[()],
+        np.where(at_center, 0.0, y)[()],
+        scale,
+        _float_or_array(np.where(at_center, 0.0, convergence)[()]),
+    )
 
 
 def azimuthal_equidistant_inverse(
-    x: float,
-    y: float,
+    x: Union[float, NDArray[np.floating[Any]]],
+    y: Union[float, NDArray[np.floating[Any]]],
     lat0: float,
     lon0: float,
     a: float = WGS84_A,
     e2: float = WGS84_E2,
-) -> Tuple[float, float]:
+) -> Tuple[
+    Union[float, NDArray[np.floating[Any]]], Union[float, NDArray[np.floating[Any]]]
+]:
     """
     Azimuthal equidistant projection (inverse).
 
     Parameters
     ----------
-    x : float
+    x : float or ndarray
         Easting in meters.
-    y : float
-        Northing in meters.
+    y : float or ndarray
+        Northing in meters. Broadcast against `x`.
     lat0 : float
         Center latitude in radians.
     lon0 : float
@@ -1428,15 +1532,19 @@ def azimuthal_equidistant_inverse(
 
     Returns
     -------
-    Tuple[float, float]
-        (latitude, longitude) in radians.
+    Tuple[float or ndarray, float or ndarray]
+        (latitude, longitude) in radians; arrays of the broadcast shape of
+        `x` and `y` for array input.
     """
+    x, y = np.broadcast_arrays(x, y)
     R = _authalic_radius(a, e2)
 
-    rho = np.sqrt(x**2 + y**2)
+    rho = np.sqrt(x * x + y * y)
 
-    if rho < 1e-10:
-        return lat0, lon0
+    # The center has no direction; 1.0 keeps its lanes finite and its
+    # result is replaced below.
+    at_center = rho < 1e-10
+    rho = np.where(at_center, 1.0, rho)
 
     c = rho / R
     sin_c = np.sin(c)
@@ -1448,17 +1556,13 @@ def azimuthal_equidistant_inverse(
     lat = np.arcsin(cos_c * sin_lat0 + y * sin_c * cos_lat0 / rho)
     # Canonicalize into [-pi, pi): lon0 + offset can otherwise land just
     # past the antimeridian for a center near +-180 degrees (gh-25
-    # follow-up). Cast: narrows the helper's wider Union return back to
-    # this function's own unchanged scalar-only declared type.
-    lon = cast(
-        float,
-        _wrap_longitude_difference(
-            lon0 + np.arctan2(x * sin_c, rho * cos_lat0 * cos_c - y * sin_lat0 * sin_c),
-            0.0,
-        ),
+    # follow-up).
+    lon = _wrap_longitude_difference(
+        lon0 + np.arctan2(x * sin_c, rho * cos_lat0 * cos_c - y * sin_lat0 * sin_c),
+        0.0,
     )
 
-    return lat, lon
+    return np.where(at_center, lat0, lat)[()], np.where(at_center, lon0, lon)[()]
 
 
 def _sterea_constants(
@@ -1502,7 +1606,7 @@ def _sterea_constants(
     return R, n, c, chi0, e
 
 
-def _tan_quarter(phi: float) -> float:
+def _tan_quarter(phi: Any) -> Any:
     """tan(pi/4 + phi/2), accurate up to either pole.
 
     Evaluating the tangent directly rounds ``pi/4 + phi/2``, an absolute
@@ -1513,14 +1617,18 @@ def _tan_quarter(phi: float) -> float:
     """
     sin_phi = np.sin(phi)
     cos_phi = np.cos(phi)
-    if sin_phi >= 0:
-        return (1 + sin_phi) / cos_phi
-    return cos_phi / (1 - sin_phi)
+    # Both forms are evaluated; the one for the other hemisphere may divide
+    # by zero at a pole and is discarded.
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(sin_phi >= 0, (1 + sin_phi) / cos_phi, cos_phi / (1 - sin_phi))[
+            ()
+        ]
 
 
-def _tan_quarter_squared(phi: float) -> float:
+def _tan_quarter_squared(phi: Any) -> Any:
     """(1 + sin phi) / (1 - sin phi), finite and accurate up to the pole."""
-    return _tan_quarter(phi) ** 2
+    tan_quarter = _tan_quarter(phi)
+    return tan_quarter * tan_quarter
 
 
 def _chi_from_w(w: float) -> float:
@@ -1529,8 +1637,8 @@ def _chi_from_w(w: float) -> float:
 
 
 def oblique_stereographic(
-    lat: float,
-    lon: float,
+    lat: Union[float, NDArray[np.floating[Any]]],
+    lon: Union[float, NDArray[np.floating[Any]]],
     lat0: float,
     lon0: float,
     k0: float = 1.0,
@@ -1550,10 +1658,10 @@ def oblique_stereographic(
 
     Parameters
     ----------
-    lat : float
+    lat : float or ndarray
         Geodetic latitude in radians.
-    lon : float
-        Longitude in radians.
+    lon : float or ndarray
+        Longitude in radians. Broadcast against `lat`.
     lat0 : float
         Origin latitude in radians.
     lon0 : float
@@ -1568,7 +1676,8 @@ def oblique_stereographic(
     Returns
     -------
     ProjectionResult
-        Projected coordinates with scale and convergence.
+        Projected coordinates with scale and convergence; arrays of the
+        broadcast shape of `lat` and `lon` for array input.
 
     Notes
     -----
@@ -1601,6 +1710,7 @@ def oblique_stereographic(
     >>> bool(abs(res.scale - 0.9999079) < 1e-3)
     True
     """
+    lat, lon = np.broadcast_arrays(lat, lon)
     R, n, c, chi0, e = _sterea_constants(lat0, k0, a, e2)
 
     sin_lat = np.sin(lat)
@@ -1628,8 +1738,8 @@ def oblique_stereographic(
 
     # Composite conformal scale: ellipsoid -> conformal sphere
     # (n R cos(chi) / (nu cos(lat))) times sphere -> plane (2 k0 / B).
-    nu = a / np.sqrt(1 - e2 * sin_lat**2)
-    scale = float(2 * n * R * k0 * cos_chi / (B * nu * np.cos(lat)))
+    nu = a / np.sqrt(1 - e2 * (sin_lat * sin_lat))
+    scale = _float_or_array(2 * n * R * k0 * cos_chi / (B * nu * np.cos(lat)))
 
     # Grid convergence via the ray back to the projection center, which is
     # straight in the map; conformality transfers sphere bearings to
@@ -1642,29 +1752,31 @@ def oblique_stereographic(
         -cos_chi0 * sin_dlam,
         cos_chi * sin_chi0 - sin_chi * cos_chi0 * cos_dlam,
     )
-    convergence = float(wrap_to_pi(back_azimuth - azimuth - np.pi))
+    convergence = _float_or_array(wrap_to_pi(back_azimuth - azimuth - np.pi))
 
-    return ProjectionResult(float(x), float(y), scale, convergence)
+    return ProjectionResult(_float_or_array(x), _float_or_array(y), scale, convergence)
 
 
 def oblique_stereographic_inverse(
-    x: float,
-    y: float,
+    x: Union[float, NDArray[np.floating[Any]]],
+    y: Union[float, NDArray[np.floating[Any]]],
     lat0: float,
     lon0: float,
     k0: float = 1.0,
     a: float = WGS84_A,
     e2: float = WGS84_E2,
-) -> Tuple[float, float]:
+) -> Tuple[
+    Union[float, NDArray[np.floating[Any]]], Union[float, NDArray[np.floating[Any]]]
+]:
     """
     Oblique (double) stereographic projection, EPSG method 9809 (inverse).
 
     Parameters
     ----------
-    x : float
+    x : float or ndarray
         Easting in meters.
-    y : float
-        Northing in meters.
+    y : float or ndarray
+        Northing in meters. Broadcast against `x`.
     lat0 : float
         Origin latitude in radians.
     lon0 : float
@@ -1678,8 +1790,9 @@ def oblique_stereographic_inverse(
 
     Returns
     -------
-    Tuple[float, float]
-        (latitude, longitude) in radians.
+    Tuple[float or ndarray, float or ndarray]
+        (latitude, longitude) in radians; arrays of the broadcast shape of
+        `x` and `y` for array input.
 
     Examples
     --------
@@ -1692,6 +1805,7 @@ def oblique_stereographic_inverse(
     >>> bool(abs(np.degrees(lat) - 53.0) < 1e-9)
     True
     """
+    x, y = np.broadcast_arrays(x, y)
     if lat0 < 0:
         # The projection is symmetric under (lat, lat0, y) -> -(lat, lat0, y).
         # Solve in the northern aspect: the EPSG inverse's h = 4 R k0
@@ -1716,24 +1830,30 @@ def oblique_stereographic_inverse(
     # psi is the sphere's isometric latitude log(tan(pi/4 + chi/2)) pulled
     # back through n and c; _tan_quarter keeps it finite at the poles.
     psi = (np.log(_tan_quarter(chi)) - 0.5 * np.log(c)) / n
-    lat = 2 * np.arctan(np.exp(psi)) - np.pi / 2
-    for _ in range(25):
+
+    def _newton_step(lat: Any) -> Any:
         sin_lat = np.sin(lat)
         psi_i = np.log(
             _tan_quarter(lat) * ((1 - e * sin_lat) / (1 + e * sin_lat)) ** (e / 2)
         )
-        lat_new = lat - (psi_i - psi) * np.cos(lat) * (1 - e2 * sin_lat**2) / (1 - e2)
-        if abs(lat_new - lat) < 1e-14:
-            lat = lat_new
-            break
-        lat = lat_new
+        return lat - (psi_i - psi) * np.cos(lat) * (1 - e2 * (sin_lat * sin_lat)) / (
+            1 - e2
+        )
 
-    return float(lat), float(lon)
+    lat = _iterate_masked(
+        2 * np.arctan(np.exp(psi)) - np.pi / 2,
+        _newton_step,
+        1e-14,
+        25,
+        accept_converged_step=True,
+    )
+
+    return _float_or_array(lat[()]), _float_or_array(lon)
 
 
 def azimuthal_equidistant_exact(
-    lat: float,
-    lon: float,
+    lat: Union[float, NDArray[np.floating[Any]]],
+    lon: Union[float, NDArray[np.floating[Any]]],
     lat0: float,
     lon0: float,
     a: float = WGS84_A,
@@ -1754,10 +1874,10 @@ def azimuthal_equidistant_exact(
 
     Parameters
     ----------
-    lat : float
+    lat : float or ndarray
         Geodetic latitude in radians.
-    lon : float
-        Longitude in radians.
+    lon : float or ndarray
+        Longitude in radians. Broadcast against `lat`.
     lat0 : float
         Center latitude in radians.
     lon0 : float
@@ -1772,7 +1892,8 @@ def azimuthal_equidistant_exact(
     ProjectionResult
         Projected coordinates. ``scale`` is the radial scale, exactly 1
         by construction; ``convergence`` is the true grid convergence,
-        computed from the geodesic azimuths and reduced length.
+        computed from the geodesic azimuths and reduced length. Arrays of
+        the broadcast shape of `lat` and `lon` for array input.
 
     Raises
     ------
@@ -1792,45 +1913,63 @@ def azimuthal_equidistant_exact(
     geod = _karney_geodesic(a, e2)
     from geographiclib.geodesic import Geodesic
 
-    g = geod.Inverse(
-        np.degrees(lat0),
-        np.degrees(lon0),
-        np.degrees(lat),
-        np.degrees(lon),
-        Geodesic.STANDARD | Geodesic.REDUCEDLENGTH,
-    )
-    s12 = g["s12"]
-    if s12 < 1e-9:
-        return ProjectionResult(0.0, 0.0, 1.0, 0.0)
+    lat, lon = np.broadcast_arrays(lat, lon)
 
-    az1 = np.radians(g["azi1"])
-    az2 = np.radians(g["azi2"])
-    m12 = g["m12"]
-
-    x = s12 * np.sin(az1)
-    y = s12 * np.cos(az1)
-
-    # Radial scale is exactly 1 by construction. The tangential scale is
-    # s12 / m12 (map arc over the geodesic's reduced length), which the
-    # convergence must account for, exactly as the spherical version
-    # accounts for c / sin(c) -- its special case with m12 = R sin(s/R).
-    back_azimuth = wrap_to_pi(az2 + np.pi)
-    convergence = float(
-        wrap_to_pi(
-            -az1 - np.arctan2((s12 / m12) * np.sin(back_azimuth), -np.cos(back_azimuth))
+    def _project(lat_i: float, lon_i: float) -> Tuple[float, float, float]:
+        g = geod.Inverse(
+            np.degrees(lat0),
+            np.degrees(lon0),
+            np.degrees(lat_i),
+            np.degrees(lon_i),
+            Geodesic.STANDARD | Geodesic.REDUCEDLENGTH,
         )
+        s12 = g["s12"]
+        if s12 < 1e-9:
+            return 0.0, 0.0, 0.0
+
+        az1 = np.radians(g["azi1"])
+        az2 = np.radians(g["azi2"])
+        m12 = g["m12"]
+
+        x = s12 * np.sin(az1)
+        y = s12 * np.cos(az1)
+
+        # Radial scale is exactly 1 by construction. The tangential scale is
+        # s12 / m12 (map arc over the geodesic's reduced length), which the
+        # convergence must account for, exactly as the spherical version
+        # accounts for c / sin(c) -- its special case with m12 = R sin(s/R).
+        back_azimuth = wrap_to_pi(az2 + np.pi)
+        convergence = float(
+            wrap_to_pi(
+                -az1
+                - np.arctan2((s12 / m12) * np.sin(back_azimuth), -np.cos(back_azimuth))
+            )
+        )
+        return float(x), float(y), convergence
+
+    # geographiclib solves one geodesic at a time.
+    if lat.ndim == 0:
+        x, y, convergence = _project(float(lat), float(lon))
+        return ProjectionResult(x, y, 1.0, convergence)
+    solved = np.array(
+        [_project(la, lo) for la, lo in zip(lat.flat, lon.flat, strict=True)]
     )
-    return ProjectionResult(float(x), float(y), 1.0, convergence)
+    x, y, convergence = solved.reshape(lat.shape + (3,)).transpose(
+        (-1,) + tuple(range(lat.ndim))
+    )
+    return ProjectionResult(x, y, np.ones(lat.shape), convergence)
 
 
 def azimuthal_equidistant_exact_inverse(
-    x: float,
-    y: float,
+    x: Union[float, NDArray[np.floating[Any]]],
+    y: Union[float, NDArray[np.floating[Any]]],
     lat0: float,
     lon0: float,
     a: float = WGS84_A,
     e2: float = WGS84_E2,
-) -> Tuple[float, float]:
+) -> Tuple[
+    Union[float, NDArray[np.floating[Any]]], Union[float, NDArray[np.floating[Any]]]
+]:
     """
     Exact ellipsoidal azimuthal equidistant projection (inverse).
 
@@ -1840,10 +1979,10 @@ def azimuthal_equidistant_exact_inverse(
 
     Parameters
     ----------
-    x : float
+    x : float or ndarray
         Easting in meters.
-    y : float
-        Northing in meters.
+    y : float or ndarray
+        Northing in meters. Broadcast against `x`.
     lat0 : float
         Center latitude in radians.
     lon0 : float
@@ -1855,8 +1994,9 @@ def azimuthal_equidistant_exact_inverse(
 
     Returns
     -------
-    Tuple[float, float]
-        (latitude, longitude) in radians.
+    Tuple[float or ndarray, float or ndarray]
+        (latitude, longitude) in radians; arrays of the broadcast shape of
+        `x` and `y` for array input.
 
     Raises
     ------
@@ -1875,12 +2015,24 @@ def azimuthal_equidistant_exact_inverse(
     True
     """
     geod = _karney_geodesic(a, e2)
-    s = float(np.hypot(x, y))
-    if s < 1e-9:
-        return float(lat0), float(lon0)
-    az = np.degrees(np.arctan2(x, y))
-    g = geod.Direct(np.degrees(lat0), np.degrees(lon0), az, s)
-    return float(np.radians(g["lat2"])), float(np.radians(g["lon2"]))
+    x, y = np.broadcast_arrays(x, y)
+
+    def _unproject(x_i: float, y_i: float) -> Tuple[float, float]:
+        s = float(np.hypot(x_i, y_i))
+        if s < 1e-9:
+            return float(lat0), float(lon0)
+        az = np.degrees(np.arctan2(x_i, y_i))
+        g = geod.Direct(np.degrees(lat0), np.degrees(lon0), az, s)
+        return float(np.radians(g["lat2"])), float(np.radians(g["lon2"]))
+
+    # geographiclib solves one geodesic at a time.
+    if x.ndim == 0:
+        return _unproject(float(x), float(y))
+    solved = np.array(
+        [_unproject(xi, yi) for xi, yi in zip(x.flat, y.flat, strict=True)]
+    )
+    lat, lon = solved.reshape(x.shape + (2,)).transpose((-1,) + tuple(range(x.ndim)))
+    return lat, lon
 
 
 def _karney_geodesic(a: float, e2: float):

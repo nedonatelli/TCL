@@ -205,7 +205,6 @@ what is still open.
 | Debye functions are 20-30x slower on large arrays at large x | Open; not claimed by a release |
 | `lambert_w_real` is 1 ulp inside -1/e (2.9e-9 / 1.5e-8 relative) | Inherited from scipy; open |
 | `us_standard_atmosphere_1976` clamps above 86 km | Open; documented as clamping since v2.13.0 |
-| Most map projections are scalar-only (#303) | `stereographic`, `stereographic_inverse`, `polar_stereographic`, `oblique_stereographic`, `oblique_stereographic_inverse`, `azimuthal_equidistant`, `azimuthal_equidistant_inverse`, `azimuthal_equidistant_exact`, `azimuthal_equidistant_exact_inverse`, `lambert_conformal_conic_inverse`, `geodetic2utm` and `utm_zone` raise on multi-element arrays; `geodetic2utm_batch` is the array route for UTM; open |
 | State-ordering converter | Open; carried from the audit, not claimed by a release |
 | The INS 15x15 error-state model rebuild | Open; the strict-xfail inventory in `tests/validation/test_ins_error_matrix.py` is the acceptance list |
 | The GEBCO mask channel | Open; carried from the audit, not claimed by a release |
