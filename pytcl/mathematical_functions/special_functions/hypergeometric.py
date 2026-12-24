@@ -2419,8 +2419,12 @@ def generalized_hypergeometric(
         return hyp2f1(a[0], a[1], b[0], z)
 
     # General case: use Numba-optimized series summation
-    result, max_term, converged = _hypergeometric_series(a, b, z_arr, max_terms, tol)
+    # Overflow in the plain sum is handled below; without the JIT (coverage
+    # runs) numpy would also warn about it.
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        result, max_term, converged = _hypergeometric_series(
+            a, b, z_arr, max_terms, tol
+        )
         loss = _EPS * max_term / np.abs(result)
         if np.all(np.isfinite(a)) and np.all(np.isfinite(b)):
             past_range = np.isfinite(z_arr) & ~(
