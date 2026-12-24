@@ -352,7 +352,8 @@ def assign3d_lagrangian(
     max_iter : int, optional
         Maximum number of iterations (default: 100). Zero runs no
         iterations and returns the :func:`greedy_3d` solution with
-        ``converged=False``; a negative value raises ``ValueError``.
+        ``converged=False`` and ``gap=inf``; a negative value raises
+        ``ValueError``.
     tol : float, optional
         Convergence tolerance for gap (default: 1e-6).
     step_size : float, optional

@@ -495,6 +495,7 @@ def test_zero_iteration_budget_returns_the_greedy_solution(solver):
     result = solver(cost, max_iterations=0)
     assert result.n_iterations == 0
     assert not result.converged
+    assert result.gap == np.inf
     np.testing.assert_array_equal(result.assignments, [[0, 0, 0], [1, 1, 1], [2, 2, 2]])
     assert result.cost == 39.0
 

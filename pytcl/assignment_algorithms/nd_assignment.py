@@ -266,8 +266,9 @@ def relaxation_assignment_nd(
     max_iterations : int, optional
         Maximum iterations (default 100). Zero runs no iterations and
         returns the :func:`greedy_assignment_nd` solution with
-        ``converged=False`` (a 2-D problem is still solved exactly); a
-        negative value raises ``ValueError``.
+        ``converged=False`` and ``gap=inf``; a negative value raises
+        ``ValueError``. A 2-D problem is solved exactly whatever the
+        budget and reports ``n_iterations=1``, ``converged=True``.
     tolerance : float, optional
         Convergence tolerance for the optimality gap (default 1e-6).
     verbose : bool, optional
@@ -468,7 +469,8 @@ def auction_assignment_nd(
     max_iterations : int, optional
         Maximum iterations (default 100). Zero runs no iterations and
         returns the :func:`greedy_assignment_nd` solution with
-        ``converged=False``; a negative value raises ``ValueError``.
+        ``converged=False`` and ``gap=inf``; a negative value raises
+        ``ValueError``.
     epsilon : float, optional
         Bid increment (default 0.01). Larger epsilon → fewer iterations,
         worse solution; smaller epsilon → more iterations, better solution.
