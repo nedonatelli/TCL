@@ -250,7 +250,11 @@ target-version = "py311"
 extend-exclude = ["build", "dist", "*.ipynb"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "BLE001", "B905", "PT011", "PT017", "PT030"]
+select = [
+    "E", "F", "W", "I", "B", "BLE001", "A001", "A002", "PGH003",
+    "PT011", "PT017", "PT030",
+    "RUF001", "RUF002", "RUF003", "RUF012", "RUF100",
+]
 ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
