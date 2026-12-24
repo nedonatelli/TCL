@@ -326,7 +326,7 @@ def compute_matrix_sqrt(
 
     try:
         sqrt_P = np.linalg.cholesky(scale * P)
-    except np.linalg.LinAlgError:
+    except np.linalg.LinAlgError as err:
         if not use_eigh_fallback:
             raise
         # Eigendecomposition fallback for near-singular matrices
@@ -341,7 +341,7 @@ def compute_matrix_sqrt(
             raise np.linalg.LinAlgError(
                 f"matrix is not positive semi-definite: eigenvalue "
                 f"{most_neg_eig:.6e} is too negative to be eigh roundoff"
-            )
+            ) from err
         eigvals = np.maximum(eigvals, _EIG_FLOOR_REL * max_abs_eig)
         sqrt_P = eigvecs @ np.diag(np.sqrt(scale * eigvals))
 

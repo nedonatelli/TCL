@@ -1,5 +1,6 @@
 """Tests for TrackDatabaseManager SQL track lifecycle management."""
 
+import sqlite3
 import tempfile
 
 import numpy as np
@@ -445,7 +446,8 @@ class TestTrackDatabaseManager:
             db.open(mode="w")
             db.store_detection("d1", np.array([1.0]), "s", 0.0)
             with pytest.raises(
-                Exception, match=r"UNIQUE constraint failed: detections\.detection_id"
+                sqlite3.IntegrityError,
+                match=r"UNIQUE constraint failed: detections\.detection_id",
             ):
                 db.store_detection("d1", np.array([2.0]), "s", 1.0)
 

@@ -90,8 +90,9 @@ class TestTCLError:
 
     def test_can_be_caught_as_exception(self) -> None:
         """TCLError should be catchable as Exception."""
-        with pytest.raises(Exception, match=r"test"):
+        with pytest.raises(Exception, match=r"test") as excinfo:
             raise TCLError("test")
+        assert excinfo.type is TCLError
 
 
 class TestValidationError:

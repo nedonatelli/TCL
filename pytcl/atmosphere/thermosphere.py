@@ -279,8 +279,10 @@ class SimplifiedThermosphere:
         # Broadcast arrays to common shape
         try:
             lat, lon, alt_km = np.broadcast_arrays(lat, lon, alt_km)
-        except ValueError:
-            raise ValueError("latitude, longitude, and altitude must be broadcastable")
+        except ValueError as err:
+            raise ValueError(
+                "latitude, longitude, and altitude must be broadcastable"
+            ) from err
 
         # Compute Ap index as float scalar if array provided
         if isinstance(ap, (list, tuple, np.ndarray)):
