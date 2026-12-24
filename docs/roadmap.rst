@@ -109,7 +109,7 @@ Current State (v2.13.0)
 Next
 ----
 
-**v2.14.0, not yet planned** (included from ROADMAP.md, so the two cannot drift):
+**v2.14.0, in progress** (included from ROADMAP.md, so the two cannot drift):
 
 .. include:: ../ROADMAP.md
    :parser: myst_parser.sphinx_
@@ -122,7 +122,7 @@ Long term (unscheduled)
 * **v3.0.0**: ``geodetic2ecef`` returning ``(3, 1)`` for size-1 array
   input (a breaking change for a STABLE module).
 
-* **Measured backlog**: the remaining MATLAB parity gaps
+* **Parity backlog**: the remaining MATLAB parity gaps
   (:doc:`matlab_parity_inventory`) — the cubature-point library's
   dimension-specialized subdirectory files and out-of-scope region
   types (LCD samples and the general-dimension region-cubature rules

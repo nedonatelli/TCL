@@ -499,15 +499,15 @@ diagnostics, results I/O, typed configs + session save/restore) is complete
 as of v2.3.0, except for one unversioned, gated item: the
 `[visualization-xy]` extra for large-dataset plotting, waiting on an
 upstream `xy` stable release. See ROADMAP.md for details and for the
-measured backlog of what remains.
+parity backlog of what remains.
 
 ## Priority Areas for Contributors
 
 If you're looking for ways to contribute:
 
 ### High Priority
-- Items in the measured backlog (see ROADMAP.md's "Measured backlog"
-  section, derived from `docs/matlab_parity_inventory.rst`)
+- Items in the parity backlog (see ROADMAP.md's "Parity Backlog by
+  MATLAB Area" section, derived from `docs/matlab_parity_inventory.rst`)
 - Performance profiling and benchmarking
 - Algorithm optimization and refactoring
 
