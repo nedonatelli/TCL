@@ -55,21 +55,25 @@ def test_near_integer_parameter_does_not_stop_the_sum_early(p, q, z):
     assert got == pytest.approx(want, rel=1e-14, abs=0)
 
 
-def test_total_cancellation_warns_and_returns_nan():
-    # Largest term ~1e40 against a sum of 0.199: 1/eps is exceeded.
+def test_total_cancellation_is_summed_again(recwarn):
+    # Largest term ~1e40 against a sum of 0.199: the double sum has no digit
+    # left, so it is summed again in decimal. Measured 3.5e-17 off.
     p, q, z = [1.0, 2.0, 3.0], [4.0, 5.0, 6.0], -100.0
-    assert float(mpmath.hyper(p, q, z)) == pytest.approx(0.199294, rel=1e-5, abs=0)
-    with pytest.warns(RuntimeWarning, match="catastrophic cancellation"):
-        got = generalized_hypergeometric(p, q, z)
-    assert math.isnan(got)
+    with mpmath.workdps(60):
+        want = float(mpmath.hyper(p, q, z))
+    got = generalized_hypergeometric(p, q, z)
+    assert got == pytest.approx(want, rel=1e-15, abs=0)
+    assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
 
 
-def test_partial_cancellation_warns_and_keeps_value():
+def test_partial_cancellation_is_summed_again(recwarn):
+    # It kept the double sum, 1.6e-6 off, with a warning before #308.
     p, q, z = [1.0, 2.0, 3.0], [4.0, 5.0, 6.0], -50.0
-    want = float(mpmath.hyper(p, q, z))
-    with pytest.warns(RuntimeWarning, match="half of the available digits"):
-        got = generalized_hypergeometric(p, q, z)
-    assert got == pytest.approx(want, rel=1e-4, abs=0)
+    with mpmath.workdps(60):
+        want = float(mpmath.hyper(p, q, z))
+    got = generalized_hypergeometric(p, q, z)
+    assert got == pytest.approx(want, rel=1e-15, abs=0)
+    assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
 
 
 def test_terminating_exact_root_is_zero_not_nan(recwarn):
@@ -108,11 +112,138 @@ def test_nan_parameter_is_nan_without_cancellation_warning(recwarn):
     assert not [w for w in recwarn if "cancellation" in str(w.message)]
 
 
-def test_terminating_over_bound_cancellation_returns_nan_with_warning():
-    # 5000 terms is past the exact-arithmetic bound (it took ~64 s unbounded).
-    with pytest.warns(RuntimeWarning):
-        got = generalized_hypergeometric([-5000.0, 1.0, 1.0], [1.0, 1.0], 0.37)
+def test_terminating_past_the_exact_bound_is_summed_in_decimal(recwarn):
+    # (1 - 0.37)^5000 = 5.04e-1004, below the double range; 5000 terms is
+    # past the exact-arithmetic bound (it took ~64 s unbounded).
+    got = generalized_hypergeometric(
+        [-5000.0, 1.0, 1.0], [1.0, 1.0], 0.37, max_terms=5001
+    )
+    assert got == 0.0
+    assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
+
+
+def test_terminating_past_the_decimal_budget_returns_nan_with_warning():
+    # (1 - 1.37)^5000 = 1.02e-2159 against terms summing to 1e1874: about
+    # 4000 digits over 5000 terms, past the budget.
+    with pytest.warns(RuntimeWarning, match="budget"):
+        got = generalized_hypergeometric(
+            [-5000.0, 1.0, 1.0], [1.0, 1.0], 1.37, max_terms=5002
+        )
     assert math.isnan(got)
+
+
+def test_terminating_longer_than_max_terms_is_a_partial_sum():
+    # The degree-5000 polynomial in 500 terms: the partial sum overflows,
+    # flagged as not converged.
+    with pytest.warns(RuntimeWarning, match="did not reach tol"):
+        got = generalized_hypergeometric([-5000.0, 1.0, 1.0], [1.0, 1.0], 0.37)
+    assert got == -math.inf
+
+
+class TestOverflowAndResum:
+    """#308: terms past the double range, and sums that are pure noise."""
+
+    @staticmethod
+    def _want(p, q, z):
+        with mpmath.workdps(80):
+            return mpmath.hyper(
+                [mpmath.mpf(x) for x in p], [mpmath.mpf(x) for x in q], z
+            )
+
+    @pytest.mark.parametrize(
+        "p,q,z",
+        [
+            # Terms near 1e318 cancel to -1.11e306 and -5.56e305.
+            ([1.0, 1.0], [3e-308, 2.0], -30.0),
+            ([1.0, 1.0], [3e-308, 2.0], -60.0),
+            # 1/b is past the double range; the value is -1.01e23.
+            ([1.0, 1.0], [5e-324, 2.0], -1e-300),
+            # The double sum is noise: 3.9e8, -179 and NaN before #308.
+            ([1.0, 1.0], [0.5, 2.0], -60.0),
+            ([1.0, 1.0], [0.5, 2.0], -45.0),
+            ([0.5, 1.0], [1.5, 2.0], -80.0),
+        ],
+    )
+    def test_value_in_range(self, p, q, z, recwarn):
+        # Measured at most 4.9e-17 off.
+        got = generalized_hypergeometric(p, q, z)
+        assert got == pytest.approx(float(self._want(p, q, z)), rel=1e-15, abs=0)
+        assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
+
+    def test_cancelling_sum_past_max_terms_is_nan(self):
+        # The 500-term partial sum is -1.5e15 against -0.01314: it says
+        # nothing about the value.
+        with pytest.warns(RuntimeWarning, match="max_terms=500"):
+            got = generalized_hypergeometric([1.0, 1.0], [0.5, 2.0], -200.0)
+        assert math.isnan(got)
+        got = generalized_hypergeometric([1.0, 1.0], [0.5, 2.0], -200.0, max_terms=5000)
+        want = float(self._want([1.0, 1.0], [0.5, 2.0], -200.0))
+        assert got == pytest.approx(want, rel=1e-15, abs=0)
+
+    def test_decimal_sum_ending_on_its_last_allowed_term(self, recwarn):
+        # The decimal tail bound first holds at term 276, the last that
+        # max_terms=277 allows.
+        p, q, z = [1.0, 2.0, 3.0], [4.0, 5.0, 6.0], -100.0
+        got = generalized_hypergeometric(p, q, z, max_terms=277)
+        assert got == pytest.approx(float(self._want(p, q, z)), rel=1e-15, abs=0)
+        assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
+        with pytest.warns(RuntimeWarning, match="max_terms=276"):
+            assert math.isnan(generalized_hypergeometric(p, q, z, max_terms=276))
+
+    def test_zero_argument_is_one(self, recwarn):
+        # 1/b overflowed the term ratio and 0 * inf gave NaN.
+        assert generalized_hypergeometric([1.0, 1.0], [5e-324, 2.0], 0.0) == 1.0
+        assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
+
+    @pytest.mark.parametrize(
+        "p,q,z",
+        [
+            ([1.0, 1.0], [5e-324, 2.0], 1.0),  # 2.02e323
+            ([-500.0, 1.0], [5e-324, 2.0], -3.3),  # 3.42e356
+            ([-450.0, 1.5], [1e-300, 1.0], 80.0),  # 1.27e319
+            ([-480.0, 1.0], [3e-306, 1.0], 100.0),  # -2.90e326
+        ],
+    )
+    def test_value_past_range_is_signed_inf(self, p, q, z, recwarn):
+        got = generalized_hypergeometric(p, q, z)
+        assert got == (math.inf if self._want(p, q, z) > 0 else -math.inf)
+        assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
+
+    def test_costly_operands_skip_the_rational_sum(self, monkeypatch):
+        # n^3 L^2 is 7e13 here, past the cost gate: it took 15.5 s in
+        # rational arithmetic before #308.
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        def refuse(*args):
+            raise AssertionError("rational sum called")
+
+        monkeypatch.setattr(hypergeometric, "_exact_polynomial_value", refuse)
+        p, q, z = [-400.0, 1.0], [1e-290, 1.0], 60.0
+        got = generalized_hypergeometric(p, q, z)
+        assert got == pytest.approx(float(self._want(p, q, z)), rel=1e-15, abs=0)
+
+    def test_nonterminating_past_the_budget_is_nan(self, monkeypatch):
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        monkeypatch.setattr(hypergeometric, "_DECIMAL_MAX_WORK", 1e5)
+        with pytest.warns(RuntimeWarning, match="budget"):
+            got = generalized_hypergeometric([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], -100.0)
+        assert math.isnan(got)
+
+    def test_round_cap_has_its_own_warning(self, monkeypatch):
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        monkeypatch.setattr(hypergeometric, "_TERMINATING_MAX_ROUNDS", 0)
+        with pytest.warns(RuntimeWarning, match="decimal precisions"):
+            got = generalized_hypergeometric([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], -100.0)
+        assert math.isnan(got)
+
+    def test_array_mixes_plain_and_rescued_entries(self):
+        p, q = [1.0, 1.0], [3e-308, 2.0]
+        z = np.array([0.5, -30.0, -1e-300])
+        got = generalized_hypergeometric(p, q, z)
+        for zi, gi in zip(z, got, strict=True):
+            assert gi == pytest.approx(float(self._want(p, q, zi)), rel=1e-15, abs=0)
 
 
 def _sinhc_sqrt(z):

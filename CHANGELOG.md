@@ -268,6 +268,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`generalized_hypergeometric` no longer returns noise for a sum that
+  cancels, or inf and NaN for a value in range** (#308). A cancelling sum
+  was kept unless eps times its largest term reached the computed sum. That
+  sum is noise of about that size once the value is below it, so the test
+  passed on noise: 2F2(1, 1; 0.5, 2; -60) returned 3.9e8 (true -0.0336)
+  and 2F2(1, 1; 0.5, 2; -45) returned -179.3 (true -0.0415), each with only
+  the "half of the available digits" warning. Every sum that loses more than
+  half its digits is now summed again to double precision: a terminating
+  series in rational arithmetic where the cost model `hyp1f1` uses allows
+  it and otherwise in decimal, a non-terminating one in decimal until its
+  remaining terms are provably negligible. `3F3([1,2,3],[4,5,6],-100)` is
+  0.19929438662187598, where it was NaN with a cancellation warning, and
+  `3F3([1,2,3],[4,5,6],-50)` is accurate to 1e-15 where it was 1.6e-6 off with
+  a warning. NaN with a `RuntimeWarning` now means the sum needs more than the
+  decimal work budget `hyp1f1` uses, or a cancelling non-terminating sum is
+  not provably complete within `max_terms` (2F2(1, 1; 0.5, 2; -200) at the
+  default 500 terms; its partial sum is -1.5e15); the "catastrophic cancellation" and
+  "half of the available digits" warnings are gone. Terms past the double
+  range are carried with a separate exponent: a `b` near 1e-308 overflowed
+  `1/b`, so 2F2(1, 1; 3e-308, 2; -30) (-1.11e306, from terms near 1e318)
+  was NaN and 2F2(1, 1; 5e-324, 2; 0) was NaN, not 1. The rational sum,
+  which had no time limit, took 3.8 to 32 s on four sampled polynomials of
+  degree 200 to 480 with `b` from 1e-320 to 1e-290; those calls now take 2 to
+  204 ms and return the same values. The example in #308, `([-162], [2.2250738585072014e-308], 3.0)`,
+  was correctly `inf`: its value is 3.45e308, past the double range.
+
 - **A zero iteration budget no longer crashes or miscounts.**
   `assign3d_auction`, `mle_newton_raphson`, `mle_scoring` and
   `auction_assignment_nd` raised `UnboundLocalError` when called with a zero

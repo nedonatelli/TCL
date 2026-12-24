@@ -115,12 +115,13 @@ def _hypergeometric_series(
         # meeting it (its next term shrinks by at least r, and r decreases),
         # so the scan resumes at the first element that failed last time;
         # for p > q + 1 (terminating series only) r grows and every term is
-        # rescanned. A NaN term (a NaN z or parameter) can change nothing
-        # further and is skipped.
+        # rescanned. A non-finite term can change nothing further and is
+        # skipped: a NaN z or parameter, or a term past the double range,
+        # which the caller sums again with ``_hypergeometric_series_scaled``.
         converged = True
         for j in range(first_open, n_z):
             t = term[j]
-            if t != t:
+            if not math.isfinite(t):
                 continue
             r = abs_z[j] * bound
             # abs(t) * r / (1 - r) < tol * max_term, without the division.
@@ -134,13 +135,105 @@ def _hypergeometric_series(
             converged = True
             for j in range(n_z):
                 t = term[j]
-                if t == t and t != 0.0:
+                if math.isfinite(t) and t != 0.0:
                     converged = False
                     break
         if converged:
             break
 
     return result, max_term, converged
+
+
+@njit(cache=True)
+def _hypergeometric_series_scaled(
+    a: np.ndarray[Any, Any],
+    b: np.ndarray[Any, Any],
+    z: np.ndarray[Any, Any],
+    max_terms: int,
+    tol: float,
+) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any], bool]:
+    """``_hypergeometric_series`` for sums whose terms leave the double range.
+
+    A tiny ``b`` (``1/b`` past the double range) or terms that grow past it
+    while the sum cancels back into range (2F2(1, 1; 3e-308, 2; -30) =
+    -1.11e306 with terms near 1e318) overflow the plain sum to inf or NaN.
+    Here each term is carried as a mantissa in [0.5, 1) and an integer
+    exponent (``frexp``), and the sum and the largest term in units of 2^E,
+    E the largest term exponent so far, so no term overflows or underflows
+    to 0. Scaling by a power of 2 is exact and the mantissa products round
+    as products of doubles do. A partial sum or term shifted down past the
+    double range loses at most 2^-1075 in units where the largest term is
+    at least 1/2, far below its rounding error. Each entry is summed on its
+    own, with the stopping rule of ``_hypergeometric_series``.
+
+    Returns
+    -------
+    result, max_term : ndarray
+        The sum and the largest term magnitude, in units of ``2**exponent``.
+    exponent : ndarray of int64
+    converged : bool
+        False when some entry exhausted ``max_terms``.
+    """
+    n_z = len(z)
+    p = len(a)
+    q = len(b)
+    result = np.empty(n_z, dtype=np.float64)
+    max_term = np.empty(n_z, dtype=np.float64)
+    exponent = np.empty(n_z, dtype=np.int64)
+    max_b = 0.0
+    for i in range(q):
+        max_b = max(max_b, abs(b[i]))
+    all_converged = True
+    for j in range(n_z):
+        zm, ze = math.frexp(z[j])
+        abs_z = abs(z[j])
+        tm, te = 0.5, 1
+        top = 1
+        total = 0.5
+        largest = 0.5
+        converged = False
+        for k in range(1, max_terms):
+            num, num_e = zm, ze
+            for i in range(p):
+                fm, fe = math.frexp(a[i] + (k - 1))
+                num, e = math.frexp(num * fm)
+                num_e += fe + e
+            den, den_e = math.frexp(float(k))
+            for i in range(q):
+                fm, fe = math.frexp(b[i] + (k - 1))
+                den, e = math.frexp(den * fm)
+                den_e += fe + e
+            tm, e = math.frexp(tm * num / den)
+            te += num_e - den_e + e
+            if tm == 0.0:
+                converged = True
+                break
+            if te > top:
+                total = math.ldexp(total, top - te)
+                largest = math.ldexp(largest, top - te)
+                top = te
+            t = math.ldexp(tm, te - top)
+            total += t
+            at = abs(t)
+            if at > largest:
+                largest = at
+            if k > max_b:
+                bound_num = 1.0
+                for i in range(p):
+                    bound_num *= k + max(abs(a[i]), 1.0)
+                bound_den = float(k + 1)
+                for i in range(q):
+                    bound_den *= k - abs(b[i])
+                r = abs_z * (bound_num / bound_den)
+                if r < 1.0 and at * r < tol * largest * (1.0 - r):
+                    converged = True
+                    break
+        if not converged:
+            all_converged = False
+        result[j] = total
+        max_term[j] = largest
+        exponent[j] = top
+    return result, max_term, exponent, all_converged
 
 
 # scipy's hyp1f1 takes time proportional to |z| for non-terminating 1F1 at
@@ -175,6 +268,10 @@ _CERTIFIED_SUM_MAX_TERMS = 10_000_000
 # worst of 1,106 inputs tried (a to -3.9e5, b and z from 1e-320 to 1e300) took
 # 0.62 s.
 _DECIMAL_MAX_WORK = 200_000_000
+# A non-terminating series summed in decimal stops once the bound on its
+# remaining terms is at most this fraction of the sum: a ten-thousandth of
+# the 0.1 * 2^-53 the decimal sums are held to.
+_SERIES_TAIL_TOL = 1e-21
 _TERM_FLOOR = 2.0**-64
 _ASYMPTOTIC_MAX_TERMS = 200
 # scipy's hyp1f1 at 1e2 <= -z < 1e9 loses up to eps * abs(b - a) / d of its
@@ -918,33 +1015,119 @@ def _terminating_double_double(
 
 
 def _terminating_sum_decimal(
-    a: float, b: float, z: float, n: int, prec: int
-) -> tuple[Any, Any]:
-    """The n + 1 terms of 1F1(a; b; z) summed in ``prec``-digit decimal.
+    a: tuple[float, ...],
+    b: tuple[float, ...],
+    z: float,
+    n: int,
+    prec: int,
+    stop: bool = False,
+) -> tuple[Any, Any, int, bool]:
+    """The first n + 1 terms of pFq(a; b; z) summed in ``prec``-digit decimal.
 
-    Returns the sum and the sum of the term magnitudes. Each parameter is
-    rounded to ``prec`` digits and term k by the recurrence, which with
-    u = 10^(1 - prec) / 2 is an error under 8 (k + 2) u in term k, as in
-    ``_certified_series_decimal``; the sum of the rounding errors of the
+    Returns the sum, the sum of the term magnitudes, the number of terms
+    summed after the first and whether the tail bound ended the sum. With ``stop`` (a non-terminating series, p <= q
+    + 1) the sum ends after term k once the bound of
+    ``_hypergeometric_series`` on all later terms, |t_k| r / (1 - r), is at
+    most ``_SERIES_TAIL_TOL`` of the sum; r is rounded up by a factor
+    1 + 1e-12 against its own rounding. Each parameter is
+    rounded to ``prec`` digits and term k by the recurrence, 2 (p + q) + 2
+    roundings a step, which with u = 10^(1 - prec) / 2 is an error under
+    c (k + 2) u in term k for c = 2 (p + q) + 4 (8 for 1F1, as in
+    ``_certified_series_decimal``); the sum of the rounding errors of the
     additions is under (n + 2) u times the sum of magnitudes, so the sum is
-    off by under (10 n + 20) u times the magnitudes, inflated by 1%.
+    off by under (c + 2) (n + 2) u times the magnitudes, inflated by 1%.
     """
     import decimal
 
     ctx = decimal.Context(prec=prec, Emax=10**9, Emin=-(10**9))
     exact = ctx.create_decimal_from_float
-    ad, bd, zd = exact(a), exact(b), exact(z)
+    ad = [exact(x) for x in a]
+    bd = [exact(x) for x in b]
+    zd = exact(z)
     one = ctx.create_decimal(1)
     term = total = magnitude = one
+    max_b = max((abs(x) for x in b), default=0.0)
+    tail_tol = ctx.create_decimal_from_float(_SERIES_TAIL_TOL)
     for k in range(n):
         kd = ctx.create_decimal(k)
-        term = ctx.divide(
-            ctx.multiply(ctx.multiply(term, ctx.add(ad, kd)), zd),
-            ctx.multiply(ctx.add(bd, kd), ctx.add(kd, one)),
-        )
+        num = term
+        for x in ad:
+            num = ctx.multiply(num, ctx.add(x, kd))
+        den = ctx.add(kd, one)
+        for x in bd:
+            den = ctx.multiply(ctx.add(x, kd), den)
+        term = ctx.divide(ctx.multiply(num, zd), den)
         total = ctx.add(total, term)
         magnitude = ctx.add(magnitude, abs(term))
-    return total, magnitude
+        if stop and k + 1 > max_b:
+            m = k + 1
+            r = abs(z) * (1.0 + 1e-12)
+            for x in a:
+                r *= m + max(abs(x), 1.0)
+            r /= m + 1
+            for x in b:
+                r /= m - abs(x)
+            if r < 1.0:
+                tail = ctx.multiply(
+                    abs(term), ctx.create_decimal_from_float(r / (1.0 - r))
+                )
+                if tail <= ctx.multiply(abs(total), tail_tol):
+                    return total, magnitude, k + 1, True
+    return total, magnitude, n, False
+
+
+def _decimal_polynomial_value(
+    a: tuple[float, ...],
+    b: tuple[float, ...],
+    z: float,
+    n: int,
+    ratio_digits: float,
+    operand_digits: int,
+) -> float:
+    """A terminating pFq(a; b; z) of degree n summed in decimal to double
+    precision, starting from an estimate ``ratio_digits`` of the digits the
+    sum of the term magnitudes exceeds the value by.
+
+    The precision p must make the bound of ``_terminating_sum_decimal`` at
+    most a tenth of half an ulp of the result, so that the conversion to
+    double is the only rounding, to within a tenth of an ulp. After each sum
+    p is recomputed from the sum just formed and the sum repeated until the
+    p used reaches it. The digit counts come from the exponents of the
+    decimal numbers (over by at most one digit), not from logarithms. A sum
+    no larger than its own rounding bound (which includes an exact 0) says
+    nothing about the value and doubles p instead. Raises ``_SumRefused``
+    before a round whose cost would take the total past
+    ``_DECIMAL_MAX_WORK``, or after ``_TERMINATING_MAX_ROUNDS`` rounds, so a
+    polynomial whose value is exactly 0 is refused, not returned as 0.
+    """
+    spread = math.log10((2.0 * (len(a) + len(b)) + 6.0) * (n + 2.0))
+    margin = spread + 17.7
+    prec = max(_TERMINATING_MIN_PRECISION, math.ceil(ratio_digits + margin) + 3)
+    # A step costs about one 1F1 step per four of its p + q + 2 products.
+    step_cost = (len(a) + len(b) + 2) / 4.0
+    work = 0.0
+    for _ in range(_TERMINATING_MAX_ROUNDS):
+        # Multiplying by the exact decimal expansion of the operands costs
+        # more per digit than by a short operand: 3 ns per digit-term at 1
+        # digit, about 3 + 0.0135 L ns at L digits of b and z together
+        # (measured for 1F1 at 500 to 2000 digits). Charged at 3 + 0.03 L.
+        work += step_cost * prec * n * (1.0 + 0.01 * min(operand_digits, 2 * prec))
+        if work > _DECIMAL_MAX_WORK:
+            raise _SumRefused("budget")
+        total, magnitude, _, _ = _terminating_sum_decimal(a, b, z, n, prec)
+        digits = (
+            math.inf
+            if total == 0
+            else float(magnitude.adjusted() - total.adjusted() + 1)
+        )
+        if digits > prec - spread - 1.0:
+            prec *= 2
+            continue
+        needed = math.ceil(digits + margin) + 1
+        if prec >= needed:
+            return float(total)
+        prec = needed
+    raise _SumRefused("rounds")
 
 
 def _terminating_value(
@@ -964,21 +1147,9 @@ def _terminating_value(
     of b and z is at most ``_EXACT_MAX_WORK``, otherwise in decimal
     arithmetic.
 
-    The decimal precision p must satisfy (10 n + 20) 10^(1 - p) / 2 times
-    the sum of magnitudes (inflated by 1%) at most a tenth of half an ulp
-    of the result, 0.1 * 2^-53 abs(sum), so that the conversion to double
-    is the only rounding, to within a tenth of an ulp. The sum is unknown
-    beforehand: the first precision is taken from the double-double sum and
-    its bound (at least ``_TERMINATING_MIN_PRECISION``), and after each sum
-    p is recomputed from the sum just formed and the sum repeated until the
-    p used reaches it. The digit counts come from the exponents of the
-    decimal numbers (over by at most one digit), not from logarithms. A sum
-    no larger than its own rounding bound (which includes an exact 0) says
-    nothing about the value and doubles p instead. Raises ``_SumRefused``
-    before a round whose p times n would take the total past
-    ``_DECIMAL_MAX_WORK``, or after ``_TERMINATING_MAX_ROUNDS`` rounds, so a
-    polynomial whose value is exactly 0 and that is summed in decimal is
-    refused, not returned as 0.
+    The decimal sum (``_decimal_polynomial_value``, which can raise
+    ``_SumRefused``) starts from the digits the double-double sum and its
+    bound show the sum of magnitudes exceeding the value by.
     """
     n = int(-a)
     top = _terminating_top(a, b, z, n)
@@ -1009,34 +1180,10 @@ def _terminating_value(
         ratio_digits = max(
             ratio_digits, (log_magnitude - math.log(abs(scipy_value))) / _LN10
         )
-    margin = math.log10(10.0 * n + 20.0) + 17.7
-    prec = max(_TERMINATING_MIN_PRECISION, math.ceil(ratio_digits + margin) + 3)
     import decimal
 
     operand_digits = sum(len(decimal.Decimal(x).as_tuple().digits) for x in (b, z))
-    work = 0.0
-    for _ in range(_TERMINATING_MAX_ROUNDS):
-        # Multiplying by the exact decimal expansion of b and z costs more
-        # per digit than by a short operand: 3 ns per digit-term at 1 digit,
-        # about 3 + 0.0135 L ns at L digits of b and z together (measured at
-        # 500 to 2000 digits). Charged at 3 + 0.03 L.
-        work += prec * n * (1.0 + 0.01 * min(operand_digits, 2 * prec))
-        if work > _DECIMAL_MAX_WORK:
-            raise _SumRefused("budget")
-        total, magnitude = _terminating_sum_decimal(a, b, z, n, prec)
-        digits = (
-            math.inf
-            if total == 0
-            else float(magnitude.adjusted() - total.adjusted() + 1)
-        )
-        if digits > prec - math.log10(10.0 * n + 20.0) - 1.0:
-            prec *= 2
-            continue
-        needed = math.ceil(digits + margin) + 1
-        if prec >= needed:
-            return float(total)
-        prec = needed
-    raise _SumRefused("rounds")
+    return _decimal_polynomial_value((a,), (b,), z, n, ratio_digits, operand_digits)
 
 
 def _hyp1f1(a: ArrayLike, b: ArrayLike, z: ArrayLike) -> NDArray[np.floating]:
@@ -1876,7 +2023,9 @@ def falling_factorial(
 
 
 _EPS = float(np.finfo(np.float64).eps)
-_CANCELLATION_WARN = 1e-8
+# Entries whose largest term exceeds the sum by more than 1e8 / eps (half of
+# the digits) are summed again; see ``_flag_cancellation``.
+_RESUM_LOSS = 1e-8
 _EXACT_MAX_TERMS = 500
 
 
@@ -1916,55 +2065,164 @@ def _exact_polynomial_value(a: Any, b: Any, z: float) -> float:
         return math.inf if total > 0 else -math.inf
 
 
+def _polynomial_value(a: Any, b: Any, z: float, loss: float) -> float:
+    """The value of a terminating pFq(a; b; z) whose double sum cancelled
+    (``loss``, eps times its largest term over the sum, above
+    ``_RESUM_LOSS``).
+
+    Summed exactly in rational arithmetic when the cost model of
+    ``_EXACT_MAX_WORK`` (n^3 times the square of the bit lengths of the
+    parameters and z) allows it, otherwise in decimal arithmetic
+    (``_decimal_polynomial_value``, which can raise ``_SumRefused``),
+    starting from the digits ``loss`` shows lost.
+    """
+    import decimal
+
+    n = int(min(-ai for ai in a if ai <= 0 and float(ai).is_integer()))
+    operands = [float(x) for x in (*a, *b, z)]
+    operand_bits = sum(
+        p.bit_length() + q.bit_length()
+        for p, q in (x.as_integer_ratio() for x in operands)
+    )
+    if n <= _EXACT_MAX_TERMS and n**3 * operand_bits**2 <= _EXACT_MAX_WORK:
+        return _exact_polynomial_value(a, b, z)
+    ratio_digits = math.log10(loss / _EPS) if math.isfinite(loss) else -math.log10(_EPS)
+    operand_digits = sum(len(decimal.Decimal(x).as_tuple().digits) for x in operands)
+    return _decimal_polynomial_value(
+        tuple(float(x) for x in a),
+        tuple(float(x) for x in b),
+        float(z),
+        n,
+        ratio_digits,
+        operand_digits,
+    )
+
+
+def _series_value(a: Any, b: Any, z: float, loss: float, max_terms: int) -> float:
+    """The value of a non-terminating pFq(a; b; z) (p <= q + 1) whose double
+    sum cancelled, summed in decimal arithmetic.
+
+    Each round sums until the tail bound of ``_terminating_sum_decimal``
+    holds, and its precision is checked and raised as in
+    ``_decimal_polynomial_value``, with n the terms the round used. A round
+    is given only as many terms as the rest of ``_DECIMAL_MAX_WORK`` pays
+    for. Raises ``_SumRefused("terms")`` when ``max_terms`` terms do not
+    reach the tail bound (the partial sum of a series that cancels says
+    nothing about its value), ``_SumRefused("budget")`` when the affordable
+    terms, fewer than ``max_terms``, do not, and ``_SumRefused("rounds")``
+    after ``_TERMINATING_MAX_ROUNDS`` rounds.
+    """
+    import decimal
+
+    af = tuple(float(x) for x in a)
+    bf = tuple(float(x) for x in b)
+    zf = float(z)
+    operand_digits = sum(
+        len(decimal.Decimal(x).as_tuple().digits) for x in (*af, *bf, zf)
+    )
+    ratio_digits = math.log10(loss / _EPS) if math.isfinite(loss) else -math.log10(_EPS)
+    terms = max_terms - 1
+    c = 2.0 * (len(af) + len(bf)) + 6.0
+    prec = max(
+        _TERMINATING_MIN_PRECISION,
+        math.ceil(ratio_digits + math.log10(c * (terms + 2.0)) + 17.7) + 3,
+    )
+    step_cost = (len(af) + len(bf) + 2) / 4.0
+    work = 0.0
+    for _ in range(_TERMINATING_MAX_ROUNDS):
+        per_term = step_cost * prec * (1.0 + 0.01 * min(operand_digits, 2 * prec))
+        affordable = int((_DECIMAL_MAX_WORK - work) / per_term)
+        cap = min(terms, affordable)
+        if cap < 1:
+            raise _SumRefused("budget")
+        total, magnitude, used, stopped = _terminating_sum_decimal(
+            af, bf, zf, cap, prec, stop=True
+        )
+        work += per_term * used
+        if not stopped:
+            raise _SumRefused("terms" if cap == terms else "budget")
+        spread = math.log10(c * (used + 2.0))
+        digits = (
+            math.inf
+            if total == 0
+            else float(magnitude.adjusted() - total.adjusted() + 1)
+        )
+        if digits > prec - spread - 1.0:
+            prec *= 2
+            continue
+        needed = math.ceil(digits + spread + 17.7) + 1
+        if prec >= needed:
+            return float(total)
+        prec = needed
+    raise _SumRefused("rounds")
+
+
 def _flag_cancellation(
     result: NDArray[np.floating],
-    max_term: NDArray[np.floating],
+    loss: NDArray[np.floating],
     a: Any,
     b: Any,
     z: NDArray[np.floating],
     terminates: bool,
+    max_terms: int,
 ) -> NDArray[np.floating]:
-    """Blank out sums whose rounding error swamps the value.
+    """Sum again the entries whose double sum cancelled.
 
-    A terminating series with no surviving digits is re-evaluated in exact
-    arithmetic instead, so an exact zero (``1 - z`` at ``z = 1``) stays 0
-    while a non-terminating sum that merely rounds to 0.0 still becomes NaN.
-
-    Summing terms as large as ``max_term`` leaves an absolute error of about
-    ``eps * max_term``. When that reaches ``abs(result)`` no significant
-    digit survives, so the entry becomes NaN; when it exceeds
-    ``_CANCELLATION_WARN`` of the result, the value is kept with a warning.
-    Entries with a non-finite ``z`` or parameter are NaN without a warning:
-    their NaN comes from the input, not from cancellation.
+    ``loss`` is eps times the largest series term over the sum. Summing
+    terms that large leaves an error of about eps times the largest term
+    (measured 0.5 to 1.5 times it in 2F2 and 3F3 sums that cancel), so once
+    the value is below that error the sum is noise of about that size and
+    ``loss`` comes out near 1 whatever the value: 2F2(1, 1; 0.5, 2; -60) =
+    -0.0336 summed to 3.9e8, at a ``loss`` of 0.75. No test on ``loss``
+    near 1 can tell those entries apart, so every entry above
+    ``_RESUM_LOSS`` is summed again: a terminating series by
+    ``_polynomial_value``, a non-terminating one by ``_series_value``. Noise
+    cannot bring ``loss`` that low: the first-order rounding error of the
+    recurrence is at most (m n + n) eps times the sum of term magnitudes,
+    under 2e6 eps times the largest term for n = 500 terms and m = 8
+    roundings a step (n is ``max_terms``, 500 by default, and m is
+    2 (p + q) + 4). An entry that cannot be summed within the decimal
+    budget or within ``max_terms`` terms is NaN with a warning. Entries with a non-finite ``z`` or
+    parameter are NaN without a warning: their NaN comes from the input,
+    not from cancellation.
     """
     bad = ~np.isfinite(z)
     if not (np.all(np.isfinite(a)) and np.all(np.isfinite(b))):
         bad[:] = True
-    with np.errstate(divide="ignore", invalid="ignore"):
-        loss = np.where(bad, 0.0, _EPS * max_term / np.abs(result))
     result = np.where(bad, np.nan, result)
-    lost = ~(loss < 1.0)
-    if terminates and np.any(lost):
-        result = result.copy()
-        for j in np.flatnonzero(lost):
-            result[j] = _exact_polynomial_value(a, b, z[j])
-        recovered = lost & ~np.isnan(result)
-        lost = lost & ~recovered
-        loss = np.where(recovered, 0.0, loss)
-    degraded = ~lost & (loss > _CANCELLATION_WARN)
-    if np.any(lost):
+    resum = ~bad & ~(loss <= _RESUM_LOSS)
+    refused: set[str] = set()
+    for j in np.flatnonzero(resum):
+        try:
+            if terminates:
+                result[j] = _polynomial_value(a, b, z[j], loss[j])
+            else:
+                result[j] = _series_value(a, b, z[j], loss[j], max_terms)
+        except _SumRefused as why:
+            result[j] = np.nan
+            refused.add(str(why))
+    if "budget" in refused:
         warnings.warn(
-            "generalized_hypergeometric: catastrophic cancellation; the "
-            "largest series term exceeds the sum by more than 1/eps, so no "
-            "significant digits remain. Returning NaN.",
+            "generalized_hypergeometric: returning NaN. The series cancels, "
+            "and summing it to double precision needs more digits times "
+            f"terms than the budget of {_DECIMAL_MAX_WORK:.0e} allows.",
             RuntimeWarning,
             stacklevel=3,
         )
-        result = np.where(lost, np.nan, result)
-    if np.any(degraded):
+    if "terms" in refused:
         warnings.warn(
-            "generalized_hypergeometric: cancellation in the series sum "
-            "has cost more than half of the available digits.",
+            "generalized_hypergeometric: returning NaN. The series cancels, "
+            "and its remaining terms are not provably negligible within "
+            f"max_terms={max_terms}. Increase max_terms.",
+            RuntimeWarning,
+            stacklevel=3,
+        )
+    if "rounds" in refused:
+        warnings.warn(
+            "generalized_hypergeometric: returning NaN. The series did not "
+            "reach a sum known to double precision within "
+            f"{_TERMINATING_MAX_ROUNDS} decimal precisions (its value may be "
+            "exactly 0).",
             RuntimeWarning,
             stacklevel=3,
         )
@@ -2065,14 +2323,19 @@ def generalized_hypergeometric(
     still enormous relative to the true value (``0F0(-40)`` returned
     -2.23 against ``exp(-40) = 4.2e-18``; ``3F3([1,2,3],[4,5,6],-100)``
     returned 3.2e12 against 0.1993). The rounding error of the sum is about
-    ``eps`` times the largest term: when that reaches the magnitude of the
-    sum (largest term more than ``1/eps`` times the sum) the result is NaN
-    with a ``RuntimeWarning``, and a ``RuntimeWarning`` is emitted with the
-    value kept once more than half the digits are lost. A terminating
-    series (some ``a[i]`` a non-positive integer) that loses every digit is
-    re-evaluated exactly in rational arithmetic instead (Laguerre
-    ``L_80(20)`` gives -1986.4165), so the NaN applies only to
-    non-terminating series and to terminating ones longer than 500 terms.
+    ``eps`` times the largest term, so a sum whose largest term exceeds it
+    by more than ``1e-8 / eps`` (half of the digits lost) is summed again,
+    to double precision: a terminating series (some ``a[i]`` a non-positive
+    integer) exactly in rational arithmetic where that is cheap and
+    otherwise in decimal arithmetic, a non-terminating one in decimal
+    arithmetic until its remaining terms are provably negligible
+    (``3F3([1,2,3],[4,5,6],-100)`` gives 0.19929438662187598; Laguerre
+    ``L_80(20)`` gives -1986.4165). The result is NaN with a
+    ``RuntimeWarning`` only where that sum needs more than a fixed work
+    budget of digits times terms. Terms past the double range (from a
+    ``b`` near 1e-308, or terms that cancel back into range) are carried
+    with a separate exponent, so they no longer overflow a value in range
+    to ``inf`` or NaN.
     A NaN ``z`` or a non-finite parameter gives NaN without a cancellation
     warning. ``0F0(z)`` is evaluated as ``exp(z)``.
 
@@ -2157,6 +2420,21 @@ def generalized_hypergeometric(
 
     # General case: use Numba-optimized series summation
     result, max_term, converged = _hypergeometric_series(a, b, z_arr, max_terms, tol)
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        loss = _EPS * max_term / np.abs(result)
+        if np.all(np.isfinite(a)) and np.all(np.isfinite(b)):
+            past_range = np.isfinite(z_arr) & ~(
+                np.isfinite(result) & np.isfinite(max_term)
+            )
+            if np.any(past_range):
+                scaled, largest, exponent, rest_converged = (
+                    _hypergeometric_series_scaled(
+                        a, b, z_arr[past_range], max_terms, tol
+                    )
+                )
+                converged = converged and rest_converged
+                result[past_range] = np.ldexp(scaled, exponent)
+                loss[past_range] = _EPS * largest / np.abs(scaled)
     if not converged:
         warnings.warn(
             f"generalized_hypergeometric did not reach tol={tol:g} "
@@ -2166,7 +2444,7 @@ def generalized_hypergeometric(
             stacklevel=2,
         )
 
-    result = _flag_cancellation(result, max_term, a, b, z_arr, terminates)
+    result = _flag_cancellation(result, loss, a, b, z_arr, terminates, max_terms)
     return result if result.size > 1 else result[0]
 
 
