@@ -146,7 +146,7 @@ class TestDetectionProbability:
         pd = detection_probability(snr=10, pfa=1e-6, n_ref=32)
         alpha = threshold_factor(1e-6, 32, method="ca")
         expected = (1 + alpha / (32 * (1 + 10))) ** (-32)
-        assert pd == pytest.approx(expected, rel=1e-12)
+        assert pd == pytest.approx(expected, rel=1e-12, abs=0)
         assert 0 < pd < 1
 
     def test_detection_probability_no_longer_accepts_swerling_case(self):

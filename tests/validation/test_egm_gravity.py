@@ -163,7 +163,7 @@ class TestClosedForms:
                 / 2
             )
             anomaly = gravity_anomaly(lat, 0.4, h, coefficients=coef)
-            assert anomaly == pytest.approx(T / r, rel=1e-9)
+            assert anomaly == pytest.approx(T / r, rel=1e-9, abs=0)
 
     def test_normal_gravity_is_wgs84s_published_values(self):
         """TR8350.2: gamma_e = 9.7803253359, gamma_p = 9.8321849378 m/s^2.

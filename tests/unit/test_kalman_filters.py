@@ -530,7 +530,7 @@ class TestCubatureKalmanFilter:
         ref = kf_update(x, P, z, np.array([[1.0, 0.0]]), R)
         np.testing.assert_allclose(upd.x, ref.x, rtol=1e-12)
         np.testing.assert_allclose(upd.P, ref.P, rtol=1e-12, atol=1e-14)
-        assert upd.likelihood == pytest.approx(ref.likelihood, rel=1e-12)
+        assert upd.likelihood == pytest.approx(ref.likelihood, rel=1e-12, abs=0)
 
 
 class TestFilterComparison:

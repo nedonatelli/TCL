@@ -352,7 +352,7 @@ class TestCoordTurnPolarSmallOmega:
         F = f_coord_turn_polar(self.T, 5e-11, self.SPEED)
         assert F[0, 4] == pytest.approx(-self.SPEED * self.T**2 / 2, rel=1e-12)
         assert f_coord_turn_polar(self.T, 0.0, self.SPEED)[0, 4] == pytest.approx(
-            -self.SPEED * self.T**2 / 2, rel=1e-15
+            -self.SPEED * self.T**2 / 2, rel=1e-15, abs=0
         )
 
 

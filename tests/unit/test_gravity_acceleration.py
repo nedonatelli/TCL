@@ -111,13 +111,13 @@ class TestPointMass:
         lat = np.radians(45.0)
         r = float(np.linalg.norm(_ecef(lat, 0.0, 0.0)))
         got = np.linalg.norm(gravity_acceleration(lat, 0.0, 0.0, C, S, R, GM))
-        assert got == pytest.approx(GM / r**2, rel=1e-14)
+        assert got == pytest.approx(GM / r**2, rel=1e-14, abs=0)
 
     def test_obeys_the_inverse_square_law_on_the_equator(self):
         C, S = _monopole()
         g_at_r, _, _ = gravity_acceleration(0.0, 0.0, 0.0, C, S, R, GM)
         g_at_2r, _, _ = gravity_acceleration(0.0, 0.0, R, C, S, R, GM)
-        assert g_at_2r == pytest.approx(g_at_r / 4.0, rel=1e-14)
+        assert g_at_2r == pytest.approx(g_at_r / 4.0, rel=1e-14, abs=0)
 
 
 class TestJ2Oblateness:
@@ -211,7 +211,7 @@ def test_n_max_truncates_the_expansion():
     monopole_C, monopole_S = _monopole()
     monopole = gravity_acceleration(lat, 0.0, 0.0, monopole_C, monopole_S, R, GM)[0]
 
-    assert truncated == pytest.approx(monopole, rel=1e-14)
+    assert truncated == pytest.approx(monopole, rel=1e-14, abs=0)
     assert truncated != pytest.approx(full, rel=1e-9)
 
 

@@ -2176,7 +2176,7 @@ class TestPointSetComparison:
         moved = pts.copy()
         moved[5, 0] += 1e-11
         point, weight = set_disagreement(pts, w, moved, w)
-        assert point == pytest.approx(1e-11, rel=1e-3)
+        assert point == pytest.approx(1e-11, rel=1e-3, abs=0)
         assert weight == 0.0
 
     def test_weights_follow_their_points(self):

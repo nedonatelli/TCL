@@ -668,7 +668,7 @@ class TestMissingElevations:
             n_samples=100,
             earth_radius=R,
         )
-        assert angle == pytest.approx(expected, rel=1e-12)
+        assert angle == pytest.approx(expected, rel=1e-12, abs=0)
 
     def test_viewshed_marks_nothing_beyond_a_nodata_band(self, dem):
         """Due north, cells past the band are undetermined, so unmarked;

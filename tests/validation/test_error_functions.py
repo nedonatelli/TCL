@@ -88,7 +88,7 @@ class TestErfc:
         """Test erfc(x) = 1 - erf(x)."""
         x_values = np.array([-1, 0, 0.5, 1, 2])
         for x in x_values:
-            assert erfc(x) == pytest.approx(1 - erf(x), rel=1e-10)
+            assert erfc(x) == pytest.approx(1 - erf(x), rel=1e-10, abs=0)
 
     def test_erfc_large_x(self):
         """Test erfc(x) is small for large x."""
@@ -177,16 +177,18 @@ class TestErfinv:
     def test_erfinv_roundtrip(self):
         """Test erf(erfinv(y)) = y."""
         y_values = np.array([-0.5, 0.0, 0.3, 0.7])
+        # abs=0: erf and erfinv are odd, so y = 0 round-trips to an exact 0.0.
         for y in y_values:
             x = erfinv(y)
-            assert erf(x) == pytest.approx(y, rel=1e-10)
+            assert erf(x) == pytest.approx(y, rel=1e-10, abs=0)
 
     def test_erfinv_inverse_roundtrip(self):
         """Test erfinv(erf(x)) = x."""
         x_values = np.array([-1, 0, 0.5, 1])
+        # abs=0: erf and erfinv are odd, so x = 0 round-trips to an exact 0.0.
         for x in x_values:
             y = erf(x)
-            assert erfinv(y) == pytest.approx(x, rel=1e-10)
+            assert erfinv(y) == pytest.approx(x, rel=1e-10, abs=0)
 
     def test_erfinv_approaches_infinity(self):
         """Test erfinv approaches infinity as y approaches 1."""

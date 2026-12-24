@@ -595,7 +595,9 @@ class TestExactIntegerTests:
         # b - a = -1 exactly: the algebraic term vanishes and scipy is right.
         want = float(_mp_exact_params(2.5, 1.5, -100.0))
         assert hyp1f1(2.5, 1.5, -100.0) == pytest.approx(want, rel=5e-14, abs=0)
-        assert hyp1f1(-0.5, -0.5, -100.0) == pytest.approx(math.exp(-100.0), rel=5e-14)
+        assert hyp1f1(-0.5, -0.5, -100.0) == pytest.approx(
+            math.exp(-100.0), rel=5e-14, abs=0
+        )
         assert not recwarn
 
     @pytest.mark.parametrize(
@@ -651,7 +653,9 @@ class TestExactIntegerTests:
                 / mpmath.factorial(m + 1)
                 * mpmath.hyp1f1(a + m + 1, m + 2, mpmath.mpf(z))
             )
-        assert hyp1f1_regularized(a, -float(m), z) == pytest.approx(want, rel=5e-14)
+        assert hyp1f1_regularized(a, -float(m), z) == pytest.approx(
+            want, rel=5e-14, abs=0
+        )
         assert not recwarn
 
 
@@ -716,7 +720,11 @@ class TestExpansionAndProofPaths:
 
         assert _lgamma_diff(-0.5, 2.5) == (math.inf, 0.0)  # Gamma(-3): a pole
         log_abs, sign = _lgamma_diff(-0.5, 2.0)  # Gamma(-2.5) = -0.9453
-        assert sign == -1.0 and log_abs == pytest.approx(math.lgamma(-2.5), rel=1e-14)
+        # The oracle itself is the looser value: math.lgamma(-2.5) is 5.2e-16
+        # from mpmath, _lgamma_diff 7.3e-17; their measured gap is 4.4e-16.
+        assert sign == -1.0 and log_abs == pytest.approx(
+            math.lgamma(-2.5), rel=0, abs=3e-15
+        )
         assert _lgamma_diff(2.5, -0.5) == (pytest.approx(math.lgamma(3.0)), 1.0)
 
     def test_coefficient_by_reflection_with_negative_b(self, recwarn):

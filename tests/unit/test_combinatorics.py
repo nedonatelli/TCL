@@ -626,5 +626,5 @@ class TestMatrixPermanent:
         rows = np.array([False, True, False, False, True])
         cols = np.array([True, False, False, True, False, False])
         assert matrix_permanent(A, rows, cols) == pytest.approx(
-            matrix_permanent(A[~rows][:, ~cols]), rel=1e-13
+            matrix_permanent(A[~rows][:, ~cols]), rel=1e-13, abs=0
         )

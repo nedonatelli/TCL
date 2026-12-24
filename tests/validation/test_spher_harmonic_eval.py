@@ -187,7 +187,7 @@ class TestPointMass:
         x = np.array([0.6, -1.1, 0.8])
         V, g, H = spher_harmonic_eval(C, S, _cart2sph(x), a=1.0, c=3.0)
         r = np.linalg.norm(x)
-        assert V[0] == pytest.approx(3.0 / r, rel=1e-15)
+        assert V[0] == pytest.approx(3.0 / r, rel=1e-15, abs=0)
         assert np.allclose(g[:, 0], -3.0 * x / r**3, rtol=1e-14, atol=0)
         H_ref = 3.0 * (3 * np.outer(x, x) / r**5 - np.eye(3) / r**3)
         assert np.allclose(H[:, :, 0], H_ref, rtol=1e-13, atol=1e-15)

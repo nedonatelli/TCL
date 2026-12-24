@@ -157,7 +157,7 @@ class TestStdRefracBiasApproxMatlab:
             res = std_refrac_bias_approx(path_len, el, h, 313.0, None, None, int(alg))
             if int(alg) == 0:
                 assert res.delta_r_one_way == pytest.approx(dr_ref, rel=RTOL_EXACT)
-                assert res.delta_theta == pytest.approx(dt_ref, rel=RTOL_EXACT)
+                assert res.delta_theta == pytest.approx(dt_ref, rel=RTOL_EXACT, abs=0)
             else:
                 assert res.delta_r_one_way == pytest.approx(dr_ref, rel=1e-6)
                 assert res.delta_theta == pytest.approx(dt_ref, rel=1e-3, abs=1e-9)

@@ -149,9 +149,10 @@ class TestConversionProperties:
         that atmosphere is right in the first place.
         """
         state = us_standard_atmosphere_1976(altitude)
+        # abs=0: at mach 0 both sides are an exact 0.0, so equality is exact.
         expected = mach * float(np.asarray(state.speed_of_sound))
         assert float(true_airspeed_from_mach(mach, altitude)) == pytest.approx(
-            expected, rel=1e-12
+            expected, rel=1e-12, abs=0
         )
 
     def test_zero_mach_is_zero_airspeed_at_every_altitude(self):

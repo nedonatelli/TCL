@@ -191,5 +191,5 @@ def test_roundoff_asymmetry_is_still_accepted():
     expected = compute_measurement_likelihood(innovation, A, 0.9)
     assert expected > 0.0
     assert compute_measurement_likelihood(innovation, skewed, 0.9) == pytest.approx(
-        expected, rel=1e-12
+        expected, rel=1e-12, abs=0
     )

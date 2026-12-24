@@ -197,7 +197,7 @@ class TestGravity:
         g_ned = gravity_ned(np.radians(45), 1000.0)
         assert g_ned[1] == 0.0
         assert np.hypot(g_ned[0], g_ned[2]) == pytest.approx(
-            normal_gravity(np.radians(45), 1000.0), rel=1e-15
+            normal_gravity(np.radians(45), 1000.0), rel=1e-15, abs=0
         )
         assert -1e-5 < g_ned[0] < 0.0
         on_surface = [

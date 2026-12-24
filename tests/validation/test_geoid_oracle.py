@@ -332,6 +332,6 @@ def test_gravity_disturbance_uses_geocentric_latitude_at_true_radius(
     up_expected = g_r * np.cos(d) + g_lat * np.sin(d)
     north_expected = -g_r * np.sin(d) + g_lat * np.cos(d)
 
-    assert dist.delta_g_up == pytest.approx(up_expected, rel=1e-6)
-    assert dist.delta_g_north == pytest.approx(north_expected, rel=1e-6)
+    assert dist.delta_g_up == pytest.approx(up_expected, rel=1e-6, abs=0)
+    assert dist.delta_g_north == pytest.approx(north_expected, rel=1e-6, abs=0)
     assert dist.delta_g_east == pytest.approx(0.0, abs=1e-15)

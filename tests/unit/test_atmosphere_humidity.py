@@ -46,7 +46,7 @@ class TestDewPointMatlab:
         rows = _load("humidity_dew_point.csv")
         for alg, T, p_ref, T_back_ref in rows:
             p = dew_point_pressure(T, int(alg))
-            assert p == pytest.approx(p_ref, rel=RTOL_EXACT)
+            assert p == pytest.approx(p_ref, rel=RTOL_EXACT, abs=0)
             T_back = dew_point_temperature(p, int(alg))
             assert T_back == pytest.approx(T_back_ref, rel=RTOL_EXACT)
 
@@ -100,9 +100,9 @@ class TestAbsSpecHumidMatlab:
         rows = _load("humidity_abs_spec.csv")
         for def_choice, ah, rho, sh_ref, ah_back_ref in rows:
             sh = abs_humid_to_spec_humid(ah, rho, int(def_choice))
-            assert sh == pytest.approx(sh_ref, rel=RTOL_EXACT)
+            assert sh == pytest.approx(sh_ref, rel=RTOL_EXACT, abs=0)
             ah_back = spec_humid_to_abs_humid(sh, rho, int(def_choice))
-            assert ah_back == pytest.approx(ah_back_ref, rel=RTOL_EXACT)
+            assert ah_back == pytest.approx(ah_back_ref, rel=RTOL_EXACT, abs=0)
 
     def test_round_trip_both_definitions(self):
         ah = np.array([1e-4, 5e-3, 0.03])
@@ -134,7 +134,7 @@ class TestRelSpecHumidMatlab:
             sh = rel_humid_to_spec_humid(rh, 288.15, 1.225, definition)
             assert spec_humid_to_rel_humid(
                 sh, 288.15, 1.225, definition
-            ) == pytest.approx(rh, rel=1e-12)
+            ) == pytest.approx(rh, rel=1e-12, abs=0)
 
 
 class TestNumberDensityMatlab:
@@ -177,7 +177,7 @@ class TestExpDecayConstMatlab:
         rows = _load("refrac_exp_decay_const.csv")
         for ns, ce_ref, dn_ref in rows:
             ce, delta_n = atmos_exp_decay_const(ns)
-            assert ce == pytest.approx(ce_ref, rel=RTOL_EXACT)
+            assert ce == pytest.approx(ce_ref, rel=RTOL_EXACT, abs=0)
             assert delta_n == pytest.approx(dn_ref, rel=RTOL_EXACT)
 
     def test_exponential_model_consistency(self):

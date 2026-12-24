@@ -66,7 +66,7 @@ class TestDetectionProbabilityDeadParameter:
         expected = (1 + alpha / (n_ref * (1 + snr))) ** (-n_ref)
 
         assert detection_probability(snr, pfa, n_ref) == pytest.approx(
-            expected, rel=1e-12
+            expected, rel=1e-12, abs=0
         )
 
     def test_a_fluctuating_target_detects_worse_than_a_steady_one(self):
@@ -95,7 +95,10 @@ class TestRicianCdfRename:
     @pytest.mark.parametrize("a", [0.0, 0.5, 2.0, 5.0])
     @pytest.mark.parametrize("b", [0.0, 1.0, 3.0, 7.0])
     def test_it_is_the_complement_of_the_marcum_q(self, a, b):
-        assert rician_cdf(a, b) == pytest.approx(1.0 - marcum_q(a, b, m=1), rel=1e-13)
+        # abs=0: at b = 0 both sides are an exact 0.0 (Q_1(a, 0) = 1).
+        assert rician_cdf(a, b) == pytest.approx(
+            1.0 - marcum_q(a, b, m=1), rel=1e-13, abs=0
+        )
 
     def test_it_is_a_valid_cdf(self):
         """Bounded in [0, 1] and non-decreasing in the threshold."""

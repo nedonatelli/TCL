@@ -79,7 +79,7 @@ class TestScaledLegendreAccuracy:
         P_scaled, _ = associated_legendre_scaled(200, 200, x)
         value = P_scaled[n, m] * (u**m) * 1e280
         expected = MPMATH_REFERENCE[(n, m)]
-        assert value == pytest.approx(expected, rel=1e-7)
+        assert value == pytest.approx(expected, rel=1e-7, abs=0)
 
     def test_agrees_with_direct_routine(self):
         """Where the ordinary routine is reliable, both must agree."""
@@ -95,7 +95,9 @@ class TestScaledLegendreAccuracy:
             for n in range(m, n_max + 1, 10):
                 if abs(direct[n, m]) < 1e-250:
                     continue
-                assert scaled[n, m] * factor == pytest.approx(direct[n, m], rel=1e-4)
+                assert scaled[n, m] * factor == pytest.approx(
+                    direct[n, m], rel=1e-4, abs=0
+                )
 
     def test_reconstruction_exponent_is_per_order(self):
         """scale_exp is indexed by order and reconstructs correctly."""

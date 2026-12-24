@@ -135,7 +135,7 @@ class TestConstantsAuthoritative:
         assert C.AVOGADRO_CONSTANT == 6.02214076e23
 
     def test_codata_2018_measured_constants(self):
-        assert C.GRAVITATIONAL_CONSTANT == pytest.approx(6.67430e-11, rel=1e-12)
+        assert C.GRAVITATIONAL_CONSTANT == pytest.approx(6.67430e-11, rel=1e-12, abs=0)
         assert C.STANDARD_ATMOSPHERE == 101_325.0
         assert C.ABSOLUTE_ZERO_CELSIUS == -273.15
         assert C.STANDARD_GRAVITY == 9.80665  # CGPM definition
@@ -180,12 +180,14 @@ class TestConstantsAuthoritative:
             * C.BOLTZMANN_CONSTANT**4
             / (15 * C.PLANCK_CONSTANT**3 * C.SPEED_OF_LIGHT**2)
         )
-        assert C.STEFAN_BOLTZMANN_CONSTANT == pytest.approx(sigma, rel=1e-9)
+        assert C.STEFAN_BOLTZMANN_CONSTANT == pytest.approx(sigma, rel=1e-9, abs=0)
 
     def test_wgs84_defining_parameters(self):
         # NIMA TR8350.2 defining parameters
         assert C.EARTH_SEMI_MAJOR_AXIS == 6_378_137.0
-        assert C.EARTH_FLATTENING == pytest.approx(1.0 / 298.257223563, rel=1e-15)
+        assert C.EARTH_FLATTENING == pytest.approx(
+            1.0 / 298.257223563, rel=1e-15, abs=0
+        )
         assert C.EARTH_GM == 3.986004418e14
         assert C.EARTH_ROTATION_RATE == 7.292115e-5
         # Derived: published WGS84 semi-minor axis
@@ -193,13 +195,15 @@ class TestConstantsAuthoritative:
         b_derived = C.EARTH_SEMI_MAJOR_AXIS * (1 - C.EARTH_FLATTENING)
         assert C.EARTH_SEMI_MINOR_AXIS == pytest.approx(b_derived, abs=1e-4)
         # e^2 = 2f - f^2; published value 6.69437999014e-3
-        assert C.EARTH_ECCENTRICITY_SQ == pytest.approx(6.69437999014e-3, rel=1e-10)
+        assert C.EARTH_ECCENTRICITY_SQ == pytest.approx(
+            6.69437999014e-3, rel=1e-10, abs=0
+        )
         assert C.EARTH_ECCENTRICITY == pytest.approx(
-            math.sqrt(C.EARTH_ECCENTRICITY_SQ), rel=1e-15
+            math.sqrt(C.EARTH_ECCENTRICITY_SQ), rel=1e-15, abs=0
         )
         # e'^2 published: 6.73949674228e-3
         assert C.EARTH_ECCENTRICITY_PRIME_SQ == pytest.approx(
-            6.73949674228e-3, rel=1e-10
+            6.73949674228e-3, rel=1e-10, abs=0
         )
         assert C.EARTH_GM_EGM2008 == 3.986004415e14
         # IERS/aoki mean rotation rate
@@ -209,12 +213,12 @@ class TestConstantsAuthoritative:
     def test_ellipsoid_dataclass_derived_properties(self):
         w = C.WGS84
         assert w.b == pytest.approx(6_356_752.314245, abs=1e-4)
-        assert w.e2 == pytest.approx(2 * w.f - w.f**2, rel=1e-15)
-        assert w.e == pytest.approx(math.sqrt(w.e2), rel=1e-15)
-        assert w.ep2 == pytest.approx(w.e2 / (1 - w.e2), rel=1e-15)
-        assert w.ep == pytest.approx(math.sqrt(w.ep2), rel=1e-15)
+        assert w.e2 == pytest.approx(2 * w.f - w.f**2, rel=1e-15, abs=0)
+        assert w.e == pytest.approx(math.sqrt(w.e2), rel=1e-15, abs=0)
+        assert w.ep2 == pytest.approx(w.e2 / (1 - w.e2), rel=1e-15, abs=0)
+        assert w.ep == pytest.approx(math.sqrt(w.ep2), rel=1e-15, abs=0)
         # GRS80 defining flattening
-        assert C.GRS80.f == pytest.approx(1.0 / 298.257222101, rel=1e-15)
+        assert C.GRS80.f == pytest.approx(1.0 / 298.257222101, rel=1e-15, abs=0)
         assert C.GRS80.a == 6_378_137.0
         # Clarke 1866: a and derived b = 6356583.8 m (published)
         assert C.CLARKE1866.a == 6_378_206.4
@@ -235,10 +239,10 @@ class TestConstantsAuthoritative:
         assert C.PI == math.pi
         assert C.TWO_PI == 2 * math.pi
         assert C.HALF_PI == math.pi / 2
-        assert C.DEG_TO_RAD * 180.0 == pytest.approx(math.pi, rel=1e-15)
-        assert C.RAD_TO_DEG == pytest.approx(180.0 / math.pi, rel=1e-15)
+        assert C.DEG_TO_RAD * 180.0 == pytest.approx(math.pi, rel=1e-15, abs=0)
+        assert C.RAD_TO_DEG == pytest.approx(180.0 / math.pi, rel=1e-15, abs=0)
         assert C.ARCSEC_TO_RAD * 3600 * 180 == pytest.approx(math.pi, rel=1e-12)
-        assert C.RAD_TO_ARCSEC * C.ARCSEC_TO_RAD == pytest.approx(1.0, rel=1e-15)
+        assert C.RAD_TO_ARCSEC * C.ARCSEC_TO_RAD == pytest.approx(1.0, rel=1e-15, abs=0)
 
     def test_solar_system_constants(self):
         # IAU 2012 Resolution B2: AU is exact
