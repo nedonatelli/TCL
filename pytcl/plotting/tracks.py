@@ -301,7 +301,7 @@ def plot_tracking_result(
                         line=dict(color="rgba(0, 100, 255, 0.3)", width=1),
                         fill="toself",
                         fillcolor="rgba(0, 100, 255, 0.1)",
-                        name=f"{n_std}σ covariance" if first_ellipse else None,
+                        name=f"{n_std}&#963; covariance" if first_ellipse else None,
                         showlegend=first_ellipse,
                     )
                 )
@@ -550,7 +550,7 @@ def plot_estimation_comparison(
                     fill="toself",
                     fillcolor="rgba(0, 100, 255, 0.2)",
                     line=dict(color="rgba(0,0,0,0)"),
-                    name=f"±{n_std}σ" if plot_idx == 0 else None,
+                    name=f"±{n_std}&#963;" if plot_idx == 0 else None,
                     showlegend=(plot_idx == 0),
                 ),
                 row=row,
@@ -691,7 +691,7 @@ def create_animated_tracking(
                     line=dict(color="rgba(0, 100, 255, 0.5)", width=2),
                     fill="toself",
                     fillcolor="rgba(0, 100, 255, 0.2)",
-                    name=f"{n_std}σ covariance",
+                    name=f"{n_std}&#963; covariance",
                 )
             )
 

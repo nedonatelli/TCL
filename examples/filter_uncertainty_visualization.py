@@ -220,7 +220,7 @@ def plot_tracking_with_ellipses(data: dict) -> go.Figure:
                 line=dict(color="rgba(0, 100, 255, 0.3)", width=1),
                 fill="toself",
                 fillcolor="rgba(0, 100, 255, 0.1)",
-                name="2σ covariance" if i == 0 else None,
+                name="2&#963; covariance" if i == 0 else None,
                 showlegend=(i == 0),
             )
         )
@@ -255,21 +255,24 @@ def plot_uncertainty_evolution(data: dict) -> go.Figure:
     fig = make_subplots(
         rows=2,
         cols=1,
-        subplot_titles=["Position Uncertainty (1σ)", "Velocity Uncertainty (1σ)"],
+        subplot_titles=[
+            "Position Uncertainty (1&#963;)",
+            "Velocity Uncertainty (1&#963;)",
+        ],
         shared_xaxes=True,
     )
 
     # Position uncertainties
     fig.add_trace(
         go.Scatter(
-            x=time, y=pos_x_std, mode="lines", name="σ_x", line=dict(color="blue")
+            x=time, y=pos_x_std, mode="lines", name="&#963;_x", line=dict(color="blue")
         ),
         row=1,
         col=1,
     )
     fig.add_trace(
         go.Scatter(
-            x=time, y=pos_y_std, mode="lines", name="σ_y", line=dict(color="red")
+            x=time, y=pos_y_std, mode="lines", name="&#963;_y", line=dict(color="red")
         ),
         row=1,
         col=1,
@@ -281,7 +284,7 @@ def plot_uncertainty_evolution(data: dict) -> go.Figure:
             x=time,
             y=vel_x_std,
             mode="lines",
-            name="σ_vx",
+            name="&#963;_vx",
             line=dict(color="blue", dash="dash"),
         ),
         row=2,
@@ -292,7 +295,7 @@ def plot_uncertainty_evolution(data: dict) -> go.Figure:
             x=time,
             y=vel_y_std,
             mode="lines",
-            name="σ_vy",
+            name="&#963;_vy",
             line=dict(color="red", dash="dash"),
         ),
         row=2,
@@ -345,7 +348,7 @@ def plot_estimation_errors(data: dict) -> go.Figure:
             fill="toself",
             fillcolor="rgba(0, 100, 255, 0.2)",
             line=dict(color="rgba(0,0,0,0)"),
-            name="±2σ bound",
+            name="±2&#963; bound",
         ),
         row=1,
         col=1,
@@ -410,7 +413,7 @@ def plot_estimation_errors(data: dict) -> go.Figure:
     fig.update_yaxes(title_text="Error (m)", row=2, col=1)
 
     fig.update_layout(
-        title="Estimation Errors with 2σ Confidence Bounds",
+        title="Estimation Errors with 2&#963; Confidence Bounds",
         width=1000,
         height=600,
     )
@@ -477,7 +480,7 @@ def plot_animated_tracking(data: dict) -> go.Figure:
             line=dict(color="rgba(0, 100, 255, 0.5)", width=2),
             fill="toself",
             fillcolor="rgba(0, 100, 255, 0.2)",
-            name="2σ covariance",
+            name="2&#963; covariance",
         )
 
         frames.append(

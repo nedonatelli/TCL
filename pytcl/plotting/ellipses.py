@@ -293,7 +293,7 @@ def plot_covariance_ellipse(
             line=dict(color=color, width=1),
             fill="toself",
             fillcolor=f"rgba({_color_to_rgb(color)}, {opacity})",
-            name=name or f"{n_std}σ covariance",
+            name=name or f"{n_std}&#963; covariance",
             showlegend=showlegend,
         )
     else:
@@ -302,7 +302,7 @@ def plot_covariance_ellipse(
             y=y,
             mode="lines",
             line=dict(color=color, width=2),
-            name=name or f"{n_std}σ covariance",
+            name=name or f"{n_std}&#963; covariance",
             showlegend=showlegend,
         )
 
@@ -397,7 +397,7 @@ def plot_covariance_ellipses(
 
     fig.update_layout(
         xaxis=dict(scaleanchor="y", scaleratio=1),
-        title=f"{n_std}σ Covariance Ellipses",
+        title=f"{n_std}&#963; Covariance Ellipses",
     )
 
     return fig
@@ -446,7 +446,7 @@ def plot_covariance_ellipsoid(
         colorscale=[[0, color], [1, color]],
         opacity=opacity,
         showscale=False,
-        name=name or f"{n_std}σ ellipsoid",
+        name=name or f"{n_std}&#963; ellipsoid",
     )
 
 

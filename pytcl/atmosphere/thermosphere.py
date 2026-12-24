@@ -316,7 +316,7 @@ class SimplifiedThermosphere:
         n_dens = self._n_density(alt_km, lat, temperature, f107a, ap_val)
 
         # Convert number densities (m^-3) to mass density (kg/m^3)
-        # ρ = Σ(ni × Mi / Nₐ) where Nₐ = 6.022e23
+        # rho = Σ(ni * Mi / Nₐ) where Nₐ = 6.022e23
         na = 6.02214076e23  # Avogadro's number
         total_density = (
             (

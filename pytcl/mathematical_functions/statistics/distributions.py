@@ -591,7 +591,7 @@ class Gamma(Distribution):
     Parameters
     ----------
     shape : float
-        Shape parameter (k or α).
+        Shape parameter (k or alpha).
     rate : float, optional
         Rate parameter (β = 1/θ). Default is 1.
     scale : float, optional
@@ -920,7 +920,7 @@ class Beta(Distribution):
     Parameters
     ----------
     a : float
-        First shape parameter (α > 0).
+        First shape parameter (alpha > 0).
     b : float
         Second shape parameter (β > 0).
 

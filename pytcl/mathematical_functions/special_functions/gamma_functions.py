@@ -79,7 +79,7 @@ def gammainc(a: ArrayLike, x: ArrayLike) -> NDArray[np.floating]:
     """
     Regularized lower incomplete gamma function.
 
-    Computes P(a, x) = γ(a, x) / Γ(a), where γ(a, x) = ∫_0^x t^(a-1) * e^(-t) dt.
+    Computes P(a, x) = gamma(a, x) / Γ(a), where gamma(a, x) = ∫_0^x t^(a-1) * e^(-t) dt.
 
     Parameters
     ----------
@@ -188,7 +188,7 @@ def digamma(x: ArrayLike) -> NDArray[np.floating]:
 
     Examples
     --------
-    >>> round(float(digamma(1)), 6)  # -γ (negative Euler-Mascheroni constant)
+    >>> round(float(digamma(1)), 6)  # -gamma (negative Euler-Mascheroni constant)
     -0.577216
 
     See Also
@@ -219,7 +219,7 @@ def polygamma(n: int, x: ArrayLike) -> NDArray[np.floating]:
 
     Examples
     --------
-    >>> round(float(polygamma(0, 1)), 6)  # Digamma at 1 = -γ
+    >>> round(float(polygamma(0, 1)), 6)  # Digamma at 1 = -gamma
     -0.577216
     >>> round(float(polygamma(1, 1)), 6)  # Trigamma at 1 = π²/6
     1.644934

@@ -169,7 +169,7 @@ class TestDigamma:
     """Tests for digamma (psi) function."""
 
     def test_digamma_one(self):
-        """Test ψ(1) = -γ (negative Euler-Mascheroni)."""
+        """Test ψ(1) = -gamma (negative Euler-Mascheroni)."""
         result = digamma(1)
         euler_gamma = 0.5772156649015329
         assert result == pytest.approx(-euler_gamma, rel=1e-6)

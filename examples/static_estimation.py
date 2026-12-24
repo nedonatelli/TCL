@@ -641,7 +641,7 @@ def demo_mle_and_fisher():
     print(f"Log-likelihood: {result.log_likelihood:.4f}")
 
     # Fisher information
-    # For Gaussian: I(μ) = n/σ², I(σ²) = n/(2σ⁴)
+    # For Gaussian: I(mu) = n/sigma^2, I(sigma^2) = n/(2*sigma^4)
     fisher_mean = n_samples / true_std**2
     fisher_var = n_samples / (2 * true_std**4)
 
