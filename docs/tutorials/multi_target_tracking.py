@@ -137,7 +137,9 @@ def multi_target_tracking_tutorial():
 
     estimated_positions = {}
 
-    for measurements in all_measurements:
+    for measurements, _true_assoc in zip(
+        all_measurements, measurement_association, strict=True
+    ):
         # Predict track positions
         for track in tracks:
             track.position = track.position + track.velocity * dt
