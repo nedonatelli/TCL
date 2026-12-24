@@ -257,7 +257,7 @@ class TestMurtyKBest:
     def test_vs_brute_force_square_and_rectangular(self):
         """k best costs must match the sorted enumeration exactly."""
         rng = np.random.default_rng(0)
-        for trial in range(120):
+        for _trial in range(120):
             n = int(rng.integers(2, 5))
             m = int(rng.integers(2, 6))
             C = np.round(rng.uniform(-5, 10, size=(n, m)), 3)

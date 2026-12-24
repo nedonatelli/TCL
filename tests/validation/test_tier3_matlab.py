@@ -494,7 +494,7 @@ class TestTotalLeastSquaresAgainstMatlab:
     E_ATOL = 2e-15
 
     def test_solution_and_corrections(self):
-        for name, case in _cases("tier3_tls.csv").items():
+        for case in _cases("tier3_tls.csv").values():
             result = total_least_squares(case["A"], case["b"][:, 0])
             np.testing.assert_allclose(
                 result.x, case["X"][:, 0], rtol=0, atol=self.X_ATOL

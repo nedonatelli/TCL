@@ -524,7 +524,7 @@ def demo_nonlinear_tracking():
     pf_estimates = []
     ess_history = []
 
-    for k, z in enumerate(measurements):
+    for z in measurements:
         # Predict
         particles = np.array([process_fn(p) for p in particles])
 

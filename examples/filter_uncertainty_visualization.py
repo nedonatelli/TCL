@@ -120,7 +120,7 @@ def simulate_tracking_scenario(n_steps: int = 50, dt: float = 1.0) -> dict:
 
     np.random.seed(42)
 
-    for k in range(n_steps):
+    for _k in range(n_steps):
         # Propagate true state with some process noise
         process_noise = np.random.multivariate_normal(np.zeros(4), Q)
         x_true = F @ x_true + process_noise

@@ -72,7 +72,7 @@ def demo_normal_gravity():
     print(f"{'Location':<20} {'Lat':>8} {'Alt (m)':>10} {'g (m/s^2)':>12}")
     print("-" * 60)
 
-    for name, lat, lon, alt in locations:
+    for name, lat, _lon, alt in locations:
         g_at_alt = normal_gravity(np.radians(lat), alt)
         print(f"{name:<20} {lat:>8.2f} {alt:>10.1f} {g_at_alt:>12.6f}")
 

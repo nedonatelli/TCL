@@ -137,9 +137,7 @@ def multi_target_tracking_tutorial():
 
     estimated_positions = {}
 
-    for step_idx, (measurements, true_assoc) in enumerate(
-        zip(all_measurements, measurement_association, strict=True)
-    ):
+    for measurements in all_measurements:
         # Predict track positions
         for track in tracks:
             track.position = track.position + track.velocity * dt
@@ -148,7 +146,7 @@ def multi_target_tracking_tutorial():
 
         if len(tracks) == 0 or len(measurements) == 0:
             # Initialize new tracks from unassociated measurements
-            for i, meas in enumerate(measurements):
+            for meas in measurements:
                 track_counter += 1
                 tracks.append(Track(meas, track_counter))
                 estimated_positions.setdefault(track_counter, []).append(meas)
@@ -164,7 +162,7 @@ def multi_target_tracking_tutorial():
             used_tracks = set()
 
             # Sort by distance
-            for i in range(min(len(tracks), len(measurements))):
+            for _ in range(min(len(tracks), len(measurements))):
                 min_idx = np.unravel_index(np.argmin(distances), distances.shape)
                 track_idx, meas_idx = min_idx
 

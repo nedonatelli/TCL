@@ -169,7 +169,7 @@ class TestMurtyAgainstMatlab:
         assert res.n_found == len(m_costs) == min(k, res.n_found)
         np.testing.assert_allclose(res.costs, m_costs, rtol=0, atol=COST_ATOL)
         m_sets = _kbest_pairs_matlab(data)
-        for r, pairs in zip(res.assignments, m_sets, strict=True):
+        for r, _pairs in zip(res.assignments, m_sets, strict=True):
             p_pairs = _pairs_pytcl(r.row_indices, r.col_indices)
             assert abs(_gain_of(C, p_pairs) - r.cost) <= COST_ATOL
         # the solution sets themselves are only forced where the cost is distinct

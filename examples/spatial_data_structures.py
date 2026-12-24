@@ -237,7 +237,7 @@ def demo_rtree():
     n_boxes = 50
     boxes = []
 
-    for i in range(n_boxes):
+    for _ in range(n_boxes):
         # Random center and size
         center = np.random.uniform(-50, 50, 2)
         size = np.random.uniform(2, 10, 2)

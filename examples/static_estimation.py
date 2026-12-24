@@ -754,7 +754,7 @@ def demo_model_selection():
 
     # Fit degrees 1, 2, 3
     colors = ["red", "green", "purple"]
-    for i, deg in enumerate([1, 2, 3]):
+    for deg in [1, 2, 3]:
         A_fit = np.column_stack([x_line**j for j in range(deg + 1)])
         A_data = np.column_stack([x**j for j in range(deg + 1)])
         coef = ordinary_least_squares(A_data, y).x

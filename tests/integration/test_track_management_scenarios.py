@@ -804,7 +804,7 @@ class TestRoundTripIntegrity:
         store.close()
 
         # Verify
-        for tid, orig in original_states.items():
+        for tid in original_states:
             history = dst_db.get_track_history(tid)
             # States should match (allow for initial state from initiate_track)
             assert history["states"].shape[1] == 4
@@ -1055,7 +1055,7 @@ class TestEdgeCases:
         # Manually create clutter-only detections
         rng = np.random.default_rng(92)
         dets = []
-        for k in range(20):
+        for _k in range(20):
             scan = []
             for _ in range(5):
                 fa = rng.uniform(-100, 100, 2)

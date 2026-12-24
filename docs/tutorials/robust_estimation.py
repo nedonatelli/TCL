@@ -110,7 +110,7 @@ def robust_estimation_tutorial():
 
     params_irls = np.copy(params_ols)
 
-    for iteration in range(10):
+    for _iteration in range(10):
         # Compute residuals with current estimate
         y_pred = params_irls[0] * x_data + params_irls[1]
         residuals = y_data - y_pred

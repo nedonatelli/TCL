@@ -195,7 +195,7 @@ def signal_processing_tutorial():
         col=2,
     )
 
-    for freq, name in [(50, "50 Hz"), (150, "150 Hz"), (200, "200 Hz")]:
+    for freq in (50, 150, 200):
         fig.add_vline(
             x=freq,
             line_dash="dash",

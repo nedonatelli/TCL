@@ -483,7 +483,7 @@ class TestGaussianSumFilterIntegration:
         def h(x):
             return H @ x
 
-        for k in range(10):
+        for _k in range(10):
             # Predict
             gsf.predict(f, F, Q)
 

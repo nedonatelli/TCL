@@ -462,7 +462,7 @@ def cut_dendrogram(
 
     # Assign labels
     labels = np.zeros(n_samples, dtype=np.intp)
-    for label, (cluster_id, members) in enumerate(cluster_members.items()):
+    for label, members in enumerate(cluster_members.values()):
         for sample_idx in members:
             labels[sample_idx] = label
 

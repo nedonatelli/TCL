@@ -588,7 +588,7 @@ class TestRBPFIntegration:
         def h(x, y):
             return H @ (x + y)
 
-        for k in range(10):
+        for _k in range(10):
             rbpf.predict(g, Qy, f, F, Qx)
 
             z = np.array([np.random.randn() * 0.05])
@@ -635,7 +635,7 @@ class TestRBPFIntegration:
         def h(x, y):
             return x
 
-        for k in range(10):
+        for _k in range(10):
             rbpf.predict(g, Qy, f, F, Qx)
 
             # Noisy measurement

@@ -961,7 +961,7 @@ class TestTerrainIntegration:
         )
 
         # Query many points
-        for i in range(100):
+        for _i in range(100):
             lat = np.radians(35.0 + np.random.rand())
             lon = np.radians(-120.0 + np.random.rand())
             point = dem.get_elevation(lat, lon)

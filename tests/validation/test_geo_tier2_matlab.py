@@ -827,7 +827,7 @@ class TestOrbitElementsAgainstMatlab:
 
     def test_orbel2state_matches_matlab_state(self):
         worst = 0.0
-        for name, c in _orbit_cases():
+        for _name, c in _orbit_cases():
             els = _elements(c)
             for j, dt in enumerate(c["dT"][0]):
                 s = orbital_elements_to_state(kepler_propagate(els, dt, GM_KM), GM_KM)
