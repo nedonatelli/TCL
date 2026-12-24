@@ -1,7 +1,7 @@
 # TCL (Tracker Component Library) - Development Roadmap
 
 **Current Version:** v2.13.0, released 15 December 2026
-**Test Suite:** 12,000+ tests passing, ty-checked; every exported function is reached by a test with no standing exemptions (enforced by `tests/contract/test_public_api_coverage.py`, so the count tracks the surface automatically)
+**Test Suite:** 13,000+ tests passing, ty-checked; every exported function is reached by a test with no standing exemptions (enforced by `tests/contract/test_public_api_coverage.py`, so the count tracks the surface automatically)
 **Status:** On parity: the core tracking workflow is fully ported and
 oracle-validated, and the full MATLAB surface is covered at roughly a
 third by function count — see `docs/matlab_parity_inventory.rst`, which
@@ -26,18 +26,22 @@ and git history.
 
 ## Backlog
 
-### v2.14.0 -- not yet planned
+### v2.14.0 -- in progress
 
 <!-- docs/roadmap.rst includes everything from here to the end marker. -->
 <!-- roadmap-next:start -->
 
-The v2.14.0 scope is not decided. Carried from v2.13.0:
+The v2.14.0 release is about MATLAB parity. What has landed so far is in
+the CHANGELOG's [Unreleased] section. Still open for it:
 
+- **MATLAB comparisons for the remaining ports.** 56 ported functions
+  have no test comparing them against MATLAB yet; they are listed in
+  `tests/contract/matlab_parity_baseline.txt`, which the CI gate keeps
+  from growing.
 - **IRI via a PyIRI port** (#282), replacing `simple_iri`; see
   Ionosphere below.
-- **Tiny-value test tolerances.** `pytest.approx(x, rel=r)` also allows
-  an absolute 1e-12, so a test comparing values far below 1 can pass
-  whatever the result; sweep the suite and add `abs=0` where it matters.
+- **`generalized_hypergeometric` overflow** (#308): it returns `inf`
+  for a finite value near 1e307.
 
 <!-- roadmap-next:end -->
 
@@ -90,7 +94,7 @@ No dates are attached because none have been decided:
   up to 12.4x off PyIRI. Port PyIRI's legacy CCIR/URSI path (MIT):
   F2/F1/E/Es parameters, the Epstein electron density profile and
   vertical TEC -- about 1,800 lines plus ~3 MB of ASCII coefficients;
-  modip comes from pytcl's existing IGRF-13. PyIRI's newer
+  modip comes from pytcl's existing IGRF. PyIRI's newer
   spherical-harmonic models (netCDF coefficients) are a separate step.
 
 ### Modernization campaign — remaining
@@ -204,6 +208,7 @@ what is still open.
 | CuPy tests skip on machines without an NVIDIA GPU | By design; exercised manually on real NVIDIA hardware for 2.0.0 and 2.1.0 (see the CHANGELOG). The manual `GPU` workflow (`.github/workflows/gpu.yml`) has no default runner: `workflow_dispatch` requires a `runner` input, the label of a registered self-hosted runner on an NVIDIA machine, and the job runs on `runs-on: ${{ inputs.runner }}`. No GitHub-hosted GPU runner is provisioned for this repository and no self-hosted runner is registered, so the workflow cannot run yet; the one run against the old `gpu-t4-4-core` default queued and was canceled. Every hardware run to date remains ad hoc |
 | Debye functions are 20-30x slower on large arrays at large x | Open; not claimed by a release |
 | `lambert_w_real` is 1 ulp inside -1/e (2.9e-9 / 1.5e-8 relative) | Inherited from scipy; open |
+| `generalized_hypergeometric` returns `inf` for a finite value near 1e307 (#308) | Open; planned for v2.14.0 |
 | `us_standard_atmosphere_1976` clamps above 86 km | Open; documented as clamping since v2.13.0 |
 | State-ordering converter | Open; carried from the audit, not claimed by a release |
 | The INS 15x15 error-state model rebuild | Open; the strict-xfail inventory in `tests/validation/test_ins_error_matrix.py` is the acceptance list |
@@ -279,6 +284,6 @@ for reference implementations.
 
 ---
 
-**Next:** v2.13.0 above, then the measured backlog; the `[visualization-xy]` extra stays
+**Next:** v2.14.0 above, then the measured backlog; the `[visualization-xy]` extra stays
 gated on an upstream xy stable release.
 No dates are attached to anything in this document: none have been decided.
