@@ -521,15 +521,15 @@ class HypothesisTree:
 
     def _get_next_hypothesis_id(self) -> int:
         """Get next hypothesis ID."""
-        id = self._next_hypothesis_id
+        hyp_id = self._next_hypothesis_id
         self._next_hypothesis_id += 1
-        return id
+        return hyp_id
 
     def _get_next_track_id(self) -> int:
         """Get next track ID."""
-        id = self._next_track_id
+        track_id = self._next_track_id
         self._next_track_id += 1
-        return id
+        return track_id
 
     def add_track(self, track: MHTTrack) -> int:
         """
