@@ -109,7 +109,7 @@ Current State (v2.13.0)
 Next
 ----
 
-**v2.14.0, not yet planned** (included from ROADMAP.md, so the two cannot drift):
+**v2.14.0, in progress** (included from ROADMAP.md, so the two cannot drift):
 
 .. include:: ../ROADMAP.md
    :parser: myst_parser.sphinx_
