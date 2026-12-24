@@ -238,6 +238,39 @@ class TestOverflowAndResum:
             got = generalized_hypergeometric([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], -100.0)
         assert math.isnan(got)
 
+    def test_budget_too_small_for_one_term_is_nan(self, monkeypatch):
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        monkeypatch.setattr(hypergeometric, "_DECIMAL_MAX_WORK", 1.0)
+        with pytest.warns(RuntimeWarning, match="budget"):
+            got = generalized_hypergeometric([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], -100.0)
+        assert math.isnan(got)
+
+    @pytest.mark.parametrize("rational", [True, False])
+    def test_precision_raised_to_what_the_sum_needs(self, monkeypatch, rational):
+        # Below the 500-digit floor the first round's 41 (40 for the
+        # polynomial) digits are short of the 54 (49) the sum shows it needs.
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        monkeypatch.setattr(hypergeometric, "_TERMINATING_MIN_PRECISION", 10)
+        if rational:
+            monkeypatch.setattr(hypergeometric, "_EXACT_MAX_WORK", 0.0)
+            p, q, z = [-80.0, 1.0], [1.0, 1.0], 20.0
+        else:
+            p, q, z = [1.0, 2.0, 3.0], [4.0, 5.0, 6.0], -100.0
+        got = generalized_hypergeometric(p, q, z)
+        assert got == pytest.approx(float(self._want(p, q, z)), rel=1e-15, abs=0)
+
+    def test_precision_doubled_when_the_sum_has_no_digit(self, monkeypatch):
+        # A loss estimate of 1e-8 gives 33 digits; the sum cancels 31, more
+        # than that precision can show, so it is summed again at 66.
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        monkeypatch.setattr(hypergeometric, "_TERMINATING_MIN_PRECISION", 10)
+        p, q, z = [1.0, 2.0, 3.0], [4.0, 5.0, 6.0], -100.0
+        got = hypergeometric._series_value(p, q, z, 1e-8, 500)
+        assert got == pytest.approx(float(self._want(p, q, z)), rel=1e-15, abs=0)
+
     def test_array_mixes_plain_and_rescued_entries(self):
         p, q = [1.0, 1.0], [3e-308, 2.0]
         z = np.array([0.5, -30.0, -1e-300])
