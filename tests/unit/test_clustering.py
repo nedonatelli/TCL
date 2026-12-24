@@ -75,7 +75,7 @@ class TestKMeansPlusPlusInit:
         """Raises error if n_clusters > n_samples."""
         X = np.array([[0, 0], [1, 1]])
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"n_clusters \(5\) > n_samples \(2\)"):
             kmeans_plusplus_init(X, n_clusters=5)
 
 
@@ -197,10 +197,10 @@ class TestKMeans:
         """Raises error on invalid n_clusters."""
         X = np.array([[0, 0], [1, 1]])
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"n_clusters must be positive"):
             kmeans(X, n_clusters=0)
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"n_clusters \(10\) > n_samples \(2\)"):
             kmeans(X, n_clusters=10)
 
     def test_result_type(self):

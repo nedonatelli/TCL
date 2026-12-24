@@ -214,7 +214,7 @@ class TestArgumentEdgePaths:
     def test_covariance_only_mode_requires_num_meas(self):
         import pytest
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"num_meas is required when z is None\."):
             batch_ls_lin_meas_lin_dyn(None, H, F, R, 1, Q)
 
     def test_gauss_newton_kd_shift_is_transition_consistent(self):

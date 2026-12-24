@@ -265,10 +265,10 @@ class TestPermutationUnrank:
 
     def test_invalid_rank_raises(self):
         """Test invalid rank raises ValueError."""
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Rank must be in \[0, 5\]"):
             permutation_unrank(10, 3)  # Only 6 permutations
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Rank must be in \[0, 5\]"):
             permutation_unrank(-1, 3)
 
 

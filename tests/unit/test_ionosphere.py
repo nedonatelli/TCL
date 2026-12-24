@@ -423,21 +423,27 @@ class TestSimpleIri:
         latitude/local-time/solar-flux/season fit with no altitude or
         longitude dependence at all. A future fix that makes it actually
         altitude- or longitude-sensitive must update this test."""
-        with pytest.warns(UserWarning):
+        with pytest.warns(
+            UserWarning, match=r"simple_iri: altitude and longitude are ignored"
+        ):
             low = simple_iri(
                 latitude=np.radians(40),
                 longitude=np.radians(-105),
                 altitude=100e3,
                 hour=12,
             )
-        with pytest.warns(UserWarning):
+        with pytest.warns(
+            UserWarning, match=r"simple_iri: altitude and longitude are ignored"
+        ):
             high = simple_iri(
                 latitude=np.radians(40),
                 longitude=np.radians(-105),
                 altitude=1_000e3,
                 hour=12,
             )
-        with pytest.warns(UserWarning):
+        with pytest.warns(
+            UserWarning, match=r"simple_iri: altitude and longitude are ignored"
+        ):
             other_lon = simple_iri(
                 latitude=np.radians(40),
                 longitude=np.radians(170),

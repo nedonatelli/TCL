@@ -90,7 +90,7 @@ class TestTCLError:
 
     def test_can_be_caught_as_exception(self) -> None:
         """TCLError should be catchable as Exception."""
-        with pytest.raises(Exception):
+        with pytest.raises(Exception, match=r"test"):
             raise TCLError("test")
 
 
@@ -313,7 +313,7 @@ class TestWarningHierarchy:
             assert name in core.__all__
 
     def test_user_warning_filter_still_catches(self) -> None:
-        with pytest.warns(UserWarning):
+        with pytest.warns(UserWarning, match=r"x"):
             import warnings
 
             warnings.warn("x", OutsideValidityWarning, stacklevel=1)
@@ -338,11 +338,11 @@ class TestCatchingPatterns:
 
     def test_catch_validation_as_value_error(self) -> None:
         """ValidationError subtypes should be catchable as ValueError."""
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"test"):
             raise DimensionError("test")
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"test"):
             raise ParameterError("test")
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"test"):
             raise RangeError("test")
 
     def test_catch_computation_as_runtime_error(self) -> None:

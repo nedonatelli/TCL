@@ -239,7 +239,9 @@ class TestCubeDegree1:
             assert np.any(np.all(np.isclose(pts, -p), axis=1))
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 2 not ported for degree 1 \(general-n\)"
+        ):
             cube_cubature_points(2, 1, algorithm=2)
 
 
@@ -278,11 +280,13 @@ class TestCubeDegree2:
         assert_region_rule_exact(pts, w, cube_monomial_integral, n, degree=2)
 
     def test_invalid_dimension_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"degree 2 requires n >= 2, got 1"):
             cube_cubature_points(1, 2)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 5 not ported for degree 2 \(general-n\)"
+        ):
             cube_cubature_points(2, 2, algorithm=5)
 
 
@@ -349,11 +353,13 @@ class TestCubeDegree3:
         assert_allclose(np.abs(last_coord), np.full(6, 1.0 / np.sqrt(3.0)), atol=1e-12)
 
     def test_invalid_dimension_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"degree 3 requires n >= 2, got 1"):
             cube_cubature_points(1, 3)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 5 not ported for degree 3 \(general-n\)"
+        ):
             cube_cubature_points(2, 3, algorithm=5)
 
 
@@ -396,7 +402,9 @@ class TestCubeDegree5:
             )
 
     def test_algorithm6_requires_n3(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 6 \(Cn 5-8\) requires n >= 3, got 2"
+        ):
             cube_cubature_points(2, 5, algorithm=6)
 
     def test_algorithm1_point_count(self):
@@ -442,11 +450,13 @@ class TestCubeDegree5:
             assert np.any(np.all(np.isclose(nonzero, -p), axis=1))
 
     def test_invalid_dimension_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"degree 5 requires n >= 2, got 1"):
             cube_cubature_points(1, 5)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 8 not ported for degree 5 \(general-n\)"
+        ):
             cube_cubature_points(2, 5, algorithm=8)
 
 
@@ -496,19 +506,19 @@ class TestCubeDegree7:
         assert np.array_equal(w1, w2)
 
     def test_algorithm0_requires_n2(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 0 requires n == 2, got 3"):
             cube_cubature_points(3, 7, algorithm=0)
 
     def test_algorithm5_requires_n3(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 5 requires n == 3, got 2"):
             cube_cubature_points(2, 7, algorithm=5)
 
     def test_unported_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 1 not ported for degree 7"):
             cube_cubature_points(2, 7, algorithm=1)
 
     def test_unsupported_n_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 5 requires n == 3, got 4"):
             cube_cubature_points(4, 7)
 
 
@@ -572,25 +582,27 @@ class TestCubeDegree9:
             assert np.any(np.all(np.isclose(nonzero, -p, atol=1e-8), axis=1))
 
     def test_invalid_dimension_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"degree-9 cube rule requires n >= 4, got 3"
+        ):
             cube_cubature_points(3, 9)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 2 not ported for degree 9"):
             cube_cubature_points(4, 9, algorithm=2)
 
 
 class TestCubeCubaturePointsGeneral:
     def test_unsupported_degree_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"unsupported degree 4"):
             cube_cubature_points(3, 4)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"unsupported degree 6"):
             cube_cubature_points(3, 6)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"unsupported degree 8"):
             cube_cubature_points(3, 8)
 
     def test_invalid_n_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 1, got 0"):
             cube_cubature_points(0, 1)
 
 
@@ -646,11 +658,13 @@ class TestSimplexDegree2:
         assert np.array_equal(w1, w2)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 1 not ported for degree 2 \(general-n\)"
+        ):
             simplex_cubature_points(3, 2, algorithm=1)
 
     def test_invalid_dimension_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 2, got 1"):
             simplex_cubature_points(1, 2)
 
 
@@ -741,34 +755,56 @@ class TestSimplexDegree3:
             )
 
     def test_algorithm4_requires_n3(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 4 \(T_n 3-5\) requires n >= 3, got 2"
+        ):
             simplex_cubature_points(2, 3, algorithm=4)
 
     def test_algorithm5_requires_n3(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 5 \(T_n 3-7\) requires n >= 3, got 2"
+        ):
             simplex_cubature_points(2, 3, algorithm=5)
 
     def test_algorithm8_and_9_require_n3_and_reject_n5(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"algorithm 8 \(T_n 3-10/3-11\) requires n >= 3 and n != 5, got 2",
+        ):
             simplex_cubature_points(2, 3, algorithm=8)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"algorithm 8 \(T_n 3-10/3-11\) requires n >= 3 and n != 5, got 5",
+        ):
             simplex_cubature_points(5, 3, algorithm=8)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"algorithm 9 \(T_n 3-10/3-11\) requires n >= 3 and n != 5, got 2",
+        ):
             simplex_cubature_points(2, 3, algorithm=9)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"algorithm 9 \(T_n 3-10/3-11\) requires n >= 3 and n != 5, got 5",
+        ):
             simplex_cubature_points(5, 3, algorithm=9)
 
     def test_algorithm10_and_11_not_ported(self):
         # Fixed-dimension literature variants (T_2 3-1, T_5 3-1) -- see
         # region_cubature.py's module docstring for why these specifically
         # are deferred even though the rest of this file is general-n.
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 10 not ported for degree 3 \(general-n\)"
+        ):
             simplex_cubature_points(2, 3, algorithm=10)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 11 not ported for degree 3 \(general-n\)"
+        ):
             simplex_cubature_points(5, 3, algorithm=11)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 12 not ported for degree 3 \(general-n\)"
+        ):
             simplex_cubature_points(3, 3, algorithm=12)
 
 
@@ -798,7 +834,9 @@ class TestSimplexDegree3Algorithm3Defect:
             simplex_cubature_points(2, 3, algorithm=3)
 
     def test_n_ge_7_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 3 \(T_n 3-4\) requires 3 <= n < 7, got 7"
+        ):
             simplex_cubature_points(7, 3, algorithm=3)
 
 
@@ -841,11 +879,15 @@ class TestSimplexDegree4:
         assert np.array_equal(w1, w2)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 1 not ported for degree 4 \(general-n\)"
+        ):
             simplex_cubature_points(5, 4, algorithm=1)
 
     def test_requires_n3(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"degree 4 simplex rule requires n >= 3, got 2"
+        ):
             simplex_cubature_points(2, 4)
 
 
@@ -873,7 +915,9 @@ class TestSimplexDegree5:
         )
 
     def test_algorithm0_requires_n4(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 0 \(T_n 5-2\) requires n >= 4, got 3"
+        ):
             simplex_cubature_points(3, 5, algorithm=0)
 
     def test_algorithm1_n2_exact_through_degree_5(self):
@@ -883,7 +927,9 @@ class TestSimplexDegree5:
         assert_region_rule_exact(pts, w, simplex_monomial_integral, 2, degree=5)
 
     def test_algorithm1_requires_n2(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 1 \(T_2 5-1\) requires n == 2, got 3"
+        ):
             simplex_cubature_points(3, 5, algorithm=1)
 
     def test_algorithm2_n3_exact_through_degree_5(self):
@@ -893,7 +939,9 @@ class TestSimplexDegree5:
         assert_region_rule_exact(pts, w, simplex_monomial_integral, 3, degree=5)
 
     def test_algorithm2_requires_n3(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 2 \(T_3 5-1\) requires n == 3, got 4"
+        ):
             simplex_cubature_points(4, 5, algorithm=2)
 
     def test_default_dispatch_matches_matlabs_own_per_n_selection(self):
@@ -915,21 +963,21 @@ class TestSimplexDegree5:
         assert np.array_equal(w_a, w_b)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 3 not ported for degree 5"):
             simplex_cubature_points(4, 5, algorithm=3)
 
 
 class TestSimplexCubaturePointsGeneral:
     def test_unsupported_degree_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"unsupported degree 1"):
             simplex_cubature_points(3, 1)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"unsupported degree 6"):
             simplex_cubature_points(3, 6)
 
     def test_invalid_n_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 2, got 1"):
             simplex_cubature_points(1, 2)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 2, got 0"):
             simplex_cubature_points(0, 2)
 
 
@@ -997,16 +1045,21 @@ class TestBallDegree2:
         assert np.array_equal(w1, w2)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 1 not ported for degree 2 \(general-n\)"
+        ):
             ball_cubature_points(3, 2, algorithm=1)
 
     def test_no_alpha_support_raises(self):
         # secondOrderSpherCubPoints.m has no alpha parameter at all.
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"degree 2 \(secondOrderSpherCubPoints\.m\) does not expose alpha \(weight fixed at 1\)",
+        ):
             ball_cubature_points(3, 2, alpha=1.0)
 
     def test_invalid_dimension_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 2, got 1"):
             ball_cubature_points(1, 2)
 
 
@@ -1045,7 +1098,9 @@ class TestBallDegree3:
         )
 
     def test_algorithm0_alpha_domain_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"require n \+ alpha > 0, got n=3, alpha=-3\.5"
+        ):
             ball_cubature_points(3, 3, alpha=-3.5)
 
     @pytest.mark.parametrize("n", [2, 3, 4, 5])
@@ -1056,7 +1111,9 @@ class TestBallDegree3:
         assert_region_rule_exact(pts, w, ball_monomial_integral, n, degree=3)
 
     def test_algorithm1_rejects_nonzero_alpha(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 1 \(Sn 3-2\) requires alpha == 0"
+        ):
             ball_cubature_points(3, 3, algorithm=1, alpha=1.0)
 
     def test_algorithm2_n2_exact_through_degree_3(self):
@@ -1065,7 +1122,9 @@ class TestBallDegree3:
         assert_region_rule_exact(pts, w, ball_monomial_integral, 2, degree=3)
 
     def test_algorithm2_requires_n2(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 2 \(S2 3-1\) requires n == 2, got 3"
+        ):
             ball_cubature_points(3, 3, algorithm=2)
 
     def test_algorithm3_n2_exact_through_degree_3(self):
@@ -1079,15 +1138,19 @@ class TestBallDegree3:
         assert_region_rule_exact(pts, w, ball_monomial_integral, 3, degree=3)
 
     def test_algorithm4_requires_n3(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 4 \(S3 3-1\) requires n == 3, got 2"
+        ):
             ball_cubature_points(2, 3, algorithm=4)
 
     def test_invalid_dimension_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 2, got 1"):
             ball_cubature_points(1, 3)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 5 not ported for degree 3 \(general-n\)"
+        ):
             ball_cubature_points(2, 3, algorithm=5)
 
 
@@ -1123,7 +1186,9 @@ class TestBallDegree5:
         assert_region_rule_exact(pts, w, ball_monomial_integral, n, degree=5, atol=1e-8)
 
     def test_algorithm1_rejects_nonzero_alpha(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 1 \(Sn 5-3\) requires alpha == 0"
+        ):
             ball_cubature_points(4, 5, algorithm=1, alpha=1.0)
 
     @pytest.mark.parametrize("n", [2, 3, 4, 5])
@@ -1163,7 +1228,9 @@ class TestBallDegree5:
         )
 
     def test_algorithm5_requires_n2(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 5 \(S2 5-1\) requires n == 2, got 3"
+        ):
             ball_cubature_points(3, 5, algorithm=5)
 
     def test_algorithm6_n2_exact_through_degree_5(self):
@@ -1193,21 +1260,31 @@ class TestBallDegree5:
         assert_region_rule_exact(pts, w, ball_monomial_integral, 4, degree=5, atol=1e-8)
 
     def test_fixed_dimension_algorithms_reject_wrong_n(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 6 \(S2 5-2\) requires n == 2, got 3"
+        ):
             ball_cubature_points(3, 5, algorithm=6)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 7 \(S3 5-1\) requires n == 3, got 2"
+        ):
             ball_cubature_points(2, 5, algorithm=7)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 8 \(S3 5-2\) requires n == 3, got 2"
+        ):
             ball_cubature_points(2, 5, algorithm=8)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 9 \(S4 5-1\) requires n == 4, got 2"
+        ):
             ball_cubature_points(2, 5, algorithm=9)
 
     def test_invalid_dimension_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 2, got 1"):
             ball_cubature_points(1, 5)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 10 not ported for degree 5 \(general-n\)"
+        ):
             ball_cubature_points(2, 5, algorithm=10)
 
 
@@ -1235,11 +1312,16 @@ class TestBallDegree7:
         assert abs(rule_moment(pts, w, alpha) - ball_monomial_integral(alpha)) > 1e-3
 
     def test_algorithm0_requires_n3(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 0 \(Sn 7-2\) requires n >= 3, got 2"
+        ):
             ball_cubature_points(2, 7)
 
     def test_no_alpha_support_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"degree 7 \(seventhOrderSpherCubPoints\.m\) does not expose alpha \(weight fixed at",
+        ):
             ball_cubature_points(3, 7, alpha=1.0)
 
     def test_algorithm1_n2_exact_through_degree_7(self):
@@ -1248,7 +1330,9 @@ class TestBallDegree7:
         assert_region_rule_exact(pts, w, ball_monomial_integral, 2, degree=7)
 
     def test_algorithm1_requires_n2(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 1 \(S2 7-1\) requires n == 2, got 3"
+        ):
             ball_cubature_points(3, 7, algorithm=1)
 
     def test_algorithm2_n2_exact_through_degree_7(self):
@@ -1280,17 +1364,25 @@ class TestBallDegree7:
         assert_region_rule_exact(pts, w, ball_monomial_integral, 4, degree=7, atol=1e-6)
 
     def test_fixed_dimension_algorithms_reject_wrong_n(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 2 \(S2 7-2\) requires n == 2, got 3"
+        ):
             ball_cubature_points(3, 7, algorithm=2)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 3 \(S3 7-2\) requires n == 3, got 2"
+        ):
             ball_cubature_points(2, 7, algorithm=3)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 4 \(S3 7-3\) requires n == 3, got 2"
+        ):
             ball_cubature_points(2, 7, algorithm=4)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 5 \(S4 7-2\) requires n == 4, got 3"
+        ):
             ball_cubature_points(3, 7, algorithm=5)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 6 not ported for degree 7"):
             ball_cubature_points(3, 7, algorithm=6)
 
 
@@ -1341,32 +1433,35 @@ class TestBallArbOrder:
         assert np.array_equal(w1, w2)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 1 not ported for degree 9"):
             ball_cubature_points(3, 9, algorithm=1)
 
     def test_even_degree_at_or_above_9_raises(self):
         # No MATLAB formula (named or arbOrder) exists at an even degree.
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"unsupported degree 10"):
             ball_cubature_points(3, 10)
 
     def test_alpha_domain_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"alpha=-3\.5 requires n - 1 \+ alpha > -1 \(i\.e\. alpha > -n\), got n - 1 \+ alpha =",
+        ):
             ball_cubature_points(3, 9, alpha=-3.5)
 
 
 class TestBallCubaturePointsGeneral:
     def test_unsupported_degree_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"unsupported degree 1"):
             ball_cubature_points(3, 1)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"unsupported degree 4"):
             ball_cubature_points(3, 4)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"unsupported degree 10"):
             ball_cubature_points(3, 10)
 
     def test_invalid_n_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 2, got 1"):
             ball_cubature_points(1, 2)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 2, got 0"):
             ball_cubature_points(0, 2)
 
 
@@ -1418,11 +1513,11 @@ class TestSpherSurfDegree1:
         assert np.array_equal(w1, w2)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 1 not ported for degree 1"):
             spherical_surface_cubature_points(3, 1, algorithm=1)
 
     def test_invalid_dimension_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 1, got 0"):
             spherical_surface_cubature_points(0, 1)
 
 
@@ -1452,7 +1547,9 @@ class TestSpherSurfDegree3:
         assert_region_rule_exact(pts, w, sphere_surface_monomial_integral, 3, degree=3)
 
     def test_algorithm3_requires_n3(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 3 \(U3 3-1\) requires n == 3, got 2"
+        ):
             spherical_surface_cubature_points(2, 3, algorithm=3)
 
     @pytest.mark.parametrize("n", [2, 3])
@@ -1467,11 +1564,11 @@ class TestSpherSurfDegree3:
         )
 
     def test_invalid_dimension_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 1, got 0"):
             spherical_surface_cubature_points(0, 3)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 4 not ported for degree 3"):
             spherical_surface_cubature_points(3, 3, algorithm=4)
 
 
@@ -1563,13 +1660,21 @@ class TestSpherSurfDegree5:
         assert_region_rule_exact(pts, w, sphere_surface_monomial_integral, 3, degree=5)
 
     def test_fixed_dimension_algorithms_reject_wrong_n(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 5 \(U3 5-1\) requires n == 3, got 2"
+        ):
             spherical_surface_cubature_points(2, 5, algorithm=5)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 6 \(U3 5-2\) requires n == 3, got 4"
+        ):
             spherical_surface_cubature_points(4, 5, algorithm=6)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 7 \(U3 5-3\) requires n == 3, got 2"
+        ):
             spherical_surface_cubature_points(2, 5, algorithm=7)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 8 \(U3 5-5\) requires n == 3, got 2"
+        ):
             spherical_surface_cubature_points(2, 5, algorithm=8)
 
     def test_algorithm_9_does_not_exist(self):
@@ -1577,11 +1682,11 @@ class TestSpherSurfDegree5:
         # docstring claims an index-9 algorithm exists, but the switch
         # statement has no such case -- real MATLAB raises "Unknown
         # algorithm specified" for algorithm=9.
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 9 not ported for degree 5"):
             spherical_surface_cubature_points(3, 5, algorithm=9)
 
     def test_invalid_dimension_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 1, got 0"):
             spherical_surface_cubature_points(0, 5)
 
 
@@ -1600,7 +1705,9 @@ class TestSpherSurfDegree7:
         )
 
     def test_algorithm0_requires_n3(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 0 \(Formula I\) requires n >= 3, got 2"
+        ):
             spherical_surface_cubature_points(2, 7)
 
     @pytest.mark.parametrize("n", [4, 5])
@@ -1611,7 +1718,9 @@ class TestSpherSurfDegree7:
         )
 
     def test_algorithm1_requires_n4(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 1 \(Formula II\) requires n >= 4, got 3"
+        ):
             spherical_surface_cubature_points(3, 7, algorithm=1)
 
     @pytest.mark.parametrize("n", [4, 5])
@@ -1686,19 +1795,28 @@ class TestSpherSurfDegree7:
         )
 
     def test_fixed_dimension_algorithms_reject_wrong_n(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 6 \(U3 7-1\) requires n == 3, got 4"
+        ):
             spherical_surface_cubature_points(4, 7, algorithm=6)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 7 \(U3 7-2\) requires n == 3, got 4"
+        ):
             spherical_surface_cubature_points(4, 7, algorithm=7)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm 8 \(U4 7-1\) requires n == 4, got 3"
+        ):
             spherical_surface_cubature_points(3, 7, algorithm=8)
 
     def test_n_below_2_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"degree 7 \(seventhOrderSpherSurfCubPoints\.m\) requires n >= 2, got 1",
+        ):
             spherical_surface_cubature_points(1, 7)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 9 not ported for degree 7"):
             spherical_surface_cubature_points(3, 7, algorithm=9)
 
 
@@ -1717,11 +1835,11 @@ class TestSpherSurfDegree14:
         )
 
     def test_requires_n3(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"degree 14 requires n == 3, got 2"):
             spherical_surface_cubature_points(2, 14)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 1 not ported for degree 14"):
             spherical_surface_cubature_points(3, 14, algorithm=1)
 
 
@@ -1751,27 +1869,27 @@ class TestSpherSurfArbOrder:
         assert np.array_equal(w1, w2)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 1 not ported for degree 9"):
             spherical_surface_cubature_points(3, 9, algorithm=1)
 
     def test_even_degree_at_or_above_9_raises(self):
         # No MATLAB formula (named or arbOrder) exists at an even degree
         # other than 14.
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"unsupported degree 10"):
             spherical_surface_cubature_points(3, 10)
 
 
 class TestSpherSurfCubaturePointsGeneral:
     def test_unsupported_degree_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"unsupported degree 2"):
             spherical_surface_cubature_points(3, 2)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"unsupported degree 4"):
             spherical_surface_cubature_points(3, 4)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"unsupported degree 6"):
             spherical_surface_cubature_points(3, 6)
 
     def test_invalid_n_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 1, got 0"):
             spherical_surface_cubature_points(0, 1)
 
 

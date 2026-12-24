@@ -1946,7 +1946,10 @@ class TestStoreFilterResult:
 
     def test_missing_p_and_s_raises(self, db):
         db.initiate_track("t", np.zeros(2), np.eye(2), 0.0)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Filter result must have \.P \(covariance\) or \.S \(Cholesky factor\)",
+        ):
             store_filter_result(db, "t", _ResultX(np.ones(2)), 1.0)
 
 

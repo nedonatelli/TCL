@@ -108,7 +108,7 @@ class TestOSPAOverTime:
         X_seq = [[np.array([0, 0])], [np.array([1, 1])]]
         Y_seq = [[np.array([0, 0])]]
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Sequences must have the same length"):
             ospa_over_time(X_seq, Y_seq)
 
 
@@ -134,7 +134,7 @@ class TestTrackPurity:
 
     def test_mismatched_lengths(self):
         """Test with mismatched lengths."""
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Label arrays must have the same length"):
             track_purity(np.array([0, 1]), np.array([0]))
 
 

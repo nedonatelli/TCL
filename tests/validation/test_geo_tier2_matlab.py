@@ -757,9 +757,15 @@ class TestSolveKeplersEqAgainstMatlab:
         assert n == 6
 
     def test_parabolic_and_swapped_domains_are_rejected(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Eccentricity must be in \[0, 1\) for elliptic orbits, got 1\.0",
+        ):
             mean_to_eccentric_anomaly(1.0, 1.0)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Eccentricity must be > 1 for hyperbolic orbits, got 1\.0",
+        ):
             mean_to_hyperbolic_anomaly(1.0, 1.0)
 
 
@@ -883,7 +889,7 @@ class TestOrbitElementsAgainstMatlab:
         assert n == 8
 
     def test_parabolic_elements_are_rejected(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Parabolic orbits \(e=1\) not supported"):
             orbital_elements_to_state(OrbitalElements(7000.0, 1.0, 0.5, 0.0, 0.0, 0.1))
 
     def test_fixture_spans_the_regimes(self):
@@ -967,5 +973,8 @@ class TestPropagateOrbitKeplerAgainstMatlab:
         assert n == 8
 
     def test_parabolic_propagation_is_rejected(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Eccentricity must be > 1 for hyperbolic orbits, got 1\.0",
+        ):
             kepler_propagate(OrbitalElements(7000.0, 1.0, 0.5, 0.0, 0.0, 0.1), 60.0)

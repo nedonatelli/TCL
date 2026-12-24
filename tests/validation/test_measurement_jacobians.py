@@ -361,17 +361,17 @@ class TestAgainstNumericalDifferentiation:
         )
 
     def test_invalid_conventions_are_rejected(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Invalid system type specified\."):
             spher_ang_gradient(T, 9)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Invalid system type specified\."):
             pol_ang_gradient(P2, 9)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Invalid system type specified\."):
             calc_spher_inv_jacob([1e3, 0.1, 0.2], 9)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Invalid system type specified\."):
             calc_spher_conv_jacob([1e3, 0.1, 0.2], 9)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Invalid system type specified\."):
             calc_polar_conv_jacob([1e3, 0.1], 9)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Invalid state dimensionality\."):
             range_rate_gradient(np.zeros(8))
 
     def test_batch_matches_single(self):

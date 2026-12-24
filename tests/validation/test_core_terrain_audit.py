@@ -414,9 +414,11 @@ class TestArrayUtilsGroundTruth:
             np.testing.assert_allclose(S @ u, np.cross(v, u), atol=1e-12)
             np.testing.assert_allclose(S, -S.T, atol=0)
             np.testing.assert_allclose(unskew(S), v, atol=0)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"Input must be a 3-element vector, got size 2"
+        ):
             skew_symmetric([1, 2])
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Input must be 3x3, got shape \(2, 2\)"):
             unskew(np.eye(2))
 
     def test_normalize_vector(self):
@@ -1458,20 +1460,26 @@ class TestLoaderMetadataAndErrors:
         assert md.resolution_arcsec == 15.0
         assert md.lat_min == pytest.approx(np.radians(-90))
         assert md.lon_max == pytest.approx(np.radians(180))
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Unknown GEBCO version: GEBCO1999"):
             get_gebco_metadata("GEBCO1999")
 
     def test_earth2014_metadata(self):
         md = get_earth2014_metadata("SUR")
         assert md.layer == "SUR"
         assert md.resolution_arcsec == 60.0
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Unknown Earth2014 layer: XXX"):
             get_earth2014_metadata("XXX")
 
     def test_load_rejects_unknown_versions(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Unknown GEBCO version: GEBCO1999\. Valid versions",
+        ):
             load_gebco(0, 0.1, 0, 0.1, version="GEBCO1999")
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Unknown Earth2014 layer: XXX\. Valid layers",
+        ):
             load_earth2014(0, 0.1, 0, 0.1, layer="XXX")
 
     def test_missing_files_raise_file_not_found(self, tmp_path, monkeypatch):
@@ -1622,7 +1630,7 @@ class TestParseGebcoNetCDF:
             ds.createVariable("lat", "f8", ("lat",))[:] = [0.0, 0.1, 0.2]
             ds.createVariable("lon", "f8", ("lon",))[:] = [0.0, 0.1, 0.2]
             ds.createVariable("elevation", "f8", ("lat", "lon"))[:] = np.ones((3, 3))
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"outside the grid's coverage"):
             parse_gebco_netcdf(
                 path,
                 np.radians(50),
@@ -1698,7 +1706,7 @@ class TestEllipseMath:
                 [[np.cos(theta), -np.sin(theta)], [np.sin(theta), np.cos(theta)]]
             )
             np.testing.assert_allclose(R @ np.diag([a**2, b**2]) @ R.T, cov, atol=1e-9)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Covariance matrix must be 2x2"):
             ellipse_parameters(np.eye(3))
 
     def test_confidence_region_radius_vs_chi2_tables(self):

@@ -233,9 +233,9 @@ class TestValidation:
             spher_harmonic_eval(np.ones((4, 4)), np.zeros((4, 4)), [1.0, 0, 0, 0])
 
     def test_helpers_reject_negative_degree(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"M must be >= 0\."):
             na_legendre_cos_rat(0.3, -1, 1.0)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"M must be >= 0\."):
             norm_helmholtz(0.3, -1)
 
     def test_helpers_at_degree_zero(self):

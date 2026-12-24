@@ -454,7 +454,9 @@ class Test3DAssignment:
 class TestNDAssignment:
     def test_validate_cost_tensor(self):
         assert validate_cost_tensor(np.zeros((3, 4, 5))) == (3, 4, 5)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"Cost tensor must have at least 2 dimensions, got 1"
+        ):
             validate_cost_tensor(np.zeros(3))
 
     def test_greedy_nd_2d_is_feasible_upper_bound(self):
@@ -544,7 +546,7 @@ class TestNDAssignment:
         for method in ("auto", "greedy", "relaxation", "auction"):
             res = assignment_nd(C, method=method)
             assert not detect_dimension_conflicts(res.assignments, C.shape)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Unknown method: bogus"):
             assignment_nd(C, method="bogus")
 
 
@@ -603,7 +605,7 @@ class TestGating:
         idx, d2 = gate_measurements(z_pred, S, Z, gate_threshold=9.21)
         assert list(idx) == [0, 2]
         assert_allclose(d2, [0.5, 2.0])
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Unknown gate type: octagon"):
             gate_measurements(z_pred, S, Z, 9.21, gate_type="octagon")
 
     def test_gate_volume_analytic(self):

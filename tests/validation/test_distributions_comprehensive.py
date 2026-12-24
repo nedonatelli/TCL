@@ -68,7 +68,7 @@ class TestGaussianDistribution:
 
     def test_gaussian_invalid_variance(self):
         """Test Gaussian with invalid variance."""
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Variance must be positive"):
             Gaussian(mean=0, var=-1)
 
 

@@ -509,9 +509,15 @@ class TestAnomalyConversions:
         assert E == pytest.approx(3.47942, abs=1e-4)
 
     def test_invalid_eccentricity(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Eccentricity must be in \[0, 1\) for elliptic orbits, got 1\.5",
+        ):
             mean_to_eccentric_anomaly(1.0, 1.5)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Eccentricity must be > 1 for hyperbolic orbits, got 0\.5",
+        ):
             mean_to_hyperbolic_anomaly(1.0, 0.5)
 
 
@@ -722,7 +728,10 @@ class TestLambert:
         self._check_boundary(r1, r2, sol, tof, atol=1e-4)
 
     def test_izzo_multi_rev_too_short_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Izzo Lambert solver did not converge after 100 iterations",
+        ):
             lambert_izzo(
                 np.array([7000.0, 0.0, 0.0]),
                 np.array([0.0, 8000.0, 100.0]),
@@ -763,7 +772,10 @@ class TestLambert:
         assert tof > tofh  # includes second half-ellipse
 
     def test_bi_elliptic_invalid_intermediate(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Intermediate radius must be greater than both orbit radii",
+        ):
             bi_elliptic_transfer(7000.0, 40000.0, 20000.0)
 
 
@@ -861,12 +873,12 @@ class TestTLEParsing:
     def test_invalid_alpha5_catalog_number_rejected(self, field):
         line1 = _fix_checksum(f"1 {field}" + ISS_L1[7:])
         line2 = _fix_checksum(f"2 {field}" + ISS_L2[7:])
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Invalid Alpha-5 catalog number"):
             parse_tle(line1, line2)
 
     def test_checksum_rejected(self):
         bad = ISS_L1[:68] + "0"
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Line 1 checksum failed"):
             parse_tle(bad, ISS_L2)
         # But accepted when verification is disabled
         parse_tle(bad, ISS_L2, verify_checksum=False)
@@ -1004,7 +1016,9 @@ class TestSpecialOrbits:
         assert classify_orbit(1.0) == OrbitType.PARABOLIC
         assert classify_orbit(1.0 + 1e-12) == OrbitType.PARABOLIC
         assert classify_orbit(1.5) == OrbitType.HYPERBOLIC
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"Eccentricity must be non-negative, got -0\.1"
+        ):
             classify_orbit(-0.1)
 
     def test_barker_equation(self):
@@ -1025,7 +1039,9 @@ class TestSpecialOrbits:
         # v = sqrt(2 mu / r) (zero-energy orbit)
         assert velocity_parabolic(mu, rp, 1.0) == pytest.approx(np.sqrt(2 * mu / r))
         assert escape_velocity_at_radius(mu, r) == pytest.approx(np.sqrt(2 * mu / r))
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"Parabolic orbit undefined at true anomaly nu=180\.00"
+        ):
             radius_parabolic(rp, np.pi)
 
     def test_hyperbolic_helpers_match_orbital_mechanics(self):
@@ -1035,7 +1051,10 @@ class TestSpecialOrbits:
         )
         nu = hyperbolic_anomaly_to_true_anomaly(H, e)
         assert true_anomaly_to_hyperbolic_anomaly(nu, e) == pytest.approx(H, abs=1e-12)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Eccentricity must be > 1 for hyperbolic orbits, got 0\.9",
+        ):
             hyperbolic_anomaly_to_true_anomaly(1.0, 0.9)
 
     def test_hyperbolic_geometry(self):
@@ -1048,7 +1067,10 @@ class TestSpecialOrbits:
         assert delta == pytest.approx(2 * np.arcsin(1 / e))  # 60 deg
         assert delta == pytest.approx(2 * nu_inf - np.pi)
         assert 0 < delta < np.pi
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Eccentricity must be > 1 for hyperbolic orbits, got 0\.5",
+        ):
             hyperbolic_deflection_angle(0.5)
 
     def test_excess_velocity_and_energy(self):
@@ -1056,9 +1078,14 @@ class TestSpecialOrbits:
         v_inf = hyperbolic_excess_velocity(GM_EARTH, a)
         assert v_inf == pytest.approx(np.sqrt(-GM_EARTH / a))
         assert semi_major_axis_from_energy(GM_EARTH, v_inf**2 / 2) == pytest.approx(a)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Semi-major axis must be negative for hyperbolic orbits, got 15000\.0",
+        ):
             hyperbolic_excess_velocity(GM_EARTH, 15000.0)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"Specific energy is zero \(parabolic orbit\)"
+        ):
             semi_major_axis_from_energy(GM_EARTH, 0.0)
 
     def test_eccentricity_vector(self):

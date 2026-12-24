@@ -519,9 +519,9 @@ class TestRotAxisToVec:
         np.testing.assert_allclose(rot_axis_to_vec(np.array([5.0])), np.ones((1, 1)))
 
     def test_invalid_axis_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Invalid axis 'w'"):
             rot_axis_to_vec(self.U3, "w")
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Invalid axis 3 for dimension 3"):
             rot_axis_to_vec(self.U3, 3)
 
 

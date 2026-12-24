@@ -444,7 +444,9 @@ class TestTrackDatabaseManager:
         with TrackDatabaseManager(temp_db) as db:
             db.open(mode="w")
             db.store_detection("d1", np.array([1.0]), "s", 0.0)
-            with pytest.raises(Exception):
+            with pytest.raises(
+                Exception, match=r"UNIQUE constraint failed: detections\.detection_id"
+            ):
                 db.store_detection("d1", np.array([2.0]), "s", 1.0)
 
 

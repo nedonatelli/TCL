@@ -351,5 +351,5 @@ class TestAgainstNumericalDifferentiation:
             (lambda: spher_ang_hessian(T, 9), None),
             (lambda: calc_spher_inv_hessian(Z_SPH, 9), None),
         ):
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match=r"Invalid system type specified\."):
                 fn()

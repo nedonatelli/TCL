@@ -55,7 +55,9 @@ class TestCholSemiDef:
 
     def test_non_square_raises(self):
         """Test non-square matrix raises error."""
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"Expected square matrix, got shape \(2, 3\)"
+        ):
             chol_semi_def(np.array([[1, 2, 3], [4, 5, 6]]))
 
 
@@ -171,12 +173,14 @@ class TestMatrixSqrt:
 
     def test_invalid_method_raises(self):
         """Test invalid method raises error."""
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Unknown method: invalid"):
             matrix_sqrt(np.eye(2), method="invalid")
 
     def test_non_square_raises(self):
         """Test non-square matrix raises error."""
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"Expected square matrix, got shape \(2, 3\)"
+        ):
             matrix_sqrt(np.array([[1, 2, 3], [4, 5, 6]]))
 
 

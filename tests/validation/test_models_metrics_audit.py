@@ -683,7 +683,7 @@ class TestOSPA:
             np.testing.assert_allclose(
                 vals[k], ospa(X_seq[k], Y_seq[k], c=10.0, p=2.0).ospa
             )
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Sequences must have the same length"):
             ospa_over_time(X_seq, Y_seq[:1])
 
 
@@ -697,7 +697,7 @@ class TestLabelMetrics:
         np.testing.assert_allclose(track_purity(t, e), 5.0 / 6.0)
         assert track_purity(t, t) == 1.0
         assert track_purity(np.array([]), np.array([])) == 1.0
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Label arrays must have the same length"):
             track_purity(np.array([0]), np.array([0, 1]))
 
     def test_track_fragmentation_hand(self):

@@ -1014,11 +1014,8 @@ class TestAssign3D:
     def test_invalid_method(self):
         """Test invalid method raises error."""
         cost = np.random.rand(3, 3, 3)
-        try:
+        with pytest.raises(ValueError, match=r"Unknown method"):
             assign3d(cost, method="invalid")
-            assert False, "Should have raised ValueError"
-        except ValueError as e:
-            assert "Unknown method" in str(e)
 
     def test_comparison_of_methods(self):
         """Compare different methods on same problem."""

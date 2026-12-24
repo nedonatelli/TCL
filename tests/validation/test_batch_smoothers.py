@@ -537,7 +537,9 @@ class TestOptionalInputForms:
     def test_fir_coeffs_reject_2d_measurement_matrix(self):
         import pytest
 
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"h must be a \(z_dim, x_dim, N\) stack to define N"
+        ):
             kalman_fir_smoother_coeffs(H, F, R, Q, 1)
 
     def test_sqrt_ckf_default_points_match_explicit_third_order(self):

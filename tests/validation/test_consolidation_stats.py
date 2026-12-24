@@ -232,7 +232,7 @@ def test_factorial_contracts_differ_between_modules():
     from pytcl.mathematical_functions.special_functions import factorial
 
     assert factorial(-3) == 0
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"n must be non-negative"):
         combinatorics.factorial(-3)
     assert "special_functions" in combinatorics.factorial.__doc__
     assert "combinatorics" in factorial.__doc__

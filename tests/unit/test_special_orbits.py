@@ -64,10 +64,14 @@ class TestOrbitClassification:
 
     def test_classify_invalid(self):
         """Test invalid eccentricity."""
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"Eccentricity must be non-negative, got -0\.1"
+        ):
             classify_orbit(-0.1)
 
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"Eccentricity must be non-negative, got nan"
+        ):
             classify_orbit(np.nan)
 
 
@@ -144,7 +148,9 @@ class TestParabolicOrbitRadius:
         rp = 6678.0
 
         # At nu = pi (opposite side), denominator = 1 + cos(pi) = 0
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"Parabolic orbit undefined at true anomaly nu=180\.00"
+        ):
             radius_parabolic(rp, np.pi - 1e-10)
 
 
@@ -252,7 +258,10 @@ class TestHyperbolicEnergy:
         mu = 398600.4418
 
         # Positive a is invalid for hyperbolic
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Semi-major axis must be negative for hyperbolic orbits, got 10000\.0",
+        ):
             hyperbolic_excess_velocity(mu, 10000.0)
 
     def test_semi_major_axis_from_energy_elliptical(self):
@@ -283,7 +292,9 @@ class TestHyperbolicEnergy:
         """Test semi-major axis from energy for parabolic (invalid)."""
         mu = 398600.4418
 
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"Specific energy is zero \(parabolic orbit\)"
+        ):
             semi_major_axis_from_energy(mu, 0.0)
 
 

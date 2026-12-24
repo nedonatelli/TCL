@@ -144,7 +144,7 @@ class TestGEBCOMetadata:
 
     def test_invalid_version_raises(self):
         """Invalid version raises ValueError."""
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Unknown GEBCO version: GEBCO1900"):
             get_gebco_metadata("GEBCO1900")
 
 
@@ -179,7 +179,7 @@ class TestEarth2014Metadata:
 
     def test_invalid_layer_raises(self):
         """Invalid layer raises ValueError."""
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Unknown Earth2014 layer: INVALID"):
             get_earth2014_metadata("INVALID")
 
 
@@ -411,7 +411,10 @@ class TestLoadGEBCOErrors:
 
     def test_invalid_version_raises(self):
         """Invalid GEBCO version raises ValueError."""
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Unknown GEBCO version: GEBCO1900\. Valid versions",
+        ):
             load_gebco(
                 lat_min=np.radians(35.0),
                 lat_max=np.radians(40.0),
@@ -442,7 +445,10 @@ class TestLoadEarth2014Errors:
 
     def test_invalid_layer_raises(self):
         """Invalid Earth2014 layer raises ValueError."""
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"Unknown Earth2014 layer: INVALID\. Valid layers",
+        ):
             load_earth2014(
                 lat_min=np.radians(35.0),
                 lat_max=np.radians(40.0),
