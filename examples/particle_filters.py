@@ -23,13 +23,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import numpy as np  # noqa: E402
-import plotly.graph_objects as go  # noqa: E402
-from _plotting import save_figure  # noqa: E402
-from plotly.subplots import make_subplots  # noqa: E402
+import numpy as np
+import plotly.graph_objects as go
+from _plotting import save_figure
+from plotly.subplots import make_subplots
 
-from pytcl.dynamic_estimation.kalman.linear import kf_predict, kf_update  # noqa: E402
-from pytcl.dynamic_estimation.particle_filters import (  # noqa: E402
+from pytcl.dynamic_estimation.kalman.linear import kf_predict, kf_update
+from pytcl.dynamic_estimation.particle_filters import (
     ParticleState,
     bootstrap_pf_predict,
     bootstrap_pf_step,
@@ -524,7 +524,7 @@ def demo_nonlinear_tracking():
     pf_estimates = []
     ess_history = []
 
-    for k, z in enumerate(measurements):
+    for z in measurements:
         # Predict
         particles = np.array([process_fn(p) for p in particles])
 

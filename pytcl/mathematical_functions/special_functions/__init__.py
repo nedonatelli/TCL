@@ -41,7 +41,7 @@ from pytcl.mathematical_functions.special_functions.debye import (
     debye_heat_capacity,
 )
 from pytcl.mathematical_functions.special_functions.elliptic import (
-    ellipe,  # noqa: E501
+    ellipe,
     ellipeinc,
     ellipk,
     ellipkinc,
@@ -53,7 +53,7 @@ from pytcl.mathematical_functions.special_functions.elliptic import (
     elliprj,
     jacobi_elliptic,
 )
-from pytcl.mathematical_functions.special_functions.error_functions import (  # noqa: E501
+from pytcl.mathematical_functions.special_functions.error_functions import (
     dawsn,
     erf,
     erfc,
@@ -65,7 +65,7 @@ from pytcl.mathematical_functions.special_functions.error_functions import (  # 
     voigt_profile,
     wofz,
 )
-from pytcl.mathematical_functions.special_functions.gamma_functions import (  # noqa: E501
+from pytcl.mathematical_functions.special_functions.gamma_functions import (
     beta,
     betainc,
     betaincinv,

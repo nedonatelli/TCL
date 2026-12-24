@@ -7,6 +7,7 @@ new paths must agree bit for bit on 200 seeded inputs.
 import importlib
 import re
 import warnings
+from functools import partial
 
 import numpy as np
 import pytest
@@ -242,10 +243,7 @@ def test_batch_estimation_block_diag_replaced_by_array_utils(old_batch):
     assert not hasattr(batch_estimation, "_block_diag")
     F = np.array([[1.0, 1.0], [0.0, 1.0]])
     rng = np.random.default_rng(2124)
-    hs = [
-        (lambda k: lambda x: (np.linalg.matrix_power(F, k) @ x)[:1] ** 1)(k)
-        for k in range(4)
-    ]
+    hs = [lambda x, k=k: (np.linalg.matrix_power(F, k) @ x)[:1] ** 1 for k in range(4)]
     for _ in range(20):
         truth = rng.standard_normal(2) + 3.0
         z = np.column_stack([hs[k](truth) for k in range(4)])
@@ -362,9 +360,7 @@ def test_esrif_update_matches_v2111_for_flat_and_column_h(old_information, shape
 def test_batch_estimation_default_jacobian_matches_v2111(old_batch, shape):
     rng = np.random.default_rng(2127)
     hs = [
-        _as_shape(
-            (lambda k: lambda x: np.array([x[0] + k * x[1], x[1] ** 2]))(k), shape
-        )
+        _as_shape(lambda x, k=k: np.array([x[0] + k * x[1], x[1] ** 2]), shape)
         for k in range(4)
     ]
     for _ in range(10):
@@ -373,8 +369,8 @@ def test_batch_estimation_default_jacobian_matches_v2111(old_batch, shape):
         x0 = truth + 0.3 * rng.standard_normal(2)
         args = (x0, z, hs, 0.01 * np.eye(2))
         old, new = _same_outcome(
-            lambda: old_batch.batch_ls_nonlin_meas_nonlin_dyn(*args),
-            lambda: batch_estimation.batch_ls_nonlin_meas_nonlin_dyn(*args),
+            partial(old_batch.batch_ls_nonlin_meas_nonlin_dyn, *args),
+            partial(batch_estimation.batch_ls_nonlin_meas_nonlin_dyn, *args),
         )
         if old is not None:
             np.testing.assert_array_equal(new.x, old.x)

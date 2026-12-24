@@ -792,7 +792,7 @@ class TestConstrainedEKFIntegration:
         P = np.eye(2)
 
         # Run 5 filter steps
-        for k in range(5):
+        for _k in range(5):
             # Predict
             pred = cekf.predict(x, P, f, F, Q)
             x, P = pred.x, pred.P
@@ -836,7 +836,7 @@ class TestConstrainedEKFIntegration:
 
         trajectory = [x.copy()]
 
-        for k in range(20):
+        for _k in range(20):
             # Predict
             pred = cekf.predict(x, P, f, F, Q)
             x, P = pred.x, pred.P

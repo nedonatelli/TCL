@@ -1,5 +1,7 @@
 """Tests for geophysical models (gravity and magnetism)."""
 
+from typing import ClassVar
+
 import numpy as np
 from numpy.testing import assert_allclose
 
@@ -263,7 +265,7 @@ class TestWMMReferenceValues:
     """
 
     # (lat_deg, lon_deg, alt_km, year, D_deg, I_deg, X_nT, Y_nT, Z_nT)
-    REFERENCE = [
+    REFERENCE: ClassVar[list] = [
         (80.0, 0.0, 0.0, 2020.0, -1.276, 83.137, 6570.4, -146.3, 54606.0),
         (0.0, 120.0, 0.0, 2020.0, 0.159, -15.424, 39624.3, 109.9, -10932.5),
         (-80.0, 240.0, 0.0, 2020.0, 69.361, -72.196, 5940.6, 15772.1, -52480.8),
@@ -294,7 +296,7 @@ class TestWMM2025ReferenceValues:
     """
 
     # (lat_deg, lon_deg, alt_km, year, D_deg)
-    REFERENCE = [
+    REFERENCE: ClassVar[list] = [
         (80.0, 0.0, 0.0, 2025.0, 1.281),
         (0.0, 120.0, 0.0, 2025.0, -0.158),
         (-80.0, 240.0, 0.0, 2025.0, 68.775),

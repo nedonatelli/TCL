@@ -843,6 +843,20 @@ class TestDecomposeTo2D:
 class TestAssign3DLagrangian:
     """Tests for Lagrangian relaxation 3D assignment."""
 
+    def test_zero_iteration_budget_returns_the_greedy_solution(self):
+        """``max_iter=0`` reported one iteration and an empty assignment."""
+        cost = np.arange(27, dtype=float).reshape(3, 3, 3)
+        result = assign3d_lagrangian(cost, max_iter=0)
+        assert result.n_iterations == 0
+        assert not result.converged
+        assert result.gap == np.inf
+        np.testing.assert_array_equal(result.tuples, [[0, 0, 0], [1, 1, 1], [2, 2, 2]])
+        assert result.cost == 39.0
+
+    def test_negative_iteration_budget_raises(self):
+        with pytest.raises(ValueError, match="max_iter must be non-negative"):
+            assign3d_lagrangian(np.zeros((2, 2, 2)), max_iter=-1)
+
     def test_basic_lagrangian(self):
         """Test basic Lagrangian relaxation."""
         np.random.seed(42)
@@ -910,6 +924,20 @@ class TestAssign3DAuction:
 
         # Should have made some assignments
         assert result.tuples.shape[0] >= 1
+
+    def test_zero_iteration_budget(self):
+        """``max_iter=0`` raised UnboundLocalError; it now skips bidding and
+        falls through to the greedy completion."""
+        cost = np.arange(27, dtype=float).reshape(3, 3, 3)
+        result = assign3d_auction(cost, max_iter=0)
+        assert result.n_iterations == 0
+        assert not result.converged
+        np.testing.assert_array_equal(result.tuples, [[0, 0, 0], [1, 1, 1], [2, 2, 2]])
+        assert result.cost == 0.0 + 13.0 + 26.0
+
+    def test_negative_iteration_budget_raises(self):
+        with pytest.raises(ValueError, match="max_iter must be non-negative"):
+            assign3d_auction(np.zeros((2, 2, 2)), max_iter=-1)
 
 
 class TestAssign3D:

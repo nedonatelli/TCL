@@ -8,7 +8,7 @@ This module provides:
 - Combinatorial numbers (Stirling, Bell, Catalan)
 """
 
-from pytcl.mathematical_functions.combinatorics.combinatorics import (  # noqa: E501
+from pytcl.mathematical_functions.combinatorics.combinatorics import (
     bell_number,
     catalan_number,
     combinations,

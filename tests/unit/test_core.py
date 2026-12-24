@@ -137,7 +137,7 @@ class TestArrayUtils:
         # Should be skew-symmetric
         np.testing.assert_allclose(S, -S.T)
 
-        # Cross product test: S @ u = v × u
+        # Cross product test: S @ u = cross(v, u)
         u = np.array([4, 5, 6])
         np.testing.assert_allclose(S @ u, np.cross(v, u))
 

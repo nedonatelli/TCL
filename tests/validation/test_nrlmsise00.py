@@ -16,6 +16,7 @@ fallback (CI also sets PYTCL_REQUIRE_NRLMSISE00_C=1).
 import importlib
 import warnings
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -245,7 +246,7 @@ class TestPressureLadder:
     Python fallback and cross-checked against the compiled oracle.
     """
 
-    CASES = [  # (pressure_pa, doy)
+    CASES: ClassVar[list] = [  # (pressure_pa, doy)
         (101325.0, 172),  # pl ~ 3.0
         (50.0, 172),  # pl ~ -0.3
         (5.0, 172),  # pl ~ -1.3
@@ -364,13 +365,13 @@ class TestTranscriptionInternals:
             with pytest.raises(ZeroDivisionError):
                 _splint([0.0, 0.0], [1.0, 2.0], [0.0, 0.0], 0.0)
 
-    _ZN3 = [32.5, 20.0, 15.0, 10.0, 0.0]
-    _TN3 = [260.0, 240.0, 230.0, 220.0, 290.0]
-    _TGN3 = [-2.0, -1.9]
-    _ZN2 = [72.5, 55.0, 45.0, 32.5]
-    _TN2 = [210.0, 250.0, 260.0, 260.0]
-    _TGN2 = [-2.0, -2.0]
-    _ZN1 = [120.0, 110.0, 100.0, 90.0, 72.5]
+    _ZN3: ClassVar[list] = [32.5, 20.0, 15.0, 10.0, 0.0]
+    _TN3: ClassVar[list] = [260.0, 240.0, 230.0, 220.0, 290.0]
+    _TGN3: ClassVar[list] = [-2.0, -1.9]
+    _ZN2: ClassVar[list] = [72.5, 55.0, 45.0, 32.5]
+    _TN2: ClassVar[list] = [210.0, 250.0, 260.0, 260.0]
+    _TGN2: ClassVar[list] = [-2.0, -2.0]
+    _ZN1: ClassVar[list] = [120.0, 110.0, 100.0, 90.0, 72.5]
 
     def test_densm_above_grid_passes_through(self):
         _, m = self._model()

@@ -492,7 +492,7 @@ def demo_tracking_scenario():
 
     # Run simulation
     assignment_history = []
-    for t in range(n_steps):
+    for _ in range(n_steps):
         # Move targets
         targets = targets + velocities
 

@@ -459,7 +459,9 @@ def irls(
 
     converged = False
 
-    for iteration in range(max_iter):
+    n_iter = 0
+    for _ in range(max_iter):
+        n_iter += 1
         x_old = x.copy()
 
         # Compute residuals
@@ -501,7 +503,7 @@ def irls(
         residuals=residuals,
         weights=weights,
         scale=float(scale),
-        n_iter=iteration + 1,
+        n_iter=n_iter,
         converged=converged,
     )
 
@@ -714,7 +716,9 @@ def ransac(
     best_n_inliers = 0
     best_score = -np.inf
 
-    for trial in range(max_trials):
+    n_iter = 0
+    for _ in range(max_trials):
+        n_iter += 1
         # Random sample
         sample_idx = rng.choice(m, size=min_samples, replace=False)
         A_sample = A[sample_idx]
@@ -766,7 +770,7 @@ def ransac(
         inliers=best_inliers,
         n_inliers=best_n_inliers,
         residuals=residuals,
-        n_iter=trial + 1,
+        n_iter=n_iter,
         best_score=best_score,
     )
 

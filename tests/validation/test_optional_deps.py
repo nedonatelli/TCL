@@ -299,7 +299,7 @@ class TestPackageConfiguration:
 
     def test_package_extras_format(self):
         """Test that PACKAGE_EXTRAS values are (extra, pip_package) tuples."""
-        for package, (extra, pip_package) in PACKAGE_EXTRAS.items():
+        for extra, pip_package in PACKAGE_EXTRAS.values():
             assert isinstance(extra, str)
             assert isinstance(pip_package, str)
 
@@ -311,7 +311,7 @@ class TestPackageConfiguration:
 
     def test_package_features_values_are_descriptive(self):
         """Test that PACKAGE_FEATURES values are descriptive strings."""
-        for package, feature in PACKAGE_FEATURES.items():
+        for feature in PACKAGE_FEATURES.values():
             assert isinstance(feature, str)
             assert len(feature) > 0
 

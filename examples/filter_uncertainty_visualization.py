@@ -15,16 +15,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import numpy as np  # noqa: E402
-import plotly.graph_objects as go  # noqa: E402
-from _plotting import save_figure  # noqa: E402
-from plotly.subplots import make_subplots  # noqa: E402
+import numpy as np
+import plotly.graph_objects as go
+from _plotting import save_figure
+from plotly.subplots import make_subplots
 
-from pytcl.dynamic_estimation.kalman import (  # noqa: E402
+from pytcl.dynamic_estimation.kalman import (
     kf_predict,
     kf_update,
 )
-from pytcl.dynamic_models import (  # noqa: E402
+from pytcl.dynamic_models import (
     f_constant_velocity,
     q_constant_velocity,
 )
@@ -120,7 +120,7 @@ def simulate_tracking_scenario(n_steps: int = 50, dt: float = 1.0) -> dict:
 
     np.random.seed(42)
 
-    for k in range(n_steps):
+    for _k in range(n_steps):
         # Propagate true state with some process noise
         process_noise = np.random.multivariate_normal(np.zeros(4), Q)
         x_true = F @ x_true + process_noise

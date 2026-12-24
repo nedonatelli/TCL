@@ -533,7 +533,7 @@ class TestMHTIntegration:
         n_tracks_during = len(result.all_tracks)
 
         # Target disappears
-        for t in range(5):
+        for _ in range(5):
             result = tracker.process([], dt=1.0)
 
         # Tracks should eventually be deleted

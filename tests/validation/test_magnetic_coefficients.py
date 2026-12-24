@@ -24,6 +24,7 @@ exact: these are transcriptions, so any difference at all is a defect.
 
 import pathlib
 import warnings
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -101,11 +102,11 @@ def _read_igrf13_2020(
 class TestWorldMagneticModel:
     """WMM-2020 and WMM-2025 against the NOAA coefficient files."""
 
-    MODELS = [
+    MODELS: ClassVar[list] = [
         ("WMM2020", create_wmm2020_coefficients, "WMM_2020.COF", 2020.0),
         ("WMM2025", create_wmm2025_coefficients, "WMM_2025.COF", 2025.0),
     ]
-    IDS = [name for name, _, _, _ in MODELS]
+    IDS: ClassVar[list] = [name for name, _, _, _ in MODELS]
 
     @pytest.mark.parametrize("name,factory,filename,epoch", MODELS, ids=IDS)
     def test_every_coefficient_matches_the_official_file(
@@ -356,13 +357,13 @@ class TestSharedStructure:
     still matches wherever the two happen to agree.
     """
 
-    FACTORIES = [
+    FACTORIES: ClassVar[list] = [
         ("WMM2020", create_wmm2020_coefficients),
         ("WMM2025", create_wmm2025_coefficients),
         ("IGRF13", create_igrf13_coefficients),
         ("IGRF14", create_igrf14_coefficients),
     ]
-    IDS = [name for name, _ in FACTORIES]
+    IDS: ClassVar[list] = [name for name, _ in FACTORIES]
 
     @pytest.mark.parametrize("name,factory", FACTORIES, ids=IDS)
     def test_the_order_zero_sectorial_terms_are_zero(self, name, factory):

@@ -558,7 +558,7 @@ def _restore_multi_target(
     tracks = []
     for ts in s.tracks:
         track = _InternalTrack(
-            id=ts.id,
+            track_id=ts.id,
             state=np.asarray(ts.state, dtype=np.float64),
             covariance=np.asarray(ts.covariance, dtype=np.float64),
             status=_restore_status(TrackStatus, ts.status),

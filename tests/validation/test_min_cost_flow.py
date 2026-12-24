@@ -285,3 +285,22 @@ def test_the_public_wrapper_agrees_with_the_solver_it_delegates_to():
         _linear_program_optimum(network.n_nodes, network.edges, network.supplies),
         abs=1e-6,
     )
+
+
+def test_zero_iteration_budget_reports_zero_iterations():
+    """``max_iterations=0`` ran no augmentation but used to report one."""
+    network = NETWORKS[0]
+    flow, cost, n_iter = min_cost_flow_dijkstra_potentials(
+        network.n_nodes, network.edges, network.supplies, max_iterations=0
+    )
+    assert n_iter == 0
+    assert np.all(flow == 0.0)
+    assert cost == 0.0
+
+
+def test_negative_iteration_budget_raises():
+    network = NETWORKS[0]
+    with pytest.raises(ValueError, match="max_iterations must be non-negative"):
+        min_cost_flow_dijkstra_potentials(
+            network.n_nodes, network.edges, network.supplies, max_iterations=-1
+        )

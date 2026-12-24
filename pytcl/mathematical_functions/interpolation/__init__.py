@@ -9,7 +9,7 @@ This module provides:
 """
 
 from pytcl.mathematical_functions.interpolation.interpolation import (
-    akima,  # noqa: E501
+    akima,
     barycentric,
     cubic_spline,
     interp1d,

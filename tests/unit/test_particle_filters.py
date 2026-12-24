@@ -12,6 +12,7 @@ Tests cover:
 """
 
 import inspect
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -154,7 +155,11 @@ class TestResampling:
         count = np.sum(np.all(resampled == particles[1], axis=1))
         assert count >= 2
 
-    BAD_WEIGHTS = [np.full(4, 0.125), np.array([0.5, 0.5, 0.5, 0.5]), np.zeros(4)]
+    BAD_WEIGHTS: ClassVar[list] = [
+        np.full(4, 0.125),
+        np.array([0.5, 0.5, 0.5, 0.5]),
+        np.zeros(4),
+    ]
 
     @pytest.mark.parametrize("w", BAD_WEIGHTS)
     @pytest.mark.parametrize(

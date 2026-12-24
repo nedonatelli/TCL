@@ -1,5 +1,7 @@
 """Tests for Phase 6: Specialized Domains (astronomical, navigation, atmosphere)."""
 
+from typing import ClassVar
+
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose
@@ -371,7 +373,7 @@ class TestISAAtmosphere:
     """
 
     # Z (m): T (K), P (Pa), rho (kg/m^3)
-    TABLE_I = {
+    TABLE_I: ClassVar[dict] = {
         15000.0: (216.650, 1.2112e4, 1.9476e-1),
         25000.0: (221.552, 2.5492e3, 4.0084e-2),
         30000.0: (226.509, 1.1970e3, 1.8410e-2),

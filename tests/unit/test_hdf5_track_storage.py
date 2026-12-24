@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 try:
-    import h5py  # noqa: F401
+    import h5py
 
     HAS_H5PY = True
 except ImportError:

@@ -15,12 +15,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import numpy as np  # noqa: E402
-import plotly.graph_objects as go  # noqa: E402
-from _plotting import save_figure  # noqa: E402
-from plotly.subplots import make_subplots  # noqa: E402
+import numpy as np
+import plotly.graph_objects as go
+from _plotting import save_figure
+from plotly.subplots import make_subplots
 
-from pytcl.coordinate_systems import (  # noqa: E402
+from pytcl.coordinate_systems import (
     euler2rotmat,
     quat2rotmat,
     rotx,
@@ -29,7 +29,7 @@ from pytcl.coordinate_systems import (  # noqa: E402
     slerp,
     sphere2cart,
 )
-from pytcl.navigation import geodetic_to_ecef  # noqa: E402
+from pytcl.navigation import geodetic_to_ecef
 
 
 def plot_rotation_axes() -> go.Figure:
@@ -52,7 +52,7 @@ def plot_rotation_axes() -> go.Figure:
     )
 
     # Original axes
-    _origin = np.array([0, 0, 0])  # noqa: F841
+    _origin = np.array([0, 0, 0])
     x_axis = np.array([1, 0, 0])
     y_axis = np.array([0, 1, 0])
     z_axis = np.array([0, 0, 1])

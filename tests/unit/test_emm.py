@@ -2,6 +2,7 @@
 
 import tempfile
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -728,7 +729,7 @@ class TestWMMHRReferenceValues:
     """
 
     # (lat_deg, lon_deg, alt_km, year, D_deg, I_deg)
-    REFERENCE = [
+    REFERENCE: ClassVar[list] = [
         (80.0, 0.0, 0.0, 2025.0, 1.273, 83.204),
         (0.0, 120.0, 0.0, 2025.0, -0.145, -14.944),
         (-80.0, 240.0, 0.0, 2025.0, 68.702, -72.033),

@@ -16,12 +16,12 @@ import pytest
 
 pytest.importorskip("mlx.core")
 
-from pytcl.dynamic_estimation import kf_predict, kf_update  # noqa: E402
-from pytcl.gpu.kalman import (  # noqa: E402
+from pytcl.dynamic_estimation import kf_predict, kf_update
+from pytcl.gpu.kalman import (
     batch_kf_predict,
     batch_kf_update,
 )
-from pytcl.gpu.utils import to_cpu  # noqa: E402
+from pytcl.gpu.utils import to_cpu
 
 # float32 backends resolve ~1e-7; allow a small margin for accumulation.
 FLOAT32_RTOL = 1e-5

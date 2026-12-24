@@ -203,9 +203,7 @@ class TestMultiTargetSession:
             back = load_session(save_session(t))
             back_map = {tr.id: tr for tr in back._tracks}
             for tr in has:
-                assert list(getattr(back_map[tr.id], "_nis_history")) == list(
-                    tr._nis_history
-                )
+                assert list(back_map[tr.id]._nis_history) == list(tr._nis_history)
         finally:
             disable_debug_logging()
 

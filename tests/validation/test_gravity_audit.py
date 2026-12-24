@@ -16,6 +16,7 @@ independent implementations:
 """
 
 from math import factorial, lgamma
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -639,14 +640,14 @@ class TestDeflectionOfVertical:
 class TestFundamentalArguments:
     """IERS 2010 Delaunay arguments vs independently coded polynomials."""
 
-    REF_J2000 = {
+    REF_J2000: ClassVar[dict] = {
         "l": 134.96340251,
         "lp": 357.52910918,
         "F": 93.27209062,
         "D": 297.85019547,
         "Om": 125.04455501,
     }
-    POLY = {
+    POLY: ClassVar[dict] = {
         "l": (134.96340251, 1717915923.2178, 31.8792, 0.051635, -0.00024470),
         "lp": (357.52910918, 129596581.0481, -0.5532, 0.000136, -0.00001149),
         "F": (93.27209062, 1739527262.8478, -12.7512, -0.001037, 0.00000417),

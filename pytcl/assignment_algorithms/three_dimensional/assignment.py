@@ -350,7 +350,10 @@ def assign3d_lagrangian(
     cost_tensor : array_like
         Cost tensor of shape (n1, n2, n3).
     max_iter : int, optional
-        Maximum number of iterations (default: 100).
+        Maximum number of iterations (default: 100). Zero runs no
+        iterations and returns the :func:`greedy_3d` solution with
+        ``converged=False`` and ``gap=inf``; a negative value raises
+        ``ValueError``.
     tol : float, optional
         Convergence tolerance for gap (default: 1e-6).
     step_size : float, optional
@@ -405,6 +408,8 @@ def assign3d_lagrangian(
       association problems arising from multitarget and multisensor
       tracking", Computational Optimization and Applications, 1994.
     """
+    if max_iter < 0:
+        raise ValueError(f"max_iter must be non-negative, got {max_iter}")
     cost = np.asarray(cost_tensor, dtype=np.float64)
     n1, n2, n3 = _validate_cost_tensor(cost)
     _reject_nan_cost(cost, "assign3d_lagrangian")
@@ -419,6 +424,11 @@ def assign3d_lagrangian(
             converged=True,
             n_iterations=1,
             gap=0.0,
+        )
+
+    if max_iter == 0:
+        return greedy_3d(cost, maximize=maximize)._replace(
+            converged=False, n_iterations=0
         )
 
     # Sort the axes so n1 <= n2 <= n3, as MATLAB's assign3D requires. Then
@@ -438,9 +448,10 @@ def assign3d_lagrangian(
     best_upper = np.inf
     best_lower = -np.inf
     best_tuples: Optional[NDArray[np.intp]] = None
-    iteration = 0
 
+    n_iter = 0
     for iteration in range(max_iter):
+        n_iter = iteration + 1
         # Inner problem: for each (i, j) take the best k under the relaxed cost.
         relaxed = work - mu[np.newaxis, np.newaxis, :]
         reduced = relaxed.min(axis=2)
@@ -499,7 +510,7 @@ def assign3d_lagrangian(
         tuples=best_tuples,
         cost=reported_cost,
         converged=bool(gap < tol),
-        n_iterations=iteration + 1,
+        n_iterations=n_iter,
         gap=gap,
     )
 
@@ -523,7 +534,9 @@ def assign3d_auction(
     epsilon : float, optional
         Price increment. If None, uses adaptive epsilon.
     max_iter : int, optional
-        Maximum iterations (default: 1000).
+        Maximum iterations (default: 1000). Zero runs no bidding and
+        returns the greedy completion with ``converged=False``; a negative
+        value raises ``ValueError``.
     maximize : bool, optional
         If True, solve maximization problem (default: False).
 
@@ -554,6 +567,8 @@ def assign3d_auction(
     - Bertsekas, D.P., "The auction algorithm for assignment and other
       network flow problems", Interfaces, 1990.
     """
+    if max_iter < 0:
+        raise ValueError(f"max_iter must be non-negative, got {max_iter}")
     cost = np.asarray(cost_tensor, dtype=np.float64)
     n1, n2, n3 = _validate_cost_tensor(cost)
     _reject_nan_cost(cost, "assign3d_auction")
@@ -598,7 +613,9 @@ def assign3d_auction(
 
     converged = False
 
-    for iteration in range(max_iter):
+    n_iter = 0
+    for _ in range(max_iter):
+        n_iter += 1
         # Find unassigned i
         unassigned = [i for i in range(n1) if assign_i[i] is None]
 
@@ -697,7 +714,7 @@ def assign3d_auction(
         tuples=tuples,
         cost=total_cost,
         converged=converged,
-        n_iterations=iteration + 1,
+        n_iterations=n_iter,
         gap=np.inf,  # Auction doesn't provide gap
     )
 

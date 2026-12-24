@@ -208,8 +208,8 @@ def rts_smoother(
         P_filt.append(P.copy())
 
     # Backward pass (RTS smoother)
-    x_smooth: List[NDArray[np.floating]] = [None] * n_steps  # type: ignore
-    P_smooth: List[NDArray[np.floating]] = [None] * n_steps  # type: ignore
+    x_smooth: List[NDArray[np.floating]] = [None] * n_steps  # ty: ignore[invalid-assignment]
+    P_smooth: List[NDArray[np.floating]] = [None] * n_steps  # ty: ignore[invalid-assignment]
 
     # Initialize with last filtered estimate
     x_smooth[n_steps - 1] = x_filt[n_steps - 1]
@@ -583,8 +583,8 @@ def two_filter_smoother(
         P_fwd.append(P.copy())
 
     # Backward filter pass (using inverse transition)
-    x_bwd: List[NDArray[np.floating]] = [None] * n_steps  # type: ignore
-    P_bwd: List[NDArray[np.floating]] = [None] * n_steps  # type: ignore
+    x_bwd: List[NDArray[np.floating]] = [None] * n_steps  # ty: ignore[invalid-assignment]
+    P_bwd: List[NDArray[np.floating]] = [None] * n_steps  # ty: ignore[invalid-assignment]
 
     x = x0_bwd.copy()
     P = P0_bwd.copy()

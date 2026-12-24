@@ -8,6 +8,7 @@ polynomials of the advertised order, weight sums) run regardless.
 
 import os
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -58,7 +59,7 @@ class TestFejerMatlab:
 
 @pytest.mark.matlab_validated
 class TestConformMapMatlab:
-    CASES = [
+    CASES: ClassVar[list] = [
         (0, 0, None),
         (0, 1, None),
         (0, 0, 7),

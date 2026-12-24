@@ -572,7 +572,9 @@ def mle_newton_raphson(
     hessian : callable, optional
         Hessian function. If None, computed numerically.
     max_iter : int, optional
-        Maximum iterations. Default 100.
+        Maximum iterations. Default 100. Zero runs no iterations and
+        returns ``theta_init`` with ``converged=False``; a negative value
+        raises ``ValueError``.
     tol : float, optional
         Convergence tolerance. Default 1e-8.
     h : float, optional
@@ -655,6 +657,8 @@ def mle_newton_raphson(
     Newton-Raphson update: theta_{n+1} = theta_n - H^{-1} @ score
     where H is the Hessian of the log-likelihood.
     """
+    if max_iter < 0:
+        raise ValueError(f"max_iter must be non-negative, got {max_iter}")
     theta = np.asarray(theta_init, dtype=np.float64).copy()
     n_params = len(theta)
 
@@ -687,7 +691,9 @@ def mle_newton_raphson(
 
     hess_func = hessian if hessian is not None else numerical_hessian
 
-    for iteration in range(max_iter):
+    n_iter = 0
+    for _ in range(max_iter):
+        n_iter += 1
         g = score(theta)
         H = hess_func(theta)
 
@@ -744,7 +750,7 @@ def mle_newton_raphson(
         log_likelihood=ll_value,
         fisher_info=fisher,
         covariance=cov,
-        n_iter=iteration + 1,
+        n_iter=n_iter,
         converged=converged,
     )
 
@@ -774,7 +780,9 @@ def mle_scoring(
     theta_init : array_like
         Initial parameter guess.
     max_iter : int, optional
-        Maximum iterations.
+        Maximum iterations. Zero runs no iterations and returns
+        ``theta_init`` with ``converged=False``; a negative value raises
+        ``ValueError``.
     tol : float, optional
         Convergence tolerance.
 
@@ -812,11 +820,15 @@ def mle_scoring(
     ...     return np.array([[len(data)]])
     >>> result = mle_scoring(log_lik, score, fisher, np.array([0.0]))
     """
+    if max_iter < 0:
+        raise ValueError(f"max_iter must be non-negative, got {max_iter}")
     theta = np.asarray(theta_init, dtype=np.float64).copy()
 
     converged = False
 
-    for iteration in range(max_iter):
+    n_iter = 0
+    for _ in range(max_iter):
+        n_iter += 1
         g = score(theta)
         F = fisher_info(theta)
 
@@ -857,7 +869,7 @@ def mle_scoring(
         log_likelihood=float(log_likelihood(theta)),
         fisher_info=F,
         covariance=cov,
-        n_iter=iteration + 1,
+        n_iter=n_iter,
         converged=converged,
     )
 

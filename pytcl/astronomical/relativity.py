@@ -518,10 +518,10 @@ def relativistic_range_correction(
     field (e.g., satellite laser ranging or GNSS pseudoranging), spacetime
     curvature delays the signal. The equivalent one-way range correction is:
 
-    Δρ = (2*GM/c^2) * ln((r1 + r2 + ρ) / (r1 + r2 - ρ))
+    delta_rho = (2*GM/c^2) * ln((r1 + r2 + rho) / (r1 + r2 - rho))
 
     where r1 and r2 are the distances of the endpoints from the center of
-    the gravitating body and ρ is the geometric distance between them.
+    the gravitating body and rho is the geometric distance between them.
 
     Parameters
     ----------

@@ -112,7 +112,7 @@ def kalman_filtering_tutorial():
 
     estimates = []
 
-    for i, z in enumerate(measurements):
+    for z in measurements:
         # Predict
         x_pred = F @ x
         P_pred = F @ P @ F.T + Q

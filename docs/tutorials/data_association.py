@@ -61,7 +61,7 @@ def data_association_tutorial():
     meas_list = []
     true_associations = []
 
-    for k in range(n_steps):
+    for _ in range(n_steps):
         # Update target positions
         for i in range(n_targets):
             targets[i, 0] += targets[i, 2] * 0.1
@@ -330,7 +330,7 @@ def data_association_tutorial():
         measurements = meas_list[k]
         if len(measurements) > 0 and k > 0:
             # Compute typical costs
-            for m in measurements:
+            for _m in measurements:
                 all_costs.append(np.random.uniform(0, 5))
 
     fig.add_trace(

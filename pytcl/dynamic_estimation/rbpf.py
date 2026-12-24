@@ -163,7 +163,7 @@ class RBPFFilter:
         # Add small noise to particle y values to break ties
         ny = y0.shape[0]
 
-        for i in range(num_particles):
+        for _i in range(num_particles):
             # Nonlinear component: small perturbation around y0
             y = y0 + (self._rng or np.random).standard_normal(ny) * 1e-6
             # Linear component: same for all particles (improved by update)
@@ -323,7 +323,7 @@ class RBPFFilter:
         u = (self._rng or np.random).uniform(0, 1.0 / n)
 
         j = 0
-        for i in range(n):
+        for _i in range(n):
             while u > cs[j]:
                 j += 1
             indices.append(j)

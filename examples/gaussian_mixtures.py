@@ -302,7 +302,7 @@ def demo_kmeans():
 
     # True clusters
     colors = ["blue", "green", "orange"]
-    for i, center in enumerate(centers_true):
+    for i in range(len(centers_true)):
         mask = np.arange(len(data)) // n_per_cluster == i
         fig.add_trace(
             go.Scatter(

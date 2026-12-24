@@ -747,8 +747,8 @@ def dipole_moment(coeffs: MagneticCoefficients = IGRF14) -> float:
     >>> from pytcl.magnetism import dipole_moment, IGRF14
     >>> # Compute Earth's dipole moment from IGRF-14
     >>> M = dipole_moment(IGRF14)
-    >>> # Earth's dipole moment is approximately 7.9 × 10^22 A·m²
-    >>> # In nT·km³ units, this is about 7.9 × 10^15
+    >>> # Earth's dipole moment is approximately 7.9e22 A·m²
+    >>> # In nT·km³ units, this is about 7.9e15
     >>> 7e15 < M < 8.5e15
     True
     """

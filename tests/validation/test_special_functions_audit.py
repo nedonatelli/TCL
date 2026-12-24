@@ -6,6 +6,8 @@ using scipy. Property tests verify mathematical identities (recurrences,
 polynomial exactness, node reproduction) rather than point values.
 """
 
+from typing import ClassVar
+
 import numpy as np
 import pytest
 import scipy.special as sp
@@ -138,8 +140,8 @@ class TestBesselRatioStability:
     must return the correct finite ratio there and across the (n, x) grid.
     """
 
-    GRID_N = [0, 1, 5, 20, 80, 170, 400]
-    GRID_X = [0.5, 1.0, 10.0, 50.0, 100.0]
+    GRID_N: ClassVar[list] = [0, 1, 5, 20, 80, 170, 400]
+    GRID_X: ClassVar[list] = [0.5, 1.0, 10.0, 50.0, 100.0]
 
     def test_large_order_underflow_case(self):
         got = float(sf.bessel_ratio(170, 1.0, "j"))
@@ -384,7 +386,7 @@ class TestElliptic:
 
 class TestMarcumQ:
     # (m, a, b, Q_m(a,b)) from mpmath 50-digit integration
-    REFS = [
+    REFS: ClassVar[list] = [
         (1, 1.0, 2.0, 0.26901206003591),
         (1, 3.0, 4.0, 0.1965121893884076),
         (2, 2.0, 3.0, 0.3526978960496345),
@@ -607,7 +609,7 @@ class TestLambertW:
 
 class TestDebye:
     # (n, x, D_n(x)) from mpmath 50-digit integration of the definition
-    REFS = [
+    REFS: ClassVar[list] = [
         (1, 0.099, 0.97552222332122431),
         (1, 0.5, 0.88192715679060553),
         (1, 1.0, 0.77750463411224828),

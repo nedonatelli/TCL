@@ -537,7 +537,7 @@ class TestEdgeCases:
     def test_invalid_spec_type(self):
         """Test error handling for invalid spec type."""
 
-        @validate_inputs(x="invalid")  # type: ignore
+        @validate_inputs(x="invalid")
         def bad_func(x):
             return x
 

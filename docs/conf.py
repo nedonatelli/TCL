@@ -22,7 +22,7 @@ from project_metadata import (
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
 project = "Tracker Component Library"
-copyright = (
+copyright = (  # noqa: A001 -- Sphinx reads this config name
     "2024-2026, nrl-tracker contributors; original MATLAB library by the "
     "U.S. Naval Research Laboratory (public domain)"
 )

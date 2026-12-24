@@ -339,7 +339,7 @@ class TestAgainstNumericalDifferentiation:
         )
 
     def test_invalid_conventions_are_rejected(self):
-        for fn, arg in (
+        for fn, _arg in (
             (lambda: uv_spher_ang_cross_grad(AZ_EL, 9), None),
             (lambda: spher_ang_uv_cross_grad(UV_PT, 9), None),
             (lambda: u_polar_2d_cross_grad(0.3, 9), None),

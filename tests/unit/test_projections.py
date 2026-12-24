@@ -9,6 +9,8 @@ Within a few hundredths of a degree of the pole PROJ's ``sterea`` itself loses
 accuracy, so there the oracle is EPSG method 9809 evaluated at 60 digits.
 """
 
+from typing import ClassVar
+
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose
@@ -59,7 +61,12 @@ def _authalic_radius():
 class TestMercator:
     """Mercator against ``+proj=merc`` at four points (lat -30 to 85, lon -100 to 20)."""
 
-    POINTS = [(45.0, -70.0), (-30.0, 20.0), (85.0, -75.0), (10.0, -100.0)]
+    POINTS: ClassVar[list] = [
+        (45.0, -70.0),
+        (-30.0, 20.0),
+        (85.0, -75.0),
+        (10.0, -100.0),
+    ]
 
     @pytest.mark.parametrize("lat,lon", POINTS)
     def test_forward_matches_proj(self, pyproj, lat, lon):
@@ -185,7 +192,12 @@ class TestTransverseMercator:
     within the 5 degrees of the central meridian covered by the test points,
     on WGS84, k0 = 0.9996 and, for the custom-ellipsoid case, f = 1/150)."""
 
-    POINTS = [(45.0, -74.0), (10.0, -73.0), (60.0, -76.0), (-30.0, -70.0)]
+    POINTS: ClassVar[list] = [
+        (45.0, -74.0),
+        (10.0, -73.0),
+        (60.0, -76.0),
+        (-30.0, -70.0),
+    ]
 
     @pytest.mark.parametrize("lat,lon", POINTS)
     def test_forward_matches_proj(self, pyproj, lat, lon):
@@ -260,7 +272,7 @@ class TestTransverseMercator:
 class TestUTM:
     """UTM against EPSG:326xx / 327xx at the six listed points (zones 18, 30, 32, 56)."""
 
-    CASES = [
+    CASES: ClassVar[list] = [
         (45.0, -75.5, 32618, 18, "N"),
         (-33.9, 151.2, 32756, 56, "S"),
         (0.0, -75.0, 32618, 18, "N"),
@@ -328,7 +340,7 @@ class TestUTM:
 class TestStereographic:
     """Stereographic projections against PROJ ``stere`` / ``sterea``."""
 
-    POINTS = [(46.0, -74.0), (30.0, -60.0), (60.0, -100.0)]
+    POINTS: ClassVar[list] = [(46.0, -74.0), (30.0, -60.0), (60.0, -100.0)]
 
     @pytest.mark.parametrize("lat,lon", POINTS)
     def test_oblique_sphere_matches_proj(self, pyproj, lat, lon):
@@ -519,7 +531,11 @@ class TestObliqueStereographicNearThePole:
     pi/2 (and v2.11.1's ``oblique_stereographic`` did too).
     """
 
-    NEAR_POLE = [np.nextafter(np.pi / 2, 0), np.radians(89.9999999), np.radians(89.99)]
+    NEAR_POLE: ClassVar[list] = [
+        np.nextafter(np.pi / 2, 0),
+        np.radians(89.9999999),
+        np.radians(89.99),
+    ]
 
     def test_origin_one_ulp_from_the_pole_matches_proj(self, pyproj):
         lat0 = np.nextafter(np.pi / 2, 0)
@@ -752,7 +768,7 @@ class TestGridConvergenceMatchesTheProjection:
         south = fn(*moved)
         return -np.arctan2(north.x - south.x, north.y - south.y)
 
-    CASES = [
+    CASES: ClassVar[list] = [
         ("transverse_mercator", transverse_mercator, (np.radians(45), np.radians(1))),
         ("polar_stereographic", polar_stereographic, (np.radians(80), np.radians(45))),
         (

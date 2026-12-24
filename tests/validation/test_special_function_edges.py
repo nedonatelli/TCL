@@ -6,6 +6,7 @@ Every expected value comes from an oracle independent of the implementation
 
 import math
 import warnings
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -179,7 +180,7 @@ class TestMarcumSwerling:
     # Measured before the fix: 8.23856e-6 against 9.04805e-6 (-8.9%) at
     # n=6; rel 1.98e-05 at n=3, 3.27e-04 at n=4. n*snr/2 = 1 is the switch
     # between the summed mixture and the closed form; n=200 overflowed.
-    CASE3 = [
+    CASE3: ClassVar[list] = [
         (1e-6, 6, 0.1),
         (1e-6, 3, 0.5),
         (1e-6, 4, 0.3),
@@ -237,7 +238,7 @@ class TestMarcumSwerling:
 
     # Measured before the fix: log_marcum_q(1, 40) = -inf (true -763.235);
     # ncx2.logsf underflows for (m=5,a=10,b=100), (1,1,40), (20,0,100).
-    LOG_Q = [
+    LOG_Q: ClassVar[list] = [
         (1.0, 40.0, 1),
         (10.0, 100.0, 5),
         (0.0, 100.0, 20),

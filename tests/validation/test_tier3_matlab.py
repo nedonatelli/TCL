@@ -15,6 +15,7 @@ import warnings
 from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -373,7 +374,7 @@ class TestCholSemiDefAgainstMatlab:
     # the reconstruction check is the tight one. Max |L L' - A|: 1.1e-14
     # (pytcl) and 1.3e-14 (MATLAB).
     L_ATOL = 1e-13
-    L_ATOL_ILL = {"hilb6": 2e-13, "hilb10": 2e-9}
+    L_ATOL_ILL: ClassVar[dict] = {"hilb6": 2e-13, "hilb10": 2e-9}
     RECON_ATOL = 5e-14
 
     def test_well_conditioned_factor_is_identical(self):
@@ -494,7 +495,7 @@ class TestTotalLeastSquaresAgainstMatlab:
     E_ATOL = 2e-15
 
     def test_solution_and_corrections(self):
-        for name, case in _cases("tier3_tls.csv").items():
+        for case in _cases("tier3_tls.csv").values():
             result = total_least_squares(case["A"], case["b"][:, 0])
             np.testing.assert_allclose(
                 result.x, case["X"][:, 0], rtol=0, atol=self.X_ATOL

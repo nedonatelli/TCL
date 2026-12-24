@@ -520,7 +520,7 @@ class MultiTargetTracker:
 
         # Create track
         track = _InternalTrack(
-            id=self._next_id,
+            track_id=self._next_id,
             state=state,
             covariance=self.init_covariance.copy(),
             status=TrackStatus.TENTATIVE,
@@ -541,7 +541,7 @@ class _InternalTrack:
 
     def __init__(
         self,
-        id: int,
+        track_id: int,
         state: NDArray[np.float64],
         covariance: NDArray[np.float64],
         status: TrackStatus,
@@ -549,7 +549,7 @@ class _InternalTrack:
         misses: int,
         time: float,
     ) -> None:
-        self.id = id
+        self.id = track_id
         self.state = state
         self.covariance = covariance
         self.status = status

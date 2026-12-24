@@ -147,7 +147,7 @@ class TestSelfPrediction:
             jds = [tle_epoch_to_jd(t) for t in tles]
             base, jd0 = tles[0], jds[0]
 
-            def error_at(idx):
+            def error_at(idx, *, base=base, jds=jds, jd0=jd0, tles=tles):
                 pred = sgp4_propagate(base, (jds[idx] - jd0) * MINUTES_PER_DAY)
                 truth = sgp4_propagate(tles[idx], 0.0)
                 return float(np.linalg.norm(pred.r - truth.r))

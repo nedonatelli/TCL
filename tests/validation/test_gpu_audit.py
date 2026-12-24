@@ -182,8 +182,7 @@ class TestBackendDetectionTruthful:
         assert callable(gpu.batch_ukf_predict)
         assert callable(gpu.gpu_resample_systematic)
         assert gpu.MemoryPool is gpu_matrix_utils.MemoryPool
-        with pytest.raises(AttributeError):
-            gpu.no_such_symbol
+        assert not hasattr(gpu, "no_such_symbol")
 
 
 # ---------------------------------------------------------------------------

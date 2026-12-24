@@ -30,6 +30,8 @@ constellation built directly in ENU, where the horizontal/vertical split is
 true by construction.
 """
 
+from typing import ClassVar
+
 import numpy as np
 import pytest
 
@@ -248,7 +250,7 @@ class TestDopFrame:
     # Six satellites at assorted elevations and azimuths, as seen from the
     # user. Enough for a well-conditioned solution; a symmetric four-satellite
     # set at one elevation is singular.
-    SATELLITES_EL_AZ_DEG = [
+    SATELLITES_EL_AZ_DEG: ClassVar[list] = [
         (70, 30),
         (45, 120),
         (30, 210),

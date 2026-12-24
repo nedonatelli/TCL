@@ -83,7 +83,7 @@ def gauss_hermite(
     Notes
     -----
     For computing E[f(X)] where X ~ N(μ, σ²):
-    E[f(X)] = (1/√π) * Σ w_i * f(μ + √2 * σ * x_i)
+    E[f(X)] = (1/√π) * Σ w_i * f(μ + √2 * sigma * x_i)
 
     See Also
     --------

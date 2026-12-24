@@ -273,7 +273,7 @@ def test_ephemeris_ecliptic_shift_is_the_obliquity_change():
         ),
     )
     expected = {"moon": (258.05, 0.3619), "mars": (388.82, 0.3611)}
-    for name, (icrf, _), (ecl, ecl_v) in cases:
+    for name, (icrf, _), (ecl, _ecl_v) in cases:
         old = reference_frames.equatorial_to_ecliptic(icrf, OLD_EPSILON)
         shift = np.linalg.norm(ecl - old)
         km = shift * 149597870.7

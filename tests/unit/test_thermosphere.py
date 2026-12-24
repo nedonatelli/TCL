@@ -68,6 +68,18 @@ class TestSimplifiedThermosphereBasic:
         assert np.all(output.density > 0)
         assert np.all(output.temperature > 0)
 
+    def test_unbroadcastable_inputs_raise(self):
+        with pytest.raises(ValueError, match="must be broadcastable") as excinfo:
+            simplified_thermosphere(
+                latitude=np.zeros(3),
+                longitude=np.zeros(2),
+                altitude=400_000,
+                year=2024,
+                day_of_year=100,
+                seconds_in_day=43200,
+            )
+        assert isinstance(excinfo.value.__cause__, ValueError)
+
     def test_output_structure(self):
         """Test output NamedTuple structure."""
         output = simplified_thermosphere(

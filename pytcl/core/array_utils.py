@@ -376,7 +376,7 @@ def skew_symmetric(v: ArrayLike) -> NDArray[np.floating[Any]]:
     """
     Create a 3x3 skew-symmetric matrix from a 3D vector.
 
-    The skew-symmetric matrix [v]× satisfies: [v]× @ u = v × u (cross product).
+    The skew-symmetric matrix [v]_x satisfies: [v]_x @ u = cross(v, u).
 
     Parameters
     ----------

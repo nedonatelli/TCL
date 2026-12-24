@@ -239,7 +239,7 @@ class TestAgainstNumericalDifferentiation:
             l_tx = rng.uniform(-5e3, 5e3, 3)
             m = expm(0.2 * (lambda a: a - a.T)(rng.standard_normal((3, 3))))
 
-            def meas(p):
+            def meas(p, *, st=st, l_rx=l_rx, l_tx=l_tx, m=m):
                 rb = np.linalg.norm(p - l_rx) + np.linalg.norm(p - l_tx)
                 return np.concatenate([[rb], _spher_meas(p, st, l_rx, m)])
 

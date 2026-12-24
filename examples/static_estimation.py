@@ -641,7 +641,7 @@ def demo_mle_and_fisher():
     print(f"Log-likelihood: {result.log_likelihood:.4f}")
 
     # Fisher information
-    # For Gaussian: I(μ) = n/σ², I(σ²) = n/(2σ⁴)
+    # For Gaussian: I(mu) = n/sigma^2, I(sigma^2) = n/(2*sigma^4)
     fisher_mean = n_samples / true_std**2
     fisher_var = n_samples / (2 * true_std**4)
 
@@ -754,7 +754,7 @@ def demo_model_selection():
 
     # Fit degrees 1, 2, 3
     colors = ["red", "green", "purple"]
-    for i, deg in enumerate([1, 2, 3]):
+    for deg in [1, 2, 3]:
         A_fit = np.column_stack([x_line**j for j in range(deg + 1)])
         A_data = np.column_stack([x**j for j in range(deg + 1)])
         coef = ordinary_least_squares(A_data, y).x

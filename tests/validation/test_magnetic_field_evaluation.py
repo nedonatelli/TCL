@@ -31,6 +31,7 @@ Technical Report section 2.
 """
 
 import importlib
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -81,7 +82,7 @@ class TestAxialDipole:
     """
 
     G10 = -30000.0
-    LATITUDES_DEG = [-89.0, -60.0, -30.0, 0.0, 30.0, 45.0, 60.0, 89.0]
+    LATITUDES_DEG: ClassVar[list] = [-89.0, -60.0, -30.0, 0.0, 30.0, 45.0, 60.0, 89.0]
 
     @pytest.mark.parametrize("lat_deg", LATITUDES_DEG)
     @pytest.mark.parametrize("lon_deg", [0.0, 90.0, 187.5, -45.0])
@@ -194,7 +195,7 @@ class TestEquatorialDipole:
     """
 
     G11, H11 = -1500.0, 4600.0
-    POINTS_DEG = [
+    POINTS_DEG: ClassVar[list] = [
         (0.0, 0.0),
         (30.0, 45.0),
         (-60.0, 120.0),
@@ -288,7 +289,7 @@ class TestSuperpositionAndCaching:
             atol=ABSOLUTE_FLOOR_NT,
         )
 
-    EARTH_LIKE = dict(g10=-29350.0, g11=-1410.0, h11=4545.0)
+    EARTH_LIKE: ClassVar[dict] = dict(g10=-29350.0, g11=-1410.0, h11=4545.0)
 
     def test_caching_is_exact_off_any_grid(self):
         """The cache keys on the exact inputs, so it must return exactly the

@@ -268,6 +268,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A zero iteration budget no longer crashes or miscounts.**
+  `assign3d_auction`, `mle_newton_raphson`, `mle_scoring` and
+  `auction_assignment_nd` raised `UnboundLocalError` when called with a zero
+  iteration budget. `assign3d_lagrangian` and `relaxation_assignment_nd`
+  reported 1 iteration and returned an empty assignment, and
+  `min_cost_flow_dijkstra_potentials` reported 1 iteration for
+  `max_iterations=0`. A zero budget now runs no iterations, reports
+  0 iterations and `converged=False`, and returns the starting solution: the
+  greedy completion (`assign3d_auction`), the `greedy_3d` /
+  `greedy_assignment_nd` solution (the Lagrangian, relaxation and N-D
+  auction solvers), `theta_init` (the MLE routines) or zero flow
+  (`min_cost_flow_dijkstra_potentials`). A negative budget now raises
+  `ValueError` in all seven functions. Results for any budget of at least
+  one iteration are unchanged.
 - **The map projections accept arrays** (#303). `stereographic`,
   `stereographic_inverse`, `polar_stereographic`, `oblique_stereographic`,
   `oblique_stereographic_inverse`, `lambert_conformal_conic` and its inverse,

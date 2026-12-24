@@ -17,6 +17,7 @@ Reference strategy:
 """
 
 import math
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -311,7 +312,7 @@ class TestCoordTurnPolarSmallOmega:
     T = 3.7
     SPEED = 100.0
     # Branch switch of (sin(x) - x)/x**2 is at |x| = omega*T = 1.
-    OMEGAS = [
+    OMEGAS: ClassVar[list] = [
         0.0, 1e-300, 1e-12, 5e-11, 1e-9, 1e-6, 1e-3, 0.05, 1.0, -0.3,
         (1 - 1e-9) / 3.7, (1 + 1e-9) / 3.7, -(1 - 1e-9) / 3.7, -(1 + 1e-9) / 3.7,
     ]  # fmt: skip

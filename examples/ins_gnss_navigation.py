@@ -16,13 +16,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import numpy as np  # noqa: E402
-import plotly.graph_objects as go  # noqa: E402
-from _plotting import save_figure  # noqa: E402
-from plotly.subplots import make_subplots  # noqa: E402
-from scipy.stats import chi2  # noqa: E402
+import numpy as np
+import plotly.graph_objects as go
+from _plotting import save_figure
+from plotly.subplots import make_subplots
+from scipy.stats import chi2
 
-from pytcl.navigation import (  # noqa: E402
+from pytcl.navigation import (
     WGS84,
     GNSSMeasurement,
     IMUData,

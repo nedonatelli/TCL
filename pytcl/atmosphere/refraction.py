@@ -1208,7 +1208,7 @@ def ruv2cart_std_refrac(
             else:
                 u_meas = z_ruv[1:4, cur]
 
-            def _cost_vertical(y_max):
+            def _cost_vertical(y_max, *, u_meas=u_meas, biased_range=biased_range):
                 r_rx = _vertical_range(y0, y_max, ns, r_e, ce)
                 if monostatic:
                     r_tx = r_rx
@@ -1253,7 +1253,7 @@ def ruv2cart_std_refrac(
             dense_output=True,
         )
 
-        def _path_range(x_end):
+        def _path_range(x_end, *, ivp=ivp):
             def _fun(x):
                 y = ivp.sol(x)
                 return (1 + _refractivity_2d(x, y[0], ns, r_e, ce)) * np.sqrt(
@@ -1262,8 +1262,8 @@ def ruv2cart_std_refrac(
 
             return quad(_fun, 0.0, x_end, epsabs=1e-10, epsrel=1e-10, limit=200)[0]
 
-        def _cost(x_end):
-            r_rx = _path_range(x_end)
+        def _cost(x_end, *, ivp=ivp, rot=rot, biased_range=biased_range):
+            r_rx = _path_range(x_end, ivp=ivp)
             if monostatic:
                 r_tx = r_rx
             else:
