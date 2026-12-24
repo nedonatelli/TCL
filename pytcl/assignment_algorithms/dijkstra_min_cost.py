@@ -48,7 +48,8 @@ def min_cost_flow_dijkstra_potentials(
     supplies : ndarray
         Supply/demand for each node
     max_iterations : int
-        Maximum iterations
+        Maximum iterations. Zero routes no flow and reports zero
+        iterations; a negative value raises ``ValueError``.
 
     Returns
     -------
@@ -59,6 +60,8 @@ def min_cost_flow_dijkstra_potentials(
     iterations : int
         Iterations used
     """
+    if max_iterations < 0:
+        raise ValueError(f"max_iterations must be non-negative, got {max_iterations}")
     # Build edge structures. Each adjacency entry is (edge_idx, is_reverse):
     # forward arcs consume remaining capacity; reverse arcs cancel existing
     # flow at negated cost (residual network).

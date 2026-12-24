@@ -487,5 +487,23 @@ class TestAssignmentNDUnified:
         assert result_sparse.cost <= 6.0
 
 
+@pytest.mark.parametrize("solver", [relaxation_assignment_nd, auction_assignment_nd])
+def test_zero_iteration_budget_returns_the_greedy_solution(solver):
+    """``max_iterations=0`` made the relaxation report one iteration with an
+    empty assignment and the auction raise UnboundLocalError."""
+    cost = np.arange(27, dtype=float).reshape(3, 3, 3)
+    result = solver(cost, max_iterations=0)
+    assert result.n_iterations == 0
+    assert not result.converged
+    np.testing.assert_array_equal(result.assignments, [[0, 0, 0], [1, 1, 1], [2, 2, 2]])
+    assert result.cost == 39.0
+
+
+@pytest.mark.parametrize("solver", [relaxation_assignment_nd, auction_assignment_nd])
+def test_negative_iteration_budget_raises(solver):
+    with pytest.raises(ValueError, match="max_iterations must be non-negative"):
+        solver(np.zeros((2, 2, 2)), max_iterations=-1)
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

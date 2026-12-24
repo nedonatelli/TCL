@@ -193,6 +193,21 @@ def test_zero_iteration_budget_returns_the_initial_estimate(fit):
     np.testing.assert_array_equal(result.theta, theta0)
 
 
+@pytest.mark.parametrize("fit", ["newton_raphson", "scoring"])
+def test_negative_iteration_budget_raises(fit):
+    def ll(t):
+        return -float(t @ t)
+
+    def sc(t):
+        return -2.0 * t
+
+    with pytest.raises(ValueError, match="max_iter must be non-negative"):
+        if fit == "newton_raphson":
+            mle_newton_raphson(ll, sc, np.zeros(1), max_iter=-1)
+        else:
+            mle_scoring(ll, sc, lambda t: 2.0 * np.eye(1), np.zeros(1), max_iter=-1)
+
+
 def _ll(t):
     return -0.5 * (t[0] + t[1] - 1.0) ** 2
 

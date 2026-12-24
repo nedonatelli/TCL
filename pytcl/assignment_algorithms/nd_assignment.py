@@ -264,7 +264,10 @@ def relaxation_assignment_nd(
     cost_tensor : ndarray
         Cost tensor of shape (n1, n2, ..., nk).
     max_iterations : int, optional
-        Maximum iterations (default 100).
+        Maximum iterations (default 100). Zero runs no iterations and
+        returns the :func:`greedy_assignment_nd` solution with
+        ``converged=False`` (a 2-D problem is still solved exactly); a
+        negative value raises ``ValueError``.
     tolerance : float, optional
         Convergence tolerance for the optimality gap (default 1e-6).
     verbose : bool, optional
@@ -316,6 +319,8 @@ def relaxation_assignment_nd(
     The reported ``gap`` uses the best bounds seen across all iterations, so
     it is a genuine optimality certificate rather than a heuristic score.
     """
+    if max_iterations < 0:
+        raise ValueError(f"max_iterations must be non-negative, got {max_iterations}")
     dims = validate_cost_tensor(cost_tensor)
     n_dims = len(dims)
 
@@ -330,6 +335,11 @@ def relaxation_assignment_nd(
             converged=True,
             n_iterations=1,
             gap=0.0,
+        )
+
+    if max_iterations == 0:
+        return greedy_assignment_nd(cost_tensor)._replace(
+            converged=False, n_iterations=0
         )
 
     # Order the axes by size so that every index of axis 0 is assigned, the
@@ -350,9 +360,10 @@ def relaxation_assignment_nd(
     best_upper = np.inf
     best_lower = -np.inf
     best_assignments: Optional[NDArray[np.intp]] = None
-    iteration = 0
 
+    n_iter = 0
     for iteration in range(max_iterations):
+        n_iter = iteration + 1
         # Relaxed costs: c - sum of multipliers over the relaxed dimensions.
         relaxed = cost_tensor.copy()
         for k, d in enumerate(free_dims):
@@ -432,7 +443,7 @@ def relaxation_assignment_nd(
         assignments=best_assignments,
         cost=best_upper,
         converged=bool(gap < tolerance),
-        n_iterations=iteration + 1,
+        n_iterations=n_iter,
         gap=gap,
     )
 
@@ -455,7 +466,9 @@ def auction_assignment_nd(
     cost_tensor : ndarray
         Cost tensor of shape (n1, n2, ..., nk).
     max_iterations : int, optional
-        Maximum iterations (default 100).
+        Maximum iterations (default 100). Zero runs no iterations and
+        returns the :func:`greedy_assignment_nd` solution with
+        ``converged=False``; a negative value raises ``ValueError``.
     epsilon : float, optional
         Bid increment (default 0.01). Larger epsilon → fewer iterations,
         worse solution; smaller epsilon → more iterations, better solution.
@@ -487,6 +500,13 @@ def auction_assignment_nd(
     feasible assignment seen. It is a heuristic: it computes no lower bound,
     so ``gap`` is ``inf`` and the result carries no optimality guarantee.
     """
+    if max_iterations < 0:
+        raise ValueError(f"max_iterations must be non-negative, got {max_iterations}")
+    if max_iterations == 0:
+        return greedy_assignment_nd(cost_tensor)._replace(
+            converged=False, n_iterations=0
+        )
+
     dims = cost_tensor.shape
     n_dims = len(dims)
 
@@ -498,7 +518,9 @@ def auction_assignment_nd(
     best_cost = np.inf
     best_assignments = np.empty((0, n_dims), dtype=np.intp)
 
+    n_iter = 0
     for iteration in range(max_iterations):
+        n_iter = iteration + 1
         # Compute profit: cost - price penalty
         profit = cost_tensor.copy()
         for d in range(n_dims):
@@ -539,7 +561,7 @@ def auction_assignment_nd(
         assignments=best_assignments,
         cost=best_cost,
         converged=len(best_assignments) > 0 or min(dims) == 0,
-        n_iterations=iteration + 1,
+        n_iterations=n_iter,
         gap=np.inf,
     )
 
