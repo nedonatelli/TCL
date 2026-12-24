@@ -7,7 +7,7 @@ This module provides:
 - Matrix vectorization operations (vec, unvec, Kronecker products)
 """
 
-from pytcl.mathematical_functions.basic_matrix.decompositions import (  # noqa: E501
+from pytcl.mathematical_functions.basic_matrix.decompositions import (
     chol_semi_def,
     matrix_sqrt,
     null_space,
@@ -16,7 +16,7 @@ from pytcl.mathematical_functions.basic_matrix.decompositions import (  # noqa: 
     rank_revealing_qr,
     tria,
 )
-from pytcl.mathematical_functions.basic_matrix.special_matrices import (  # noqa: E501
+from pytcl.mathematical_functions.basic_matrix.special_matrices import (
     block_diag,
     circulant,
     commutation_matrix,

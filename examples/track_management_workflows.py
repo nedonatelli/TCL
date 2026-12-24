@@ -26,19 +26,19 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import numpy as np  # noqa: E402
+import numpy as np
 
-from pytcl.assignment_algorithms import (  # noqa: E402
+from pytcl.assignment_algorithms import (
     chi2_gate_threshold,
     compute_association_cost,
     gnn_association,
 )
-from pytcl.io import (  # noqa: E402
+from pytcl.io import (
     TrackDatabaseManager,
     TrackDatabaseStatus,
 )
-from pytcl.performance_evaluation import ospa  # noqa: E402
-from pytcl.trackers import (  # noqa: E402
+from pytcl.performance_evaluation import ospa
+from pytcl.trackers import (
     MHTConfig,
     MHTTracker,
     MultiTargetTracker,

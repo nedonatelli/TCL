@@ -16,12 +16,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 
-import numpy as np  # noqa: E402
-import plotly.graph_objects as go  # noqa: E402
-from _plotting import save_figure  # noqa: E402
-from plotly.subplots import make_subplots  # noqa: E402
+import numpy as np
+import plotly.graph_objects as go
+from _plotting import save_figure
+from plotly.subplots import make_subplots
 
-from pytcl.mathematical_functions.signal_processing import (  # noqa: E402
+from pytcl.mathematical_functions.signal_processing import (
     apply_filter,
     butter_design,
     cfar_ca,
@@ -107,7 +107,7 @@ def filtering_demo() -> None:
     print("\nFiltering methods:")
 
     # Standard filter (has phase shift)
-    _filtered_standard = apply_filter(filt, signal_noisy)  # noqa: F841
+    _filtered_standard = apply_filter(filt, signal_noisy)
     print("  Standard filtering: introduces phase shift")
 
     # Zero-phase filter (no phase shift)

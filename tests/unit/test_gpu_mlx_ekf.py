@@ -47,17 +47,17 @@ from pytcl.gpu.utils import get_array_module
 
 pytest.importorskip("mlx.core", reason="MLX required (Apple Silicon GPU backend)")
 
-from pytcl.dynamic_estimation.kalman.extended import (  # noqa: E402
+from pytcl.dynamic_estimation.kalman.extended import (
     ekf_predict,
     ekf_update,
 )
-from pytcl.dynamic_estimation.kalman.linear import kf_predict, kf_update  # noqa: E402
-from pytcl.gpu.ekf import (  # noqa: E402
+from pytcl.dynamic_estimation.kalman.linear import kf_predict, kf_update
+from pytcl.gpu.ekf import (
     CuPyExtendedKalmanFilter,
     batch_ekf_predict,
     batch_ekf_update,
 )
-from pytcl.gpu.utils import to_cpu  # noqa: E402
+from pytcl.gpu.utils import to_cpu
 
 # ~100x float32 eps (1.19e-07). See module docstring for measured errors.
 # Tolerances follow the backend's precision. Before the callback contract

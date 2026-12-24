@@ -22,11 +22,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import numpy as np  # noqa: E402
+import numpy as np
 
-from pytcl.dynamic_models import f_constant_velocity, q_constant_velocity  # noqa: E402
-from pytcl.io import read_measurements_csv, tracks_to_polars  # noqa: E402
-from pytcl.trackers import MultiTargetTracker, TrackStatus  # noqa: E402
+from pytcl.dynamic_models import f_constant_velocity, q_constant_velocity
+from pytcl.io import read_measurements_csv, tracks_to_polars
+from pytcl.trackers import MultiTargetTracker, TrackStatus
 
 OUTPUT_DIR = Path(__file__).parent / "output"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

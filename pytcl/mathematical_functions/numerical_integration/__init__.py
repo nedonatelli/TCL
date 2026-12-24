@@ -7,7 +7,7 @@ This module provides:
 - Multi-dimensional cubature rules for filtering (CKF, UKF)
 """
 
-from pytcl.mathematical_functions.numerical_integration.cubature_points import (  # noqa: E501
+from pytcl.mathematical_functions.numerical_integration.cubature_points import (
     cubature_point_moments,
     fifth_order_cubature_points,
     fourteenth_order_cubature_points,
@@ -23,7 +23,7 @@ from pytcl.mathematical_functions.numerical_integration.cubature_points import (
 from pytcl.mathematical_functions.numerical_integration.lcd_samples import (
     gaussian_lcd_samples,
 )
-from pytcl.mathematical_functions.numerical_integration.quadrature import (  # noqa: E501
+from pytcl.mathematical_functions.numerical_integration.quadrature import (
     clenshaw_curtis_points_1d,
     conform_map_quad_pts_1d,
     cubature_gauss_hermite,
@@ -42,7 +42,7 @@ from pytcl.mathematical_functions.numerical_integration.quadrature import (  # n
     trapezoid,
     unscented_transform_points,
 )
-from pytcl.mathematical_functions.numerical_integration.region_cubature import (  # noqa: E501
+from pytcl.mathematical_functions.numerical_integration.region_cubature import (
     ball_cubature_points,
     cube_cubature_points,
     simplex_cubature_points,

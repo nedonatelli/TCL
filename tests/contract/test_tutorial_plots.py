@@ -17,8 +17,8 @@ import pytest
 
 pytest.importorskip("plotly")
 
-from scripts import generate_tutorial_plots as gen  # noqa: E402
-from scripts import plot_compare  # noqa: E402
+from scripts import generate_tutorial_plots as gen
+from scripts import plot_compare
 
 
 @pytest.fixture(scope="module")

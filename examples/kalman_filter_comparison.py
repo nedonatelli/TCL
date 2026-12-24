@@ -16,12 +16,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from typing import List, Tuple  # noqa: E402
+from typing import List, Tuple
 
-import numpy as np  # noqa: E402
-import plotly.graph_objects as go  # noqa: E402
-from _plotting import save_figure  # noqa: E402
-from plotly.subplots import make_subplots  # noqa: E402
+import numpy as np
+import plotly.graph_objects as go
+from _plotting import save_figure
+from plotly.subplots import make_subplots
 
 from pytcl.dynamic_estimation import (
     kf_predict,
@@ -30,7 +30,7 @@ from pytcl.dynamic_estimation import (
     ukf_predict,
     ukf_update,
 )
-from pytcl.dynamic_models import (  # noqa: E402
+from pytcl.dynamic_models import (
     f_constant_velocity,
     q_constant_velocity,
 )

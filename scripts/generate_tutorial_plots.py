@@ -87,7 +87,7 @@ def run_section(page, heading):
     ns = {}
     with contextlib.redirect_stdout(io.StringIO()):
         for n, code in blocks:
-            exec(compile(code, f"{path.name}:{n}", "exec"), ns)  # noqa: S102
+            exec(compile(code, f"{path.name}:{n}", "exec"), ns)
     return ns
 
 

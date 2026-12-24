@@ -32,14 +32,14 @@ pytest.importorskip(
     "pytcl.gpu._backend", reason="GPU compute backend required for the PF tests"
 )
 
-from pytcl.core.exceptions import DependencyError  # noqa: E402
-from pytcl.dynamic_estimation.particle_filters import (  # noqa: E402
+from pytcl.core.exceptions import DependencyError
+from pytcl.dynamic_estimation.particle_filters import (
     bootstrap_pf_update,
     gaussian_likelihood,
 )
-from pytcl.gpu import particle_filter as gpu_pf  # noqa: E402
-from pytcl.gpu._backend import get_compute_backend  # noqa: E402
-from pytcl.gpu.utils import to_cpu  # noqa: E402
+from pytcl.gpu import particle_filter as gpu_pf
+from pytcl.gpu._backend import get_compute_backend
+from pytcl.gpu.utils import to_cpu
 
 try:
     BACKEND = get_compute_backend()
