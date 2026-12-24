@@ -213,9 +213,13 @@ class TestHelpers:
 
     def test_student_t_moment_nonexistent_degree_raises(self):
         # The 4th moment does not exist for dof <= 4.
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"moment of degree 4 does not exist for dof=4\.0"
+        ):
             student_t_moment((4,), 4.0)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"moment of degree 4 does not exist for dof=3\.0"
+        ):
             student_t_moment((4,), 3.0)
 
 
@@ -244,9 +248,14 @@ class TestTransformCubaturePoints:
     def test_shape_mismatch_raises(self):
         unit = np.zeros((4, 2))
         w = np.full(3, 1 / 3)  # wrong length
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"weights shape \(3,\) does not match 4 points"
+        ):
             transform_cubature_points(unit, w, np.zeros(2), np.eye(2))
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"mean/sqrt_cov dimensions \(3,\)/\(3, 3\) do not match points dimension 2",
+        ):
             transform_cubature_points(
                 np.zeros((4, 2)), np.full(4, 0.25), np.zeros(3), np.eye(3)
             )
@@ -334,17 +343,17 @@ class TestSecondOrder:
         assert_allclose(w, np.full(3, 1.0 / 3.0), atol=1e-12)
 
     def test_invalid_n_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 1, got 0"):
             second_order_cubature_points(0)
 
     @pytest.mark.parametrize("w0", [0.0, 1.0, -0.1, 1.1])
     def test_invalid_w0_raises(self, w0):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"w0 must satisfy 0 < w0 < 1"):
             second_order_cubature_points(3, w0=w0)
 
     @pytest.mark.parametrize("alpha", [0.0, -1.0])
     def test_invalid_alpha_raises(self, alpha):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"alpha must be positive"):
             second_order_cubature_points(3, alpha=alpha)
 
     def test_point_count_differs_from_symmetric_ut(self):
@@ -393,7 +402,7 @@ class TestFifthOrder:
         assert w.min() < 0.0
 
     def test_invalid_n_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 1, got 0"):
             fifth_order_cubature_points(0)
 
     def test_published_values_n2(self):
@@ -463,12 +472,12 @@ class TestSeventhOrder:
             assert np.any(np.all(np.isclose(nonzero, -p), axis=1))
 
     def test_invalid_n_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 9 requires n == 1, got 0"):
             seventh_order_cubature_points(0)
         # n=2 no longer raises under the default dispatch (it now selects
         # algorithm 2, MATLAB parity -- see TestSeventhOrderAlgorithms);
         # algorithm 0 explicitly still requires n>=3.
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm 0 requires n >= 3, got 2"):
             seventh_order_cubature_points(2, algorithm=0)
 
 
@@ -500,13 +509,19 @@ class TestSphericalRadial:
             assert np.any(np.all(np.isclose(nonzero, -p, atol=1e-10), axis=1))
 
     def test_invalid_degree_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"degree must be an odd integer >= 3, got 4"
+        ):
             spherical_radial_points(2, 4)  # even
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"degree must be an odd integer >= 3, got 1"
+        ):
             spherical_radial_points(2, 1)  # < 3
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 1, got 0"):
             spherical_radial_points(0, 3)  # bad dim
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"degree must be an odd integer >= 3, got 3\.7"
+        ):
             spherical_radial_points(2, 3.7)  # non-integer
 
 
@@ -556,11 +571,13 @@ class TestFourteenthOrder:
 
     @pytest.mark.parametrize("n", [1, 2, 4, 5])
     def test_invalid_dimension_raises(self, n):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"only 3-D points are supported \(numDim must be 3\)"
+        ):
             fourteenth_order_cubature_points(n)
 
     def test_invalid_beta_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"beta must be > -n \(-3\), got -3\.0"):
             fourteenth_order_cubature_points(3, beta=-3.0)  # <= -n
 
     def test_axis_block_antipodal_symmetry(self):
@@ -658,9 +675,9 @@ class TestSphereSurfaceToGaussPoints:
 
     def test_invalid_beta_raises(self):
         surf_pts, surf_w = _sphere_surface_points(3, 3)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"beta must be > -n \(-3\), got -3\.0"):
             sphere_surface_to_gauss_points(surf_pts, surf_w, 3, beta=-3.0)  # <= -n
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"beta must be > -n \(-3\), got -5\.0"):
             sphere_surface_to_gauss_points(surf_pts, surf_w, 3, beta=-5.0)
 
     def test_mismatched_weights_shape_raises(self):
@@ -671,12 +688,18 @@ class TestSphereSurfaceToGaussPoints:
         # exception. Now validated the same way transform_cubature_points
         # and cubature_point_moments already are.
         surf_pts, surf_w = _sphere_surface_points(3, 3)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"surface_weights shape \(2, 12\) does not match 12 surface points",
+        ):
             sphere_surface_to_gauss_points(surf_pts, np.tile(surf_w, (2, 1)), 3)
 
     def test_wrong_length_weights_raises(self):
         surf_pts, surf_w = _sphere_surface_points(3, 3)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"surface_weights shape \(11,\) does not match 12 surface points",
+        ):
             sphere_surface_to_gauss_points(surf_pts, surf_w[:-1], 3)
 
     def test_noninteger_degree_raises(self):
@@ -686,7 +709,9 @@ class TestSphereSurfaceToGaussPoints:
         # non-integer degree is not a valid "polynomial degree" under
         # either function and must be rejected the same way.
         surf_pts, surf_w = _sphere_surface_points(3, 3)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"degree must be an integer >= 1, got 3\.7"
+        ):
             sphere_surface_to_gauss_points(surf_pts, surf_w, 3.7)
 
     def test_even_degree_accepted(self):
@@ -749,7 +774,7 @@ class TestSphericalRadialBetaGeneralization:
         )
 
     def test_invalid_beta_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"beta must be > -n \(-3\), got -5\.0"):
             spherical_radial_points(3, 3, beta=-5.0)
 
 
@@ -856,12 +881,19 @@ class TestCKFWithCustomPoints:
 
         x, P, Q, f = self._setup()
         pts, w = fifth_order_cubature_points(2)  # wrong dimension (2 != 3)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"points shape \(9, 2\) incompatible with state dimension 3",
+        ):
             ckf_predict(x, P, f, Q, points=pts, weights=w)
         pts3, w3 = fifth_order_cubature_points(3)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"weights shape \(18,\) does not match 19 points"
+        ):
             ckf_predict(x, P, f, Q, points=pts3, weights=w3[:-1])
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"points and weights must be provided together"
+        ):
             ckf_predict(x, P, f, Q, points=pts3)  # points without weights
 
 
@@ -893,18 +925,20 @@ class TestGenzKeister:
     # ---- input validation ----
 
     def test_invalid_n_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 1, got 0"):
             genz_keister_points(0, 1)
 
     @pytest.mark.parametrize(
         "algorithm,bad_m", [(0, 0), (0, 18), (0, -1), (1, 0), (1, 16), (1, -3)]
     )
     def test_invalid_m_raises(self, algorithm, bad_m):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"m must be an integer with 1 <= m <="):
             genz_keister_points(1, bad_m, algorithm=algorithm)
 
     def test_noninteger_m_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"m must be an integer with 1 <= m <= 17, got 1\.5"
+        ):
             genz_keister_points(1, 1.5)
 
     @pytest.mark.parametrize("algorithm", [2, -1, 3, "nu"])
@@ -912,7 +946,10 @@ class TestGenzKeister:
         # Covers MATLAB's third path (a custom nu-increment vector), which
         # this port deliberately does not implement -- see the docstring's
         # `algorithm` parameter description for why.
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"algorithm must be 0 \(Q_P, nu=\[3,5,8\]\) or 1 \(Q-hat_P, nu=\[4,10\]\)",
+        ):
             genz_keister_points(1, 1, algorithm=algorithm)
 
     # ---- structural invariants across the full valid m range ----
@@ -1577,12 +1614,12 @@ class TestStudentT:
         assert_allclose(np.sort(np.abs(pts_t).ravel()), np.sort(np.abs(pts_g).ravel()))
 
     def test_invalid_n_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 1, got 0"):
             student_t_cubature_points(0, 6.0)
 
     @pytest.mark.parametrize("dof", [2.0, 1.0, -1.0, 0.0])
     def test_dof_at_or_below_boundary_raises(self, dof):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dof must be > 2"):
             student_t_cubature_points(3, dof)
 
     def test_dof_just_above_boundary_is_valid(self):
@@ -1704,21 +1741,26 @@ class TestCubaturePointMoments:
 
     def test_shape_mismatch_raises(self):
         pts, w = fifth_order_cubature_points(3)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"weights shape \(18,\) does not match 19 points"
+        ):
             cubature_point_moments(pts, w[:-1], lambda x: x)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"points must be 2-D, got shape \(57,\)"):
             cubature_point_moments(pts.ravel(), w, lambda x: x)
 
     def test_mean_without_cov_raises(self):
         pts, w = fifth_order_cubature_points(3)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"mean and cov must be provided together"):
             cubature_point_moments(pts, w, lambda x: x, mean=np.zeros(3))
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"mean and cov must be provided together"):
             cubature_point_moments(pts, w, lambda x: x, cov=np.eye(3))
 
     def test_mean_cov_dimension_mismatch_raises(self):
         pts, w = fifth_order_cubature_points(3)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"mean/cov dimensions \(2,\)/\(2, 2\) do not match points dimension 3",
+        ):
             cubature_point_moments(pts, w, lambda x: x, mean=np.zeros(2), cov=np.eye(2))
 
 
@@ -1782,11 +1824,13 @@ class TestSeventhOrderAlgorithms:
         [(1, 2), (1, 5), (1, 8), (2, 3), (3, 1), (4, 2), (8, 3), (9, 2)],
     )
     def test_invalid_dimension_raises(self, algorithm, bad_n):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"algorithm \d requires n"):
             seventh_order_cubature_points(bad_n, algorithm=algorithm)
 
     def test_unknown_algorithm_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"unknown algorithm 10, expected one of 0-9"
+        ):
             seventh_order_cubature_points(3, algorithm=10)
 
 
@@ -2046,17 +2090,31 @@ class TestSmolyakPoints:
             np.testing.assert_allclose(w, [1.0])
 
     def test_invalid_args_raise(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension must be >= 1, got 0"):
             smolyak_points(0, 1)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"level must be an integer with 0 <= level <= 3 for algorithm 0 \(the milestone",
+        ):
             smolyak_points(3, -1)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"level must be an integer with 0 <= level <= 3 for algorithm 0 \(the milestone",
+        ):
             smolyak_points(3, 99)  # past algorithm 0's level cap (3)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"level must be an integer with 0 <= level <= 2 for algorithm 1 \(the milestone",
+        ):
             smolyak_points(3, 3, algorithm=1)  # past algorithm 1's cap (2)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"level must be an integer with 0 <= level <= 3 for algorithm 0 \(the milestone",
+        ):
             smolyak_points(3, 1.5)  # non-integer level
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"algorithm must be 0 \(Q_P\) or 1 \(Q-hat_P\), got 2"
+        ):
             smolyak_points(3, 1, algorithm=2)  # no such GK table
 
 

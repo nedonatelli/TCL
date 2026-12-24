@@ -278,7 +278,7 @@ def test_bounding_box_predicates():
     merged = merge_boxes([b1, b3])
     assert_allclose(merged.min_coords, [0.0, 0.0])
     assert_allclose(merged.max_coords, [6.0, 6.0])
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"Cannot merge empty list of boxes"):
         merge_boxes([])
 
     bp = box_from_point([1.0, 2.0])
@@ -326,9 +326,9 @@ def test_rtree_box_queries_vs_brute_force():
 
 def test_rtree_empty_query_raises():
     empty = RTree()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"Cannot query empty RTree"):
         empty.query([[0.0, 0.0]], k=1)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"Cannot query empty RTree"):
         empty.query_radius([[0.0, 0.0]], 1.0)
 
 
@@ -772,7 +772,7 @@ def test_cluster_tracks_grouping(clustered_tracks):
         len(ClusterSet.from_tracks(tracks, method="dbscan", eps=3.0, min_samples=2))
         == 2
     )
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"Unknown clustering method: bogus"):
         ClusterSet.from_tracks(tracks, method="bogus")
 
     assert len(cluster_tracks_dbscan(TrackList(), eps=1.0)) == 0
@@ -815,14 +815,14 @@ def test_cluster_set_merge_split(clustered_tracks):
     merged = cs.merge_clusters(0, 1)
     assert len(merged) == 1
     assert sorted(merged.get_cluster(0).track_ids) == [0, 1, 2, 10, 11, 12]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"Cluster 42 not found"):
         cs.merge_clusters(0, 42)
 
     split = cs.split_cluster(0, [0, 1], [2], tracks=tracks)
     assert len(split) == 3
     assert sorted(split.get_cluster(0).track_ids) == [0, 1]
     assert_allclose(split.get_cluster(0).centroid, [0.5, 0.0])
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"Cluster 42 not found"):
         cs.split_cluster(42, [0], [1])
 
     first = cs.get_cluster(0)

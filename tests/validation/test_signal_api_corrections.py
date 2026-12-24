@@ -158,7 +158,7 @@ class TestSnrLoss:
         "pfa,pd", [(0.0, 0.5), (1.0, 0.5), (1e-6, 0.0), (1e-6, 1.0)]
     )
     def test_probabilities_outside_the_open_interval_raise(self, pfa, pd):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"p(d|fa) must be in \(0, 1\)"):
             snr_loss(16, pfa=pfa, pd=pd)
 
 

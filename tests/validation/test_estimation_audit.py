@@ -493,7 +493,9 @@ class TestMatrixUtils:
 
     def test_cholesky_downdate_indefinite_raises(self):
         S = np.linalg.cholesky(np.eye(2))
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"Downdate would make matrix non-positive definite"
+        ):
             cholesky_update(S, np.array([2.0, 0.0]), sign=-1.0)
 
     def test_qr_update(self):

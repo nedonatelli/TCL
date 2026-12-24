@@ -5,6 +5,7 @@ new paths must agree bit for bit on 200 seeded inputs.
 """
 
 import importlib
+import re
 import warnings
 
 import numpy as np
@@ -150,8 +151,8 @@ def test_jacobians_numerical_jacobian_matches_v2111(old_jacobians, kind):
         g = (lambda v, f=f: f(np.ravel(v))) if kind == "col" else f
         try:
             old = old_jacobians.numerical_jacobian(_recording(g, s_old), x, dx)
-        except ValueError:
-            with pytest.raises(ValueError):
+        except ValueError as old_err:
+            with pytest.raises(ValueError, match=re.escape(str(old_err))):
                 jac_numerical_jacobian(_recording(g, s_new), x, dx)
             continue
         new = jac_numerical_jacobian(_recording(g, s_new), x, dx)

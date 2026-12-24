@@ -112,7 +112,9 @@ class TestStderrRealityAndLifecycle:
         assert err2 == ""
 
     def test_bad_level_raises_and_leaves_state_fully_off(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"Level 'NOT_A_REAL_LEVEL' does not exist"
+        ):
             enable_debug_logging(level="NOT_A_REAL_LEVEL")
         assert diagnostics_enabled() is False
 

@@ -188,10 +188,10 @@ class TestPythonFallbackPaths:
     def test_unknown_kind_rejected_on_both_backends(self):
         from pytcl.atmosphere.nrlmsise00 import _run
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"nope"):
             _run(172, 0.0, 100.0, 0.0, 0.0, 16.0, 150.0, 150.0, 4.0, None, "nope")
         with self._without_c():
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match=r"nope"):
                 _run(172, 0.0, 100.0, 0.0, 0.0, 16.0, 150.0, 150.0, 4.0, None, "nope")
 
 

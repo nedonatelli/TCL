@@ -111,9 +111,9 @@ class TestScaledLegendreAccuracy:
             assert recon == pytest.approx(direct[n_max, m], rel=1e-6)
 
     def test_rejects_invalid_input(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"m_max must be <= n_max"):
             associated_legendre_scaled(10, 20, 0.5)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"x must be in \[-1, 1\]"):
             associated_legendre_scaled(10, 10, 1.5)
 
 

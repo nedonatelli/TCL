@@ -201,7 +201,10 @@ class TestOptionalDepsBranches:
                 assert isinstance(getattr(flags, name), bool), name
 
     def test_check_dependencies_lists_all_missing_packages(self):
-        with pytest.raises(Exception) as excinfo:
+        with pytest.raises(
+            Exception,
+            match=r"nonexistent_package_alpha, nonexistent_package_beta are required\. Install with",
+        ) as excinfo:
             check_dependencies("nonexistent_package_alpha", "nonexistent_package_beta")
         message = str(excinfo.value)
         assert "nonexistent_package_alpha" in message

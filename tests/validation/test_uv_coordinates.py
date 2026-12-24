@@ -64,9 +64,9 @@ class TestUvSpherAng:
         np.testing.assert_allclose(uvw[:2, :], UV_IN, atol=1e-12)
 
     def test_invalid_system_type_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Invalid system type specified\."):
             uv2spher_ang(UV_IN, 4)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Invalid system type specified\."):
             spher_ang2uv(np.zeros((2, 1)), 4)
 
 

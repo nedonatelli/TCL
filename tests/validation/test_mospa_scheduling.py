@@ -252,5 +252,7 @@ class TestMospaProperties:
         ) < calc_mospa_error(init.reshape((2, 2), order="F"), x, w)
 
     def test_2tar_requires_stacked_2d(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"This function only works with two 2D states\."
+        ):
             mmospa2tar_2d(np.zeros((6, 4)))

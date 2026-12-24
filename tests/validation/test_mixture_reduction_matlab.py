@@ -200,5 +200,7 @@ class TestWestSemantics:
         assert len(result.components) == 2
 
     def test_rejects_unknown_distance(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"distance must be 'kl' or 'ise', got 'mahalanobis'"
+        ):
             reduce_mixture_west(self._three(), 2, distance="mahalanobis")

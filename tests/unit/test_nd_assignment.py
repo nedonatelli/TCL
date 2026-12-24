@@ -73,7 +73,9 @@ class TestCostTensorValidation:
         """Test validation rejects empty tensor."""
         cost = np.array([])
 
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"Cost tensor must have at least 2 dimensions, got 1"
+        ):
             validate_cost_tensor(cost)
 
     def test_validate_nan_tensor(self):

@@ -391,11 +391,11 @@ class TestGaussianLCDSamplesOrthogonalFamily:
 
 class TestGaussianLCDSamplesErrors:
     def test_rejects_dimension_below_one(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"dimension n must be >= 1, got 0"):
             gaussian_lcd_samples(0, 10)
 
     def test_rejects_num_points_below_two(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"num_points must be >= 2, got 1"):
             gaussian_lcd_samples(2, 1)
 
     def test_singular_covariance_raises_when_undersampled(self):

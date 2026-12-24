@@ -206,11 +206,11 @@ class TestThresholdFactor:
         assert a_so > a_go > 0
 
     def test_invalid_inputs(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"pfa must be between 0 and 1"):
             threshold_factor(0.0, 16)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"n_ref must be at least 1"):
             threshold_factor(1e-3, 0)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Unknown method: bogus"):
             threshold_factor(1e-3, 16, method="bogus")
 
 
@@ -710,7 +710,9 @@ class TestSpectralEstimation:
         db = magnitude_spectrum(X, scale="dB")
         assert_allclose(db[0], 20 * np.log10(4))
         assert_allclose(phase_spectrum(np.array([1 + 0j, 0 + 1j])), [0, np.pi / 2])
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"scale must be 'linear' or 'dB', got 'bogus'"
+        ):
             magnitude_spectrum(X, scale="bogus")
 
 
@@ -952,7 +954,7 @@ class TestDistributions:
         )
         g2 = Gamma(3.0, scale=0.5)
         assert g2.mean() == pytest.approx(1.5)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Specify either rate or scale, not both"):
             Gamma(3.0, rate=1.0, scale=1.0)
 
     def test_chi_squared(self):

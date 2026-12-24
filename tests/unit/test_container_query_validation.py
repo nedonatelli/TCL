@@ -50,7 +50,10 @@ class TestNeighborCount:
 
         The rejection is only actionable if it names the alternative.
         """
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(
+            ValueError,
+            match=r"k=5 exceeds the 2 point\(s\) in the index\. Padding the shortfall would return",
+        ) as excinfo:
             validate_neighbor_count(5, 2)
         assert "min(k, n_samples)" in str(excinfo.value)
 
@@ -97,7 +100,9 @@ class TestFeatureCountEnforcement:
 
     def test_the_message_names_both_counts(self):
         """A caller has to be able to tell which side is wrong."""
-        with pytest.raises(ValueError) as excinfo:
+        with pytest.raises(
+            ValueError, match=r"Query has 7 features, expected 3"
+        ) as excinfo:
             validate_query_input(np.zeros((5, 7)), 3)
         message = str(excinfo.value)
         assert "7" in message and "3" in message
@@ -107,7 +112,7 @@ class TestFeatureCountEnforcement:
 
     def test_a_mismatch_raises_for_batched_queries_too(self):
         """The 2-D path must be checked as well as the promoted 1-D one."""
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Query has 4 features, expected 3"):
             validate_query_input(np.zeros((5, 4)), 3)
 
 

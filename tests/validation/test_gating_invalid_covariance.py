@@ -278,9 +278,11 @@ class TestIllConditioned:
             try:
                 fn()
             except np.linalg.LinAlgError as exc:
-                assert "ill-conditioned" in str(exc) or "Singular" in str(exc)
-                return True
-            return False
+                message = str(exc)
+            else:
+                return False
+            assert "ill-conditioned" in message or "Singular" in message
+            return True
 
         d = raises(lambda: gating.mahalanobis_distance(np.ones(n), S))
         g = raises(

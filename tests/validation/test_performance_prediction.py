@@ -307,11 +307,14 @@ class TestEdgeAndGuardPaths:
     def test_disc_prior_input_guards(self):
         import pytest
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"the generic form needs both f and q"):
             disc_prior_p_model(2, [0.0, 1.0], f=F2)  # q missing
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"pass either f and q, or T and q0"):
             disc_prior_p_model(2, [0.0, 1.0])  # neither form
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"the polynomial-model form supports state lengths 3, 6 or 9",
+        ):
             disc_prior_p_model(2, np.zeros(4), T=0.5, q0=1.0)  # bad length
 
     def test_rcond_zero_matrix_guard(self):

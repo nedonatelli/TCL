@@ -507,7 +507,9 @@ class TestInformationFusion:
 
     def test_fuse_empty_raises(self):
         """Test that fusing empty list raises error."""
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match=r"At least one information state required"
+        ):
             fuse_information([])
 
 

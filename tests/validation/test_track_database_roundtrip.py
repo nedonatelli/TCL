@@ -206,7 +206,10 @@ class TestTrackStateShapes:
 
     def test_failed_initiate_leaves_no_track(self, tmp_path, schema):
         db = self._db(tmp_path, schema)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"covariance must have shape \(3, 3\) for a state of length 3, got shape \(2, 3\)",
+        ):
             db.initiate_track("t", np.ones(3), np.ones((2, 3)), 0.0)
         db._connection.commit()
         with pytest.raises(KeyError):
@@ -588,7 +591,10 @@ def test_compat_adapter_column_x0_stores_as_v2_11_0_did(tmp_path):
     P0 = np.diag([1.0, 2.0, 3.0, 4.0])
     old, new = _old_and_new(tmp_path)
     old.initiate_track("trk", x0, P0, 0.0)
-    with pytest.warns(DeprecationWarning):
+    with pytest.warns(
+        DeprecationWarning,
+        match=r"KalmanTrackAdapter is part of the v1\.x compatibility layer, deprecated since",
+    ):
         adapter = KalmanTrackAdapter(new, "trk", np.eye(4), np.eye(2, 4), P0, P0)
     adapter.initialize(x0, P0, timestamp=0.0)
     want, got = old.get_track_state("trk"), new.get_track_state("trk")

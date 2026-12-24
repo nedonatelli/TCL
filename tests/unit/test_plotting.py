@@ -192,7 +192,7 @@ class TestEllipseParameters:
         """Test error on invalid covariance shape."""
         cov = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"Covariance matrix must be 2x2"):
             ellipse_parameters(cov)
 
 
