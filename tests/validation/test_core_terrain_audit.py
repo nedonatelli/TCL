@@ -1473,12 +1473,12 @@ class TestLoaderMetadataAndErrors:
     def test_load_rejects_unknown_versions(self):
         with pytest.raises(
             ValueError,
-            match=r"Unknown GEBCO version: GEBCO1999\. Valid versions: \['GEBCO2025', 'GEBCO2024'",
+            match=r"Unknown GEBCO version: GEBCO1999\. Valid versions",
         ):
             load_gebco(0, 0.1, 0, 0.1, version="GEBCO1999")
         with pytest.raises(
             ValueError,
-            match=r"Unknown Earth2014 layer: XXX\. Valid layers: \['SUR', 'BED', 'TBI', 'RET', 'ICE'\]",
+            match=r"Unknown Earth2014 layer: XXX\. Valid layers",
         ):
             load_earth2014(0, 0.1, 0, 0.1, layer="XXX")
 

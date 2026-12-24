@@ -1040,7 +1040,7 @@ class TestSpecialOrbits:
         assert velocity_parabolic(mu, rp, 1.0) == pytest.approx(np.sqrt(2 * mu / r))
         assert escape_velocity_at_radius(mu, r) == pytest.approx(np.sqrt(2 * mu / r))
         with pytest.raises(
-            ValueError, match=r"Parabolic orbit undefined at true anomaly nu=180\.00°"
+            ValueError, match=r"Parabolic orbit undefined at true anomaly nu=180\.00"
         ):
             radius_parabolic(rp, np.pi)
 

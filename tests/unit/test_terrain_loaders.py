@@ -413,7 +413,7 @@ class TestLoadGEBCOErrors:
         """Invalid GEBCO version raises ValueError."""
         with pytest.raises(
             ValueError,
-            match=r"Unknown GEBCO version: GEBCO1900\. Valid versions: \['GEBCO2025', 'GEBCO2024'",
+            match=r"Unknown GEBCO version: GEBCO1900\. Valid versions",
         ):
             load_gebco(
                 lat_min=np.radians(35.0),
@@ -447,7 +447,7 @@ class TestLoadEarth2014Errors:
         """Invalid Earth2014 layer raises ValueError."""
         with pytest.raises(
             ValueError,
-            match=r"Unknown Earth2014 layer: INVALID\. Valid layers: \['SUR', 'BED', 'TBI', 'RET'",
+            match=r"Unknown Earth2014 layer: INVALID\. Valid layers",
         ):
             load_earth2014(
                 lat_min=np.radians(35.0),

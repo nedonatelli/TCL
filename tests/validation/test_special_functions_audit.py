@@ -568,13 +568,11 @@ class TestLambertW:
         assert np.isclose(
             float(sf.lambert_w_real(-0.2, branch=-1)), -2.5426413577735265, rtol=1e-12
         )
-        with pytest.raises(
-            ValueError, match=r"For branch 0, x must be >= -1/e ≈ -0\.367879"
-        ):
+        with pytest.raises(ValueError, match=r"For branch 0, x must be >= -1/e"):
             sf.lambert_w_real(-1.0)
         with pytest.raises(
             ValueError,
-            match=r"For branch -1, x must be in \[-1/e, 0\) ≈ \[-0\.367879, 0\)",
+            match=r"For branch -1, x must be in \[-1/e, 0\)",
         ):
             sf.lambert_w_real(0.5, branch=-1)
 

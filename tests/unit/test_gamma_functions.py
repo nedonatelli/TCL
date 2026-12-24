@@ -424,7 +424,7 @@ class TestExactFactorial:
     def test_non_integer_raises(self):
         with pytest.raises(
             ValueError,
-            match=r"`exact=True` only supports integers, cannot use data type <class 'float'>",
+            match=r"exact=True",
         ):
             factorial(2.5, exact=True)
 

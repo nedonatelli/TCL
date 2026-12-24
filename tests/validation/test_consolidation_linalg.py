@@ -152,8 +152,13 @@ def test_jacobians_numerical_jacobian_matches_v2111(old_jacobians, kind):
         try:
             old = old_jacobians.numerical_jacobian(_recording(g, s_old), x, dx)
         except ValueError as old_err:
-            with pytest.raises(ValueError, match=re.escape(str(old_err))):
+            old_msg = str(old_err)
+        else:
+            old_msg = None
+        if old_msg is not None:
+            with pytest.raises(ValueError, match=re.escape(old_msg)) as new_err:
                 jac_numerical_jacobian(_recording(g, s_new), x, dx)
+            assert str(new_err.value) == old_msg
             continue
         new = jac_numerical_jacobian(_recording(g, s_new), x, dx)
         np.testing.assert_array_equal(new, old)

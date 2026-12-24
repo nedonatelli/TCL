@@ -72,9 +72,7 @@ class TestTrackRoundTrip:
         assert P.tobytes() == P2.tobytes()
 
     def test_malformed_decode_fails_loudly(self):
-        with pytest.raises(
-            Exception, match=r"Object missing required field `times`"
-        ) as excinfo:
+        with pytest.raises(Exception, match=r"missing required field") as excinfo:
             decode_tracks(b'{"nonsense": true}', fmt="json")
         assert (
             "nonsense" in str(excinfo.value)

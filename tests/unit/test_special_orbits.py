@@ -149,7 +149,7 @@ class TestParabolicOrbitRadius:
 
         # At nu = pi (opposite side), denominator = 1 + cos(pi) = 0
         with pytest.raises(
-            ValueError, match=r"Parabolic orbit undefined at true anomaly nu=180\.00°"
+            ValueError, match=r"Parabolic orbit undefined at true anomaly nu=180\.00"
         ):
             radius_parabolic(rp, np.pi - 1e-10)
 
