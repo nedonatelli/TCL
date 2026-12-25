@@ -1839,3 +1839,29 @@ class TestTailBoundAndUnderflow:
         assert got[-1] == pytest.approx(
             float(mpmath.hyper([1, 2], [3, 4], -60.0)), rel=1e-12, abs=0
         )
+
+    def test_no_bound_with_more_low_offsets_than_slots(self):
+        # Two b with k + b <= 0 and one unpaired slot: no bound until k
+        # passes 99999.5, so 500 terms warn; the value is still the sum.
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        p, q = [1.0, 1.0], [-99999.5, -3.5]
+        params = hypergeometric._tail_bound_parameters(np.array(p), np.array(q))
+        assert hypergeometric._tail_ratio_bound(*params, 1) == math.inf
+        with mpmath.workdps(60):
+            want = float(mpmath.hyper(p, q, -2.0))
+        with pytest.warns(RuntimeWarning, match="did not reach tol"):
+            got = generalized_hypergeometric(p, q, -2.0)
+        assert got == pytest.approx(want, rel=1e-14, abs=0)
+
+    def test_no_bound_before_a_negative_integer_b(self):
+        # b = -500 is a pole the terminating series never reaches; before
+        # k = 500 its distance to an integer is 0, so there is no bound, and
+        # the sum ends on its zero term.
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        p, q, z = [-10.0, 1.0], [-500.0, 2.0], 1.5
+        params = hypergeometric._tail_bound_parameters(np.array(p), np.array(q))
+        assert hypergeometric._tail_ratio_bound(*params, 1) == math.inf
+        got = generalized_hypergeometric(p, q, z)
+        assert got == pytest.approx(self._exact(p, q, z, 10), rel=1e-15, abs=0)
