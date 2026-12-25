@@ -21,6 +21,78 @@ import scipy.special as sp
 from numba import njit
 from numpy.typing import ArrayLike, NDArray
 
+_DOUBLE_TINY = float(np.finfo(np.float64).tiny)
+_DOUBLE_EPS = float(np.finfo(np.float64).eps)
+
+
+@njit(cache=True)
+def _tail_bound_parameters(
+    a: np.ndarray[Any, Any], b: np.ndarray[Any, Any]
+) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+    """For ``_tail_ratio_bound``: the numerator offsets ``|a_i|`` and the
+    denominator offsets ``b_i`` and 1 (the ``j + 1`` of ``j!``), each in
+    descending order, and each denominator offset's distance to the nearest
+    integer.
+    """
+    alpha = np.sort(np.abs(a))[::-1].copy()
+    beta = np.empty(len(b) + 1, dtype=np.float64)
+    beta[: len(b)] = b
+    beta[len(b)] = 1.0
+    beta = np.sort(beta)[::-1].copy()
+    distance = np.abs(beta - np.round(beta))
+    return alpha, beta, distance
+
+
+@njit(cache=True)
+def _tail_ratio_bound(
+    alpha: np.ndarray[Any, Any],
+    beta: np.ndarray[Any, Any],
+    distance: np.ndarray[Any, Any],
+    k: int,
+) -> float:
+    """A bound R(k) with |t_(j+1) / t_j| <= |z| R(k) for every j >= k.
+
+    The ratio is |z| prod |a_i + j| / ((j + 1) prod |b_i + j|), with p
+    numerator and q + 1 denominator factors. Each numerator factor is at
+    most j + alpha_i. A denominator offset with k + beta > 0 has
+    |j + beta| = j + beta for j >= k; one with k + beta <= 0 is at least its
+    distance to the nearest integer for every j. The q + 1 - p unpaired
+    denominators are the latter (each bounded by 1 / distance) and then the
+    largest of the former (1 / (k + beta), decreasing); the rest are paired
+    in descending order with the numerators, and a paired factor
+    (j + alpha) / (j + beta) is at most max(1, (k + alpha) / (k + beta))
+    for every j >= k (it decreases in j when alpha > beta and stays below 1
+    otherwise). Any pairing is valid; this one keeps a large ``b_i`` as a
+    whole factor 1 / (k + b_i). Infinite where no bound exists: p > q + 1
+    (the ratio grows with j), more offsets with k + beta <= 0 than unpaired
+    slots, or such an offset at an integer (a pole).
+    """
+    p = len(alpha)
+    slots = len(beta) - p
+    if slots < 0:
+        return np.inf
+    low = 0
+    for i in range(len(beta)):
+        if k + beta[i] <= 0.0:
+            low += 1
+    if low > slots:
+        return np.inf
+    r = 1.0
+    for i in range(p):
+        f = (k + alpha[i]) / (k + beta[slots - low + i])
+        if f > 1.0:
+            r *= f
+    # Divisions last, each floored at the smallest normal double: a bound
+    # that underflowed to 0 would certify any sum after one term
+    # (pFq(1e300; 1e200, 1e200; 1e102) = 2.7e43 stopped at 101).
+    for i in range(len(beta) - low, len(beta)):
+        if distance[i] == 0.0:
+            return np.inf
+        r = max(r / distance[i], _DOUBLE_TINY)
+    for i in range(slots - low):
+        r = max(r / (k + beta[i]), _DOUBLE_TINY)
+    return r
+
 
 @njit(cache=True)
 def _hypergeometric_series(
@@ -66,42 +138,66 @@ def _hypergeometric_series(
 
     # A small term ends the sum only with a bound on everything after it: a
     # parameter one ulp from -3 makes term 4 tiny, but the terms after it
-    # grow again (2F2(-3 + ulp, 1; 2, 3; 40) stopped 1.25e-10 off). For
-    # j >= k > max |b_i| every later term ratio is at most
-    # r(k) = |z| prod (k + max(|a_i|, 1)) / ((k + 1) prod (k - |b_i|)),
-    # which decreases in k for p <= q + 1 (each factor does), so the rest
-    # of the sum is at most |term| r / (1 - r) once r < 1.
-    max_b = 0.0
-    for i in range(q):
-        max_b = max(max_b, abs(b[i]))
+    # grow again (2F2(-3 + ulp, 1; 2, 3; 40) stopped 1.25e-10 off). Every
+    # later term ratio is at most r = |z| R(k) (``_tail_ratio_bound``), so
+    # the rest of the sum is at most |term| r / (1 - r) once r < 1. For
+    # p > q + 1 (terminating series only) there is no such bound and the
+    # sum runs to its zero term.
+    alpha, beta, distance = _tail_bound_parameters(a, b)
     abs_z = np.abs(z)
     first_open = 0
     resumable = p <= q + 1
 
     for k in range(1, max_terms):
-        # Compute numerator product: prod(a_i + k - 1)
+        # A product that underflows (to 0 or into the subnormals, where its
+        # digits go) can be followed by terms that grow back:
+        # 2F2(1e-170, 1e-170; 1e-300, 2; 700) = 2.1e258 stopped at 1.0 when
+        # its numerator product underflowed to 0, and with 1e-160 the
+        # subnormal product left it 1.1e-5 off. Only an exact zero factor or
+        # z ends a series; an entry with an underflowed step is summed again
+        # with ``_hypergeometric_series_scaled``.
         num_factor = 1.0
+        zero_factor = False
+        underflow = False
         for i in range(p):
-            num_factor *= a[i] + (k - 1)
-
-        # Compute denominator product: prod(b_i + k - 1) * k
+            f = a[i] + (k - 1)
+            if f == 0.0:
+                zero_factor = True
+            num_factor *= f
+            if abs(num_factor) < _DOUBLE_TINY and not zero_factor:
+                underflow = True
         den_factor = float(k)
+        pole = False
         for i in range(q):
-            den_factor *= b[i] + (k - 1)
-
-        # Update term and result for each z value
-        ratio = num_factor / den_factor
-        bound = np.inf
-        if k > max_b:
-            bound_num = 1.0
-            for i in range(p):
-                bound_num *= k + max(abs(a[i]), 1.0)
-            bound_den = float(k + 1)
-            for i in range(q):
-                bound_den *= k - abs(b[i])
-            bound = bound_num / bound_den
+            g = b[i] + (k - 1)
+            if g == 0.0:
+                pole = True
+            den_factor *= g
+            if abs(den_factor) < _DOUBLE_TINY:
+                underflow = True
+        # A pole of the denominator still raises ZeroDivisionError; a
+        # product that underflowed to 0 (two b near 1e-200) is summed again.
+        if den_factor == 0.0 and not pole:
+            ratio = np.inf
+        else:
+            ratio = num_factor / den_factor
+        if abs(ratio) < _DOUBLE_TINY and not zero_factor:
+            underflow = True
+        bound = _tail_ratio_bound(alpha, beta, distance, k)
         for j in range(n_z):
-            t = term[j] * z[j] * ratio
+            tz = term[j] * z[j]
+            t = tz * ratio
+            # An entry the scan already certified (j < first_open) needs no
+            # further terms, so its underflow does not send it to be summed
+            # again.
+            if (
+                term[j] != 0.0
+                and z[j] != 0.0
+                and not zero_factor
+                and not (resumable and j < first_open)
+                and (underflow or abs(tz) < _DOUBLE_TINY or abs(t) < _DOUBLE_TINY)
+            ):
+                t = np.nan
             term[j] = t
             result[j] += t
             # Relative to the largest term, not the partial sum: an
@@ -111,12 +207,12 @@ def _hypergeometric_series(
                 max_term[j] = at
 
         # Convergence scan, kept out of the update loop so that loop stays
-        # cheap. For p <= q + 1 an element that meets the tail bound keeps
-        # meeting it (its next term shrinks by at least r, and r decreases),
-        # so the scan resumes at the first element that failed last time;
-        # for p > q + 1 (terminating series only) r grows and every term is
-        # rescanned. A non-finite term can change nothing further and is
-        # skipped: a NaN z or parameter, or a term past the double range,
+        # cheap. For p <= q + 1 an element that met the tail bound has its
+        # whole remaining sum bounded, so the scan resumes at the first
+        # element that failed last time;
+        # for p > q + 1 there is no bound and only zero terms end the sum.
+        # A non-finite term can change nothing further and is skipped: a NaN
+        # z or parameter, or a term past the double range or underflowed,
         # which the caller sums again with ``_hypergeometric_series_scaled``.
         converged = True
         for j in range(first_open, n_z):
@@ -124,8 +220,13 @@ def _hypergeometric_series(
             if not math.isfinite(t):
                 continue
             r = abs_z[j] * bound
-            # abs(t) * r / (1 - r) < tol * max_term, without the division.
-            if not (r < 1.0 and abs(t) * r < tol * max_term[j] * (1.0 - r)):
+            # abs(t) * r / (1 - r) < tol * scale, without the division. The
+            # scale is the largest term, or the sum where it cancels below
+            # that (no lower than the eps * largest term its rounding
+            # already costs): 0F2(; 3.2, 1.49; -35.4) stopped 7e-14 off
+            # against the largest term and 4e-15 off against the sum.
+            scale = min(max_term[j], max(abs(result[j]), _DOUBLE_EPS * max_term[j]))
+            if not (r < 1.0 and abs(t) * r < tol * scale * (1.0 - r)):
                 converged = False
                 if resumable:
                     first_open = j
@@ -180,9 +281,7 @@ def _hypergeometric_series_scaled(
     result = np.empty(n_z, dtype=np.float64)
     max_term = np.empty(n_z, dtype=np.float64)
     exponent = np.empty(n_z, dtype=np.int64)
-    max_b = 0.0
-    for i in range(q):
-        max_b = max(max_b, abs(b[i]))
+    alpha, beta, distance = _tail_bound_parameters(a, b)
     all_converged = True
     for j in range(n_z):
         zm, ze = math.frexp(z[j])
@@ -217,17 +316,11 @@ def _hypergeometric_series_scaled(
             at = abs(t)
             if at > largest:
                 largest = at
-            if k > max_b:
-                bound_num = 1.0
-                for i in range(p):
-                    bound_num *= k + max(abs(a[i]), 1.0)
-                bound_den = float(k + 1)
-                for i in range(q):
-                    bound_den *= k - abs(b[i])
-                r = abs_z * (bound_num / bound_den)
-                if r < 1.0 and at * r < tol * largest * (1.0 - r):
-                    converged = True
-                    break
+            r = abs_z * _tail_ratio_bound(alpha, beta, distance, k)
+            scale = min(largest, max(abs(total), _DOUBLE_EPS * largest))
+            if r < 1.0 and at * r < tol * scale * (1.0 - r):
+                converged = True
+                break
         if not converged:
             all_converged = False
         result[j] = total
@@ -1025,10 +1118,11 @@ def _terminating_sum_decimal(
     """The first n + 1 terms of pFq(a; b; z) summed in ``prec``-digit decimal.
 
     Returns the sum, the sum of the term magnitudes, the number of terms
-    summed after the first and whether the tail bound ended the sum. With ``stop`` (a non-terminating series, p <= q
-    + 1) the sum ends after term k once the bound of
-    ``_hypergeometric_series`` on all later terms, |t_k| r / (1 - r), is at
-    most ``_SERIES_TAIL_TOL`` of the sum; r is rounded up by a factor
+    summed after the first and whether the tail bound ended the sum. With
+    ``stop`` (a non-terminating series, p <= q + 1) the sum ends after term
+    k once the bound on all later terms, |t_k| r / (1 - r) with
+    r = |z| ``_tail_ratio_bound``, is at most ``_SERIES_TAIL_TOL`` of the
+    sum; r is rounded up by a factor
     1 + 1e-12 against its own rounding. Each parameter is
     rounded to ``prec`` digits and term k by the recurrence, 2 (p + q) + 2
     roundings a step, which with u = 10^(1 - prec) / 2 is an error under
@@ -1046,7 +1140,9 @@ def _terminating_sum_decimal(
     zd = exact(z)
     one = ctx.create_decimal(1)
     term = total = magnitude = one
-    max_b = max((abs(x) for x in b), default=0.0)
+    alpha, beta, distance = _tail_bound_parameters(
+        np.array(a, dtype=np.float64), np.array(b, dtype=np.float64)
+    )
     tail_tol = ctx.create_decimal_from_float(_SERIES_TAIL_TOL)
     for k in range(n):
         kd = ctx.create_decimal(k)
@@ -1059,14 +1155,9 @@ def _terminating_sum_decimal(
         term = ctx.divide(ctx.multiply(num, zd), den)
         total = ctx.add(total, term)
         magnitude = ctx.add(magnitude, abs(term))
-        if stop and k + 1 > max_b:
-            m = k + 1
-            r = abs(z) * (1.0 + 1e-12)
-            for x in a:
-                r *= m + max(abs(x), 1.0)
-            r /= m + 1
-            for x in b:
-                r /= m - abs(x)
+        if stop:
+            r = abs(z) * _tail_ratio_bound(alpha, beta, distance, k + 1)
+            r *= 1.0 + 1e-12
             if r < 1.0:
                 tail = ctx.multiply(
                     abs(term), ctx.create_decimal_from_float(r / (1.0 - r))

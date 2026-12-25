@@ -268,6 +268,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`generalized_hypergeometric` stops a series only on a valid bound**
+  (#317, #318). The bound on the remaining terms assumed term ratios that
+  decrease, which holds only for p <= q + 1, yet a terminating series with
+  p > q + 1 also stopped on it: 4F1(-1000, 1, 1, 1; 1; 1e-5) = 5.10e93
+  returned 0.990, its terms falling to 1e-60 near k = 113 and growing to
+  1e130 after. Such a series now runs to its zero term. The bound also
+  needed k > max |b_i|, so with a large or negative `b` a sum ended only
+  where a term underflowed to 0, and an underflow anywhere passed for the
+  end of the series: 2F2(1e-170, 1e-170; 1e-300, 2; 700) = 2.08e258
+  returned 1.0 (its numerator product underflowed), 1e-160 in place of
+  1e-170 left a subnormal product and 1.1e-5 off, and two `b` of 1e-200
+  raised `ZeroDivisionError`. The bound now pairs each numerator with a
+  denominator (`k + b_i > 0`) or bounds a factor by `b_i`'s distance to the
+  nearest integer, so it holds from the first term for
+  2F2(1, 1; 1e300, 2; z) and 2F2(1, 1; -99999.5, 2; z), and is floored
+  at the smallest normal double so it cannot underflow to 0 (which made
+  pFq(1e300; 1e200, 1e200; 1e102) = 2.7e43 stop at 101); an underflowed
+  product goes to the separate-exponent sum, and a pole still raises. The
+  stop is also measured against the sum where it cancels below the largest
+  term (to no less than eps times that term): 0F2(; 3.2, 1.49; -35.39) had
+  been 7e-14 off. Results change: of 2970 sampled inputs (3000 draws with
+  p, q up to 3, parameters in -6 to 9, |z| up to 40 or 0.95) 576 differ;
+  the largest error among them is now 1.9e-9, on an input that was 3.0e-9
+  off before; 25 are less accurate,
+  by up to 19 times (at most 1.6e-11), each within 5 times the rounding
+  noise eps times the largest term over the value. In the one traced, the
+  earlier stop had cut the sum at a partial sum that happened to lie nearer
+  the value.
+
 - **`generalized_hypergeometric` no longer returns noise for a sum that
   cancels, or inf and NaN for a value in range** (#308). A cancelling sum
   was kept unless eps times its largest term reached the computed sum. That
