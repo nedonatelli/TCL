@@ -1723,3 +1723,119 @@ class TestPastTheSummedRange:
         # the warning no longer stops at abs(a) = 1e7.
         with pytest.warns(RuntimeWarning, match="budget"):
             assert np.isnan(hyp1f1(a, b, z))
+
+
+class TestTailBoundAndUnderflow:
+    """#317 and #318: what may end a series sum."""
+
+    @staticmethod
+    def _exact(p, q, z, n):
+        term = total = Fraction(1)
+        for k in range(1, n + 1):
+            num = Fraction(1)
+            for x in p:
+                num *= Fraction(x) + k - 1
+            den = Fraction(k)
+            for x in q:
+                den *= Fraction(x) + k - 1
+            term = term * num * Fraction(z) / den
+            total += term
+        return float(total)
+
+    @pytest.mark.parametrize("z", [1e-5, -1e-5])
+    def test_no_early_stop_for_p_above_q_plus_one(self, z):
+        # The terms fall to about 1e-60 near k = 113 and grow to 1e130 and
+        # past: the sum stopped at 0.990. Measured 0 and 7.4e-16 off.
+        p, q = [-1000.0, 1.0, 1.0, 1.0], [1.0]
+        got = generalized_hypergeometric(p, q, z, max_terms=1002)
+        assert got == pytest.approx(self._exact(p, q, z, 1000), rel=4e-15, abs=0)
+
+    @pytest.mark.parametrize(
+        "p,q",
+        [
+            ([1e-170, 1e-170], [1e-300, 2.0]),  # product underflows to 0
+            ([1e-160, 1e-160], [1e-300, 2.0]),  # product is subnormal
+            ([1e-170, 1e-170, 1e200], [1e-300, 2.0, 1e200]),  # and recovers
+        ],
+    )
+    def test_underflowed_product_does_not_end_the_sum(self, p, q, recwarn):
+        # It was 1.0, 2.0757776e278 and 1.0. Measured at most 3.6e-15 off.
+        with mpmath.workdps(60):
+            want = float(mpmath.hyper(p, q, 700.0))
+        got = generalized_hypergeometric(p, q, 700.0, max_terms=3000)
+        assert got == pytest.approx(want, rel=2e-14, abs=0)
+        assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
+
+    def test_underflowed_product_short_of_max_terms_warns(self):
+        # The series needs about 1000 terms; 500 used to "converge" at 1.0.
+        with pytest.warns(RuntimeWarning, match="did not reach tol"):
+            generalized_hypergeometric([1e-170, 1e-170], [1e-300, 2.0], 700.0)
+
+    def test_underflowed_denominator_is_not_a_pole(self):
+        # (1e-200)^2 underflows to 0: ZeroDivisionError before.
+        p, q = [1.5, 2.0], [1e-200, 1e-200]
+        assert generalized_hypergeometric(p, q, 3.0) == math.inf  # 3.8e403
+        with mpmath.workdps(60):
+            want = float(mpmath.hyper(p, q, 1e-300))
+        got = generalized_hypergeometric(p, q, 1e-300)
+        assert got == pytest.approx(want, rel=1e-15, abs=0)
+        with pytest.raises(ZeroDivisionError):
+            generalized_hypergeometric([-5.0, 1.0], [-2.0, 1.0], 1.0)
+
+    @pytest.mark.parametrize(
+        "p,q,z",
+        [
+            ([1.0, 1.0], [1e300, 2.0], 1.0),  # large b: 1 / (k + b) bounds it
+            ([1.0, 1.0], [-99999.5, 2.0], 1e-3),  # k + b <= 0: 1 / 0.5 does
+        ],
+    )
+    def test_bound_holds_where_k_is_below_abs_b(self, p, q, z, recwarn):
+        with mpmath.workdps(60):
+            want = float(mpmath.hyper(p, q, z))
+        got = generalized_hypergeometric(p, q, z)
+        assert got == pytest.approx(want, rel=1e-15, abs=0)
+        assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
+
+    def test_array_with_an_entry_that_underflows_after_converging(self):
+        p, q = [1.0, 2.0, 3.0], [4.0, 5.0, 6.0]
+        got = generalized_hypergeometric(p, q, [1e-300, 5.0])
+        assert got[0] == 1.0
+        assert got[1] == pytest.approx(float(mpmath.hyper(p, q, 5.0)), rel=1e-15, abs=0)
+
+    def test_stop_is_relative_to_a_cancelling_sum(self):
+        # Stopping against the largest term left it 7e-14 off.
+        p, q, z = [], [3.2, 1.49], -35.391762064464174
+        with mpmath.workdps(60):
+            want = float(mpmath.hyper(p, q, z))
+        got = generalized_hypergeometric(p, q, z)
+        assert got == pytest.approx(want, rel=2e-14, abs=0)
+
+    def test_bound_does_not_underflow_to_zero(self, recwarn):
+        # 1 / (k + 1e200)^2 underflowed the bound to 0, certifying the sum
+        # after one term (101 and 2.0). The value is about exp(z / 1e100).
+        p, q = [1e300], [1e200, 1e200]
+        for z in (1e102, 1e100):
+            with mpmath.workdps(60):
+                want = float(mpmath.hyper(p, q, z))
+            got = generalized_hypergeometric(p, q, z)
+            assert got == pytest.approx(want, rel=1e-13, abs=0)
+        assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
+
+    def test_certified_entries_are_not_summed_again(self, monkeypatch):
+        # Converged entries kept being multiplied while one slow entry ran,
+        # underflowed and were all re-summed.
+        from pytcl.mathematical_functions.special_functions import hypergeometric
+
+        seen = []
+        real = hypergeometric._hypergeometric_series_scaled
+        monkeypatch.setattr(
+            hypergeometric,
+            "_hypergeometric_series_scaled",
+            lambda a, b, z, *rest: seen.append(len(z)) or real(a, b, z, *rest),
+        )
+        z = np.append(np.linspace(-1.0, 1.0, 200), -60.0)
+        got = generalized_hypergeometric([1.0, 2.0], [3.0, 4.0], z)
+        assert not seen
+        assert got[-1] == pytest.approx(
+            float(mpmath.hyper([1, 2], [3, 4], -60.0)), rel=1e-12, abs=0
+        )
