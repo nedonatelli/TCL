@@ -606,3 +606,24 @@ MEX-only and were compiled from the in-tree SOFA sources into a scratch folder
   and `TDB2BesselEpoch`, `JulDate2JulEpoch` (`dat*`).
 - `time_cal2utc.csv`: `Cal2UTC` for 8 calendar times, including 23:59:60.5 on
   2016-12-31.
+
+## Navigation
+
+Producer: `scripts/matlab_capture/capture_navigation.m` (MATLAB R2026a,
+matlab-tcl a9acd8f; every function is a `.m` and ran as shipped). Consumer:
+`tests/validation/test_navigation_matlab.py`. Format:
+`case,key,nRow,nCol,v1,v2,...` row-major, `%.17g`; a 0x0 quantity is an empty
+MATLAB result. WGS84 and a 6,371,000 m sphere, passed explicitly.
+
+- `nav_rhumb.csv`: 7 `directRhumbProblem` (algorithm 0, `carlton`) and
+  `directRhumbSpherProblem` (`spher`) cases (`rdir*`, `in` = lat, lon, az,
+  dist), including a 270-degree and an 89.9999-degree heading; 8
+  `indirectRhumbProblem` (height 0: `az`, `dist`) and
+  `indirectRhumbSpherProblem` (`sphAz`, `sphDist`) pairs (`rinv*`).
+- `nav_great_circle.csv`: 8 `greatCircleAzimuth` (algorithm 2: `azStart`,
+  `azEnd`) and `greatCircleDistance` (formula 0: `dist`) pairs (`gc*`), and 5
+  `greatCircleIntersect` cases (`gcx*`, `in` = lat1, lon1, az1, lat2, lon2,
+  az2: `latLon`, `sAX`, `sCX`).
+- `nav_rhumb_intersect.csv`: 8 `rhumbIntersect` cases (`rx*`). `rx6`
+  (parallel headings) and `rx7` (lines that meet only backward) have no
+  intersection; `rx8` meets east of the antimeridian.

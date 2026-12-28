@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Rhumb-line and great-circle functions compared against MATLAB.**
+  `direct_rhumb`, `direct_rhumb_spherical`, `indirect_rhumb`,
+  `indirect_rhumb_spherical`, `rhumb_intersect`, `great_circle_inverse`,
+  `great_circle_distance` and `great_circle_intersect` are checked against
+  MATLAB's `directRhumbProblem` (Carlton), `directRhumbSpherProblem`,
+  `indirectRhumbProblem`, `indirectRhumbSpherProblem`, `rhumbIntersect`,
+  `greatCircleAzimuth`, `greatCircleDistance` and `greatCircleIntersect`
+  (`scripts/matlab_capture/capture_navigation.m`); angles agree to 1e-14 rad
+  and distances to 6.3e-13 relative on the captured cases. Three MATLAB
+  defects are documented, not copied (#323): a 270-degree heading in
+  `directRhumbSpherProblem` returns the start longitude, headings just off
+  east-west lose 1e-10 rad to cancellation, and `greatCircleIntersect`
+  returns a point off the second great circle when the bearings point to
+  opposite sides of the sensor baseline.
 - **Two-part UTC, TAI, TT and GPS conversions, compared against MATLAB.**
   `pytcl.astronomical.time_scales` gains `utc2tai`, `tai2utc`, `utc2tt`,
   `tt2utc`, `utc2gps`, `gps2utc`, `tai2tt`, `tt2tai`, `tai2gps`, `gps2tai` and
@@ -295,6 +309,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`rhumb_intersect` is a port of MATLAB's `rhumbIntersect`** (#323). It
+  was spherical, and its longitude formula multiplied a rounding-sized
+  difference by tan(bearing) (about 1e16 near 90 degrees): sensors at
+  40 N 74 W heading 90 degrees and 35 N 80 W heading 30 degrees met at
+  longitude -1.29154 rad instead of -1.33298. It also returned meetings
+  behind the sensors (10 N 170 E heading 80, 12 N 170 W heading 100 gave
+  (-18.6, 5.8) degrees; the lines never meet going forward). It now
+  intersects in ellipsoidal Mercator coordinates with MATLAB's longitude
+  repeats, forward-only, within one revolution, takes `ellipsoid=WGS84`,
+  and agrees with MATLAB to 2.2e-16 rad on 8 captured cases. Results change
+  for every input.
 - **`generalized_hypergeometric` stops a series only on a valid bound**
   (#317, #318). The bound on the remaining terms assumed term ratios that
   decrease, which holds only for p <= q + 1, yet a terminating series with

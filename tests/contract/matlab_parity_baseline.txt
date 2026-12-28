@@ -24,12 +24,4 @@ Mathematical Functions | vec
 Mathematical Functions | VonMisesD
 Mathematical Functions | WishartD
 Navigation | directGeodeticProb
-Navigation | directRhumbProblem
-Navigation | directRhumbSpherProblem
-Navigation | greatCircleAzimuth
-Navigation | greatCircleDistance
-Navigation | greatCircleIntersect
 Navigation | indirectGeodeticProb
-Navigation | indirectRhumbProblem
-Navigation | indirectRhumbSpherProblem
-Navigation | rhumbIntersect
