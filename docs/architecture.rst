@@ -180,7 +180,7 @@ Counts are measured from the packages themselves rather than asserted;
      - 2-D, 3-D and N-D assignment, gating, JPDA, k-best, network flow
    * - ``astronomical``
      - 10
-     - 161
+     - 172
      - Orbital mechanics, SGP4/SDP4, TLEs, ephemerides, reference frames
    * - ``containers``
      - 8

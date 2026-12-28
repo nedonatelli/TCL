@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Two-part UTC, TAI, TT and GPS conversions, compared against MATLAB.**
+  `pytcl.astronomical.time_scales` gains `utc2tai`, `tai2utc`, `utc2tt`,
+  `tt2utc`, `utc2gps`, `gps2utc`, `tai2tt`, `tt2tai`, `tai2gps`, `gps2tai` and
+  `cal2utc`, ports of MATLAB's `UTC2TAI` ... `Cal2UTC` on two-part Julian
+  dates, with UTC as SOFA's quasi-Julian date (a leap-second day is 86401 s
+  long) and SOFA's pre-1972 drift. The migration map now points those 11
+  MATLAB functions at them. `pytcl.astronomical.time_systems`, which takes
+  single-float dates or calendar input with its own leap-second table, is
+  unchanged. With these, all 21 time-scale functions in the map are compared
+  against MATLAB (`scripts/matlab_capture/capture_time_scales.m`; MEX files
+  compiled from the in-tree SOFA sources): 19 are bit-identical on every
+  captured case, including a time inside the 2016-12-31 leap second, the
+  1965 drift era and dubious years (pytcl warns where MATLAB does).
+  `tt2tdb` and `tdb2tt` agree to 4e-14 s without a clock location; with one,
+  MATLAB differs by up to 4.3 microseconds because it counts UT1 from noon
+  (#321). Upstream MATLAB defect: the `TT2TDB` and `TDB2TT` MEX files divide
+  the caller's `clockLoc` array by 1000 in place.
 - **A pytcl warning hierarchy.** `PytclWarning(UserWarning)` is the root of
   pytcl's runtime warnings; `ConvergenceWarning` means an iterative method did
   not converge and `OutsideValidityWarning` means an input lies outside a
@@ -199,6 +216,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (126 to 113).
 
 ### Changed
+
+- **`tt2tdb` and `tdb2tt` no longer depend on how the date is split** (#321).
+  The topocentric terms need UT1 as a fraction of the day from midnight.
+  pytcl took it from the smaller part of the date, which counts from midnight
+  only when the larger part is a half-integer day: `(2451545.0, 0.0)` counted
+  from noon, putting the terms half a day out of phase (up to about 4
+  microseconds with a clock location). It is now taken from both parts.
+  Results without a clock location, and with the canonical split, are
+  unchanged.
 
 - **`magnetism.coordinates` selects the IGRF-14 set for the requested year
   (#304).** `cd_rotation_matrix`, `itrs2cart_cd`, `cart_cd2itrs`,

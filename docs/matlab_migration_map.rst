@@ -284,7 +284,7 @@ Coordinate Systems
    * - ``BesselEpoch2TDB``
      - ``pytcl.astronomical.time_scales.besselian_epoch2tdb``
    * - ``Cal2UTC``
-     - ``pytcl.astronomical.time_systems.cal_to_jd``
+     - ``pytcl.astronomical.time_scales.cal2utc``
    * - ``calcCartRRJacob``
      - ``pytcl.coordinate_systems.jacobians.measurement_jacobians.calc_cart_rr_jacob``
    * - ``calcPolarConvJacob``
@@ -365,9 +365,9 @@ Coordinate Systems
    * - ``getEllipsHarmAxes``
      - ``pytcl.coordinate_systems.conversions.get_ellips_harm_axes``
    * - ``GPS2TAI``
-     - ``pytcl.astronomical.time_systems.gps_to_tai``
+     - ``pytcl.astronomical.time_scales.gps2tai``
    * - ``GPS2UTC``
-     - ``pytcl.astronomical.time_systems.gps_to_utc``
+     - ``pytcl.astronomical.time_scales.gps2utc``
    * - ``HessianChainRule``
      - ``pytcl.coordinate_systems.hessians.measurement_hessians.hessian_chain_rule``
    * - ``HessianOfAffineTransFun``
@@ -436,11 +436,11 @@ Coordinate Systems
    * - ``stateRuv2Cart``
      - ``pytcl.coordinate_systems.conversions.uv.state_ruv2cart``
    * - ``TAI2GPS``
-     - ``pytcl.astronomical.time_systems.tai_to_gps``
+     - ``pytcl.astronomical.time_scales.tai2gps``
    * - ``TAI2TT``
-     - ``pytcl.astronomical.time_systems.tai_to_tt``
+     - ``pytcl.astronomical.time_scales.tai2tt``
    * - ``TAI2UTC``
-     - ``pytcl.astronomical.time_systems.tai_to_utc``
+     - ``pytcl.astronomical.time_scales.tai2utc``
    * - ``TCB2TDB``
      - ``pytcl.astronomical.time_scales.tcb2tdb``
    * - ``TCG2TT``
@@ -482,13 +482,13 @@ Coordinate Systems
        from ``getEOP``, pytcl defaults ``delta_t_ut1`` to 0, about 0.3 deg
        for current dates)
    * - ``TT2TAI``
-     - ``pytcl.astronomical.time_systems.tt_to_tai``
+     - ``pytcl.astronomical.time_scales.tt2tai``
    * - ``TT2TCG``
      - ``pytcl.astronomical.time_scales.tt2tcg``
    * - ``TT2TDB``
      - ``pytcl.astronomical.time_scales.tt2tdb``
    * - ``TT2UTC``
-     - ``pytcl.astronomical.time_systems.tt_to_utc``
+     - ``pytcl.astronomical.time_scales.tt2utc``
    * - ``uGradient2D``
      - ``pytcl.coordinate_systems.jacobians.component_gradients.u_gradient_2d``
    * - ``uGradient3D``
@@ -502,11 +502,11 @@ Coordinate Systems
    * - ``uPolar2DCrossHessian``
      - ``pytcl.coordinate_systems.hessians.cross_derivatives.u_polar_2d_cross_hessian``
    * - ``UTC2GPS``
-     - ``pytcl.astronomical.time_systems.utc_to_gps``
+     - ``pytcl.astronomical.time_scales.utc2gps``
    * - ``UTC2TAI``
-     - ``pytcl.astronomical.time_systems.utc_to_tai``
+     - ``pytcl.astronomical.time_scales.utc2tai``
    * - ``UTC2TT``
-     - ``pytcl.astronomical.time_systems.utc_to_tt``
+     - ``pytcl.astronomical.time_scales.utc2tt``
    * - ``uv2SpherAng``
      - ``pytcl.coordinate_systems.conversions.uv.uv2spher_ang``
    * - ``uv2SpherAngCubature``
