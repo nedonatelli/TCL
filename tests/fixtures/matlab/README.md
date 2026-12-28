@@ -632,3 +632,25 @@ MATLAB result. WGS84 and a 6,371,000 m sphere, passed explicitly.
 - `nav_rhumb_intersect.csv`: 8 `rhumbIntersect` cases (`rx*`). `rx6`
   (parallel headings) and `rx7` (lines that meet only backward) have no
   intersection; `rx8` meets east of the antimeridian.
+
+## Distributions and special functions
+
+Producer: `scripts/matlab_capture/capture_distributions.m` (MATLAB R2026a,
+matlab-tcl a9acd8f; every function is a `.m` and ran as shipped). Consumer:
+`tests/validation/test_distributions_matlab.py`. Format:
+`case,key,nRow,nCol,v1,v2,...` row-major, `%.17g`. Only methods pytcl also
+has are captured; MATLAB's noncentral and generalized parameters stay at
+their central defaults.
+
+- `dist_univariate.csv`: one case per distribution (`beta`, `chi2`, `expon`,
+  `gamma`, `gauss`, `poisson`, `studentt`, `uniform`, `vonmises`) with
+  `params` (MATLAB's argument order), `x`, `pdf` (PMF for Poisson), `cdf`,
+  `p`, `invcdf`, `mean` and `var` where MATLAB has the method. `vonmises`
+  also has `cdfFromMuMinusPi`, the CDF with start angle mu - pi.
+- `dist_multivariate.csv`: `GaussianD` PDF and logPDF in 2-D (`mvn`),
+  `GaussianMixtureD` PDF, mean and covariance (`gmm`), and `WishartD` PDF
+  and mean (`wishart`).
+- `special_functions.csv`: `erfI` on real (`erfi`) and complex
+  (`erfiComplex`) arguments, `fallingFactorial` (`falling`, `xn` = x, n;
+  MATLAB rejects x < -1), `polygamma` orders 0-3 including negative
+  arguments (`polygamma0`..`polygamma3`), and `vec`.

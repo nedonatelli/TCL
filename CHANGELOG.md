@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Distributions and special functions compared against MATLAB.** `Beta`,
+  `ChiSquared`, `Exponential`, `Gamma`, `Gaussian`, `MultivariateGaussian`,
+  `Poisson`, `StudentT`, `Uniform`, `VonMises`, `Wishart`, `GaussianMixture`,
+  `erfi`, `falling_factorial`, `polygamma` and `vec` are checked against
+  MATLAB's `BetaD` ... `WishartD`, `GaussianMixtureD`, `erfI`,
+  `fallingFactorial`, `polygamma` and `vec` on the methods both have
+  (`scripts/matlab_capture/capture_distributions.m`): within 3e-14 relative
+  on the captured cases. Where MATLAB loses precision (exponential, Gaussian
+  and Student t tails, the von Mises CDF series) or is wrong
+  (`fallingFactorial` returns 0 for non-integer x below n - 1), pytcl is
+  checked against mpmath instead (#327).
 - **Geodesics compared against MATLAB.** `direct_geodetic` and
   `inverse_geodetic` are checked against MATLAB's `directGeodeticProb` and
   `indirectGeodeticProb` on 21 WGS84 cases and 2 prolate ones
@@ -238,6 +249,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`VonMises.cdf` and `ppf` follow MATLAB's `VonMisesD.CDF`.** `cdf(x,
+  start_angle=-pi)` is the probability of the arc from `start_angle` to `x`,
+  wrapped into [0, 1); `ppf` takes the same `start_angle` and returns angles
+  in [`start_angle`, `start_angle` + 2 pi). They used to integrate from
+  `mu - pi`, so results change for every `mu != 0`; pass
+  `start_angle=mu - pi` for the old origin (#327).
 - **`direct_geodetic` and `inverse_geodetic` use Karney's algorithm.** They
   are ports of MATLAB's `directGeodeticProb` and `indirectGeodeticProb`,
   replacing Vincenty. Results change for every input: distances by up to
@@ -333,6 +350,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`VonMises.cdf` no longer returns negative probabilities.** For `x`
+  below `mu - pi` it returned values below 0 (-0.0032 at `x = -3` for
+  `mu = 0.8`, `kappa = 2.5`); the result is now wrapped into [0, 1) (#327).
+- **`erfi` keeps the imaginary part of complex input.** It cast to float64,
+  discarding the imaginary part with only a ComplexWarning; complex input
+  now returns complex128, as MATLAB's `erfI` does (#327).
 - **`rhumb_intersect` is a port of MATLAB's `rhumbIntersect`** (#323). It
   was spherical, and its longitude formula multiplied a rounding-sized
   difference by tan(bearing) (about 1e16 near 90 degrees): sensors at

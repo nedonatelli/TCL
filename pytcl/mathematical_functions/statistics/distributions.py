@@ -1156,25 +1156,58 @@ class VonMises(Distribution):
         """
         return np.asarray(self._dist.logpdf(x), dtype=np.float64)
 
-    def cdf(self, x: ArrayLike) -> NDArray[np.floating]:
+    def _increment(self, theta: NDArray[np.floating]) -> NDArray[np.floating]:
+        """Probability from -pi to theta (wrapped into [-pi, pi]) for mean 0,
+        as MATLAB's Besseli0Inc."""
+        u = np.where(
+            (theta == np.pi) | ((theta > -np.pi) & (theta <= np.pi)),
+            theta + np.pi,
+            np.mod(theta + np.pi, 2 * np.pi),
+        )
+        return np.clip(stats.vonmises.cdf(u - np.pi, self._kappa), 0.0, 1.0)
+
+    def cdf(self, x: ArrayLike, start_angle: float = -np.pi) -> NDArray[np.floating]:
         """Cumulative distribution function.
+
+        The probability of the arc from ``start_angle`` counterclockwise to
+        ``x``, in [0, 1). This is MATLAB's ``VonMisesD.CDF``, whose start
+        angle also defaults to -pi, so ``cdf(mu)`` is 0.5 only when
+        ``mu = 0``; pass ``start_angle=mu - pi`` for that.
 
         Examples
         --------
         >>> float(VonMises(0.0, 1.0).cdf(0.0))
         0.5
+        >>> round(float(VonMises(0.8, 2.5).cdf(-3.0)), 6)
+        0.001066
         """
-        return np.asarray(self._dist.cdf(x), dtype=np.float64)
+        x = np.asarray(x, dtype=np.float64)
+        vals = self._increment(x - self._mu) - self._increment(
+            np.asarray(start_angle - self._mu, dtype=np.float64)
+        )
+        return np.asarray(np.where(vals < 0, vals + 1, vals), dtype=np.float64)
 
-    def ppf(self, q: ArrayLike) -> NDArray[np.floating]:
-        """Percent point function (inverse of CDF).
+    def ppf(self, q: ArrayLike, start_angle: float = -np.pi) -> NDArray[np.floating]:
+        """Percent point function, the inverse of :meth:`cdf`.
+
+        Returns the angle in [``start_angle``, ``start_angle`` + 2 pi) at
+        which ``cdf`` with the same ``start_angle`` equals ``q``.
 
         Examples
         --------
         >>> float(VonMises(0.0, 1.0).ppf(0.5))
         0.0
+        >>> vm = VonMises(0.8, 2.5)
+        >>> round(float(vm.cdf(vm.ppf(0.3))), 12)
+        0.3
         """
-        return np.asarray(self._dist.ppf(q), dtype=np.float64)
+        q = np.asarray(q, dtype=np.float64)
+        offset = self._increment(np.asarray(start_angle - self._mu, dtype=np.float64))
+        target = np.mod(q + offset, 1.0)
+        x = stats.vonmises.ppf(target, self._kappa) + self._mu
+        return np.asarray(
+            start_angle + np.mod(x - start_angle, 2 * np.pi), dtype=np.float64
+        )
 
     def sample(
         self, size: Optional[Union[int, Tuple[int, ...]]] = None
