@@ -73,16 +73,6 @@ class RhumbIntersectionResult(NamedTuple):
 EARTH_RADIUS = EARTH_MEAN_RADIUS
 
 
-def _isometric_latitude(lat: float) -> float:
-    """Isometric (Mercator) latitude on the sphere, in radians."""
-    return np.log(np.tan(np.pi / 4 + lat / 2))
-
-
-def _inverse_isometric_latitude(psi: float) -> float:
-    """Latitude in radians from the spherical isometric latitude."""
-    return 2 * np.arctan(np.exp(psi)) - np.pi / 2
-
-
 # Gauss-Legendre rule for the meridian arc. 24 nodes reproduce the arc
 # integral to rounding (measured against 40-digit mpmath quadrature) for
 # e2 <= 0.2 over any latitude interval in [-pi/2, pi/2].
@@ -512,6 +502,31 @@ def direct_rhumb(
     return _rhumb_direct(lat1, lon1, bearing, distance, ellipsoid.a, ellipsoid.e2)
 
 
+def _mercator_y(lat: float, a: float, e: float) -> float:
+    """Ellipsoidal Mercator northing (MATLAB ``ellips2Mercator``)."""
+    s = np.sin(lat)
+    return a * (np.arctanh(s) - e * np.arctanh(e * s))
+
+
+def _conformal_to_geodetic_lat(sin_chi: float, cos_chi: float, e: float) -> float:
+    """Geodetic latitude from a conformal latitude (MATLAB
+    ``sinCosConformLat2EllipsLat``: fixed-point iteration on the sine)."""
+    s = sin_chi
+    # The iteration contracts by about e**2 per step (WGS84: 0.0067), so it
+    # reaches the one-ulp stop within 10 steps; 64 is never reached.
+    for _ in range(64):
+        p = np.exp(e * np.arctanh(e * s))
+        term1 = (1 + sin_chi) * p * p
+        term2 = 1 - sin_chi
+        s_new = (term1 - term2) / (term1 + term2)
+        if abs(s - s_new) <= np.spacing(abs(s)):
+            break
+        s = s_new
+    p = np.exp(e * np.arctanh(e * s))
+    c = 0.5 * ((1 + s) / p + (1 - s) * p) * cos_chi
+    return float(np.arctan2(s, c))
+
+
 def rhumb_intersect(
     lat1: float,
     lon1: float,
@@ -519,93 +534,79 @@ def rhumb_intersect(
     lat2: float,
     lon2: float,
     bearing2: float,
+    ellipsoid: Ellipsoid = WGS84,
 ) -> RhumbIntersectionResult:
     """
-    Find intersection of two rhumb lines.
+    Find where two rhumb lines, followed forward, first meet.
+
+    Port of MATLAB ``rhumbIntersect``. Rhumb lines are straight in
+    ellipsoidal Mercator coordinates, and the projection repeats every
+    ``2*pi*a`` in x, so the line from point 2 is tried shifted by -1, 0
+    and +1 repeats. Of the meetings both lines reach going forward
+    (positive distance along each heading), the one with the smallest
+    summed Mercator path length is returned.
 
     Parameters
     ----------
     lat1, lon1 : float
-        First point coordinates in radians.
+        First point's geodetic coordinates in radians. Not a pole.
     bearing1 : float
-        Bearing from first point in radians.
+        Heading from the first point in radians East of North.
     lat2, lon2 : float
-        Second point coordinates in radians.
+        Second point's geodetic coordinates in radians. Not a pole.
     bearing2 : float
-        Bearing from second point in radians.
+        Heading from the second point in radians East of North.
+    ellipsoid : Ellipsoid, optional
+        Reference ellipsoid. Default WGS84.
 
     Returns
     -------
     RhumbIntersectionResult
-        Intersection point and validity flag.
+        Intersection latitude and longitude (in [-pi, pi)) and a validity
+        flag. ``valid`` is False, with zero coordinates, when the lines do
+        not meet going forward within one revolution of the Earth (MATLAB
+        returns an empty matrix), which includes parallel headings.
 
     Examples
     --------
     >>> import numpy as np
-    >>> lat1, lon1 = np.radians(40), np.radians(-74)
-    >>> lat2, lon2 = np.radians(51), np.radians(0)
-    >>> bearing1 = np.radians(45)
-    >>> bearing2 = np.radians(270)
-    >>> result = rhumb_intersect(lat1, lon1, bearing1, lat2, lon2, bearing2)
-    >>> result.valid  # May or may not intersect
+    >>> result = rhumb_intersect(0.0, 0.0, np.radians(45),
+    ...                          0.0, np.radians(10), np.radians(-45))
+    >>> result.valid
     True
-
-    Notes
-    -----
-    Unlike great circles, two rhumb lines may not intersect (if bearings
-    are parallel or if the lines diverge before meeting).
+    >>> round(float(np.degrees(result.lon)), 6)
+    5.0
     """
-    # Convert to isometric coordinates
-    psi1 = _isometric_latitude(lat1)
-    psi2 = _isometric_latitude(lat2)
+    a = ellipsoid.a
+    e = np.sqrt(ellipsoid.e2)
+    x1, y1 = a * lon1, _mercator_y(lat1, a, e)
+    x2, y2 = a * lon2, _mercator_y(lat2, a, e)
+    s1, c1 = np.sin(bearing1), np.cos(bearing1)
+    s2, c2 = np.sin(bearing2), np.cos(bearing2)
 
-    # Rhumb lines in isometric coordinates are straight lines:
-    # psi = psi0 + (lon - lon0) / tan(bearing)
-    # or lon = lon0 + (psi - psi0) * tan(bearing)
+    term11 = c2 * (x2 - x1) + s2 * (y1 - y2)
+    term12 = c1 * (x2 - x1) + s1 * (y1 - y2)
+    denom = s1 * c2 - s2 * c1
+    delta_x = 2 * np.pi * a
 
-    tan_b1 = np.tan(bearing1)
-    tan_b2 = np.tan(bearing2)
-
-    # Check for parallel lines
-    if abs(tan_b1 - tan_b2) < 1e-12:
+    best = None
+    if denom != 0:
+        for k2 in (-1, 0, 1):
+            r1 = (term11 + k2 * c2 * delta_x) / denom
+            r2 = (term12 + k2 * c1 * delta_x) / denom
+            if r1 > 0 and r2 > 0 and (best is None or r1 + r2 < best[0] + best[1]):
+                best = (r1, r2)
+    if best is None or best[0] > delta_x or best[1] > delta_x:
         return RhumbIntersectionResult(0.0, 0.0, False)
 
-    # Check for meridional lines (bearing = 0 or π)
-    if abs(np.cos(bearing1)) > 0.99999:
-        # First rhumb is nearly meridional (north-south)
-        lon_i = lon1
-        if abs(np.cos(bearing2)) > 0.99999:
-            # Both are meridional - no intersection unless same longitude
-            if abs(lon1 - lon2) < 1e-12:
-                # Same meridian, infinite intersections
-                return RhumbIntersectionResult((lat1 + lat2) / 2, lon1, True)
-            return RhumbIntersectionResult(0.0, 0.0, False)
-        psi_i = psi2 + (lon_i - lon2) / tan_b2
-    elif abs(np.cos(bearing2)) > 0.99999:
-        # Second rhumb is nearly meridional
-        lon_i = lon2
-        psi_i = psi1 + (lon_i - lon1) / tan_b1
-    else:
-        # General case
-        # lon = lon1 + (psi - psi1) * tan_b1
-        # lon = lon2 + (psi - psi2) * tan_b2
-        # lon1 + (psi - psi1) * tan_b1 = lon2 + (psi - psi2) * tan_b2
-        # psi * (tan_b1 - tan_b2) = lon2 - lon1 + psi1*tan_b1 - psi2*tan_b2
-
-        psi_i = (lon2 - lon1 + psi1 * tan_b1 - psi2 * tan_b2) / (tan_b1 - tan_b2)
-        lon_i = lon1 + (psi_i - psi1) * tan_b1
-
-    # Convert back to geodetic latitude
-    lat_i = _inverse_isometric_latitude(psi_i)
-
-    # Check if valid (within reasonable range)
-    if abs(lat_i) > np.pi / 2:
-        return RhumbIntersectionResult(0.0, 0.0, False)
-
-    # Normalize longitude
-    lon_i = ((lon_i + np.pi) % (2 * np.pi)) - np.pi
-
-    return RhumbIntersectionResult(float(lat_i), float(lon_i), True)
+    x = best[0] * s1 + x1
+    y = best[0] * c1 + y1
+    chi = 2 * np.arctan(np.tanh(y / (2 * a)))
+    lat = _conformal_to_geodetic_lat(np.sin(chi), np.cos(chi), e)
+    lon = x / a
+    if not -np.pi <= lon < np.pi:
+        lon = np.mod(lon + np.pi, 2 * np.pi) - np.pi
+    return RhumbIntersectionResult(lat, float(lon), True)
 
 
 def rhumb_midpoint(

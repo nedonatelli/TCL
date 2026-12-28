@@ -495,12 +495,11 @@ class TestRhumbReference:
         la2, lo2, b2 = d(10), d(20), d(315)
         res = rhumb_intersect(la1, lo1, b1, la2, lo2, b2)
         assert res.valid
-        assert np.degrees(rhumb_bearing(la1, lo1, res.lat, res.lon)) == pytest.approx(
-            45.0, abs=1e-6
-        )
-        assert np.degrees(rhumb_bearing(la2, lo2, res.lat, res.lon)) == pytest.approx(
-            315.0, abs=1e-6
-        )
+        # The intersection is ellipsoidal (WGS84), so check ellipsoidal bearings.
+        b1_back = indirect_rhumb(la1, lo1, res.lat, res.lon).bearing
+        b2_back = indirect_rhumb(la2, lo2, res.lat, res.lon).bearing
+        assert np.degrees(b1_back) == pytest.approx(45.0, abs=1e-9)
+        assert np.degrees(b2_back) % 360 == pytest.approx(315.0, abs=1e-9)
 
     def test_rhumb_intersect_meridional(self):
         res = rhumb_intersect(d(10), d(5), 0.0, d(20), 0.0, d(90))
