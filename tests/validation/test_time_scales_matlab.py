@@ -221,8 +221,14 @@ class TestEpochs:
         ids=[n for n, _ in _EPOCHS if n.startswith("bes")],
     )
     def test_besselian_epoch2tdb(self, case):
+        # Bit-identical on macOS; on Linux (CI) pyerfa's epb2jd, the one
+        # multiply-add 15019.81352 + (epb - 1900) * DTY, came out one ulp
+        # off in 3 of 6 cases, as a compiler fuses it or not.
         _, c = case
-        assert besselian_epoch2tdb(c["epoch"].item()) == _pair(c["tdb"])
+        got = besselian_epoch2tdb(c["epoch"].item())
+        want = _pair(c["tdb"])
+        assert got[0] == want[0]
+        assert abs(got[1] - want[1]) <= 2 * math.ulp(want[1])
 
     @pytest.mark.parametrize(
         "case",

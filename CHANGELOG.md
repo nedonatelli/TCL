@@ -20,7 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unchanged. With these, all 21 time-scale functions in the map are compared
   against MATLAB (`scripts/matlab_capture/capture_time_scales.m`; MEX files
   compiled from the in-tree SOFA sources): 19 are bit-identical on every
-  captured case, including a time inside the 2016-12-31 leap second, the
+  captured case on macOS (`besselian_epoch2tdb` is one ulp off in 3 of 6
+  cases on Linux, where pyerfa's multiply-add rounds differently), including a time inside the 2016-12-31 leap second, the
   1965 drift era and dubious years (pytcl warns where MATLAB does).
   `tt2tdb` and `tdb2tt` agree to 4e-14 s without a clock location; with one,
   MATLAB differs by up to 4.3 microseconds because it counts UT1 from noon
