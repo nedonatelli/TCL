@@ -5,15 +5,12 @@ results with no signal: the fix is only real if the loud behavior is
 exercised.
 """
 
-import sys
-
 import numpy as np
 import pytest
 
 from pytcl.assignment_algorithms.data_association import (
     compute_association_cost,
 )
-from pytcl.core.exceptions import ConvergenceError
 from pytcl.dynamic_estimation.kalman.linear import kf_update
 from pytcl.dynamic_estimation.smoothers import two_filter_smoother
 from pytcl.mathematical_functions.special_functions.hypergeometric import (
@@ -22,35 +19,15 @@ from pytcl.mathematical_functions.special_functions.hypergeometric import (
 from pytcl.navigation.geodesy import inverse_geodetic
 
 
-class TestVincentyAntipodal:
-    ANTIPODAL = (0.0, 0.0, np.radians(0.5), np.radians(179.7))
-
-    def test_falls_back_to_geographiclib(self):
+class TestNearlyAntipodal:
+    def test_matches_geographiclib(self):
+        """Vincenty, used until v2.14, did not converge here and its partial
+        answer was 3.7 km / 22 degrees off."""
         geographiclib = pytest.importorskip("geographiclib.geodesic")
-        dist, az1, _ = inverse_geodetic(*self.ANTIPODAL)
+        dist, az1, _ = inverse_geodetic(0.0, 0.0, np.radians(0.5), np.radians(179.7))
         ref = geographiclib.Geodesic.WGS84.Inverse(0.0, 0.0, 0.5, 179.7)
-        # The unconverged Vincenty result was 3.7 km / 22 degrees off;
-        # the Karney fallback matches geographiclib to the cache's
-        # 1e-10 rad input quantization (~sub-millimeter).
-        np.testing.assert_allclose(dist, ref["s12"], atol=1e-2)
-        np.testing.assert_allclose(np.degrees(az1), ref["azi1"], atol=1e-6)
-
-    def test_raises_without_geographiclib(self, monkeypatch):
-        import pytcl.navigation.geodesy as geo
-
-        # The lru_cache would replay the fallback result; call the
-        # uncached implementation with geographiclib made unimportable.
-        monkeypatch.setitem(sys.modules, "geographiclib", None)
-        monkeypatch.setitem(sys.modules, "geographiclib.geodesic", None)
-        with pytest.raises(ConvergenceError, match="did not converge"):
-            geo._inverse_geodetic_cached.__wrapped__(
-                0.0,
-                0.0,
-                np.radians(0.5),
-                np.radians(179.7),
-                6378137.0,
-                1.0 / 298.257223563,
-            )
+        np.testing.assert_allclose(dist, ref["s12"], rtol=0, atol=2e-8)
+        np.testing.assert_allclose(np.degrees(az1), ref["azi1"], rtol=0, atol=1e-10)
 
 
 class TestAssociationNoise:

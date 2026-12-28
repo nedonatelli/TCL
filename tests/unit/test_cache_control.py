@@ -1,20 +1,20 @@
-"""The published cache-control surface, across all five caches.
+"""The published cache-control surface, across all four caches.
 
-Eleven exported functions -- ``clear_*_cache``, ``get_*_cache_info``, and
+Nine exported functions -- ``clear_*_cache``, ``get_*_cache_info``, and
 ``configure_magnetic_cache`` -- had no test reaching any of them. They are the
 largest cluster on the public-API coverage allowlist (gh-49), and they are the
 same surface gh-26 raises for mutable sharing between callers, so they are
 written together rather than one at a time.
 
 The assertions are relational, because that is where a cache can be wrong. A
-test that calls ``clear_geodesy_cache()`` and checks nothing raised would
+test that calls ``clear_legendre_cache()`` and checks nothing raised would
 satisfy the coverage gate while verifying nothing.
 
 The property that matters most is **cold equals warm**: a cache must not change
 an answer. That catches a cache returning a stale value and a cache keyed too
 loosely, neither of which shows up in occupancy counters.
 
-The five caches report through three different shapes -- a bare ``CacheInfo``
+The four caches report through three different shapes -- a bare ``CacheInfo``
 namedtuple, a dict of named ``CacheInfo`` values, and a flat dict of ints -- so
 each is normalized before comparison rather than asserted against a single
 assumed layout.
@@ -45,11 +45,6 @@ from pytcl.magnetism.wmm import (
     get_magnetic_cache_info,
     wmm,
 )
-from pytcl.navigation.geodesy import (
-    clear_geodesy_cache,
-    get_geodesy_cache_info,
-    inverse_geodetic,
-)
 from pytcl.navigation.great_circle import (
     clear_great_circle_cache,
     great_circle_distance,
@@ -72,10 +67,10 @@ class Counters(NamedTuple):
 
 
 def _read(info) -> list[Counters]:
-    """Normalize the three reporting shapes the five caches use.
+    """Normalize the three reporting shapes the four caches use.
 
     ``get_legendre_cache_info`` returns a bare ``CacheInfo``;
-    ``get_magnetic_cache_info`` a flat dict of ints; the other three a dict
+    ``get_magnetic_cache_info`` a flat dict of ints; the other two a dict
     keyed by routine, holding either ``CacheInfo`` or a nested dict. Reading
     them in one place keeps every assertion about behavior rather than about
     which shape a particular module happens to use -- and stops the branching
@@ -128,12 +123,6 @@ class Cache(NamedTuple):
 CACHES = [
     # magnetic is handled separately: it is the only one with a configure
     # entry point, and its assertions live in its own class below.
-    Cache(
-        "geodesy",
-        clear_geodesy_cache,
-        get_geodesy_cache_info,
-        lambda: inverse_geodetic(DC[0], DC[1], NYC[0], NYC[1]),
-    ),
     Cache(
         "great_circle",
         clear_great_circle_cache,
@@ -315,11 +304,11 @@ def test_the_caches_are_independent():
     assert len(populated) == len(CACHES), f"only {populated} were populated"
 
     # clear one, and only one, and confirm the others are untouched
-    clear_geodesy_cache()
-    assert _totals(get_geodesy_cache_info()).currsize == 0
+    clear_great_circle_cache()
+    assert _totals(get_great_circle_cache_info()).currsize == 0
     for entry in CACHES:
-        if entry.label == "geodesy":
+        if entry.label == "great_circle":
             continue
         assert _totals(entry.info()).currsize > 0, (
-            f"clearing the geodesy cache also emptied {entry.label}"
+            f"clearing the great-circle cache also emptied {entry.label}"
         )

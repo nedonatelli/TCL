@@ -17,14 +17,12 @@ from pytcl.navigation.geodesy import (
     WGS84,
     Ellipsoid,
     OsculatingSphere,
-    clear_geodesy_cache,
     direct_geodetic,
     ecef_to_enu,
     ecef_to_geodetic,
     ecef_to_ned,
     enu_to_ecef,
     geodetic_to_ecef,
-    get_geodesy_cache_info,
     haversine_distance,
     inverse_geodetic,
     ned_to_ecef,
@@ -131,8 +129,6 @@ __all__ = [
     # these were private for no stated reason. The great-circle accessor is
     # aliased because "get_cache_info" says nothing about which of the two
     # caches in this package it reports.
-    "clear_geodesy_cache",
-    "get_geodesy_cache_info",
     "clear_great_circle_cache",
     "get_great_circle_cache_info",
     # Ellipsoids

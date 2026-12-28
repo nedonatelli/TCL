@@ -16,17 +16,17 @@ Overview
 Geodesy provides the mathematical foundation for navigation:
 
 - **Geodetic datums**: Earth ellipsoid models (WGS84)
-- **Distance calculations**: Vincenty, Haversine methods
+- **Distance calculations**: Karney geodesics, Haversine
 - **Local frames**: ECEF and ENU conversions
 - **Great circles**: Shortest paths on Earth
 
 Geodetic Calculations
 ---------------------
 
-**Vincenty's Formulae**
-   - High accuracy (< 0.5mm)
+**Karney's Geodesics**
+   - Accurate to round-off (about 1e-8 m)
    - Works for all distances
-   - Handles antipodal points
+   - Handles nearly antipodal points
 
 **Haversine Formula**
    - Simpler calculation
@@ -40,7 +40,7 @@ Code Highlights
 
 The example demonstrates:
 
-- ``inverse_geodetic()`` (Vincenty) for accurate distances and azimuths
+- ``inverse_geodetic()`` (Karney) for accurate distances and azimuths
 - ``direct_geodetic()`` for the point reached from a bearing and distance
 - ``haversine_distance()`` for quick spherical-Earth distances
 - ``geodetic_to_ecef()``/``ecef_to_geodetic()`` and ``ecef_to_enu()``/

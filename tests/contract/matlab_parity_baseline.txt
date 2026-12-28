@@ -23,5 +23,3 @@ Mathematical Functions | UniformD
 Mathematical Functions | vec
 Mathematical Functions | VonMisesD
 Mathematical Functions | WishartD
-Navigation | directGeodeticProb
-Navigation | indirectGeodeticProb
