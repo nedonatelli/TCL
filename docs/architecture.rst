@@ -41,7 +41,7 @@ it depends on; only the structurally significant edges are drawn.
 
        subgraph Geometry_and_Navigation
            CS["coordinate_systems<br/>12 modules"]
-           NA["navigation<br/>5 modules"]
+           NA["navigation<br/>6 modules"]
            AS["astronomical<br/>10 modules"]
        end
 
@@ -212,8 +212,8 @@ Counts are measured from the packages themselves rather than asserted;
      - 66
      - Spherical-harmonic gravity, EGM, solid Earth tides
    * - ``navigation``
-     - 5
-     - 100
+     - 6
+     - 98
      - Geodesy, great circle and rhumb line, INS and INS/GNSS
    * - ``clustering``
      - 4

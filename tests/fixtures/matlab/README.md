@@ -615,6 +615,11 @@ matlab-tcl a9acd8f; every function is a `.m` and ran as shipped). Consumer:
 `case,key,nRow,nCol,v1,v2,...` row-major, `%.17g`; a 0x0 quantity is an empty
 MATLAB result. WGS84 and a 6,371,000 m sphere, passed explicitly.
 
+- `nav_geodetic.csv`: 13 `indirectGeodeticProb` pairs (`inv*`, `in` = lat1,
+  lon1, lat2, lon2: `az1`, `dist`, `az2`) and 8 `directGeodeticProb` cases
+  (`dir*`, `in` = lat, lon, az, dist: `latLon`, `azEnd`), plus 2 indirect
+  pairs on a prolate ellipsoid with f = -1/300 (`pinv*`). MATLAB is wrong on
+  `inv12`, `inv13` (nearly antipodal, lat2 = -lat1) and both `pinv*`.
 - `nav_rhumb.csv`: 7 `directRhumbProblem` (algorithm 0, `carlton`) and
   `directRhumbSpherProblem` (`spher`) cases (`rdir*`, `in` = lat, lon, az,
   dist), including a 270-degree and an 89.9999-degree heading; 8

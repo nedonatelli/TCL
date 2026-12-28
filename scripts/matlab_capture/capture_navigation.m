@@ -1,5 +1,7 @@
 %CAPTURE_NAVIGATION Capture MATLAB TCL reference values for the Navigation
 %functions matched by pytcl.navigation:
+%  directGeodeticProb, indirectGeodeticProb    geodesy.direct_geodetic,
+%                                              geodesy.inverse_geodetic
 %  directRhumbProblem, indirectRhumbProblem    rhumb.direct_rhumb,
 %                                              rhumb.indirect_rhumb
 %  directRhumbSpherProblem,                    rhumb.direct_rhumb_spherical,
@@ -11,14 +13,15 @@
 %
 %Captured with MATLAB R2026a against matlab-tcl a9acd8f. All are .m files and
 %ran as shipped. Every call passes its algorithm, radius and ellipsoid
-%explicitly (WGS84: a=6378137, f=1/298.257223563), so no defaults are
-%consulted. directRhumbProblem uses algorithm 0 (Carlton, its default; pytcl
-%has no counterpart to the approximate algorithm 1); indirectRhumbProblem uses
-%height 0. An empty rhumbIntersect result
-%(no intersection) is written as a 0x0 quantity.
+%explicitly (WGS84: a=6378137, f=1/298.257223563, except the prolate pinv
+%cases), so no defaults are consulted. directRhumbProblem uses algorithm 0
+%(Carlton, its default; pytcl has no counterpart to the approximate algorithm
+%1); indirectRhumbProblem uses height 0. An empty rhumbIntersect result (no
+%intersection) is written as a 0x0 quantity.
 %
 %Format: one line per quantity, case,key,nRow,nCol,v1,v2,... values row-major,
 %%.17g. Scalars are 1x1. Files:
+%  nav_geodetic.csv      geodesic direct (dir*) and indirect (inv*)
 %  nav_rhumb.csv         ellipsoidal and spherical rhumb direct/indirect
 %  nav_great_circle.csv  azimuth, distance, intersect
 %  nav_rhumb_intersect.csv rhumbIntersect
@@ -42,6 +45,58 @@ pairs=[ 40,-74, 40.5,-73;
         80,-10, 82,150;
         30,0, -29.9,179.8;
         0,0, 0.5,179.7];
+%Geodesic indirects add: the same point; a pole; an equatorial pair past the
+%(1-f)*pi longitude where the geodesic leaves the equator; and two
+%lat2 = -lat1 nearly antipodal pairs on which MATLAB's iteration fails.
+gpairs=[pairs;
+        -45,60, -45,60;
+        90,0, 10,40;
+        0,0, 0,179.5;
+        0.1,0, -0.1,179.4;
+        2.4189701103227047e-05,0, -2.4189701103227047e-05,179.98097007312074];
+%[lat,lon,az(deg),dist(m)] for the geodesic directs.
+gdirects=[ 40,-74, 45, 1e5;
+           51.5,0, 135, 1.2e7;
+           0,0, 90, 1e7;
+           10,20, 0, 5e6;
+           -60,170, 270, 3e6;
+           85,30, 10, 4e5;
+           20,-100, 300, 2e7;
+           90,0, 120, 5e6];
+fid=fopen(fullfile(OUTPUT_DIR,'nav_geodetic.csv'),'w');
+for k=1:size(gpairs,1)
+    p=gpairs(k,:)*d;
+    [az1,dist,az2]=indirectGeodeticProb(p(1:2).',p(3:4).',a,f);
+    name=sprintf('inv%d',k);
+    writeQ(fid,name,'in',p);
+    writeQ(fid,name,'az1',az1);
+    writeQ(fid,name,'dist',dist);
+    writeQ(fid,name,'az2',az2);
+end
+%On a prolate ellipsoid (f=-1/300), lat2 = -lat1 pairs at the longitude
+%differences where MATLAB's nearly antipodal branch runs; inputs in radians.
+ppairs=[-0.017453292519943295,0, 0.017453292519943295,3.1311220896737777;
+        -0.17453292519943295,0, 0.17453292519943295,0.010312287251727082];
+for k=1:size(ppairs,1)
+    p=ppairs(k,:);
+    [az1,dist,az2]=indirectGeodeticProb(p(1:2).',p(3:4).',a,-1/300);
+    name=sprintf('pinv%d',k);
+    writeQ(fid,name,'in',p);
+    writeQ(fid,name,'az1',az1);
+    writeQ(fid,name,'dist',dist);
+    writeQ(fid,name,'az2',az2);
+end
+for k=1:size(gdirects,1)
+    p=gdirects(k,:);
+    in=[p(1)*d,p(2)*d,p(3)*d,p(4)];
+    [latLon,azEnd]=directGeodeticProb(in(1:2).',in(3),in(4),a,f);
+    name=sprintf('dir%d',k);
+    writeQ(fid,name,'in',in);
+    writeQ(fid,name,'latLon',latLon.');
+    writeQ(fid,name,'azEnd',azEnd);
+end
+fclose(fid);
+
 %Rhumb directs stay short of the pole. 270 degrees is due west written outside
 %[-pi, pi]; 89.9999 degrees is just outside MATLAB's east-west branch.
 rdirects=[ 40,-74, 45, 1e5;

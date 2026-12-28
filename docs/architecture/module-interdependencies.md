@@ -11,7 +11,7 @@ pytcl/
 │   └── types.py                # Used by: all modules (type definitions)
 │
 ├── navigation/
-│   ├── geodesy.py              # CACHED: inverse_geodetic, direct_geodetic
+│   ├── geodesy.py              # inverse_geodetic, direct_geodetic (Karney)
 │   │   └── Uses: numpy, functools.lru_cache
 │   │   └── Exports: WGS84, GRS80, SPHERE ellipsoids
 │   │
@@ -115,8 +115,6 @@ pytcl/
 |--------|----------|------------|---------|
 | `navigation.great_circle` | `great_circle_distance` | 256 | Angular distance |
 | `navigation.great_circle` | `great_circle_azimuth` | 256 | Initial bearing |
-| `navigation.geodesy` | `inverse_geodetic` | 128 | Vincenty inverse |
-| `navigation.geodesy` | `direct_geodetic` | 128 | Vincenty direct |
 | `astronomical.reference_frames` | `precession_matrix` | 128 | Precession computation |
 | `astronomical.reference_frames` | `nutation_matrix` | 128 | Nutation computation |
 | `gravity.spherical_harmonics` | `associated_legendre` | 64 | Legendre polynomials |
@@ -131,15 +129,12 @@ Each cached module provides:
 Example:
 ```python
 from pytcl.navigation.great_circle import clear_great_circle_cache, get_cache_info
-from pytcl.navigation.geodesy import clear_geodesy_cache, get_geodesy_cache_info
 
 # Check cache statistics
 print(get_cache_info())
-print(get_geodesy_cache_info())
 
 # Clear caches when needed
 clear_great_circle_cache()
-clear_geodesy_cache()
 ```
 
 ## Performance-Critical Paths
@@ -169,7 +164,7 @@ ICRF Position → astronomical.reference_frames (CACHED) → ITRF Position
 ```
 Origin/Destination → navigation.great_circle (CACHED) → Waypoints
                               ↓
-                    navigation.geodesy (CACHED for ellipsoidal)
+                    navigation.geodesy (ellipsoidal)
 ```
 
 ## Logging Hierarchy
@@ -179,7 +174,6 @@ All modules use hierarchical loggers under `pytcl.*`:
 ```
 pytcl
 ├── pytcl.navigation.great_circle
-├── pytcl.navigation.geodesy
 ├── pytcl.astronomical.reference_frames
 ├── pytcl.gravity.egm
 └── pytcl.gravity.spherical_harmonics

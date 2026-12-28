@@ -45,7 +45,6 @@ pyTCL uses multi-level caching for computationally expensive operations:
 | gravity.spherical_harmonics | associated_legendre | 64 | 8 decimals |
 | astronomical.reference_frames | precession_matrix | 128 | 0.001 days |
 | navigation.great_circle | distance/azimuth | 256 | exact inputs |
-| navigation.geodesy | inverse/direct | 128 | 10 decimals |
 | magnetism.wmm | magnetic_field_spherical | 1024 | 6 decimals |
 
 #### Caching Guidelines
@@ -133,7 +132,6 @@ Each cached module provides management functions:
 ```python
 # Navigation caching
 from pytcl.navigation.great_circle import clear_great_circle_cache, get_cache_info
-from pytcl.navigation.geodesy import clear_geodesy_cache, get_geodesy_cache_info
 
 # Magnetism caching
 from pytcl.magnetism import (
@@ -187,7 +185,6 @@ All modules use hierarchical loggers under `pytcl.*`:
 ```
 pytcl
 ├── pytcl.navigation.great_circle
-├── pytcl.navigation.geodesy
 ├── pytcl.astronomical.reference_frames
 ├── pytcl.gravity.egm
 ├── pytcl.gravity.spherical_harmonics

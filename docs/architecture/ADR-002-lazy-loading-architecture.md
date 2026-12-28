@@ -13,7 +13,7 @@ pyTCL includes several modules that require loading large datasets:
    - Load time: 0.5-15 seconds depending on model
 
 2. **Navigation Models** (`pytcl/navigation/`)
-   - Geodetic calculations: Vincenty iterations (10-100 per call)
+   - Geodetic calculations: iterative geodesic solutions
    - Great circle: Trigonometric computations
    - Load time: Minimal, but repeated calls add up
 
@@ -108,12 +108,10 @@ The navigation module implements Patterns 3 and 4:
    - Keys are the exact input floats; inputs are not rounded (since v2.12.0)
    - Cache management: `clear_great_circle_cache()`, `get_cache_info()`
 
-2. **`pytcl/navigation/geodesy.py`**:
-   - `_inverse_geodetic_cached()`: Cached Vincenty inverse (128 entries)
-   - `_direct_geodetic_cached()`: Cached Vincenty direct (128 entries)
-   - Keyed on the exact inputs (until v2.13 rounded to 1e-10 rad and 1 mm,
-     which moved results by up to 0.95 mm)
-   - Cache management: `clear_geodesy_cache()`, `get_geodesy_cache_info()`
+2. **`pytcl/navigation/geodesy.py`**: cached Vincenty `inverse_geodetic` and
+   `direct_geodetic` until v2.14, when the Karney port replaced Vincenty and
+   the cache and `clear_geodesy_cache()` / `get_geodesy_cache_info()` were
+   removed.
 
 ### Cache Configuration Guidelines
 
@@ -121,8 +119,6 @@ The navigation module implements Patterns 3 and 4:
 |--------|----------|------------|-----------|------------------|
 | great_circle | distance | 256 | exact | Batch navigation |
 | great_circle | azimuth | 256 | exact | Path planning |
-| geodesy | inverse | 128 | exact | Survey calculations |
-| geodesy | direct | 128 | exact | Waypoint generation |
 | ref_frames | precession | 128 | 0.001 days | Epoch conversions |
 | spherical_harmonics | legendre | 64 | 8 decimals | Gravity evaluation |
 
@@ -154,10 +150,6 @@ pytcl.navigation.great_circle
     └── Uses: functools.lru_cache, logging
     └── Cached: great_circle_distance, great_circle_azimuth
 
-pytcl.navigation.geodesy
-    └── Uses: functools.lru_cache, logging
-    └── Cached: inverse_geodetic, direct_geodetic
-
 pytcl.astronomical.reference_frames
     └── Uses: functools.lru_cache, logging
     └── Cached: precession_matrix, nutation_matrix
@@ -174,7 +166,6 @@ Based on local benchmarks:
 | Operation | Uncached | Cached | Speedup |
 |-----------|----------|--------|---------|
 | great_circle_distance | 1.5 us | 0.3 us | 5x |
-| inverse_geodetic | 8.2 us | 0.4 us | 20x |
 | precession_matrix | 12.5 us | 0.5 us | 25x |
 | associated_legendre (n=360) | 850 us | 1.2 us | 700x |
 

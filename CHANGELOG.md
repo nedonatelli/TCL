@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Geodesics compared against MATLAB.** `direct_geodetic` and
+  `inverse_geodetic` are checked against MATLAB's `directGeodeticProb` and
+  `indirectGeodeticProb` on 21 WGS84 cases and 2 prolate ones
+  (`scripts/matlab_capture/capture_navigation.m`): angles agree to 1.5e-14
+  rad and distances to 3.7e-9 m, except on the four cases where MATLAB is
+  wrong (#325).
 - **Rhumb-line and great-circle functions compared against MATLAB.**
   `direct_rhumb`, `direct_rhumb_spherical`, `indirect_rhumb`,
   `indirect_rhumb_spherical`, `rhumb_intersect`, `great_circle_inverse`,
@@ -232,6 +238,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`direct_geodetic` and `inverse_geodetic` use Karney's algorithm.** They
+  are ports of MATLAB's `directGeodeticProb` and `indirectGeodeticProb`,
+  replacing Vincenty. Results change for every input: distances by up to
+  2e-5 m and longitudes by up to 1.4e-11 rad, toward geographiclib, which
+  they now match to 1.3e-8 m on 80,000 sampled pairs. Nearly antipodal pairs
+  no longer fall back to geographiclib or raise `ConvergenceError`; they
+  converge like any other pair. Three MATLAB defects in `indirectGeodeticProb`
+  are fixed rather than copied (#325): its bisection bracket and a
+  cancellation in cos(alpha2) each leave some nearly antipodal pairs up to
+  2e7 m short, and on prolate ellipsoids its nearly antipodal starting
+  estimate does the same. An uncached inverse takes about 42 us, against 10
+  us for Vincenty; the direct problem is unchanged at 8 us.
 - **`tt2tdb` and `tdb2tt` no longer depend on how the date is split** (#321).
   The topocentric terms need UT1 as a fraction of the day from midnight.
   pytcl took it from the smaller part of the date, which counts from midnight
@@ -306,6 +324,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which is plain JPDA, not MATLAB's Set JPDA. A contract
   test now checks that every map target imports and that every MATLAB
   function a docstring claims to port has a row.
+
+### Removed
+
+- **`clear_geodesy_cache` and `get_geodesy_cache_info`.** The geodesy cache
+  held Vincenty results; the Karney port has no per-call cache, so the two
+  functions are gone from `pytcl.navigation` and `pytcl.navigation.geodesy`.
 
 ### Fixed
 

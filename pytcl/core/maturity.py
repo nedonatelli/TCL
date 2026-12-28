@@ -156,6 +156,7 @@ MODULE_MATURITY: Dict[str, MaturityLevel] = {
     # Navigation
     "navigation.ins_gnss": MaturityLevel.MATURE,
     "navigation.geodesy": MaturityLevel.MATURE,
+    "navigation._karney": MaturityLevel.MATURE,  # v2.14 MATLAB port; geographiclib-checked
     "navigation.great_circle": MaturityLevel.MATURE,
     # Coordinate Systems
     "coordinate_systems.jacobians.jacobians": MaturityLevel.MATURE,

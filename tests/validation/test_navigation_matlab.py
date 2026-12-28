@@ -1,11 +1,13 @@
-"""MATLAB TCL comparison for rhumb lines and great circles.
+"""MATLAB TCL comparison for geodesics, rhumb lines and great circles.
 
 Fixtures from ``scripts/matlab_capture/capture_navigation.m`` (R2026a,
-matlab-tcl a9acd8f). pytcl agrees with MATLAB to rounding except in three
-places where MATLAB is wrong and pytcl is not (#323): a due-west heading
-written as 270 degrees in ``directRhumbSpherProblem``, cancellation just
-outside MATLAB's east-west rhumb branch, and ``greatCircleIntersect`` when
-the two bearings point to opposite sides of the line between the sensors.
+matlab-tcl a9acd8f). pytcl agrees with MATLAB to rounding except where
+MATLAB is wrong and pytcl is not: a due-west heading written as 270 degrees
+in ``directRhumbSpherProblem``, cancellation just outside MATLAB's east-west
+rhumb branch, and ``greatCircleIntersect`` when the two bearings point to
+opposite sides of the line between the sensors (#323); and
+``indirectGeodeticProb`` on nearly antipodal pairs with lat2 = -lat1 and,
+for prolate ellipsoids, in its nearly antipodal starting estimate (#325).
 """
 
 import math
@@ -16,6 +18,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from pytcl.navigation.geodesy import Ellipsoid, direct_geodetic, inverse_geodetic
 from pytcl.navigation.great_circle import (
     great_circle_distance,
     great_circle_intersect,
@@ -34,9 +37,10 @@ pytestmark = pytest.mark.matlab_validated
 FIXTURE_DIR = Path(__file__).parent.parent / "fixtures" / "matlab"
 SPHERE_R = 6371000.0
 
-# Measured at most 9.6e-15 rad over every angle compared here.
+# Measured at most 1.5e-14 rad over every angle compared here.
 ANGLE_TOL = 5e-14
-# Measured at most 1.5e-14 relative (great circles, spherical rhumbs).
+# Measured at most 1.5e-14 relative (geodesics, great circles, spherical
+# rhumbs).
 DIST_RTOL = 8e-14
 # Measured 6.3e-13 relative on rinv8, a nearly east-west line whose length is
 # the meridian arc over cos(azimuth); the rest are at most 5.4e-14.
@@ -68,11 +72,68 @@ def _angle_close(got, want, tol=ANGLE_TOL):
     assert abs(math.remainder(got - want, 2 * math.pi)) <= tol
 
 
+GEODETIC_INVERSE = _cases("nav_geodetic.csv", "inv", 13)
+GEODETIC_DIRECT = _cases("nav_geodetic.csv", "dir", 8)
+GEODETIC_PROLATE = _cases("nav_geodetic.csv", "pinv", 2)
+PROLATE = Ellipsoid(6378137.0, -1 / 300)
+# Nearly antipodal lat2 = -lat1 pairs on which MATLAB's iteration fails.
+GEODETIC_MATLAB_FAILS = ("inv12", "inv13")
 RHUMB_DIRECT = _cases("nav_rhumb.csv", "rdir", 7)
 RHUMB_INVERSE = _cases("nav_rhumb.csv", "rinv", 8)
 GC_INVERSE = _cases("nav_great_circle.csv", "gc", 8)
 GC_INTERSECT = _cases("nav_great_circle.csv", "gcx", 5)
 RHUMB_INTERSECT = _cases("nav_rhumb_intersect.csv", "rx", 8)
+
+
+@pytest.mark.parametrize(
+    "case", [k for k in GEODETIC_INVERSE if k not in GEODETIC_MATLAB_FAILS]
+)
+def test_inverse_geodetic(case):
+    c = _load("nav_geodetic.csv")[case]
+    dist, az1, az2 = inverse_geodetic(*c["in"])
+    assert dist == pytest.approx(c["dist"][0], rel=DIST_RTOL, abs=0)
+    _angle_close(az1, c["az1"][0])
+    _angle_close(az2, c["az2"][0])
+
+
+@pytest.mark.parametrize("case", GEODETIC_MATLAB_FAILS)
+def test_inverse_geodetic_nearly_antipodal_diverges(case):
+    """MATLAB stalls on these and returns a distance 2e7 m short; pytcl
+    matches geographiclib (measured within 3.8e-9 m)."""
+    geographiclib = pytest.importorskip("geographiclib.geodesic")
+    c = _load("nav_geodetic.csv")[case]
+    lat1, lon1, lat2, lon2 = c["in"]
+    assert lat2 == -lat1
+    ref = geographiclib.Geodesic.WGS84.Inverse(*np.degrees(c["in"]))
+    assert ref["s12"] - c["dist"][0] > 1.9e7
+    dist, az1, az2 = inverse_geodetic(*c["in"])
+    assert dist == pytest.approx(ref["s12"], rel=0, abs=2e-8)
+    _angle_close(az1, math.radians(ref["azi1"]), 1e-12)
+    _angle_close(az2, math.radians(ref["azi2"]), 1e-12)
+
+
+@pytest.mark.parametrize("case", GEODETIC_PROLATE)
+def test_inverse_geodetic_prolate_diverges(case):
+    """MATLAB's nearly antipodal starting estimate, reachable only for
+    f < 0, leaves it 1.97e7 m and 5.5e5 m off here; pytcl matches
+    geographiclib."""
+    geographiclib = pytest.importorskip("geographiclib.geodesic")
+    c = _load("nav_geodetic.csv")[case]
+    ref = geographiclib.Geodesic(PROLATE.a, PROLATE.f).Inverse(*np.degrees(c["in"]))
+    assert abs(ref["s12"] - c["dist"][0]) > 5e5
+    dist, az1, az2 = inverse_geodetic(*c["in"], PROLATE)
+    assert dist == pytest.approx(ref["s12"], rel=0, abs=2e-8)
+    _angle_close(az1, math.radians(ref["azi1"]), 1e-12)
+    _angle_close(az2, math.radians(ref["azi2"]), 1e-12)
+
+
+@pytest.mark.parametrize("case", GEODETIC_DIRECT)
+def test_direct_geodetic(case):
+    c = _load("nav_geodetic.csv")[case]
+    lat2, lon2, az2 = direct_geodetic(*c["in"])
+    _angle_close(lat2, c["latLon"][0])
+    _angle_close(lon2, c["latLon"][1])
+    _angle_close(az2, c["azEnd"][0])
 
 
 @pytest.mark.parametrize("case", RHUMB_DIRECT)
