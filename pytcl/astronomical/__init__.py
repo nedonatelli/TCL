@@ -156,8 +156,14 @@ from pytcl.astronomical.special_orbits import (
 )
 from pytcl.astronomical.time_scales import (
     besselian_epoch2tdb,
+    cal2utc,
+    gps2tai,
+    gps2utc,
     jul_date2jul_epoch,
     jul_epoch2jul_date,
+    tai2gps,
+    tai2tt,
+    tai2utc,
     tcb2tdb,
     tcg2tt,
     tdb2besselian_epoch,
@@ -167,8 +173,13 @@ from pytcl.astronomical.time_scales import (
     tt2gmst,
     tt2last,
     tt2lmst,
+    tt2tai,
     tt2tcg,
     tt2tdb,
+    tt2utc,
+    utc2gps,
+    utc2tai,
+    utc2tt,
 )
 from pytcl.astronomical.time_systems import (
     JD_GPS_EPOCH,  # Julian dates; Time scales; Unix time; GPS week; Sidereal time; Leap seconds; Constants
@@ -219,6 +230,17 @@ __all__ = [
     # Time scales (SOFA/ERFA-backed, two-part Julian dates)
     "tt2tdb",
     "tdb2tt",
+    "cal2utc",
+    "gps2tai",
+    "gps2utc",
+    "tai2gps",
+    "tai2tt",
+    "tai2utc",
+    "tt2tai",
+    "tt2utc",
+    "utc2gps",
+    "utc2tai",
+    "utc2tt",
     "tt2tcg",
     "tcg2tt",
     "tdb2tcb",

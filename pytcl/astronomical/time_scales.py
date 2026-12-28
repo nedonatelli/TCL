@@ -1,10 +1,11 @@
 """
 Relativistic and sidereal time scales.
 
-Completes the astronomical time-scale chains beyond the UTC/TAI/TT
-basics of :mod:`pytcl.astronomical.time_systems`: barycentric and
-geocentric dynamical/coordinate time (TDB, TCB, TCG), Besselian and
-Julian epochs, and Greenwich/local sidereal time.
+The astronomical time-scale chains as two-part Julian dates: UTC, TAI,
+TT and GPS time, barycentric and geocentric dynamical/coordinate time
+(TDB, TCB, TCG), Besselian and Julian epochs, and Greenwich/local
+sidereal time. :mod:`pytcl.astronomical.time_systems` keeps a
+single-float, calendar-input API of its own for UTC, TAI, TT and GPS.
 
 The MATLAB TCL implements these as MEX stubs over the IAU SOFA
 library; this module uses **pyerfa** (ERFA is the liberated SOFA with
@@ -37,6 +38,15 @@ def _erfa():
         ) from e
 
 
+def _ut1_day_fraction(jd1: float, jd2: float, delta_t_ut1: float) -> float:
+    """UT1 as a fraction of the day from midnight, from a TT date in any split.
+
+    A Julian date counts from noon, hence the 0.5. Each part is reduced on
+    its own, so no digits of the fraction are lost to the large part.
+    """
+    return ((jd1 - 0.5) % 1.0 + jd2 % 1.0 - delta_t_ut1 / 86400.0) % 1.0
+
+
 def tt2tdb(
     jd1: float,
     jd2: float,
@@ -62,12 +72,9 @@ def tt2tdb(
         Clock site: east longitude in radians, distance from the
         Earth's rotation axis in kilometers, and distance north of the
         equatorial plane in kilometers. None (default) evaluates the
-        geocentric series only, as the MATLAB default does. The
-        topocentric terms derive the time of day from the
-        smaller-magnitude JD part, so use the canonical half-integer
-        day / fraction split when passing a clock location (a
-        nonstandard split perturbs only the +/-2 microsecond
-        topocentric terms).
+        geocentric series only, as the MATLAB default does. MATLAB takes
+        a TIRS position in meters instead:
+        ``(atan2(y, x), hypot(x, y) / 1000, z / 1000)`` converts it.
 
     Returns
     -------
@@ -82,16 +89,19 @@ def tt2tdb(
 
     Notes
     -----
-    Counterpart of the MATLAB TCL ``TT2TDB``.
+    Counterpart of the MATLAB TCL ``TT2TDB``. The topocentric terms take
+    UT1 as a fraction of the day from midnight, as SOFA's ``iauDtdb``
+    defines it, for any split of the date. MATLAB takes the fraction of
+    the Julian date, which counts from noon, so with a clock location its
+    value differs by up to about 4 microseconds (#321); without one the
+    two agree to 4e-14 s.
     """
     erfa = _erfa()
     if clock_loc is None:
         elong, u, v = 0.0, 0.0, 0.0
     else:
         elong, u, v = clock_loc
-    # UT1 fraction of day for the topocentric terms, per the SOFA
-    # cookbook: TT minus (TT-UT1).
-    ut = ((jd2 if abs(jd1) >= abs(jd2) else jd1) - delta_t_ut1 / 86400.0) % 1.0
+    ut = _ut1_day_fraction(jd1, jd2, delta_t_ut1)
     dtr = erfa.dtdb(jd1, jd2, ut, elong, u, v)
     j1, j2 = erfa.tttdb(jd1, jd2, dtr)
     return float(j1), float(j2)
@@ -129,14 +139,15 @@ def tdb2tt(
     Counterpart of the MATLAB TCL ``TDB2TT``. The TDB-TT difference is
     evaluated at the given epoch (the sub-2-millisecond difference in
     the evaluation epoch is far below the series' own accuracy), as in
-    SOFA's own usage.
+    SOFA's own usage. UT1 for the topocentric terms counts from midnight,
+    where MATLAB's counts from noon, as described in :func:`tt2tdb`.
     """
     erfa = _erfa()
     if clock_loc is None:
         elong, u, v = 0.0, 0.0, 0.0
     else:
         elong, u, v = clock_loc
-    ut = ((jd2 if abs(jd1) >= abs(jd2) else jd1) - delta_t_ut1 / 86400.0) % 1.0
+    ut = _ut1_day_fraction(jd1, jd2, delta_t_ut1)
     dtr = erfa.dtdb(jd1, jd2, ut, elong, u, v)
     j1, j2 = erfa.tdbtt(jd1, jd2, dtr)
     return float(j1), float(j2)
@@ -532,10 +543,290 @@ def tt2last(
     return float(erfa.anp(tt2gast(jd1, jd2, delta_t_ut1) + east_longitude))
 
 
+# GPS time runs a constant 19 s behind TAI.
+_GPS_TAI_DAYS = 19.0 / 86400.0
+
+
+def _two_part(j1, j2) -> Tuple[float, float]:
+    return float(j1), float(j2)
+
+
+def utc2tai(jd1: float, jd2: float) -> Tuple[float, float]:
+    """
+    Convert UTC, as a two-part quasi-Julian date, to TAI.
+
+    UTC is SOFA's quasi-Julian date: a day containing a leap second is
+    86401 (or 86399) SI seconds long, so ``jd2`` runs from 0 to 1 over
+    that day. Before 1972 the offset includes the drift ("rubber
+    seconds") of SOFA's table.
+
+    Parameters
+    ----------
+    jd1, jd2 : float
+        UTC as a two-part quasi-Julian date.
+
+    Returns
+    -------
+    jd1, jd2 : float
+        TAI as a two-part Julian date.
+
+    Warns
+    -----
+    erfa.ErfaWarning
+        For a dubious year (before 1960 or past the leap-second table's
+        horizon), as the MATLAB function warns.
+
+    Examples
+    --------
+    >>> tai = utc2tai(2457754.5, 0.0)  # 2017-01-01T00:00:00 UTC
+    >>> round((tai[0] - 2457754.5 + tai[1]) * 86400.0, 6)
+    37.0
+
+    Notes
+    -----
+    Counterpart of the MATLAB TCL ``UTC2TAI`` (SOFA ``iauUtctai``).
+    """
+    return _two_part(*_erfa().utctai(jd1, jd2))
+
+
+def tai2utc(jd1: float, jd2: float) -> Tuple[float, float]:
+    """
+    Convert TAI, as a two-part Julian date, to UTC.
+
+    Parameters
+    ----------
+    jd1, jd2 : float
+        TAI as a two-part Julian date.
+
+    Returns
+    -------
+    jd1, jd2 : float
+        UTC as a two-part quasi-Julian date (see :func:`utc2tai`).
+
+    Warns
+    -----
+    erfa.ErfaWarning
+        For a dubious year, as the MATLAB function warns.
+
+    Examples
+    --------
+    >>> utc = tai2utc(*utc2tai(2457754.5, 0.25))
+    >>> round(utc[0] - 2457754.5 + utc[1], 12)
+    0.25
+
+    Notes
+    -----
+    Counterpart of the MATLAB TCL ``TAI2UTC`` (SOFA ``iauTaiutc``).
+    """
+    return _two_part(*_erfa().taiutc(jd1, jd2))
+
+
+def tai2tt(jd1: float, jd2: float) -> Tuple[float, float]:
+    """
+    Convert TAI to TT (TT = TAI + 32.184 s), as two-part Julian dates.
+
+    Examples
+    --------
+    >>> tt = tai2tt(2451545.0, 0.0)
+    >>> round(tt[1] * 86400.0, 9)
+    32.184
+
+    Notes
+    -----
+    Counterpart of the MATLAB TCL ``TAI2TT`` (SOFA ``iauTaitt``).
+    """
+    return _two_part(*_erfa().taitt(jd1, jd2))
+
+
+def tt2tai(jd1: float, jd2: float) -> Tuple[float, float]:
+    """
+    Convert TT to TAI (TAI = TT - 32.184 s), as two-part Julian dates.
+
+    Examples
+    --------
+    >>> tai = tt2tai(2451545.0, 0.0)
+    >>> round(tai[1] * 86400.0, 9)
+    -32.184
+
+    Notes
+    -----
+    Counterpart of the MATLAB TCL ``TT2TAI`` (SOFA ``iauTttai``).
+    """
+    return _two_part(*_erfa().tttai(jd1, jd2))
+
+
+def utc2tt(jd1: float, jd2: float) -> Tuple[float, float]:
+    """
+    Convert UTC (two-part quasi-Julian date) to TT, through TAI.
+
+    Examples
+    --------
+    >>> tt = utc2tt(2457754.5, 0.0)
+    >>> round((tt[0] - 2457754.5 + tt[1]) * 86400.0, 6)
+    69.184
+
+    Notes
+    -----
+    Counterpart of the MATLAB TCL ``UTC2TT``.
+    """
+    return tai2tt(*utc2tai(jd1, jd2))
+
+
+def tt2utc(jd1: float, jd2: float) -> Tuple[float, float]:
+    """
+    Convert TT to UTC (two-part quasi-Julian date), through TAI.
+
+    Examples
+    --------
+    >>> utc = tt2utc(*utc2tt(2457754.5, 0.25))
+    >>> round(utc[0] - 2457754.5 + utc[1], 12)
+    0.25
+
+    Notes
+    -----
+    Counterpart of the MATLAB TCL ``TT2UTC``.
+    """
+    return tai2utc(*tt2tai(jd1, jd2))
+
+
+def gps2tai(jd1: float, jd2: float) -> Tuple[float, float]:
+    """
+    Convert GPS time to TAI (TAI = GPS + 19 s), as two-part Julian dates.
+
+    The offset is added to the smaller of the two parts, as in MATLAB.
+
+    Examples
+    --------
+    >>> tai = gps2tai(2451545.0, 0.0)
+    >>> round(tai[1] * 86400.0, 9)
+    19.0
+
+    Notes
+    -----
+    Counterpart of the MATLAB TCL ``GPS2TAI``.
+    """
+    if jd1 < jd2:
+        return float(jd1 + _GPS_TAI_DAYS), float(jd2)
+    return float(jd1), float(jd2 + _GPS_TAI_DAYS)
+
+
+def tai2gps(jd1: float, jd2: float) -> Tuple[float, float]:
+    """
+    Convert TAI to GPS time (GPS = TAI - 19 s), as two-part Julian dates.
+
+    The offset is subtracted from the smaller of the two parts, as in
+    MATLAB.
+
+    Examples
+    --------
+    >>> gps = tai2gps(2451545.0, 0.0)
+    >>> round(gps[1] * 86400.0, 9)
+    -19.0
+
+    Notes
+    -----
+    Counterpart of the MATLAB TCL ``TAI2GPS``.
+    """
+    if jd1 < jd2:
+        return float(jd1 - _GPS_TAI_DAYS), float(jd2)
+    return float(jd1), float(jd2 - _GPS_TAI_DAYS)
+
+
+def gps2utc(jd1: float, jd2: float) -> Tuple[float, float]:
+    """
+    Convert GPS time to UTC (two-part quasi-Julian date), through TAI.
+
+    Examples
+    --------
+    >>> utc = gps2utc(*utc2gps(2457754.5, 0.25))
+    >>> round(utc[0] - 2457754.5 + utc[1], 12)
+    0.25
+
+    Notes
+    -----
+    Counterpart of the MATLAB TCL ``GPS2UTC``.
+    """
+    return tai2utc(*gps2tai(jd1, jd2))
+
+
+def utc2gps(jd1: float, jd2: float) -> Tuple[float, float]:
+    """
+    Convert UTC (two-part quasi-Julian date) to GPS time, through TAI.
+
+    Examples
+    --------
+    >>> gps = utc2gps(2457754.5, 0.0)  # GPS - UTC = 18 s in 2017
+    >>> round((gps[0] - 2457754.5 + gps[1]) * 86400.0, 6)
+    18.0
+
+    Notes
+    -----
+    Counterpart of the MATLAB TCL ``UTC2GPS``.
+    """
+    return tai2gps(*utc2tai(jd1, jd2))
+
+
+def cal2utc(
+    year: int, month: int, day: int, hour: int, minute: int, second: float
+) -> Tuple[float, float]:
+    """
+    Convert a Gregorian calendar date and time in UTC to a two-part UTC
+    quasi-Julian date.
+
+    ``second`` may reach 60.x on a day with a leap second.
+
+    Parameters
+    ----------
+    year, month, day, hour, minute : int
+        Calendar date and time; non-integers are truncated, as MATLAB
+        casts them.
+    second : float
+
+    Returns
+    -------
+    jd1, jd2 : float
+        UTC as a two-part quasi-Julian date.
+
+    Warns
+    -----
+    erfa.ErfaWarning
+        For a dubious year or a time past the end of the day, as the
+        MATLAB function warns.
+
+    Raises
+    ------
+    erfa.ErfaError
+        For a bad year, month, day, hour, minute or second, where MATLAB
+        raises.
+
+    Examples
+    --------
+    >>> jd1, jd2 = cal2utc(2016, 12, 31, 23, 59, 60.5)  # inside the leap second
+    >>> round(jd1 + jd2 - 2457753.5, 9)
+    0.999994213
+
+    Notes
+    -----
+    Counterpart of the MATLAB TCL ``Cal2UTC`` (SOFA ``iauDtf2d`` with
+    scale ``"UTC"``).
+    """
+    return _two_part(
+        *_erfa().dtf2d(
+            "UTC", int(year), int(month), int(day), int(hour), int(minute), second
+        )
+    )
+
+
 __all__ = [
     "besselian_epoch2tdb",
+    "cal2utc",
+    "gps2tai",
+    "gps2utc",
     "jul_date2jul_epoch",
     "jul_epoch2jul_date",
+    "tai2gps",
+    "tai2tt",
+    "tai2utc",
     "tcb2tdb",
     "tcg2tt",
     "tdb2besselian_epoch",
@@ -545,6 +836,11 @@ __all__ = [
     "tt2gmst",
     "tt2last",
     "tt2lmst",
+    "tt2tai",
     "tt2tcg",
     "tt2tdb",
+    "tt2utc",
+    "utc2gps",
+    "utc2tai",
+    "utc2tt",
 ]

@@ -577,3 +577,32 @@ Format: `case,key,nRow,nCol,v1,v2,...` row-major, `%.17g`.
   truth and `P`), `runs` (2 runs by 4 samples), `singular` (`calcNEES` only,
   rank-deficient `P`). 3-D arrays are stored as `xDim x (N*S)` with column
   `s*N + n`.
+
+## Time scales
+
+Producer: `scripts/matlab_capture/capture_time_scales.m` (MATLAB R2026a,
+matlab-tcl a9acd8f). `UTC2TAI`, `TAI2UTC`, `TAI2TT`, `TT2TAI`, `TT2TDB`,
+`TDB2TT`, `TT2TCG`, `TCG2TT`, `TDB2TCB`, `TCB2TDB`, `BesselEpoch2TDB`,
+`TDB2BesselEpoch`, `JulDate2JulEpoch`, `JulEpoch2JulDate` and `Cal2UTC` are
+MEX-only and were compiled from the in-tree SOFA sources into a scratch folder
+(recipe in the script header); `UTC2TT`, `TT2UTC`, `UTC2GPS`, `GPS2UTC`,
+`TAI2GPS` and `GPS2TAI` ran as `.m`. Consumer:
+`tests/validation/test_time_scales_matlab.py`. Format:
+`case,key,nRow,nCol,v1,v2,...` row-major, `%.17g`.
+
+- `time_utc_chain.csv`: 14 UTC two-part dates (the 2016-12-31 leap-second day,
+  including inside the leap second, 1965 drift era, 1972-01-01 and just before,
+  split variants, dubious years 1959-11-27 and 2050): `utc`, `warned`, `tai`,
+  `tt`, `gps`, and `utc_from_tai`, `utc_from_tt`, `utc_from_gps` back.
+- `time_tai_tt_gps.csv`: 7 two-part dates through `TAI2TT`, `TT2TAI`,
+  `TAI2GPS`, `GPS2TAI` (each applied to the same input).
+- `time_relativistic.csv`: 7 TT dates by `deltaTTUT1` in {0, 69.184} by three
+  clocks (geocenter, equator at 90 E, 40 N 105 W) through `TT2TDB` and
+  `TDB2TT` (`jul`, `deltaT`, `clock` as a TIRS position in meters, `tdb`,
+  `tt_from_tdb_input`), and each date through `TT2TCG`, `TCG2TT`, `TDB2TCB`,
+  `TCB2TDB`. The MEX files divide `clockLoc` by 1000 in place, so each call was
+  given a fresh copy.
+- `time_epochs.csv`: `BesselEpoch2TDB` (`bes*`), `JulEpoch2JulDate` (`jep*`)
+  and `TDB2BesselEpoch`, `JulDate2JulEpoch` (`dat*`).
+- `time_cal2utc.csv`: `Cal2UTC` for 8 calendar times, including 23:59:60.5 on
+  2016-12-31.

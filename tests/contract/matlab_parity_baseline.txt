@@ -5,28 +5,7 @@ Clustering and Mixture Reduction | kMeanspp
 Container Classes | ClusterSet
 Container Classes | kdTree
 Container Classes | metricTree
-Coordinate Systems | BesselEpoch2TDB
-Coordinate Systems | Cal2UTC
 Coordinate Systems | findUTMZone
-Coordinate Systems | GPS2TAI
-Coordinate Systems | GPS2UTC
-Coordinate Systems | JulDate2JulEpoch
-Coordinate Systems | JulEpoch2JulDate
-Coordinate Systems | TAI2GPS
-Coordinate Systems | TAI2TT
-Coordinate Systems | TAI2UTC
-Coordinate Systems | TCB2TDB
-Coordinate Systems | TCG2TT
-Coordinate Systems | TDB2BesselEpoch
-Coordinate Systems | TDB2TCB
-Coordinate Systems | TDB2TT
-Coordinate Systems | TT2TAI
-Coordinate Systems | TT2TCG
-Coordinate Systems | TT2TDB
-Coordinate Systems | TT2UTC
-Coordinate Systems | UTC2GPS
-Coordinate Systems | UTC2TAI
-Coordinate Systems | UTC2TT
 Magnetism | getIGRFCoeffs
 Magnetism | getWMMCoeffs
 Mathematical Functions | BetaD
