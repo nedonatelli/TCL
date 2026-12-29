@@ -11,8 +11,9 @@ state estimation.
 
    **On MATLAB parity**: the core tracking workflow — filter, associate,
    track, evaluate, in Earth-referenced coordinates — is fully ported and
-   validated against independent references. The full MATLAB public surface
-   is covered at roughly a third by function count; see
+   validated against independent references. 310 of the MATLAB library's
+   1,841 files (17%) have a declared pytcl port, each compared against
+   MATLAB's own output, a lower bound on coverage; see
    :doc:`matlab_parity_inventory` for the function-level accounting and
    :doc:`matlab_migration_map` for verified name mappings.
 

@@ -400,6 +400,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The MATLAB parity inventory is recounted and reconciled.**
+  `scripts/matlab_surface_count.py` now produces its figures: 2,475 public
+  MATLAB names in 1,841 files at upstream `653c01e` (the old 2,549 never
+  matched the page's own per-area table), against 1,617 objects pytcl
+  publishes. The never-measured "roughly a third by function count" in the
+  inventory, `docs/index.rst` and `ROADMAP.md` is replaced by the measured
+  lower bound, 310 MATLAB files (17%) with a declared port, each compared
+  against MATLAB, with a per-area **Mapped** column. Rows that still listed
+  shipped work as missing are corrected (batch and FIR smoothers, two-point
+  initialization, Runnalls' `gammaBound`/`KMax`), the Karney geodesics, the
+  SGP4/DE440 MATLAB comparisons and k-d tree box queries are recorded, and
+  min-cost flow, which MATLAB also ships, is no longer listed as a pytcl
+  addition.
 - **The ephemeris docstrings called the time argument TT.** The DE kernels
   are indexed by TDB, and `DEEphemeris` passes the date through unchanged;
   the docstrings now say TDB (TT differs by under 2 ms, a couple of meters
