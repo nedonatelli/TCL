@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **SGP4/SDP4 compared against MATLAB.** `sgp4_propagate` is checked
+  against `propagateOrbitSGP4` (a MEX built from the in-tree Vallado code,
+  `scripts/matlab_capture/capture_sgp4.m`) on eight orbits from near-earth
+  to GEO, Molniya and Vallado's 11801, over -1 to +3 days: 1.3e-14
+  relative once MATLAB's two defects are accounted for (#331). MATLAB's MEX
+  passes BSTAR into the unused `xnddot` slot of `sgp4init`, so it never
+  applies drag (22 km off for the ISS after three days), and
+  `TLE2SGP4OrbEls` returns a TT epoch where TLE epochs are UTC (up to
+  300 m on deep-space orbits). pytcl applies drag and matches the
+  reference `sgp4` package.
 - **Geomagnetic coefficients, UTM zones and the NRLMSISE-00 pressure
   altitude compared against MATLAB.** `create_igrf14_coefficients`,
   `create_wmm2025_coefficients`, the WMMHR2025 coefficients,

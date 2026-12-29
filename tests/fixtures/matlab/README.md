@@ -674,3 +674,19 @@ matlab-tcl a9acd8f; `getIGRFCoeffs`, `getWMMCoeffs` and `findUTMZone` are
   in Pa, lat, lon in radians, Ap, F107, F107A) with `altitude`, `t` and `d`.
   The MEX solves for 1e4 times the pressure and ignores F107 and F107A
   (#329).
+
+## SGP4
+
+Producer: `scripts/matlab_capture/capture_sgp4.m` (MATLAB R2026a,
+matlab-tcl a9acd8f; `propagateOrbitSGP4` is a MEX built from the in-tree
+Vallado `SGP4.cpp` with a force-included shim for its MSVC-only calls, as
+the script header describes; `TLE2SGP4OrbEls` needs the time-scale MEX
+files). Consumer: `tests/validation/test_sgp4_matlab.py`, which also holds
+the TLE lines. Format: `case,key,nRow,nCol,v1,v2,...` row-major, `%.17g`.
+
+- `sgp4.csv`: 8 TLEs (near-earth, sub-220 km perigee, GEO, Molniya, GPS,
+  two non-resonant deep-space orbits, Vallado's 11801) with `el` (the
+  `TLE2SGP4OrbEls` elements), `dt` (seconds, -1 to +3 days), and 6xN TEME
+  states in m and m/s with error codes for MATLAB's TT epoch (`xTT`,
+  `errTT`) and the TLE's UTC epoch (`xUTC`, `errUTC`); `opsMode=1`,
+  `gravityModel=0`. MATLAB ignores BSTAR (#331).
