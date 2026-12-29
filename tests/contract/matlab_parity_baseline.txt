@@ -1,4 +1,3 @@
-Astronomical Code | propagateOrbitSGP4
 Astronomical Code | readJPLEphem
 Clustering and Mixture Reduction | kMeanspp
 Container Classes | ClusterSet
