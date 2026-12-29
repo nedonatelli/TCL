@@ -664,6 +664,29 @@ class TestKDTreeLeafSize:
             assert found == expected
 
 
+class TestKDTreeBoxQuery:
+    @pytest.mark.parametrize("leaf_size", [1, 2, 10])
+    def test_matches_brute_force(self, leaf_size):
+        # leaf_size=1 on an even count leaves empty right children.
+        rs = np.random.RandomState(3)
+        X = rs.randn(64, 2)
+        lows = rs.uniform(-2, 0, size=(8, 2))
+        highs = lows + rs.uniform(0.5, 2.5, size=(8, 2))
+        tree = KDTree(X, leaf_size=leaf_size)
+
+        expected = [
+            np.where(np.all((X >= lo) & (X <= hi), axis=1))[0].tolist()
+            for lo, hi in zip(lows, highs, strict=True)
+        ]
+        assert tree.query_box(lows, highs) == expected
+        assert tree.count_box(lows, highs).tolist() == [len(e) for e in expected]
+
+    def test_mismatched_box_counts_raise(self):
+        tree = KDTree(np.zeros((4, 2)))
+        with pytest.raises(ValueError, match="describe 2 and 1 boxes"):
+            tree.query_box(np.zeros((2, 2)), np.ones(2))
+
+
 class TestRTreeMinEntries:
     """``min_entries`` must be honored, or refused as unsatisfiable.
 

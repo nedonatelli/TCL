@@ -289,9 +289,11 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
    * - Container_Classes
      - 265
      - Different emphasis
-     - k-d tree and metric tree ported (as KDTree/BallTree/VPTree),
-       ClusterSet ported; pytcl adds R-trees, cover trees and the whole
-       track/measurement container layer. **Missing:** AVL tree, binary
+     - k-d tree and metric tree ported (as KDTree/BallTree/VPTree);
+       MATLAB's ClusterSet (a ragged-array container) has no counterpart,
+       and pytcl's ClusterSet is an unrelated track-cluster manager. pytcl
+       adds R-trees, cover trees and the whole track/measurement container
+       layer. **Missing:** AVL tree, binary
        heaps, disjoint sets, linked lists, interval class, B-spline class —
        largely idiomatic-Python non-goals, but absent nonetheless.
    * - Performance_Evaluation
@@ -369,7 +371,7 @@ The comparison runs both ways. pytcl adds: the standard OSPA metric and CLEAR-MO
 ionospheric delay models, R-trees and cover trees, DBSCAN and hierarchical
 clustering, min-cost-flow assignment, SQL and HDF5 track storage with
 migration tooling, dual-backend GPU acceleration, and a test suite of 12,000+
-cases that includes 109+ validation files checking against independent
+cases that includes 130+ validation files checking against independent
 references — the MATLAB library distributes no test suite at all.
 
 Honest bottom line
