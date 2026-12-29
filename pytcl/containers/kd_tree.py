@@ -337,6 +337,104 @@ class KDTree(BaseSpatialIndex):
         _search(self.root)
         return indices
 
+    def query_box(self, box_min: ArrayLike, box_max: ArrayLike) -> List[List[int]]:
+        """
+        Indices of the points inside each axis-aligned box.
+
+        A point is inside when ``box_min <= point <= box_max`` in every
+        coordinate, as in MATLAB's ``kdTree.rangeQuery``.
+
+        Parameters
+        ----------
+        box_min, box_max : array_like
+            Lower and upper corners, shape (n_boxes, n_features) or
+            (n_features,).
+
+        Returns
+        -------
+        indices : list of lists
+            For each box, the sorted indices of the points inside it.
+
+        Examples
+        --------
+        >>> tree = KDTree(np.array([[0, 0], [1, 0], [0, 1], [5, 5]]))
+        >>> tree.query_box([-0.5, -0.5], [1, 0.5])
+        [[0, 1]]
+        """
+        lows, highs = self._validate_boxes(box_min, box_max)
+        return [
+            sorted(self._query_box_single(lo, hi))
+            for lo, hi in zip(lows, highs, strict=True)
+        ]
+
+    def count_box(self, box_min: ArrayLike, box_max: ArrayLike) -> NDArray[np.intp]:
+        """
+        Number of points inside each axis-aligned box.
+
+        The count of :meth:`query_box`, as MATLAB's ``kdTree.rangeCount``.
+
+        Parameters
+        ----------
+        box_min, box_max : array_like
+            Lower and upper corners, shape (n_boxes, n_features) or
+            (n_features,).
+
+        Returns
+        -------
+        counts : ndarray of int, shape (n_boxes,)
+
+        Examples
+        --------
+        >>> tree = KDTree(np.array([[0, 0], [1, 0], [0, 1], [5, 5]]))
+        >>> tree.count_box([[-1, -1], [4, 4]], [[2, 2], [6, 6]]).tolist()
+        [3, 1]
+        """
+        lows, highs = self._validate_boxes(box_min, box_max)
+        return np.array(
+            [
+                len(self._query_box_single(lo, hi))
+                for lo, hi in zip(lows, highs, strict=True)
+            ],
+            dtype=np.intp,
+        )
+
+    def _validate_boxes(
+        self, box_min: ArrayLike, box_max: ArrayLike
+    ) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+        lows = validate_query_input(box_min, self.n_features)
+        highs = validate_query_input(box_max, self.n_features)
+        if lows.shape != highs.shape:
+            raise ValueError(
+                f"box_min and box_max describe {lows.shape[0]} and "
+                f"{highs.shape[0]} boxes"
+            )
+        return lows, highs
+
+    def _query_box_single(
+        self, lo: NDArray[np.floating], hi: NDArray[np.floating]
+    ) -> List[int]:
+        indices: List[int] = []
+
+        def _search(node: Optional[KDNode]) -> None:
+            if node is None:
+                return
+            if node.bucket is not None:
+                pts = self.data[node.bucket]
+                inside = np.all((pts >= lo) & (pts <= hi), axis=1)
+                indices.extend(int(i) for i in node.bucket[inside])
+                return
+            if np.all((node.point >= lo) & (node.point <= hi)):
+                indices.append(node.index)
+            # Left holds values <= the split value, right values >= it.
+            split = node.point[node.split_dim]
+            if lo[node.split_dim] <= split:
+                _search(node.left)
+            if hi[node.split_dim] >= split:
+                _search(node.right)
+
+        _search(self.root)
+        return indices
+
     # query_ball_point inherited from BaseSpatialIndex
 
 

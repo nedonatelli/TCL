@@ -1,5 +1,1 @@
 Astronomical Code | readJPLEphem
-Clustering and Mixture Reduction | kMeanspp
-Container Classes | ClusterSet
-Container Classes | kdTree
-Container Classes | metricTree

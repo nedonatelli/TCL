@@ -249,7 +249,9 @@ Clustering and Mixture Reduction
    * - MATLAB
      - pytcl
    * - ``kMeanspp``
-     - ``pytcl.clustering.kmeans.kmeans``
+     - ``pytcl.clustering.kmeans.kmeans`` (centers, labels and cost; MATLAB's
+       per-cluster covariances and weights and its ``RInv`` (kError)
+       variant are not ported)
    * - ``RunnalsGaussMixRed``
      - ``pytcl.clustering.gaussian_mixture.reduce_mixture_runnalls``
        (``gamma`` = ``gammaBound / 2``, ``k_max`` = ``KMax``; MATLAB's
@@ -268,12 +270,21 @@ Container Classes
 
    * - MATLAB
      - pytcl
-   * - ``ClusterSet``
-     - ``pytcl.containers.cluster_set.ClusterSet``
    * - ``kdTree``
-     - ``pytcl.containers.kd_tree.KDTree``
+     - ``pytcl.containers.kd_tree.KDTree`` (``findmBestNN`` = ``query``,
+       which returns distances rather than squared distances;
+       ``rangeQuery`` = ``query_box``, sorted indices per box;
+       ``rangeCount`` = ``count_box``)
    * - ``metricTree``
-     - ``pytcl.containers.vptree.VPTree``
+     - ``pytcl.containers.vptree.VPTree`` (``searchRadius`` =
+       ``query_radius``)
+
+MATLAB's ``ClusterSet`` and ``CountingClusterSet`` have no pytcl counterpart.
+They store ragged arrays (one flat element array with cluster sizes and
+offsets), for which pytcl uses lists of arrays. pytcl's
+``pytcl.containers.cluster_set.ClusterSet`` shares the name only: it groups
+tracks into clusters (formations, crossing targets) with merge, split and
+statistics.
 
 Coordinate Systems
 ^^^^^^^^^^^^^^^^^^

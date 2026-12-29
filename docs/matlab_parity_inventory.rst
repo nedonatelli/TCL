@@ -289,9 +289,11 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
    * - Container_Classes
      - 265
      - Different emphasis
-     - k-d tree and metric tree ported (as KDTree/BallTree/VPTree),
-       ClusterSet ported; pytcl adds R-trees, cover trees and the whole
-       track/measurement container layer. **Missing:** AVL tree, binary
+     - k-d tree and metric tree ported (as KDTree/BallTree/VPTree);
+       MATLAB's ClusterSet (a ragged-array container) has no counterpart,
+       and pytcl's ClusterSet is an unrelated track-cluster manager. pytcl
+       adds R-trees, cover trees and the whole track/measurement container
+       layer. **Missing:** AVL tree, binary
        heaps, disjoint sets, linked lists, interval class, B-spline class —
        largely idiomatic-Python non-goals, but absent nonetheless.
    * - Performance_Evaluation

@@ -690,3 +690,22 @@ the TLE lines. Format: `case,key,nRow,nCol,v1,v2,...` row-major, `%.17g`.
   states in m and m/s with error codes for MATLAB's TT epoch (`xTT`,
   `errTT`) and the TLE's UTC epoch (`xUTC`, `errUTC`); `opsMode=1`,
   `gravityModel=0`. MATLAB ignores BSTAR (#331).
+
+## k-d tree, metric tree and k-means
+
+Producer: `scripts/matlab_capture/capture_containers_kmeans.m` (MATLAB
+R2026a, matlab-tcl a9acd8f; the MATLAB implementations of `kdTree` and
+`metricTree`, with no C++ MEX compiled; `kMeanspp` is a `.m`). Consumer:
+`tests/validation/test_containers_kmeans_matlab.py`. Format:
+`case,key,nRow,nCol,v1,v2,...` row-major, `%.17g`; indices are 0-based and
+an empty result is a 0x0 quantity.
+
+- `kdtree.csv`: a Gaussian 3-D set (`gauss3`) and an integer-valued 2-D set
+  (`grid2`, with ties and points on box faces), each with `findmBestNN`
+  (`queries`, `m`, `knnIdx`, `knnDistSq`) and 4 boxes (`boxMin`, `boxMax`
+  rows; sorted `rangeQuery` indices `box1`..`box4`; `rangeCount` `counts`).
+- `metrictree.csv`: `searchRadius` on 250 3-D points (`vp`: `data`,
+  `queries`, `radius`, sorted `found1`..`found5`).
+- `kmeans.csv`: `kMeanspp` on four well-separated 2-D clusters (`km`:
+  `data`, `K`, `mu` sorted by first coordinate, `w`, `cost`, `labels`
+  matching that order, covariances `P1`..`P4`).

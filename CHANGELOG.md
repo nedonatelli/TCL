@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`KDTree.query_box` and `KDTree.count_box`.** Axis-aligned box queries,
+  ports of MATLAB's `kdTree.rangeQuery` and `rangeCount`: the sorted indices
+  (or the number) of the points with `box_min <= point <= box_max` in every
+  coordinate, for one or several boxes.
+- **k-d tree, metric tree and k-means compared against MATLAB.**
+  `KDTree.query`, `query_box`, `count_box`, `VPTree.query_radius` and
+  `kmeans` are checked against `kdTree.findmBestNN`, `rangeQuery`,
+  `rangeCount`, `metricTree.searchRadius` and `kMeanspp`
+  (`scripts/matlab_capture/capture_containers_kmeans.m`): box and radius
+  queries exactly, neighbor distances to 4.4e-16, and k-means to the same
+  partition and cost on well-separated clusters. The migration map no
+  longer pairs MATLAB's `ClusterSet`, a ragged-array container, with
+  pytcl's unrelated track-cluster `ClusterSet`; it has no pytcl
+  counterpart.
 - **SGP4/SDP4 compared against MATLAB.** `sgp4_propagate` is checked
   against `propagateOrbitSGP4` (a MEX built from the in-tree Vallado code,
   `scripts/matlab_capture/capture_sgp4.m`) on eight orbits from near-earth
