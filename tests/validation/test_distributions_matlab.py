@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import scipy
 
 from pytcl.clustering.gaussian_mixture import GaussianComponent, GaussianMixture
 from pytcl.core.array_utils import vec
@@ -50,6 +51,13 @@ MVN_RTOL = 8e-14
 # pytcl at most 1.1e-14.
 VONMISES_CDF_TOL = 1e-12
 # MATLAB's reflection for negative x: 2.6e-14 from mpmath (pytcl 2.7e-16).
+# scipy 1.16's t.ppf (pytcl's floor) is 1.4e-11 relative off at p = 0.25 for
+# nu = 4.5; scipy 1.17.0 is within 3e-15, as is MATLAB (checked with mpmath).
+STUDENT_T_PPF_RTOL = (
+    REL_TOL
+    if tuple(int(v) for v in scipy.__version__.split(".")[:2]) >= (1, 17)
+    else 5e-11
+)
 POLYGAMMA_RTOL = 1e-13
 
 # (distribution, index) pairs where MATLAB loses precision; see the
@@ -126,7 +134,8 @@ def test_ppf(name):
     c = _uni(name)
     d = _make(name, c["params"])
     keep = [i for i in range(len(c["p"])) if (name, i) not in INVCDF_EXCLUDED]
-    _close(d.ppf(c["p"][keep]), c["invcdf"][keep], REL_TOL)
+    rtol = STUDENT_T_PPF_RTOL if name == "studentt" else REL_TOL
+    _close(d.ppf(c["p"][keep]), c["invcdf"][keep], rtol)
 
 
 @pytest.mark.parametrize("name", UNIVARIATE)
