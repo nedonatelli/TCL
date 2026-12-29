@@ -121,21 +121,22 @@ def erfcx(x: ArrayLike) -> NDArray[np.floating]:
     return np.asarray(sp.erfcx(x), dtype=np.float64)
 
 
-def erfi(x: ArrayLike) -> NDArray[np.floating]:
+def erfi(x: ArrayLike) -> NDArray[np.inexact]:
     """
     Imaginary error function.
 
-    Computes erfi(x) = -i * erf(i*x) = (2/√π) * ∫_0^x e^(t²) dt.
+    Computes erfi(z) = -i * erf(i*z) = (2/√π) * ∫_0^z e^(t²) dt.
 
     Parameters
     ----------
     x : array_like
-        Argument of the function.
+        Argument of the function, real or complex (as MATLAB's ``erfI``).
 
     Returns
     -------
     y : ndarray
-        Values of erfi(x).
+        Values of erfi(x): float64 for real input, complex128 for complex
+        input.
 
     Examples
     --------
@@ -143,11 +144,16 @@ def erfi(x: ArrayLike) -> NDArray[np.floating]:
     0.0
     >>> round(float(erfi(1)), 6)
     1.650426
+    >>> complex(np.round(erfi(0.5 + 0.5j), 6))
+    (0.457881+0.642613j)
 
     See Also
     --------
     scipy.special.erfi : Imaginary error function.
     """
+    x = np.asarray(x)
+    if np.iscomplexobj(x):
+        return np.asarray(sp.erfi(x.astype(np.complex128)), dtype=np.complex128)
     return np.asarray(sp.erfi(x), dtype=np.float64)
 
 

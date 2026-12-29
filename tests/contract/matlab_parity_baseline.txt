@@ -8,18 +8,3 @@ Container Classes | metricTree
 Coordinate Systems | findUTMZone
 Magnetism | getIGRFCoeffs
 Magnetism | getWMMCoeffs
-Mathematical Functions | BetaD
-Mathematical Functions | ChiSquareD
-Mathematical Functions | erfI
-Mathematical Functions | ExponentialD
-Mathematical Functions | fallingFactorial
-Mathematical Functions | GammaD
-Mathematical Functions | GaussianD
-Mathematical Functions | GaussianMixtureD
-Mathematical Functions | PoissonD
-Mathematical Functions | polygamma
-Mathematical Functions | StudentTD
-Mathematical Functions | UniformD
-Mathematical Functions | vec
-Mathematical Functions | VonMisesD
-Mathematical Functions | WishartD
