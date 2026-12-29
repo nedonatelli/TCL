@@ -67,15 +67,15 @@ EPSILON_J2000 = float(np.deg2rad(84381.448 / 3600.0))
 
 
 def _combine_segments(
-    segment_a: Any, segment_b: Any, jd: float, sign: float = 1.0
+    segment_a: Any, segment_b: Any, jd: float, jd2: float, sign: float = 1.0
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Compose two SPK segments: ``segment_a + sign * segment_b``.
 
     Used to chain segments for a body/frame pair the kernel has no direct
     entry for, e.g. SSB->EMB + EMB->Earth, or EMB->Moon - EMB->Earth.
     """
-    pos_a, vel_a = segment_a.compute_and_differentiate(jd)
-    pos_b, vel_b = segment_b.compute_and_differentiate(jd)
+    pos_a, vel_a = segment_a.compute_and_differentiate(jd, jd2)
+    pos_b, vel_b = segment_b.compute_and_differentiate(jd, jd2)
     position = np.array(pos_a) + sign * np.array(pos_b)
     velocity = np.array(vel_a) + sign * np.array(vel_b)
     return position, velocity
@@ -258,18 +258,27 @@ class DEEphemeris:
         return self._kernel
 
     def sun_position(
-        self, jd: float, frame: Literal["icrf", "ecliptic"] = "icrf"
+        self,
+        jd: float,
+        frame: Literal["icrf", "ecliptic"] = "icrf",
+        jd2: float = 0.0,
     ) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
         """Compute Sun position and velocity.
 
         Parameters
         ----------
         jd : float
-            Julian Day in Terrestrial Time (TT)
+            Julian date in TDB (barycentric dynamical time), the ephemeris'
+            time argument; TT differs from it by under 2 ms.
         frame : {'icrf', 'ecliptic'}, optional
             Coordinate frame (default: 'icrf').
             - 'icrf': International Celestial Reference Frame
             - 'ecliptic': Ecliptic coordinate system (J2000.0)
+        jd2 : float, optional
+            Second part of a two-part Julian date (default 0.0); the date is
+            ``jd + jd2``, as MATLAB's ``readJPLEphem`` takes it. A single float
+            near the present resolves about 40 microseconds, up to 2 m of
+            Mercury's motion; splitting keeps the full resolution.
 
         Returns
         -------
@@ -293,7 +302,7 @@ class DEEphemeris:
         """
         # Sun position relative to SSB (in km)
         segment = self.kernel[0, 10]
-        position, velocity = segment.compute_and_differentiate(jd)
+        position, velocity = segment.compute_and_differentiate(jd, jd2)
 
         # Convert from km to AU
         position = np.array(position) * AU_PER_KM
@@ -308,19 +317,28 @@ class DEEphemeris:
         return position, velocity
 
     def moon_position(
-        self, jd: float, frame: Literal["icrf", "ecliptic", "earth_centered"] = "icrf"
+        self,
+        jd: float,
+        frame: Literal["icrf", "ecliptic", "earth_centered"] = "icrf",
+        jd2: float = 0.0,
     ) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
         """Compute Moon position and velocity.
 
         Parameters
         ----------
         jd : float
-            Julian Day in Terrestrial Time (TT)
+            Julian date in TDB (barycentric dynamical time), the ephemeris'
+            time argument; TT differs from it by under 2 ms.
         frame : {'icrf', 'ecliptic', 'earth_centered'}, optional
             Coordinate frame (default: 'icrf').
             - 'icrf': Moon position relative to Solar System Barycenter
             - 'ecliptic': Ecliptic coordinates
             - 'earth_centered': Position relative to Earth
+        jd2 : float, optional
+            Second part of a two-part Julian date (default 0.0); the date is
+            ``jd + jd2``, as MATLAB's ``readJPLEphem`` takes it. A single float
+            near the present resolves about 40 microseconds, up to 2 m of
+            Mercury's motion; splitting keeps the full resolution.
 
         Returns
         -------
@@ -345,12 +363,12 @@ class DEEphemeris:
             # overshoots Earth by the EMB->Earth offset (~4900 km), so
             # subtract 3->399 to land on the Earth-Moon vector.
             position, velocity = _combine_segments(
-                self.kernel[3, 301], self.kernel[3, 399], jd, sign=-1.0
+                self.kernel[3, 301], self.kernel[3, 399], jd, jd2, sign=-1.0
             )
         else:
             # Moon relative to SSB: SSB->EMB + EMB->Moon.
             position, velocity = _combine_segments(
-                self.kernel[0, 3], self.kernel[3, 301], jd, sign=1.0
+                self.kernel[0, 3], self.kernel[3, 301], jd, jd2, sign=1.0
             )
 
         # Convert from km to AU
@@ -372,6 +390,7 @@ class DEEphemeris:
         ],
         jd: float,
         frame: Literal["icrf", "ecliptic"] = "icrf",
+        jd2: float = 0.0,
     ) -> Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
         """Compute planet position and velocity.
 
@@ -381,9 +400,15 @@ class DEEphemeris:
             Planet name: 'mercury', 'venus', 'mars', 'jupiter', 'saturn',
             'uranus', 'neptune'
         jd : float
-            Julian Day in Terrestrial Time (TT)
+            Julian date in TDB (barycentric dynamical time), the ephemeris'
+            time argument; TT differs from it by under 2 ms.
         frame : {'icrf', 'ecliptic'}, optional
             Coordinate frame (default: 'icrf')
+        jd2 : float, optional
+            Second part of a two-part Julian date (default 0.0); the date is
+            ``jd + jd2``, as MATLAB's ``readJPLEphem`` takes it. A single float
+            near the present resolves about 40 microseconds, up to 2 m of
+            Mercury's motion; splitting keeps the full resolution.
 
         Returns
         -------
@@ -420,12 +445,12 @@ class DEEphemeris:
             # DE440 has no direct 0->399 segment; chain through the EMB
             # the same way moon_position()'s icrf branch does.
             position, velocity = _combine_segments(
-                self.kernel[0, 3], self.kernel[3, 399], jd, sign=1.0
+                self.kernel[0, 3], self.kernel[3, 399], jd, jd2, sign=1.0
             )
         else:
             planet_id = self._BODY_IDS[planet_lower]
             segment = self.kernel[0, planet_id]
-            position, velocity = segment.compute_and_differentiate(jd)
+            position, velocity = segment.compute_and_differentiate(jd, jd2)
 
         # Convert from km to AU
         position = np.array(position) * AU_PER_KM
@@ -440,7 +465,7 @@ class DEEphemeris:
         return position, velocity
 
     def barycenter_position(
-        self, body: str, jd: float
+        self, body: str, jd: float, jd2: float = 0.0
     ) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
         """Compute position of any body relative to Solar System Barycenter.
 
@@ -449,7 +474,13 @@ class DEEphemeris:
         body : str
             Body name ('sun', 'moon', 'mercury', ..., 'neptune')
         jd : float
-            Julian Day in Terrestrial Time (TT)
+            Julian date in TDB (barycentric dynamical time), the ephemeris'
+            time argument; TT differs from it by under 2 ms.
+        jd2 : float, optional
+            Second part of a two-part Julian date (default 0.0); the date is
+            ``jd + jd2``, as MATLAB's ``readJPLEphem`` takes it. A single float
+            near the present resolves about 40 microseconds, up to 2 m of
+            Mercury's motion; splitting keeps the full resolution.
 
         Returns
         -------
@@ -460,11 +491,11 @@ class DEEphemeris:
 
         """
         if body.lower() == "sun":
-            return self.sun_position(jd)
+            return self.sun_position(jd, jd2=jd2)
         elif body.lower() == "moon":
-            return self.moon_position(jd, frame="icrf")
+            return self.moon_position(jd, frame="icrf", jd2=jd2)
         else:
-            return self.planet_position(body, jd)
+            return self.planet_position(body, jd, jd2=jd2)
 
     def clear_cache(self) -> None:
         """Clear internal position cache."""
@@ -485,16 +516,22 @@ def _get_default_ephemeris() -> DEEphemeris:
 
 
 def sun_position(
-    jd: float, frame: Literal["icrf", "ecliptic"] = "icrf"
+    jd: float, frame: Literal["icrf", "ecliptic"] = "icrf", jd2: float = 0.0
 ) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Convenience function: Compute Sun position and velocity.
 
     Parameters
     ----------
     jd : float
-        Julian Day in Terrestrial Time (TT)
+        Julian date in TDB (barycentric dynamical time), the ephemeris'
+        time argument; TT differs from it by under 2 ms.
     frame : {'icrf', 'ecliptic'}, optional
         Coordinate frame (default: 'icrf')
+    jd2 : float, optional
+        Second part of a two-part Julian date (default 0.0); the date is
+        ``jd + jd2``, as MATLAB's ``readJPLEphem`` takes it. A single float
+        near the present resolves about 40 microseconds, up to 2 m of
+        Mercury's motion; splitting keeps the full resolution.
 
     Returns
     -------
@@ -514,20 +551,28 @@ def sun_position(
     DEEphemeris.sun_position : Full ephemeris class with caching
 
     """
-    return _get_default_ephemeris().sun_position(jd, frame=frame)
+    return _get_default_ephemeris().sun_position(jd, frame=frame, jd2=jd2)
 
 
 def moon_position(
-    jd: float, frame: Literal["icrf", "ecliptic", "earth_centered"] = "icrf"
+    jd: float,
+    frame: Literal["icrf", "ecliptic", "earth_centered"] = "icrf",
+    jd2: float = 0.0,
 ) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Convenience function: Compute Moon position and velocity.
 
     Parameters
     ----------
     jd : float
-        Julian Day in Terrestrial Time (TT)
+        Julian date in TDB (barycentric dynamical time), the ephemeris'
+        time argument; TT differs from it by under 2 ms.
     frame : {'icrf', 'ecliptic', 'earth_centered'}, optional
         Coordinate frame (default: 'icrf')
+    jd2 : float, optional
+        Second part of a two-part Julian date (default 0.0); the date is
+        ``jd + jd2``, as MATLAB's ``readJPLEphem`` takes it. A single float
+        near the present resolves about 40 microseconds, up to 2 m of
+        Mercury's motion; splitting keeps the full resolution.
 
     Returns
     -------
@@ -547,7 +592,7 @@ def moon_position(
     DEEphemeris.moon_position : Full ephemeris class with caching
 
     """
-    return _get_default_ephemeris().moon_position(jd, frame=frame)
+    return _get_default_ephemeris().moon_position(jd, frame=frame, jd2=jd2)
 
 
 def planet_position(
@@ -556,6 +601,7 @@ def planet_position(
     ],
     jd: float,
     frame: Literal["icrf", "ecliptic"] = "icrf",
+    jd2: float = 0.0,
 ) -> Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
     """Convenience function: Compute planet position and velocity.
 
@@ -564,9 +610,15 @@ def planet_position(
     planet : str
         Planet name
     jd : float
-        Julian Day in Terrestrial Time (TT)
+        Julian date in TDB (barycentric dynamical time), the ephemeris'
+        time argument; TT differs from it by under 2 ms.
     frame : {'icrf', 'ecliptic'}, optional
         Coordinate frame (default: 'icrf')
+    jd2 : float, optional
+        Second part of a two-part Julian date (default 0.0); the date is
+        ``jd + jd2``, as MATLAB's ``readJPLEphem`` takes it. A single float
+        near the present resolves about 40 microseconds, up to 2 m of
+        Mercury's motion; splitting keeps the full resolution.
 
     Returns
     -------
@@ -580,11 +632,11 @@ def planet_position(
     DEEphemeris.planet_position : Full ephemeris class with caching
 
     """
-    return _get_default_ephemeris().planet_position(planet, jd, frame=frame)
+    return _get_default_ephemeris().planet_position(planet, jd, frame=frame, jd2=jd2)
 
 
 def barycenter_position(
-    body: str, jd: float
+    body: str, jd: float, jd2: float = 0.0
 ) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Convenience function: Position relative to Solar System Barycenter.
 
@@ -593,7 +645,13 @@ def barycenter_position(
     body : str
         Body name ('sun', 'moon', 'mercury', ..., 'neptune')
     jd : float
-        Julian Day in Terrestrial Time (TT)
+        Julian date in TDB (barycentric dynamical time), the ephemeris'
+        time argument; TT differs from it by under 2 ms.
+    jd2 : float, optional
+        Second part of a two-part Julian date (default 0.0); the date is
+        ``jd + jd2``, as MATLAB's ``readJPLEphem`` takes it. A single float
+        near the present resolves about 40 microseconds, up to 2 m of
+        Mercury's motion; splitting keeps the full resolution.
 
     Returns
     -------
@@ -609,4 +667,4 @@ def barycenter_position(
     1.4...
 
     """
-    return _get_default_ephemeris().barycenter_position(body, jd)
+    return _get_default_ephemeris().barycenter_position(body, jd, jd2)
