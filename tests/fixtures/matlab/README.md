@@ -709,3 +709,19 @@ an empty result is a 0x0 quantity.
 - `kmeans.csv`: `kMeanspp` on four well-separated 2-D clusters (`km`:
   `data`, `K`, `mu` sorted by first coordinate, `w`, `cost`, `labels`
   matching that order, covariances `P1`..`P4`).
+
+## JPL DE440 ephemeris
+
+Producer: `scripts/matlab_capture/capture_jpl_ephem.m` (MATLAB R2026a,
+matlab-tcl a9acd8f; `readJPLEphem` is a `.m`, run on JPL's raw binary
+DE440t file `linux_p1550p2650.440t`, which is not committed; its source and
+size are in the script header). Consumer:
+`tests/validation/test_jpl_ephem_matlab.py`, which needs `de440.bsp` in
+`~/.jplephem`. Format: `case,key,nRow,nCol,v1,v2,...` row-major, `%.17g`.
+
+- `jpl_ephem.csv`: `epochs` (`tdb`, five two-part TDB dates from 1600 to
+  2600, one of them fractional) and, for 10 object/center pairs
+  (`obj<n>_ctr<m>`: Mercury, Venus, Earth, Mars, Jupiter, Neptune, the Moon,
+  the Sun and the Earth-Moon barycenter from the solar system barycenter, and
+  the Moon from the Earth), `pv`, 6x5 position and velocity in AU and
+  AU/day.

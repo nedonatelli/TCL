@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Two-part dates for the JPL ephemeris.** `DEEphemeris.sun_position`,
+  `moon_position`, `planet_position` and `barycenter_position`, and the
+  module-level functions of the same names, take `jd2` (default 0.0), the
+  second part of a two-part TDB Julian date, as MATLAB's `readJPLEphem`
+  does. A single float near the present resolves about 40 microseconds,
+  which is up to 2 m of Mercury's motion; existing single-date calls are
+  unchanged.
+- **JPL ephemeris compared against MATLAB.** `DEEphemeris` on NAIF's
+  `de440.bsp` is checked against `readJPLEphem` on JPL's raw DE440t binary
+  (`scripts/matlab_capture/capture_jpl_ephem.m`) for nine bodies from the
+  solar system barycenter and the Moon from the Earth, from 1600 to 2600:
+  4.5e-16 relative on positions and 1.6e-15 on velocities. This closes
+  the last row of the MATLAB parity baseline.
 - **`KDTree.query_box` and `KDTree.count_box`.** Axis-aligned box queries,
   ports of MATLAB's `kdTree.rangeQuery` and `rangeCount`: the sorted indices
   (or the number) of the points with `box_min <= point <= box_max` in every
@@ -387,6 +400,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The ephemeris docstrings called the time argument TT.** The DE kernels
+  are indexed by TDB, and `DEEphemeris` passes the date through unchanged;
+  the docstrings now say TDB (TT differs by under 2 ms, a couple of meters
+  of the Moon's motion).
 - **`VonMises.cdf` no longer returns negative probabilities.** For `x`
   below `mu - pi` it returned values below 0 (-0.0032 at `x = -3` for
   `mu = 0.8`, `kappa = 2.5`); the result is now wrapped into [0, 1) (#327).
