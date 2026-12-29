@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Geomagnetic coefficients, UTM zones and the NRLMSISE-00 pressure
+  altitude compared against MATLAB.** `create_igrf14_coefficients`,
+  `create_wmm2025_coefficients`, the WMMHR2025 coefficients,
+  `utm_zone` and `nrlmsise00_pressure_altitude` are checked against
+  `getIGRFCoeffs`, `getWMMCoeffs`, `findUTMZone` and `NRLMSISE00Alt4Pres`
+  (`scripts/matlab_capture/capture_coeffs_utm_msis.m`): coefficients to
+  2e-18 relative at every captured year, zones exactly. Two MATLAB defects
+  are documented, not copied (#329): the `NRLMSISE00Alt4Pres` MEX
+  multiplies Pascals by 100 for millibars, solving for 10,000 times the
+  given pressure (sea level comes out at -25 km), and `findUTMZone` applies
+  the Svalbard exception at 84 degrees and above, outside UTM. The
+  migration map now points `findUTMZone` at `utm_zone` and `getWMMCoeffs` at
+  the coefficient factories rather than `utm_central_meridian` and `wmm`.
 - **Distributions and special functions compared against MATLAB.** `Beta`,
   `ChiSquared`, `Exponential`, `Gamma`, `Gaussian`, `MultivariateGaussian`,
   `Poisson`, `StudentT`, `Uniform`, `VonMises`, `Wishart`, `GaussianMixture`,

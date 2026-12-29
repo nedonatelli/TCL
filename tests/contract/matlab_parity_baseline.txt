@@ -1,10 +1,6 @@
 Astronomical Code | propagateOrbitSGP4
 Astronomical Code | readJPLEphem
-Atmosphere and Refraction | NRLMSISE00Alt4Pres
 Clustering and Mixture Reduction | kMeanspp
 Container Classes | ClusterSet
 Container Classes | kdTree
 Container Classes | metricTree
-Coordinate Systems | findUTMZone
-Magnetism | getIGRFCoeffs
-Magnetism | getWMMCoeffs
