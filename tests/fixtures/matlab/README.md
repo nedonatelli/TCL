@@ -654,3 +654,23 @@ their central defaults.
   (`erfiComplex`) arguments, `fallingFactorial` (`falling`, `xn` = x, n;
   MATLAB rejects x < -1), `polygamma` orders 0-3 including negative
   arguments (`polygamma0`..`polygamma3`), and `vec`.
+
+## Geomagnetic coefficients, UTM zones and NRLMSISE-00 pressure altitude
+
+Producer: `scripts/matlab_capture/capture_coeffs_utm_msis.m` (MATLAB R2026a,
+matlab-tcl a9acd8f; `getIGRFCoeffs`, `getWMMCoeffs` and `findUTMZone` are
+`.m` files; `NRLMSISE00Alt4Pres` is the MEX in `0_Compiled_Code`). Consumer:
+`tests/validation/test_coeffs_utm_msis_matlab.py`. Format:
+`case,key,nRow,nCol,v1,v2,...` row-major, `%.17g`.
+
+- `magnetic_coeffs.csv`: `getIGRFCoeffs(year, false)` at 10 years (`igrf*`,
+  including 1895 and 2031), `getWMMCoeffs(year, false, 0)` at 3 (`wmm*`) and
+  `getWMMCoeffs(year, false, 1)` at 2 (`wmmhr*`), each `C` and `S` in Tesla
+  in ClusterSet order (n = 0..M, m = 0..n). The WMMHR rows keep degrees
+  0-20 and 133, with their 1-based indices in `idx`.
+- `utm_zone.csv`: 30 points (`utm*`, `latLon` in radians) with `zone`
+  (`hemisphereFlip` false), `zoneFlip` (true) and `invalidLat`.
+- `nrlmsise_alt4pres.csv`: 5 cases (`msis*`, `in` = day, second, pressure
+  in Pa, lat, lon in radians, Ap, F107, F107A) with `altitude`, `t` and `d`.
+  The MEX solves for 1e4 times the pressure and ignores F107 and F107A
+  (#329).

@@ -201,7 +201,10 @@ Atmosphere and Refraction
        at 110 km); pytcl returns Pa, and NaN where MATLAB's is negative. As shipped
        MATLAB cannot run: it reads EOP variables it never assigns)
    * - ``NRLMSISE00Alt4Pres``
-     - ``pytcl.atmosphere.nrlmsise00.nrlmsise00_pressure_altitude``
+     - ``pytcl.atmosphere.nrlmsise00.nrlmsise00_pressure_altitude`` (the MEX
+       multiplies Pascals by 100 for millibars, so it solves for 10,000 times
+       the given pressure, and ignores F107 and F107A; pytcl divides by 100
+       and honors both)
    * - ``NRLMSISE00GasTemp``
      - ``pytcl.atmosphere.nrlmsise00.nrlmsise00_gas_temp`` (compared with
        ``lst=16.0`` at default Ap, F107 and F107A: the MEX hardcodes
@@ -361,7 +364,10 @@ Coordinate Systems
      - ``pytcl.coordinate_systems.conversions.enu2ecef`` (as ``ECEF2ENU``;
        agrees exactly)
    * - ``findUTMZone``
-     - ``pytcl.coordinate_systems.projections.utm_central_meridian``
+     - ``pytcl.coordinate_systems.projections.utm_zone`` (no ``hemisphereFlip``:
+       zones are always positive; at latitudes of 84 degrees and above, where
+       MATLAB flags ``invalidLat`` but still applies the Svalbard exception,
+       pytcl does not)
    * - ``getEllipsHarmAxes``
      - ``pytcl.coordinate_systems.conversions.get_ellips_harm_axes``
    * - ``GPS2TAI``
@@ -796,7 +802,10 @@ Magnetism
    * - ``getIGRFCoeffs``
      - ``pytcl.magnetism.igrf.create_igrf14_coefficients``
    * - ``getWMMCoeffs``
-     - ``pytcl.magnetism.wmm.wmm``
+     - ``pytcl.magnetism.wmm.create_wmm2025_coefficients`` (``dataSet=0``) and
+       ``pytcl.magnetism.emm.load_emm_coefficients`` with ``"WMMHR2025"``
+       (``dataSet=1``); Schmidt semi-normalized in nT, MATLAB's
+       ``fullyNormalize=false`` scaled by 1e9
    * - ``ITRS2CartCD``
      - ``pytcl.magnetism.coordinates.itrs2cart_cd``
    * - ``ITRS2MagneticApex``
