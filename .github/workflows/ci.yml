@@ -130,12 +130,33 @@ jobs:
         # alone.
         run: uv sync --locked ${{ (matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11') && '--extra all --group validation' || '' }}
 
-      # satkit's EOP / space-weather / ephemeris files, fetched as a named
-      # step for the same reason as the JPL kernel above: an outage fails
-      # here with one message, not as skipped or failed oracle tests.
-      - name: Download satkit data files
+      # satkit's EOP / space-weather / ephemeris files. The oracle tests read
+      # EOP for fixed past epochs, and EOP-All.csv carries the full history,
+      # so a cached copy of any age serves them; downloading on every run
+      # turned celestrak.org outages into red CI (2026-12-29). The key pins
+      # the satkit version (test_ci_workflow_gates checks it against
+      # uv.lock) so an upgrade re-fetches under its own data manifest.
+      - name: Cache satkit data files
+        id: satkit-cache
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11'
-        run: uv run python -c "import satkit; satkit.utils.update_datafiles()"
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/satkit-data
+          key: satkit-data-0.21.2
+
+      # Fetched as a named step for the same reason as the JPL kernel above:
+      # an outage fails here with one message, not as skipped or failed
+      # oracle tests. Retries ride out a transient refusal.
+      - name: Download satkit data files
+        if: |
+          matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11'
+          && steps.satkit-cache.outputs.cache-hit != 'true'
+        run: |
+          for attempt in 1 2 3 4 5; do
+            uv run python -c "import satkit; satkit.utils.update_datafiles()" && exit 0
+            sleep $((attempt * 20))
+          done
+          exit 1
 
       # Coverage runs on exactly one job -- the one that uploads it. Measured
       # on this suite, tracing costs 1.77x (81s -> 144s), and the other eight
@@ -193,6 +214,9 @@ jobs:
           PYTCL_REQUIRE_EPHEMERIS: "1"
           # Same for the validation-group oracles installed above.
           PYTCL_REQUIRE_ORACLES: "1"
+          # satkit refreshes EOP/space-weather lazily; offline, a missing
+          # file raises instead of reaching the network mid-suite.
+          SATKIT_OFFLINE: "1"
         run: uv run pytest tests/ --cov=pytcl --cov-branch --cov-report=xml --cov-fail-under=92 --benchmark-skip -m "not examples"
 
       # The contract tests keep every coverage figure equal to CONTRIBUTING's;
