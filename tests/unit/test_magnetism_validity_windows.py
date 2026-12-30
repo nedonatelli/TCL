@@ -78,8 +78,10 @@ _PINS = {
 
 
 def _matches_pin(value, pin: str) -> bool:
-    # Pinned on macOS before the windows existed; libm differs by an ulp or two
-    # across platforms (Linux CI showed 1 ulp), so compare to 1e-14 relative.
+    # Pinned on macOS before the windows existed (re-pinned when
+    # create_test_coefficients moved off the global random stream); libm
+    # differs by an ulp or two across platforms (Linux CI showed 1 ulp), so
+    # compare to 1e-14 relative.
     return float(value) == pytest.approx(float.fromhex(pin), rel=1e-14, abs=0)
 
 
@@ -378,9 +380,9 @@ class TestEMMWindows:
             inside = emm(LAT, LON, 0.0, 2021.0, coefficients=coef)
         with pytest.warns(PytclWarning, match="validity window.*unknown"):
             outside = emm(LAT, LON, 0.0, 2100.0, coefficients=coef)
-        assert _matches_pin(inside.F, "0x1.8c32659fa17e8p+15")
-        assert _matches_pin(outside.F, "0x1.544d55f498933p+15")
-        assert _matches_pin(outside.D, "-0x1.275757734346bp-7")
+        assert _matches_pin(inside.F, "0x1.8c9c140269452p+15")
+        assert _matches_pin(outside.F, "0x1.54a8fb4cab33dp+15")
+        assert _matches_pin(outside.D, "-0x1.f14c5c04df7c9p-8")
 
     def test_stamped_emm2017_inside_silent_outside_warns(self):
         coef = _stamped_emm("EMM2017")

@@ -298,6 +298,23 @@ class TestGPUParticleFilter:
         estimate = to_cpu(pf.get_estimate())
         assert estimate.shape == (state_dim,)
 
+    def test_particle_filter_initialize_seed(self):
+        """A seed reproduces the draw; numpy's global stream is untouched."""
+        from pytcl.gpu.particle_filter import CuPyParticleFilter
+
+        def draw(seed):
+            pf = CuPyParticleFilter(n_particles=50, state_dim=2)
+            pf.initialize(np.zeros(2), np.eye(2), seed=seed)
+            return pf.get_particles_cpu()
+
+        np.random.seed(1234)
+        expected = np.random.random(3)
+        np.random.seed(1234)
+        first = draw(7)
+        assert np.array_equal(np.random.random(3), expected)
+        assert np.array_equal(draw(7), first)
+        assert not np.array_equal(draw(8), first)
+
 
 class TestGPUMatrixUtils:
     """Tests for GPU matrix utilities."""

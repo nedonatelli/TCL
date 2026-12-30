@@ -405,6 +405,7 @@ class CuPyParticleFilter:
         self,
         mean: ArrayLike,
         cov: ArrayLike,
+        seed: Optional[int] = None,
     ) -> None:
         """
         Initialize particles from Gaussian distribution.
@@ -415,6 +416,9 @@ class CuPyParticleFilter:
             Mean state, shape (state_dim,).
         cov : array_like
             Covariance matrix, shape (state_dim, state_dim).
+        seed : int, optional
+            Seed for the draw. If None, fresh OS entropy is used; numpy's
+            global random state is neither read nor changed.
         """
         b = self._b
 
@@ -422,7 +426,9 @@ class CuPyParticleFilter:
         cov = np.asarray(cov)
 
         # Sample from multivariate normal on CPU (no GPU backend provides it)
-        samples = np.random.multivariate_normal(mean, cov, self.n_particles)
+        samples = np.random.default_rng(seed).multivariate_normal(
+            mean, cov, self.n_particles
+        )
         self.particles = b.asarray(samples)
         self.weights = b.ones(self.n_particles) / self.n_particles
 

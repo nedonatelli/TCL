@@ -736,7 +736,8 @@ def create_synthetic_terrain(
     resolution_arcsec : float, optional
         Grid resolution in arc-seconds. Default is 30.0.
     seed : int, optional
-        Random seed for reproducibility.
+        Random seed for reproducibility. If None, fresh OS entropy is used;
+        numpy's global random state is neither read nor changed.
 
     Returns
     -------
@@ -755,8 +756,7 @@ def create_synthetic_terrain(
     >>> dem.data.min() < dem.data.max()  # Has elevation variation
     True
     """
-    if seed is not None:
-        np.random.seed(seed)
+    rng = np.random.default_rng(seed)
 
     d_lat = np.radians(resolution_arcsec / 3600)
     d_lon = np.radians(resolution_arcsec / 3600)
@@ -786,7 +786,7 @@ def create_synthetic_terrain(
     elevation += amplitude * 0.2 * np.cos(1.5 * k * y_km + 0.3)
 
     # Add some random variation
-    noise = np.random.randn(n_lat, n_lon) * amplitude * 0.1
+    noise = rng.standard_normal((n_lat, n_lon)) * amplitude * 0.1
     # Smooth the noise
     from scipy.ndimage import gaussian_filter
 

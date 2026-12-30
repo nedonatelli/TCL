@@ -254,6 +254,7 @@ select = [
     "E", "F", "W", "I", "B", "BLE001", "A001", "A002", "PGH003",
     "PT011", "PT017", "PT030",
     "RUF001", "RUF002", "RUF003", "RUF012", "RUF100",
+    "NPY002",
 ]
 ignore = ["E501"]
 # Plot labels use the sigma glyph deliberately; ASCII-only applies to console output.
@@ -261,9 +262,14 @@ allowed-confusables = ["σ"]
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
-"examples/*.py" = ["F401", "F541", "F841", "E402", "E731"]
-"docs/examples/*.py" = ["F401", "F541", "F841", "E402", "E731"]
-"docs/tutorials/*.py" = ["F401", "F541", "F841", "E402", "E731"]
+"examples/*.py" = ["F401", "F541", "F841", "E402", "E731", "NPY002"]
+"docs/examples/*.py" = ["F401", "F541", "F841", "E402", "E731", "NPY002"]
+"docs/tutorials/*.py" = ["F401", "F541", "F841", "E402", "E731", "NPY002"]
+# Library code must not touch numpy's global random state (NPY002). Tests and
+# benchmarks seed it locally and on purpose; converting them would only
+# reshuffle their draws.
+"tests/**/*.py" = ["NPY002"]
+"benchmarks/**/*.py" = ["NPY002"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["pytcl"]

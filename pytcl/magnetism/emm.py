@@ -328,13 +328,13 @@ def create_test_coefficients(n_max: int = 36) -> HighResCoefficients:
 
     # Add synthetic crustal field for higher degrees (small values)
     # These simulate the crustal field contribution
-    np.random.seed(42)  # Reproducible
+    rng = np.random.default_rng(42)
     for n in range(13, n_max + 1):
         # Crustal field decays with increasing degree
         amplitude = 10.0 / n  # nT
         for m in range(n + 1):
-            g[n, m] = amplitude * (2 * np.random.random() - 1)
-            h[n, m] = amplitude * (2 * np.random.random() - 1)
+            g[n, m] = amplitude * (2 * rng.random() - 1)
+            h[n, m] = amplitude * (2 * rng.random() - 1)
 
     return HighResCoefficients(
         g=g,

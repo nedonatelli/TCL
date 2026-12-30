@@ -400,6 +400,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Library code no longer touches numpy's global random state.**
+  `create_test_coefficients` (EMM) called `np.random.seed(42)` on every call,
+  restarting any caller's random stream, and `create_synthetic_terrain`,
+  `create_test_gebco_dem` and `create_test_earth2014_dem` reseeded the
+  global stream whenever given a seed. Each now draws from its own
+  `np.random.default_rng(seed)`; with `seed=None` that is fresh OS entropy,
+  so `np.random.seed` set by the caller no longer makes them reproducible --
+  pass `seed`. The synthetic values for a given seed change.
+  `CuPyParticleFilter.initialize` gains `seed=None` on the same terms. Ruff's
+  NPY002 now holds the line for `pytcl/`.
 - **The MATLAB parity inventory is recounted and reconciled.**
   `scripts/matlab_surface_count.py` now produces its figures: 2,475 public
   MATLAB names in 1,841 files at upstream `653c01e` (the old 2,549 never
