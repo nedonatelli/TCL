@@ -7,8 +7,8 @@ name = "nrl-tracker"
 version = "2.13.0"
 description = "Python port of the U.S. Naval Research Laboratory's Tracker Component Library for target tracking algorithms"
 readme = "README.md"
-license = "LicenseRef-NRL-Public-Domain"
-license-files = ["LICENSE"]
+license = "LicenseRef-NRL-Public-Domain AND MIT"
+license-files = ["LICENSE", "pytcl/atmosphere/pyiri_data/LICENSE-PyIRI.txt"]
 authors = [
     {name = "Original: David F. Crouse, Naval Research Laboratory"},
 ]
@@ -204,6 +204,9 @@ environments = ["python_full_version >= '3.11.5'"]
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["pytcl*"]
+
+[tool.setuptools.package-data]
+"pytcl.atmosphere" = ["pyiri_data/*.npz", "pyiri_data/*.txt"]
 
 [tool.pytest.ini_options]
 minversion = "7.0"

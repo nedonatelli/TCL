@@ -40,3 +40,11 @@ author or the affirmer.
 
 For the full legal text, see:
 https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Third-party code
+
+pytcl/atmosphere/pyiri.py is a port of PyIRI (Copyright (c) 2023
+victoriyaforsythe). It and its coefficient file,
+pytcl/atmosphere/pyiri_data/pyiri_coefficients.npz, are distributed under
+the MIT License in pytcl/atmosphere/pyiri_data/LICENSE-PyIRI.txt, not
+under the dedication above.

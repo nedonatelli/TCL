@@ -208,6 +208,7 @@ MODULE_MATURITY: dict[str, MaturityLevel] = {
     "atmosphere.models": MaturityLevel.MATURE,
     "atmosphere.refraction": MaturityLevel.EXPERIMENTAL,
     "atmosphere.jacchia": MaturityLevel.EXPERIMENTAL,  # new this release
+    "atmosphere.pyiri": MaturityLevel.EXPERIMENTAL,  # v2.14: PyIRI 0.1.7 legacy port; NeQuick foE departs from IRI-2020 at night
     "atmosphere.thermosphere": MaturityLevel.DEPRECATED,  # barometric approximation; use nrlmsise00 (removal v3.0.0)
     # clustering
     "clustering.kmeans": MaturityLevel.MATURE,

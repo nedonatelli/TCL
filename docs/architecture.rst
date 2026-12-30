@@ -48,7 +48,7 @@ it depends on; only the structurally significant edges are drawn.
        subgraph Environment_Models
            GR["gravity<br/>5 modules"]
            MA["magnetism<br/>4 modules"]
-           AT["atmosphere<br/>9 modules"]
+           AT["atmosphere<br/>10 modules"]
            TE["terrain<br/>3 modules"]
        end
 
@@ -228,10 +228,10 @@ Counts are measured from the packages themselves rather than asserted;
      - 22
      - End-to-end single- and multi-target trackers
    * - ``atmosphere``
-     - 9
-     - 69
+     - 10
+     - 75
      - NRLMSISE-00 (compiled reference C),
-       standard atmospheres, ionosphere,
+       standard atmospheres, ionosphere (PyIRI legacy model),
        humidity, refractivity
    * - ``magnetism``
      - 5

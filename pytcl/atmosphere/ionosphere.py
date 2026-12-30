@@ -373,8 +373,8 @@ def simple_iri(
     The TEC error is largest at night and at low solar flux: at 60 deg
     S, 20:00 local, June, F10.7 70, PyIRI gives 0.95 TECU and this
     function 11.8. The result is not reliable even to an order of
-    magnitude, and points outside that grid were not measured. A port
-    of PyIRI is planned to replace it.
+    magnitude, and points outside that grid were not measured. For F2
+    peak parameters use :func:`pytcl.atmosphere.pyiri.pyiri_parameters`.
 
     Examples
     --------
