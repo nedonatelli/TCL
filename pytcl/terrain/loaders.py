@@ -906,8 +906,7 @@ def create_test_gebco_dem(
     DEMGrid
         Synthetic DEM mimicking GEBCO characteristics.
     """
-    if seed is not None:
-        np.random.seed(seed)
+    rng = np.random.default_rng(seed)
 
     # Compute grid dimensions
     d_lat = np.radians(resolution_arcsec / 3600)
@@ -946,7 +945,7 @@ def create_test_gebco_dem(
     elevation = np.where(is_ocean, ocean_depth, land_elev)
 
     # Add random noise
-    noise = np.random.randn(n_lat, n_lon) * 50
+    noise = rng.standard_normal((n_lat, n_lon)) * 50
     elevation += noise
 
     return DEMGrid(
@@ -996,8 +995,7 @@ def create_test_earth2014_dem(
     DEMGrid
         Synthetic DEM mimicking Earth2014 characteristics.
     """
-    if seed is not None:
-        np.random.seed(seed)
+    rng = np.random.default_rng(seed)
 
     # Compute grid dimensions
     d_lat = np.radians(resolution_arcsec / 3600)
@@ -1031,12 +1029,12 @@ def create_test_earth2014_dem(
         # Ice thickness: only in certain regions
         # Simulate some ice coverage at high latitudes
         ice_coverage = lat_grid > np.radians(38.0)
-        elevation = np.where(ice_coverage, 500 + 200 * np.random.rand(n_lat, n_lon), 0)
+        elevation = np.where(ice_coverage, 500 + 200 * rng.random((n_lat, n_lon)), 0)
     else:
         elevation = base_elev
 
     # Add random noise
-    noise = np.random.randn(n_lat, n_lon) * 30
+    noise = rng.standard_normal((n_lat, n_lon)) * 30
     elevation += noise
 
     return DEMGrid(

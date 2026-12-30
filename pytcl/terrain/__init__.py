@@ -36,7 +36,7 @@ Examples
 >>> # Query elevation
 >>> point = dem.get_elevation(np.radians(35.5), np.radians(-119.5))
 >>> print(f"Elevation: {point.elevation:.1f} m")
-Elevation: 180.2 m
+Elevation: 152.9 m
 
 >>> # Check line of sight
 >>> from pytcl.terrain import line_of_sight
