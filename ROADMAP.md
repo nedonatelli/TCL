@@ -4,8 +4,9 @@
 **Test Suite:** 13,000+ tests passing, ty-checked; every exported function is reached by a test with no standing exemptions (enforced by `tests/contract/test_public_api_coverage.py`, so the count tracks the surface automatically)
 **Status:** MATLAB parity is the project's focus. The core tracking
 workflow (filter, associate, track, evaluate, in Earth-referenced
-coordinates) is ported and oracle-validated, but the full MATLAB surface
-is covered at roughly a third by function count. The per-area accounting
+coordinates) is ported and oracle-validated, but only 310 of the MATLAB
+library's 1,841 files (17%) have a declared port (a lower bound on
+coverage), each compared against MATLAB's own output. The per-area accounting
 is `docs/matlab_parity_inventory.rst`, which supersedes any
 "feature-complete parity" phrasing; the backlog below lists what is still
 absent, weak or divergent, by MATLAB directory. Per-release feature

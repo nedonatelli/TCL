@@ -2,10 +2,14 @@ MATLAB TCL parity inventory
 ===========================
 
 A function-level comparison of pytcl against the MATLAB library at commit
-``593ce51`` of the U.S. Naval Research Laboratory's `Tracker Component
-Library <https://github.com/USNavalResearchLaboratory/TrackerComponentLibrary>`_,
+``653c01e`` (2026-09-11) of the U.S. Naval Research Laboratory's `Tracker
+Component Library
+<https://github.com/USNavalResearchLaboratory/TrackerComponentLibrary>`_,
 produced by walking every directory of the MATLAB repository rather than by
-asserting a percentage.
+asserting a percentage. Its public surface is identical to ``a9acd8f``, the
+revision every MATLAB fixture in ``tests/fixtures/matlab`` was captured
+against: the two later commits change only the body of ``fracCircShift``,
+which pytcl does not port.
 
 Why this document exists
 ------------------------
@@ -23,37 +27,55 @@ The MATLAB public surface was counted under MATLAB's actual visibility rules:
 a regular ``.m`` file exposes exactly its first function (later declarations
 are file-local subfunctions), and ``classdef`` files expose their methods
 except those in ``Access = private`` blocks. Third-party code, sample code and
-compiled artifacts are excluded. That yields **2,549 public names** across
-1,843 files — against **1,899 public names** in pytcl.
+compiled artifacts are excluded. That yields **2,475 public names** across
+**1,841 files**. pytcl publishes **1,617 distinct objects** (1,186 functions,
+286 classes, 126 constants, 19 modules), counted by the walk in
+``tests/contract/test_public_api_coverage.py``. (The v2.0.0 edition of this
+page gave 2,549 MATLAB names, a figure its own per-area table did not sum
+to.)
 
-Automated name matching is a lower bound only: MATLAB ships one file per
-variant where pytcl uses a keyword argument, and the port renamed
+The **Mapped** column counts MATLAB files with a row in
+:doc:`matlab_migration_map`. Every port a pytcl docstring declares must have
+one (``tests/contract/test_migration_map.py``), and every row is compared
+against MATLAB's own output (``tests/contract/test_matlab_parity.py``; the
+gap baseline is empty). It is a lower bound on coverage, not a measure of it:
+some functionality was implemented from the literature rather than
+transcribed (pytcl's ``auction`` and ``jpda`` have MATLAB counterparts in
+``assign2DAuctionSquare`` and ``calc2DAssignmentProbs`` but no row), and
+MATLAB ships one file per variant where pytcl uses a keyword argument.
+Automated name matching adds nothing to it, because the port renamed
 systematically (``KalmanUpdate`` → ``kf_update``). The verdicts below come
-from reading each area's function list against pytcl's modules.
+from reading each area's function list against pytcl's modules. To recount::
+
+    uv run python scripts/matlab_surface_count.py PATH_TO_MATLAB_TCL
 
 Summary
 -------
 
 **pytcl ports the core tracking workflow comprehensively and validates it
 against independent references, but the MATLAB library's full surface is
-substantially broader.** By function count, coverage is roughly a third of
-the MATLAB public surface. By workflow — filter, associate, track, evaluate,
-in Earth-referenced coordinates — coverage is near-complete, and in several
-places pytcl exceeds the original (OSPA/MOT metrics, ionosphere models,
-R-trees and cover trees, STFT/wavelet transforms and matched filtering,
-SQL/HDF5 track storage, GPU backends). Min-cost flow is *not* among them:
-MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
+substantially broader.** 310 of the 1,841 MATLAB files (17%) have a declared
+pytcl port, each compared against MATLAB's output; outside
+``Mathematical_Functions`` the figure is 238 of 772 (31%), and the
+undeclared, independently written implementations push the true coverage
+higher by an amount this page does not measure. By workflow — filter,
+associate, track, evaluate, in Earth-referenced coordinates — coverage is
+near-complete, and in several places pytcl exceeds the original (OSPA/MOT
+metrics, ionosphere models, R-trees and cover trees, STFT/wavelet transforms
+and matched filtering, SQL/HDF5 track storage, GPU backends).
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 10 12 48
+   :widths: 28 8 10 12 42
 
    * - MATLAB area
-     - Public
+     - Names
+     - Mapped
      - Coverage
      - Notes
    * - Dynamic_Estimation
      - 113
+     - 53 / 113
      - Core strong
      - KF/EKF/UKF/CKF, square-root and UD forms, SRIF, information filter,
        H-infinity, IMM, particle filters, RBPF, and RTS/two-filter/fixed-lag
@@ -62,23 +84,24 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        EnKF, ESRIF, the quasi-Monte-Carlo Kalman variants, BLUE
        polar/spherical measurement updates, batch least-squares
        estimators, and the PCRLB/Riccati performance-prediction tools.
+       The whole ``Batch_and_Smoothing`` directory outside
+       ``Uses_External_Solver`` is ported (batch, interval and FIR
+       smoothers, two-point differencing initialization), as is
+       ``Performance_Prediction``; the GPB1/GPB2/AMM multiple-model family
+       (``multipleModelPred``/``multipleModelUpdate``, v2.13) and the
+       Bernoulli filter (``pytcl/trackers/bernoulli.py``, v2.11.0) too.
        **Missing:** progressive Gaussian update, pure-propagation
-       filter, and reduced-state filters. (The GPB1/GPB2/AMM multiple-model
-       family, ``multipleModelPred.m`` and ``multipleModelUpdate.m``, was
-       ported in v2.13 as ``multiple_model_pred`` and
-       ``multiple_model_update``.) The Bernoulli
-       filter is ported in ``pytcl/trackers/bernoulli.py`` (v2.11.0). Also absent, and larger than that list
-       suggests: the entire ``Measurement_Update/Update_Parts`` tree (30
-       files, 27% of the area -- separate gain, measurement-prediction and
-       update-with-prediction entry points, which pytcl does not decompose
-       its updates into), continuous-discrete propagation
-       (``State_Propagation/Continuous_Time``, 6 files), divided-difference
-       filters, one/two-point initialization, and batch/FIR smoothers. By
-       counterpart count roughly 20 of the 113 MATLAB functions have a
-       pytcl equivalent; "Core strong" describes the KF family's depth, not
-       breadth across the area.
+       filter, and reduced-state filters; 27 of the 30
+       ``Measurement_Update/Update_Parts`` files (separate gain,
+       measurement-prediction and update-with-prediction entry points,
+       which pytcl does not decompose its updates into -- only the QMC
+       ones are ported); continuous-discrete propagation
+       (``State_Propagation/Continuous_Time``, 6 files) and 11 of the 21
+       discrete-time predictors; divided-difference filters; and
+       one-point initialization (``onePointCartInit``).
    * - Dynamic_Models
      - 62
+     - 6 / 62
      - Partial
      - CV/CA (arbitrary polynomial order, via ``f_poly_kal``/``q_poly_kal``),
        coordinated turn (2D/3D/polar) and Singer F and Q matrices ported.
@@ -91,6 +114,7 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        process-noise suggestion tooling.
    * - Assignment_Algorithms
      - 45
+     - 4 / 36
      - Core strong
      - 2D assignment (Hungarian, auction, Murty k-best), 3D assignment,
        JPDA with gating, min-cost flow all ported and oracle-validated.
@@ -99,6 +123,7 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        assignment-probability calculators beyond JPDA.
    * - Coordinate_Systems
      - 331
+     - 93 / 331
      - Partial
      - Cartesian/spherical/polar/geodetic/ENU/NED/SEZ conversions, rotations,
        quaternions, r-u-v (range plus direction cosines, ``cart2ruv``/
@@ -127,7 +152,9 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        (u-v <-> spherical angle, 2-D u <-> polar) are ported in
        ``coordinate_systems/hessians/`` (v2.10.0, same fixture
        validation).
-       **Missing:** the calendar/timezone utilities of the time suite, the
+       **Missing:** the calendar/timezone utilities of the time suite
+       beyond ``Cal2UTC`` (``dayOfWeek4Cal``, ``getTimeZoneInfo``,
+       ``dateOfEaster`` and kin), the
        Jacobians of the ellipsoidal azimuthal-equidistant projection, other
        exotic projections (bipolar, gnomonic), RF transform-parameter
        estimation. (``stateCart2Ruv`` was ported in v2.13 as
@@ -135,7 +162,8 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        ``Cart2EllipsHarmon`` and ``getEllipsHarmAxes`` as
        ``cart2ellips_harmon`` and ``get_ellips_harm_axes``.)
    * - Mathematical_Functions
-     - 1,440
+     - 1,436
+     - 72 / 1,069
      - Selective
      - The largest area and the largest gap, though much of it is generic
        numerics rather than tracking. Ported well: the CFAR family
@@ -180,14 +208,19 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        algorithms other than min-cost flow, accurate-arithmetic helpers.
    * - Astronomical_Code
      - 28
+     - 6 / 28
      - Partial
-     - SGP4 (validated against the official library), Kepler propagation,
-       orbital elements, Lambert solvers, JPL ephemerides via jplephem.
+     - SGP4 (validated against the official library and MATLAB's
+       ``propagateOrbitSGP4``), Kepler propagation, orbital elements, Lambert
+       solvers, and JPL ephemerides via jplephem (agreeing with MATLAB's
+       ``readJPLEphem`` on DE440 to 4.5e-16 relative when given its two-part
+       TDB date).
        **Missing:** Hipparcos catalog access, aberration and light-deflection
        corrections, EOP acquisition, angles-only initial orbit determination,
        two-point velocity determination, equinoctial Kepler solver.
    * - Atmosphere_and_Refraction
      - 34
+     - 26 / 34
      - Partial
      - U.S. Standard Atmosphere 1976/ISA validated; barometric thermosphere
        with documented limits (gh-79); all 10 humidity conversions, both
@@ -209,14 +242,15 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        the model physics with the solar geometry as explicit inputs;
        see the capture script; a second, end-to-end comparison against a
        patched copy that assigns the EOP variables, run with MATLAB's own
-       Sun position, bounds the Sun-position difference). pytcl adds ionosphere models (Klobuchar, TEC)
-       that the MATLAB area lacks.
+       Sun position, bounds the Sun-position difference). pytcl adds
+       ionosphere models (Klobuchar, TEC) that the MATLAB area lacks.
    * - Gravity
      - 14
+     - 6 / 14
      - Good
      - EGM coefficient loading, geoid height, normal gravity and
-       solid/pole/ocean tide *displacements* ported; v2.11.0 added the ellipsoidal parameter
-       conversions (``alt_ellips_param_to_flattening``,
+       solid/pole/ocean tide *displacements* ported; v2.11.0 added the
+       ellipsoidal parameter conversions (``alt_ellips_param_to_flattening``,
        ``ellips_grav_coeffs``). **Missing:** lunar gravity coefficients,
        polar-motion/drift coefficient adjustments, and the three
        coefficient-offset functions in ``Gravity/Tides/``:
@@ -231,6 +265,7 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        ``getEGMZeta2NCoeffs``.
    * - Magnetism
      - 12
+     - 11 / 12
      - Split
      - Coefficient loading and field evaluation for WMM/IGRF/EMM ported and
        validated to sub-nT. The coordinate-system half is ported in
@@ -243,9 +278,12 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        coefficient file.)
    * - Navigation
      - 21
+     - 10 / 21
      - Good
      - Direct/indirect geodesic, great-circle and rhumb problems ported,
-       validated against GeographicLib; rhumb intersection is ported as
+       validated against GeographicLib and MATLAB. The geodesic problems
+       transcribe MATLAB's Karney implementation (v2.14), with three defects
+       in its inverse solution fixed (gh-325); rhumb intersection is ported as
        ``rhumb_intersect``. (The invented ``great_circle_tdoa_loc`` was removed
        in v2.11.0: it was not a port and its reliability was self-documented
        as poor.)
@@ -258,6 +296,7 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        only the filter-component pieces of the last.
    * - Static_Estimation
      - 11
+     - 9 / 11
      - Split
      - Nine of the 11 localization estimators are ported in
        ``static_estimation.localization`` (v2.8.0):
@@ -271,25 +310,27 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        validated against MATLAB fixtures. **Missing:** only the two
        ``Uses_External_Solver`` files, which build 6-7-variable
        polynomial systems and require an external
-       homotopy-continuation solver (Bertini/PHCpack/Macaulay2), not
-       SCS as earlier stated here.
+       homotopy-continuation solver (Bertini/PHCpack/Macaulay2).
        pytcl's ``static_estimation`` also ports the general estimators
        (OLS/TLS/robust/MLE) that MATLAB keeps elsewhere; RANSAC and
        recursive least squares are pytcl originals with no MATLAB
        counterpart anywhere in the library.
    * - Clustering_and_Mixture_Reduction
      - 14
+     - 3 / 14
      - Good
-     - Runnalls and West mixture reduction, k-means(++)
+     - Runnalls (with its ``gammaBound``/``KMax`` stopping rules, as
+       ``gamma_bound``/``k_max``) and West mixture reduction, k-means(++)
        ported; pytcl adds DBSCAN and hierarchical clustering. **Missing:**
-       the ``gammaBound``/``KMax`` stopping rules of
-       ``RunnalsGaussMixRed.m`` (planned for v2.13), ISE-based reduction
+       ISE-based reduction
        and its gradients, brute-force reduction,
        windowed grid centroiding.
    * - Container_Classes
-     - 265
+     - 268
+     - 2 / 16
      - Different emphasis
-     - k-d tree and metric tree ported (as KDTree/BallTree/VPTree);
+     - k-d tree (including box queries, ``query_box``/``count_box``) and
+       metric tree ported (as KDTree/BallTree/VPTree);
        MATLAB's ClusterSet (a ragged-array container) has no counterpart,
        and pytcl's ClusterSet is an unrelated track-cluster manager. pytcl
        adds R-trees, cover trees and the whole track/measurement container
@@ -298,6 +339,7 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        largely idiomatic-Python non-goals, but absent nonetheless.
    * - Performance_Evaluation
      - 12
+     - 4 / 12
      - Split
      - NEES (with confidence bounds), RMSE ported; pytcl adds the standard
        OSPA metric and CLEAR-MOT metrics. The MOSPA/MMOSPA family
@@ -307,6 +349,7 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        ``calcMSE``, ``identVarGauss``.
    * - Terrain
      - 3
+     - 0 / 3
      - Partial
      - The Earth2014 *dataset* is read (plus GEBCO, which MATLAB lacks), but
        not MATLAB's function: ``getEarth2014TerrainCoeffs`` returns degree-2160
@@ -318,12 +361,14 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        are unported.
    * - Misc
      - 52
+     - 0 / 52
      - Mostly N/A
      - Bit manipulation, MATLAB plotting, file utilities — superseded by
        numpy/matplotlib/stdlib. Substantive absences: GSHHG coastline data
        access and ``pointIsOnLand``.
    * - Transponders
      - 3
+     - 1 / 3
      - Partial
      - MATLAB's ``Transponders`` directory holds exactly three functions:
        ``decodeAISString`` (parse an NMEA sentence to a struct, wrapping
@@ -347,6 +392,7 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        message back to ``!AIVDM`` text) -- neither is ported.
    * - Scheduling
      - 4
+     - 4 / 4
      - Ported
      - All four interval scheduling algorithms ported in
        ``pytcl/scheduling`` (v2.10.0): greedy maximum-cardinality
@@ -354,7 +400,8 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
        and the weighted-interval dynamic program, validated against
        MATLAB fixtures and brute-force enumeration.
    * - Physical_Values
-     - 14
+     - 12
+     - 0 / 6
      - Partial
      - Physical constants partially ported: 43 module-level constants
        against ``Constants.m``'s 92 ``properties (Constant)``, with the
@@ -367,10 +414,11 @@ MATLAB ships ``Mathematical_Functions/Graph_Algorithms/minCostFlow.m``.
 What pytcl has that the MATLAB library does not
 -----------------------------------------------
 
-The comparison runs both ways. pytcl adds: the standard OSPA metric and CLEAR-MOT evaluation,
-ionospheric delay models, R-trees and cover trees, DBSCAN and hierarchical
-clustering, min-cost-flow assignment, SQL and HDF5 track storage with
-migration tooling, dual-backend GPU acceleration, and a test suite of 12,000+
+The comparison runs both ways. pytcl adds: the standard OSPA metric and
+CLEAR-MOT evaluation, ionospheric delay models, R-trees and cover trees,
+DBSCAN and hierarchical clustering, STFT/wavelet transforms and matched
+filtering, SQL and HDF5 track storage with migration tooling, dual-backend
+GPU acceleration, and a test suite of 12,000+
 cases that includes 130+ validation files checking against independent
 references — the MATLAB library distributes no test suite at all.
 
@@ -378,9 +426,13 @@ Honest bottom line
 ------------------
 
 The defensible claim is not "full feature parity". It is: **the core tracking
-workflow is ported, oracle-validated, and in places extended; the MATLAB
-library's long tail — its cubature collection, refraction suite, time-scale
-zoo, localization estimators and specialized coordinate systems — is
-substantially unported, at roughly a third of the full public surface by
-function count.** Areas above marked Absent, Weak or Divergent are the honest
-priority list for anyone who needs them.
+workflow is ported, oracle-validated, and in places extended, and every
+declared port is compared against MATLAB's own output.** Much of the long
+tail that v2.0.0 lacked has since shipped -- the refraction suite, the
+relativistic time scales, the localization estimators, apex/quasi-dipole
+magnetic coordinates, the measurement Jacobians and Hessians. What remains
+unported is concentrated in ``Mathematical_Functions`` (72 of its 1,069
+files have a declared port), the ``Update_Parts`` decomposition of the
+measurement updates, maneuver and trajectory models, the specialized
+assignment problems, and the container classes Python makes unnecessary.
+The **Missing** lists above are the priority list for anyone who needs them.
