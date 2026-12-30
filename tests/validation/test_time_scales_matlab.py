@@ -8,7 +8,7 @@ topocentric part of TT <-> TDB, where MATLAB counts UT1 from noon (#321).
 
 import math
 import warnings
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -61,7 +61,7 @@ _EXPECTED_CASES = {
 }
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load(name):
     out = {}
     for line in (FIXTURE_DIR / name).read_text().splitlines():

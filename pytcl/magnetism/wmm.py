@@ -14,7 +14,7 @@ References
 
 import warnings
 from functools import lru_cache
-from typing import Any, NamedTuple, Optional, Tuple
+from typing import Any, NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import NDArray
@@ -470,7 +470,7 @@ WMM2025 = create_wmm2025_coefficients()
 
 def _quantize_inputs(
     lat: float, lon: float, r: float, year: float
-) -> Tuple[float, float, float, float]:
+) -> tuple[float, float, float, float]:
     """Round each input to its configured cache precision (None: exact)."""
     values = {"lat": lat, "lon": lon, "r": r, "year": year}
     out = [
@@ -482,7 +482,7 @@ def _quantize_inputs(
 
 def _coefficient_key(
     coeffs: "MagneticCoefficients",
-) -> Tuple[bytes, bytes, bytes, bytes, float, int]:
+) -> tuple[bytes, bytes, bytes, bytes, float, int]:
     """Content fingerprint of a coefficient set, for use as a cache key.
 
     ``coeffs.g``, ``h``, ``g_dot`` and ``h_dot`` are the only arrays
@@ -523,7 +523,7 @@ def _decode_and_compute(
     g_dot_bytes: bytes,
     h_dot_bytes: bytes,
     epoch: float,
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """Rebuild a `MagneticCoefficients` from packed bytes and evaluate it."""
     shape = (n_max + 1, n_max + 1)
     g = np.frombuffer(g_bytes, dtype=np.float64).reshape(shape)
@@ -548,7 +548,7 @@ def _magnetic_field_spherical_cached(
     g_dot_bytes: bytes,
     h_dot_bytes: bytes,
     epoch: float,
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """
     Cached core computation of magnetic field in spherical coordinates.
 
@@ -595,7 +595,7 @@ def _compute_magnetic_field_spherical_impl(
     r: float,
     year: float,
     coeffs: "MagneticCoefficients",
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """
     Core implementation of magnetic field computation.
 
@@ -782,7 +782,7 @@ def configure_magnetic_cache(
             g_dot_bytes: bytes,
             h_dot_bytes: bytes,
             epoch: float,
-        ) -> Tuple[float, float, float]:
+        ) -> tuple[float, float, float]:
             return _decode_and_compute(
                 lat,
                 lon,
@@ -806,7 +806,7 @@ def _magnetic_field_spherical_unchecked(
     year: float,
     coeffs: MagneticCoefficients,
     use_cache: bool,
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     if use_cache:
         # Quantize inputs for cache key
         q_lat, q_lon, q_r, q_year = _quantize_inputs(lat, lon, r, year)
@@ -838,7 +838,7 @@ def magnetic_field_spherical(
     year: float,
     coeffs: MagneticCoefficients = WMM2025,
     use_cache: bool = True,
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """
     Compute magnetic field in spherical coordinates.
 

@@ -40,8 +40,9 @@ pytcl.gpu._backend : Compute-backend dispatch layer.
 """
 
 import logging
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Any, Generator, Optional, Tuple
+from typing import Any, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -233,7 +234,7 @@ def gpu_cholesky_safe(
     A: ArrayLike,
     lower: bool = True,
     regularization: float = 1e-10,
-) -> Tuple[NDArray[np.floating[Any]], bool]:
+) -> tuple[NDArray[np.floating[Any]], bool]:
     """
     GPU Cholesky decomposition with fallback for non-positive-definite matrices.
 
@@ -303,7 +304,7 @@ def gpu_cholesky_safe(
 
 def gpu_qr(
     A: ArrayLike, mode: str = "reduced"
-) -> Tuple[NDArray[np.floating[Any]], NDArray[np.floating[Any]]]:
+) -> tuple[NDArray[np.floating[Any]], NDArray[np.floating[Any]]]:
     """
     GPU-accelerated QR decomposition.
 
@@ -414,7 +415,7 @@ def gpu_inv(A: ArrayLike) -> NDArray[np.floating[Any]]:
 
 def gpu_eigh(
     A: ArrayLike,
-) -> Tuple[NDArray[np.floating[Any]], NDArray[np.floating[Any]]]:
+) -> tuple[NDArray[np.floating[Any]], NDArray[np.floating[Any]]]:
     """
     GPU-accelerated eigendecomposition for symmetric matrices.
 

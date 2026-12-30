@@ -5,7 +5,7 @@ This module provides functions for visualizing uncertainty as ellipses
 in 2D and 3D spaces, commonly used in tracking and estimation applications.
 """
 
-from typing import Any, List, Optional, Tuple
+from typing import Any, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -21,7 +21,7 @@ def covariance_ellipse_points(
     cov: ArrayLike,
     n_std: float = 2.0,
     n_points: int = 100,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Generate points for a 2D covariance ellipse.
 
@@ -92,7 +92,7 @@ def covariance_ellipsoid_points(
     cov: ArrayLike,
     n_std: float = 2.0,
     n_points: int = 20,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
     """
     Generate points for a 3D covariance ellipsoid surface.
 
@@ -161,7 +161,7 @@ def covariance_ellipsoid_points(
     return x, y, z
 
 
-def ellipse_parameters(cov: ArrayLike) -> Tuple[float, float, float]:
+def ellipse_parameters(cov: ArrayLike) -> tuple[float, float, float]:
     """
     Extract ellipse parameters from a 2x2 covariance matrix.
 
@@ -309,10 +309,10 @@ def plot_covariance_ellipse(
 
 @requires("plotly", extra="visualization")
 def plot_covariance_ellipses(
-    means: List[ArrayLike],
-    covariances: List[ArrayLike],
+    means: list[ArrayLike],
+    covariances: list[ArrayLike],
     n_std: float = 2.0,
-    colors: Optional[List[str]] = None,
+    colors: Optional[list[str]] = None,
     opacity: float = 0.3,
     show_centers: bool = True,
 ) -> Any:

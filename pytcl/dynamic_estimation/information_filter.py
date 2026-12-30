@@ -25,7 +25,8 @@ This module provides
 """
 
 import warnings
-from typing import Callable, List, NamedTuple, Optional, Tuple
+from collections.abc import Callable
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -49,7 +50,7 @@ _EPS = float(np.finfo(np.float64).eps)
 
 def _state_from_singular_information(
     v: NDArray[np.floating], Y: NDArray[np.floating]
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """State and covariance from an information pair ``(v, Y)``, ``Y`` singular.
 
     The CONTRIBUTING unidentifiable-covariance convention: ``inf`` variance on
@@ -65,7 +66,7 @@ def _state_from_singular_information(
     return np.linalg.pinv(Y) @ v, P
 
 
-def _warn_unidentified(func: str, steps: List[int]) -> None:
+def _warn_unidentified(func: str, steps: list[int]) -> None:
     if steps:
         warnings.warn(
             f"{func}: the information matrix is singular at {len(steps)} "
@@ -107,10 +108,10 @@ class InformationFilterResult(NamedTuple):
         Filtered covariances (converted from information form).
     """
 
-    y_filt: List[NDArray[np.floating]]
-    Y_filt: List[NDArray[np.floating]]
-    x_filt: List[NDArray[np.floating]]
-    P_filt: List[NDArray[np.floating]]
+    y_filt: list[NDArray[np.floating]]
+    Y_filt: list[NDArray[np.floating]]
+    x_filt: list[NDArray[np.floating]]
+    P_filt: list[NDArray[np.floating]]
 
 
 class SRIFState(NamedTuple):
@@ -143,16 +144,16 @@ class SRIFResult(NamedTuple):
         Filtered covariances.
     """
 
-    r_filt: List[NDArray[np.floating]]
-    R_filt: List[NDArray[np.floating]]
-    x_filt: List[NDArray[np.floating]]
-    P_filt: List[NDArray[np.floating]]
+    r_filt: list[NDArray[np.floating]]
+    R_filt: list[NDArray[np.floating]]
+    x_filt: list[NDArray[np.floating]]
+    P_filt: list[NDArray[np.floating]]
 
 
 def information_to_state(
     y: ArrayLike,
     Y: ArrayLike,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Convert information form to state form.
 
@@ -196,7 +197,7 @@ def information_to_state(
 def state_to_information(
     x: ArrayLike,
     P: ArrayLike,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Convert state form to information form.
 
@@ -240,7 +241,7 @@ def _information_predict_singular(
     Y: NDArray[np.floating],
     F: NDArray[np.floating],
     Q: NDArray[np.floating],
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Information prediction that inverts neither ``Y`` nor ``Q``.
 
     Transcribes MATLAB TCL ``infoFilterDiscPred.m:47-58``::
@@ -280,15 +281,15 @@ def _information_predict_singular(
 def information_filter(
     y0: ArrayLike,
     Y0: ArrayLike,
-    measurements: List[ArrayLike],
+    measurements: list[ArrayLike],
     F: ArrayLike,
     Q: ArrayLike,
     H: ArrayLike,
     R: ArrayLike,
-    F_list: Optional[List[ArrayLike]] = None,
-    Q_list: Optional[List[ArrayLike]] = None,
-    H_list: Optional[List[ArrayLike]] = None,
-    R_list: Optional[List[ArrayLike]] = None,
+    F_list: Optional[list[ArrayLike]] = None,
+    Q_list: Optional[list[ArrayLike]] = None,
+    H_list: Optional[list[ArrayLike]] = None,
+    R_list: Optional[list[ArrayLike]] = None,
 ) -> InformationFilterResult:
     """
     Run information filter on a sequence of measurements.
@@ -372,14 +373,14 @@ def information_filter(
     n_steps = len(measurements)
 
     # Storage
-    y_filt: List[NDArray[np.floating]] = []
-    Y_filt: List[NDArray[np.floating]] = []
-    x_filt: List[NDArray[np.floating]] = []
-    P_filt: List[NDArray[np.floating]] = []
+    y_filt: list[NDArray[np.floating]] = []
+    Y_filt: list[NDArray[np.floating]] = []
+    x_filt: list[NDArray[np.floating]] = []
+    P_filt: list[NDArray[np.floating]] = []
 
     y = y0.copy()
     Y = Y0.copy()
-    unidentified: List[int] = []
+    unidentified: list[int] = []
 
     for k in range(n_steps):
         # Get time-varying matrices
@@ -425,7 +426,7 @@ def _srif_predict_qr(
     R: NDArray[np.floating],
     F: NDArray[np.floating],
     Q: NDArray[np.floating],
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     r"""Square-root information prediction by QR, for a singular ``R``.
 
     Transcribes MATLAB TCL ``sqrtInfoFilterDiscPred.m`` (``u = 0``,
@@ -471,7 +472,7 @@ def srif_predict(
     R: ArrayLike,
     F: ArrayLike,
     Q: ArrayLike,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Square-Root Information Filter prediction step.
 
@@ -597,7 +598,7 @@ def srif_update(
     z: ArrayLike,
     H: ArrayLike,
     R_meas: ArrayLike,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Square-Root Information Filter update step.
 
@@ -753,7 +754,7 @@ def srif_update(
 def srif_filter(
     r0: ArrayLike,
     R0: ArrayLike,
-    measurements: List[ArrayLike],
+    measurements: list[ArrayLike],
     F: ArrayLike,
     Q: ArrayLike,
     H: ArrayLike,
@@ -852,14 +853,14 @@ def srif_filter(
     n_steps = len(measurements)
 
     # Storage
-    r_filt: List[NDArray[np.floating]] = []
-    R_filt: List[NDArray[np.floating]] = []
-    x_filt: List[NDArray[np.floating]] = []
-    P_filt: List[NDArray[np.floating]] = []
+    r_filt: list[NDArray[np.floating]] = []
+    R_filt: list[NDArray[np.floating]] = []
+    x_filt: list[NDArray[np.floating]] = []
+    P_filt: list[NDArray[np.floating]] = []
 
     r = r0.copy()
     R = R0.copy()
-    unidentified: List[int] = []
+    unidentified: list[int] = []
 
     for k in range(n_steps):
         # Predict
@@ -896,7 +897,7 @@ def srif_filter(
 
 
 def fuse_information(
-    info_states: List[InformationState],
+    info_states: list[InformationState],
 ) -> InformationState:
     """
     Fuse multiple information states.

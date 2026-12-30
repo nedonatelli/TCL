@@ -43,7 +43,7 @@ References
   4th ed., Microcosm Press, 2013.
 """
 
-from typing import NamedTuple, Tuple
+from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
@@ -952,7 +952,7 @@ class SGP4Satellite:
         argpm: float,
         mm: float,
         nodem: float,
-    ) -> Tuple[float, float, float, float, float, float]:
+    ) -> tuple[float, float, float, float, float, float]:
         """DSPACE -- deep-space secular effects, including resonance integration.
 
         Parameters
@@ -1074,7 +1074,7 @@ class SGP4Satellite:
         argpp: float,
         mp: float,
         init: bool = False,
-    ) -> Tuple[float, float, float, float, float]:
+    ) -> tuple[float, float, float, float, float]:
         """DPPER -- lunar-solar periodic contributions to the osculating elements.
 
         Parameters
@@ -1455,7 +1455,7 @@ def sgp4_propagate(tle: TLE, tsince: float) -> SGP4State:
 def sgp4_propagate_batch(
     tle: TLE,
     times: NDArray[np.floating],
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Propagate TLE to multiple times.
 
     Parameters

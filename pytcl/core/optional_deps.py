@@ -34,9 +34,10 @@ Import with a helpful error on failure:
 
 import importlib
 import logging
+from collections.abc import Callable
 from functools import wraps
 from types import ModuleType
-from typing import Any, Callable, Final, Optional, TypeVar
+from typing import Any, Final, Optional, TypeVar
 
 from pytcl.core.exceptions import DependencyError
 

@@ -11,7 +11,7 @@ Square-root factors are unique only up to an orthogonal transform, so they
 are compared through ``S @ S.T``.
 """
 
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -59,7 +59,7 @@ SMOOTHER_TOL = 1e-12  # measured max disagreement 1.4e-13
 CONTROL_DEFECT_FLOOR = 1e-3
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load(name):
     out = {}
     for line in (FIXTURE_DIR / name).read_text().splitlines():

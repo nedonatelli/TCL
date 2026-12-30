@@ -14,7 +14,8 @@ References
   Estimation," Proceedings of the IEEE, 2004.
 """
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 import scipy.linalg

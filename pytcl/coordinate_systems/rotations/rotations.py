@@ -6,8 +6,6 @@ representations including rotation matrices, quaternions, Euler angles,
 axis-angle, and Rodrigues parameters.
 """
 
-from typing import Tuple
-
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
@@ -286,7 +284,7 @@ def axisangle2rotmat(
 
 def rotmat2axisangle(
     R: ArrayLike,
-) -> Tuple[NDArray[np.floating], float]:
+) -> tuple[NDArray[np.floating], float]:
     """
     Convert rotation matrix to axis-angle representation.
 
@@ -863,7 +861,7 @@ def is_rotation_matrix(R: ArrayLike, tol: float = 1e-6) -> bool:
     return True
 
 
-def _householder_vec(x: NDArray[np.floating]) -> Tuple[NDArray[np.floating], float]:
+def _householder_vec(x: NDArray[np.floating]) -> tuple[NDArray[np.floating], float]:
     """Householder vector and beta for real ``x``, forcing the sign.
 
     Port of the real branch of ``HouseholderVec.m`` (Golub & Van Loan

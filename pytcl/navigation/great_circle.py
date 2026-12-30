@@ -12,7 +12,7 @@ computing the shortest path on a sphere, including:
 
 import logging
 from functools import lru_cache
-from typing import Any, NamedTuple, Tuple
+from typing import Any, NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
@@ -316,7 +316,7 @@ def great_circle_waypoints(
     lat2: float,
     lon2: float,
     n_points: int,
-) -> Tuple[NDArray[np.float64], NDArray[np.float64]]:
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """
     Compute multiple waypoints along a great circle.
 

@@ -33,8 +33,9 @@ References
    Signal Processing Letters, vol. 17, no. 2, pp. 177-180, Feb. 2010.
 """
 
+from collections.abc import Callable, Sequence
 from functools import partial
-from typing import Callable, List, NamedTuple, Optional, Sequence, Tuple, Union
+from typing import NamedTuple, Optional, Union
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -244,7 +245,7 @@ def _rep3(m: ArrayLike, n: int) -> NDArray[np.floating]:
     return m
 
 
-def _as_funs(f: Union[Callable, Sequence[Callable]], n: int) -> List[Callable]:
+def _as_funs(f: Union[Callable, Sequence[Callable]], n: int) -> list[Callable]:
     if callable(f):
         return [f] * n
     return list(f)
@@ -252,7 +253,7 @@ def _as_funs(f: Union[Callable, Sequence[Callable]], n: int) -> List[Callable]:
 
 def _info_filter_update(
     y: NDArray, p_inv: NDArray, z: NDArray, r: NDArray, h: NDArray
-) -> Tuple[NDArray, NDArray]:
+) -> tuple[NDArray, NDArray]:
     """Port of ``infoFilterUpdate.m``."""
     ht_rinv = np.linalg.solve(r.T, h).T
     return y + ht_rinv @ z, _sym(p_inv + ht_rinv @ h)
@@ -264,7 +265,7 @@ def _info_filter_disc_pred(
     f: NDArray,
     q: NDArray,
     u: Optional[NDArray] = None,
-) -> Tuple[NDArray, NDArray]:
+) -> tuple[NDArray, NDArray]:
     """Port of ``infoFilterDiscPred.m``."""
     p_inv_finv = _rdiv(p_inv, f)
     d_inv = f.T + p_inv_finv @ q
@@ -281,7 +282,7 @@ def _info_filter_disc_pred_rev(
     f: NDArray,
     q: NDArray,
     u: Optional[NDArray] = None,
-) -> Tuple[NDArray, NDArray]:
+) -> tuple[NDArray, NDArray]:
     """Port of ``infoFilterDiscPredRev.m``."""
     d_inv = np.linalg.inv(f.T) + _rdiv(p_inv @ q, f.T)
     p_inv_pred = _sym(np.linalg.solve(d_inv, p_inv) @ f)
@@ -293,7 +294,7 @@ def _info_filter_disc_pred_rev(
 
 def _sqrt_info_filter_update(
     y_sqrt: NDArray, p_inv_sqrt: NDArray, z: NDArray, s_r: NDArray, h: NDArray
-) -> Tuple[NDArray, NDArray]:
+) -> tuple[NDArray, NDArray]:
     """Port of ``sqrtInfoFilterUpdate.m``."""
     x_dim = len(y_sqrt)
     a = np.block(
@@ -313,7 +314,7 @@ def _sqrt_info_filter_disc_pred(
     s_q: NDArray,
     u: Optional[NDArray],
     gamma: NDArray,
-) -> Tuple[NDArray, NDArray, NDArray, NDArray]:
+) -> tuple[NDArray, NDArray, NDArray, NDArray]:
     """Port of ``sqrtInfoFilterDiscPred.m`` (with the Rw/Rwx extras)."""
     x_dim = len(y_sqrt)
     q_dim = s_q.shape[0]
@@ -349,7 +350,7 @@ def _sqrt_info_smooth_step(
     ru: NDArray,
     rux: NDArray,
     gamma: NDArray,
-) -> Tuple[NDArray, NDArray]:
+) -> tuple[NDArray, NDArray]:
     """The Bierman smoothing step nested in ``sqrtInfoBatchSmoother.m``.
 
     The original places the control input u in the data column of the
@@ -381,7 +382,7 @@ def _ekf_update(
     h: Callable,
     h_jacob: Callable,
     num_iter: int,
-) -> Tuple[NDArray, NDArray]:
+) -> tuple[NDArray, NDArray]:
     """The (optionally iterated) EKF update of ``EKFUpdate.m``."""
     h_mat = np.atleast_2d(h_jacob(x_pred))
     z_pred = np.atleast_1d(h(x_pred))
@@ -408,7 +409,7 @@ def _ekf_update(
 
 def _disc_ekf_pred(
     x: NDArray, p: NDArray, f: Callable, f_jacob: Callable, q: NDArray
-) -> Tuple[NDArray, NDArray]:
+) -> tuple[NDArray, NDArray]:
     """Port of ``discEKFPred.m`` (first-order form)."""
     f_mat = np.atleast_2d(f_jacob(x))
     return np.atleast_1d(f(x)), _sym(f_mat @ p @ f_mat.T + q)

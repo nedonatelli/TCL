@@ -83,7 +83,7 @@ def mpmath_exp_as_float(log_q: str) -> float:
 # Swerling: Q(n + k, vt) is the regularised upper incomplete gamma function.
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _mp_rice_cdf_m(a: float, b: float, m: int) -> "mpmath.mpf":
     """P_m(a, b) = 1 - Q_m(a, b) by direct quadrature of the density."""
     with mpmath.workdps(30):
@@ -101,7 +101,7 @@ def _mp_rice_cdf_m(a: float, b: float, m: int) -> "mpmath.mpf":
         )
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _mp_marcum_q(a: float, b: float, m: int) -> "mpmath.mpf":
     with mpmath.workdps(30):
         if a == 0:
@@ -127,7 +127,7 @@ def _mp_vt(pfa: float, n: int) -> "mpmath.mpf":
         return (lo + hi) / 2
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _mp_swerling(snr: float, pfa: float, n: int, case: int) -> "mpmath.mpf":
     """Pd as a mixture of gamma tails over the noncentrality of the sum.
 

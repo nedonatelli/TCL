@@ -41,7 +41,7 @@ A workable pattern:
 
     from abc import ABC, abstractmethod
     import numpy as np
-    from typing import Tuple, Optional, Dict, Any
+    from typing import Optional, Any
     from numpy.typing import NDArray
 
     class BaseFilter(ABC):
@@ -94,7 +94,7 @@ A workable pattern:
             pass
 
         @abstractmethod
-        def get_state(self) -> Tuple[NDArray[np.floating[Any]],
+        def get_state(self) -> tuple[NDArray[np.floating[Any]],
                                     NDArray[np.floating[Any]]]:
             """
             Return current state estimate and covariance.
@@ -126,7 +126,7 @@ Create a specialized filter for tracking objects moving at constant velocity wit
 
     import numpy as np
     from scipy.linalg import cholesky
-    from typing import Dict, Any, Tuple, Optional
+    from typing import Any, Optional
     from numpy.typing import NDArray
 
     class AdaptiveConstantVelocityFilter:
@@ -252,7 +252,7 @@ Create a specialized filter for tracking objects moving at constant velocity wit
 
             self.update_count += 1
 
-        def get_state(self) -> Tuple[NDArray[np.floating[Any]],
+        def get_state(self) -> tuple[NDArray[np.floating[Any]],
                                      NDArray[np.floating[Any]]]:
             """Return state and covariance."""
             return self.x.copy(), self.P.copy()
@@ -265,7 +265,7 @@ Create a specialized filter for tracking objects moving at constant velocity wit
             """Return velocity estimate only."""
             return self.x[self.d:].copy()
 
-        def get_diagnostics(self) -> Dict[str, Any]:
+        def get_diagnostics(self) -> dict[str, Any]:
             """Return diagnostic information."""
             return {
                 'updates': self.update_count,
@@ -312,7 +312,7 @@ Integrate a pre-existing C++ filter implementation via ctypes or Cython.
     import ctypes
     import numpy as np
     from pathlib import Path
-    from typing import Tuple, Any
+    from typing import Any
     from numpy.typing import NDArray
 
     class ExternalCppFilterWrapper:
@@ -453,7 +453,7 @@ Integrate a pre-existing C++ filter implementation via ctypes or Cython.
             self.x = x_out.copy()
             self.P = P_out.copy()
 
-        def get_state(self) -> Tuple[NDArray[np.floating[Any]],
+        def get_state(self) -> tuple[NDArray[np.floating[Any]],
                                     NDArray[np.floating[Any]]]:
             """Return state estimate and covariance."""
             return self.x.copy(), self.P.copy()
@@ -524,7 +524,7 @@ Using Dynamic Models
             self.x = self.x + K @ (z - H @ self.x)
             self.P = (np.eye(self.n) - K @ H) @ self.P
 
-        def get_state(self) -> Tuple[NDArray[np.floating[Any]],
+        def get_state(self) -> tuple[NDArray[np.floating[Any]],
                                     NDArray[np.floating[Any]]]:
             return self.x.copy(), self.P.copy()
 
@@ -646,7 +646,7 @@ Using Coordinate Transformations
             self.x = self.x + K @ innovation
             self.P = (np.eye(4) - K @ H) @ self.P
 
-        def get_state_cartesian(self) -> Tuple[NDArray[np.floating[Any]],
+        def get_state_cartesian(self) -> tuple[NDArray[np.floating[Any]],
                                                NDArray[np.floating[Any]]]:
             """Return state in Cartesian coordinates."""
             # Convert position estimate to Cartesian
@@ -991,7 +991,7 @@ Ensure proper type hints and documentation.
 
 .. code-block:: python
 
-    from typing import Tuple, Optional, Union, Dict, Any
+    from typing import Optional, Union, Any
     from numpy.typing import NDArray
     import numpy as np
 
@@ -1089,7 +1089,7 @@ Ensure proper type hints and documentation.
         def update(self,
                   z: NDArray[np.floating[Any]],
                   H: NDArray[np.floating[Any]],
-                  R: NDArray[np.floating[Any]]) -> Tuple[float, float]:
+                  R: NDArray[np.floating[Any]]) -> tuple[float, float]:
             """
             Update state using measurement.
 
@@ -1151,7 +1151,7 @@ Ensure proper type hints and documentation.
 
             return float(np.linalg.norm(innov)), float(np.linalg.norm(K))
 
-        def get_state(self) -> Tuple[NDArray[np.floating[Any]],
+        def get_state(self) -> tuple[NDArray[np.floating[Any]],
                                     NDArray[np.floating[Any]]]:
             """
             Return current state estimate and covariance.

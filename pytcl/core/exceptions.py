@@ -54,7 +54,8 @@ Catching all TCL errors:
 ...     print(f"TCL error: {e}")
 """
 
-from typing import Any, Optional, Sequence
+from collections.abc import Sequence
+from typing import Any, Optional
 
 
 class TCLError(Exception):

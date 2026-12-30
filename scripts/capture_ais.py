@@ -79,7 +79,7 @@ def capture(host: str, port: int, duration_s: float, output: pathlib.Path) -> in
                     break
                 try:
                     line = reader.readline()
-                except socket.timeout as e:
+                except TimeoutError as e:
                     raise SystemExit(
                         f"FATAL: no data received for {READ_TIMEOUT_S}s from "
                         f"{host}:{port} -- stream stalled after {n_lines} line(s)."

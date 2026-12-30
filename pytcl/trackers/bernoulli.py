@@ -19,7 +19,7 @@ References
   IEEE Transactions on Signal Processing, 61(13), 2013.
 """
 
-from typing import List, NamedTuple, Optional
+from typing import NamedTuple, Optional
 
 import msgspec
 import numpy as np
@@ -87,9 +87,9 @@ def _gaussian_density(
 
 
 def _moment_match(
-    weights: List[float],
-    means: List[NDArray[np.floating]],
-    covs: List[NDArray[np.floating]],
+    weights: list[float],
+    means: list[NDArray[np.floating]],
+    covs: list[NDArray[np.floating]],
 ) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Collapse a normalized Gaussian mixture to a single Gaussian."""
     x = np.zeros_like(means[0])
@@ -183,7 +183,7 @@ def bernoulli_predict(
 
 def bernoulli_update(
     state: BernoulliState,
-    measurements: List[ArrayLike],
+    measurements: list[ArrayLike],
     H: ArrayLike,
     R: ArrayLike,
     config: Optional[BernoulliConfig] = None,

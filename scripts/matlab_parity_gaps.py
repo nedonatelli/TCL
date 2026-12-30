@@ -21,7 +21,7 @@ import importlib
 import inspect
 import re
 import sys
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 
@@ -66,7 +66,7 @@ def map_rows(path: Path = MAP) -> list[MapRow]:
     return rows
 
 
-@lru_cache(maxsize=None)
+@cache
 def canonical(dotted: str) -> str | None:
     parts = dotted.split(".")
     for split in range(len(parts), 0, -1):

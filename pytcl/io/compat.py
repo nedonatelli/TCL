@@ -33,7 +33,8 @@ Use with MultiTargetTracker:
 """
 
 import warnings
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from collections.abc import Callable, Sequence
+from typing import Any, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -120,7 +121,7 @@ class KalmanTrackAdapter:
         x0: ArrayLike,
         P0: ArrayLike,
         timestamp: float = 0.0,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: Optional[dict[str, Any]] = None,
     ) -> None:
         """Initialize the track with an initial state estimate.
 
@@ -511,7 +512,7 @@ class TrackerDatabaseAdapter:
         self._tracker = tracker
         self._confirm_hits = confirm_hits
         self._max_misses = max_misses
-        self._known_tracks: Dict[int, str] = {}
+        self._known_tracks: dict[int, str] = {}
 
     def process_scan(
         self,
@@ -519,7 +520,7 @@ class TrackerDatabaseAdapter:
         dt: float,
         timestamp: float,
         sensor_id: str = "default",
-    ) -> List[Any]:
+    ) -> list[Any]:
         """Process a scan of measurements and persist results.
 
         Parameters

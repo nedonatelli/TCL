@@ -5,7 +5,7 @@ This module provides functions for visualizing coordinate systems,
 rotations, and transformations in 2D and 3D.
 """
 
-from typing import Any, List, Optional, Tuple
+from typing import Any, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -21,12 +21,12 @@ def plot_coordinate_axes_3d(
     origin: ArrayLike = (0, 0, 0),
     rotation_matrix: Optional[ArrayLike] = None,
     scale: float = 1.0,
-    colors: Tuple[str, str, str] = ("red", "green", "blue"),
-    names: Tuple[str, str, str] = ("X", "Y", "Z"),
+    colors: tuple[str, str, str] = ("red", "green", "blue"),
+    names: tuple[str, str, str] = ("X", "Y", "Z"),
     line_width: int = 4,
     showlegend: bool = True,
     name_prefix: str = "",
-) -> List[Any]:
+) -> list[Any]:
     """
     Create Plotly traces for 3D coordinate axes.
 
@@ -102,7 +102,7 @@ def plot_coordinate_axes_3d(
 def plot_rotation_comparison(
     R1: ArrayLike,
     R2: ArrayLike,
-    labels: Tuple[str, str] = ("Original", "Rotated"),
+    labels: tuple[str, str] = ("Original", "Rotated"),
     title: str = "Rotation Comparison",
 ) -> Any:
     """

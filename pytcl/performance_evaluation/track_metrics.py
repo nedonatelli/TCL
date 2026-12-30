@@ -14,7 +14,7 @@ References
   2008.
 """
 
-from typing import List, NamedTuple, Optional
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import NDArray
@@ -71,8 +71,8 @@ class MOTMetrics(NamedTuple):
 
 
 def ospa(
-    X: List[NDArray[np.float64]],
-    Y: List[NDArray[np.float64]],
+    X: list[NDArray[np.float64]],
+    Y: list[NDArray[np.float64]],
     c: float = 100.0,
     p: float = 2.0,
 ) -> OSPAResult:
@@ -165,8 +165,8 @@ def ospa(
 
 
 def ospa_over_time(
-    X_sequence: List[List[NDArray[np.float64]]],
-    Y_sequence: List[List[NDArray[np.float64]]],
+    X_sequence: list[list[NDArray[np.float64]]],
+    Y_sequence: list[list[NDArray[np.float64]]],
     c: float = 100.0,
     p: float = 2.0,
 ) -> NDArray[np.float64]:
@@ -384,8 +384,8 @@ def identity_switches(
 
 
 def mot_metrics(
-    ground_truth: List[List[NDArray[np.float64]]],
-    estimates: List[List[NDArray[np.float64]]],
+    ground_truth: list[list[NDArray[np.float64]]],
+    estimates: list[list[NDArray[np.float64]]],
     threshold: float = 10.0,
 ) -> MOTMetrics:
     """

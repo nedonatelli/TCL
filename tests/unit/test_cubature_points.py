@@ -7,7 +7,7 @@ monomial (sharpness -- guards against a vacuous exactness loop).
 
 import itertools
 import os
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 from typing import ClassVar
 
@@ -2132,7 +2132,7 @@ class TestSmolyakPoints:
 # ---------------------------------------------------------------------------
 
 
-@lru_cache(maxsize=None)
+@cache
 def _cubature_fixture(name):
     out = {}
     for line in (_MATLAB_FIXTURES / name).read_text().splitlines():

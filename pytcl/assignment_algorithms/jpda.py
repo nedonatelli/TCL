@@ -10,7 +10,7 @@ as JPDA can handle measurement origin uncertainty in cluttered environments.
 """
 
 import warnings
-from typing import Any, List, NamedTuple, Optional
+from typing import Any, NamedTuple, Optional
 
 import numpy as np
 from numba import njit
@@ -59,7 +59,7 @@ class JPDAResult(NamedTuple):
     """
 
     association_probs: NDArray[np.floating]
-    marginal_probs: List[NDArray[np.floating]]
+    marginal_probs: list[NDArray[np.floating]]
     likelihood_matrix: NDArray[np.floating]
     gated: NDArray[np.bool_]
 
@@ -79,10 +79,10 @@ class JPDAUpdate(NamedTuple):
         Combined weighted innovations for each track.
     """
 
-    states: List[NDArray[np.floating]]
-    covariances: List[NDArray[np.floating]]
+    states: list[NDArray[np.floating]]
+    covariances: list[NDArray[np.floating]]
     association_probs: NDArray[np.floating]
-    innovations: List[NDArray[np.floating]]
+    innovations: list[NDArray[np.floating]]
 
 
 def compute_measurement_likelihood(
@@ -430,7 +430,7 @@ def _jpda_exact(
 
     def generate_hypotheses(
         meas_idx: int,
-        current_assignment: List[int],
+        current_assignment: list[int],
         used_tracks: set[Any],
     ) -> Any:
         """Recursively generate valid hypotheses."""
@@ -582,8 +582,8 @@ def _jpda_approximate(
 
 
 def jpda_update(
-    track_states: List[ArrayLike],
-    track_covariances: List[ArrayLike],
+    track_states: list[ArrayLike],
+    track_covariances: list[ArrayLike],
     measurements: ArrayLike,
     H: ArrayLike,
     R: ArrayLike,
@@ -744,8 +744,8 @@ def jpda_update(
 
 
 def jpda(
-    track_states: List[ArrayLike],
-    track_covariances: List[ArrayLike],
+    track_states: list[ArrayLike],
+    track_covariances: list[ArrayLike],
     measurements: ArrayLike,
     H: ArrayLike,
     R: ArrayLike,

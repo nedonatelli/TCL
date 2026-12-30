@@ -20,7 +20,8 @@ References
 - Daubechies, I. (1992). Ten Lectures on Wavelets. SIAM.
 """
 
-from typing import Any, Callable, List, Literal, NamedTuple, Optional, Union
+from collections.abc import Callable
+from typing import Any, Literal, NamedTuple, Optional, Union
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -117,7 +118,7 @@ class DWTResult(NamedTuple):
     """
 
     cA: NDArray[np.floating]
-    cD: List[NDArray[np.floating]]
+    cD: list[NDArray[np.floating]]
     levels: int
     wavelet: str
 
@@ -773,7 +774,7 @@ def wpt(
 # =============================================================================
 
 
-def available_wavelets() -> List[str]:
+def available_wavelets() -> list[str]:
     """
     List available wavelet families for DWT.
 

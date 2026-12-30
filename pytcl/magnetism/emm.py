@@ -24,7 +24,7 @@ References
 import warnings
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, NamedTuple, Optional, Tuple, Union
+from typing import Any, NamedTuple, Optional, Union
 
 import numpy as np
 from numpy.typing import NDArray
@@ -147,7 +147,7 @@ def parse_emm_file(
     max_n_sv = 0
 
     # First pass: determine dimensions and epoch
-    with open(filepath, "r") as f:
+    with open(filepath) as f:
         for line_num, line in enumerate(f):
             line = line.strip()
             if not line:
@@ -197,7 +197,7 @@ def parse_emm_file(
     h_dot = np.zeros((actual_n_max_sv + 1, actual_n_max_sv + 1))
 
     # Second pass: read coefficients
-    with open(filepath, "r") as f:
+    with open(filepath) as f:
         for line_num, line in enumerate(f):
             line = line.strip()
             if not line or line_num == 0:
@@ -469,7 +469,7 @@ def _high_res_field_spherical(
     year: float,
     coeffs: HighResCoefficients,
     n_max_eval: Optional[int] = None,
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """Compute magnetic field using high-resolution coefficients.
 
     Similar to magnetic_field_spherical but handles different n_max

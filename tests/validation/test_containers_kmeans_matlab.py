@@ -11,7 +11,7 @@ reaches MATLAB's partition.
 """
 
 from collections import defaultdict
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -29,7 +29,7 @@ FIXTURE_DIR = Path(__file__).parent.parent / "fixtures" / "matlab"
 DIST_RTOL = 2e-15
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load(name):
     cases = defaultdict(dict)
     for line in (FIXTURE_DIR / name).read_text().splitlines():

@@ -38,7 +38,7 @@ References
 """
 
 import warnings
-from typing import NamedTuple, Tuple
+from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -201,7 +201,7 @@ def _jacchia_from_sun_geometry(
     kp: float,
     sun_dec: float,
     local_hour_angle: float,
-) -> Tuple[float, float, float, float]:
+) -> tuple[float, float, float, float]:
     """The Jacchia 1971 model proper, with the solar geometry given.
 
     This is the part the MATLAB oracle fixtures pin bit-tight: the
@@ -313,7 +313,7 @@ def _jacchia_from_sun_geometry(
     return float(rho), float(pressure), float(temp), float(te)
 
 
-def _sun_ra_dec(jd_tt: float) -> Tuple[float, float]:
+def _sun_ra_dec(jd_tt: float) -> tuple[float, float]:
     """Low-precision apparent solar RA/declination of date (radians).
 
     Standard almanac polynomial expressions, accurate to about 0.01
@@ -330,7 +330,7 @@ def _sun_ra_dec(jd_tt: float) -> Tuple[float, float]:
     return float(ra), float(dec)
 
 
-def _solar_geometry(jul1: float, jul2: float, lon: float) -> Tuple[float, float]:
+def _solar_geometry(jul1: float, jul2: float, lon: float) -> tuple[float, float]:
     """Solar declination and local hour angle (radians) for a UTC date."""
     from pytcl.astronomical.reference_frames import gast_iau82
     from pytcl.astronomical.time_systems import get_leap_seconds, jd_to_cal

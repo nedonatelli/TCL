@@ -16,7 +16,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from typing import List, Tuple
 
 import numpy as np
 import plotly.graph_objects as go
@@ -39,7 +38,7 @@ from pytcl.dynamic_models import (
 def generate_trajectory(
     n_steps: int = 100,
     dt: float = 1.0,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Generate a 2D constant velocity trajectory with nonlinear measurements.
 
@@ -96,7 +95,7 @@ def run_linear_kf(
     measurements: np.ndarray,
     dt: float = 1.0,
     process_noise: float = 0.1,
-) -> Tuple[np.ndarray, np.ndarray, List[float], List[float]]:
+) -> tuple[np.ndarray, np.ndarray, list[float], list[float]]:
     """
     Run linear Kalman filter on position measurements.
 
@@ -169,7 +168,7 @@ def run_ekf(
     measurements: np.ndarray,
     dt: float = 1.0,
     process_noise: float = 0.1,
-) -> Tuple[np.ndarray, np.ndarray, List[float]]:
+) -> tuple[np.ndarray, np.ndarray, list[float]]:
     """
     Run Extended Kalman Filter on range-bearing measurements.
 
@@ -234,7 +233,7 @@ def run_ukf(
     measurements: np.ndarray,
     dt: float = 1.0,
     process_noise: float = 0.1,
-) -> Tuple[np.ndarray, np.ndarray, List[float]]:
+) -> tuple[np.ndarray, np.ndarray, list[float]]:
     """
     Run Unscented Kalman Filter on range-bearing measurements.
 

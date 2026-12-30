@@ -15,7 +15,6 @@ References
 
 import math
 from functools import lru_cache
-from typing import Tuple
 
 import numpy as np
 from numpy.typing import NDArray
@@ -745,10 +744,10 @@ _C310N = np.array(
 _TINY = math.sqrt(np.finfo(float).tiny)
 _EPS = float(np.finfo(float).eps)
 
-Coeffs = Tuple[float, ...]
+Coeffs = tuple[float, ...]
 
 
-def _columns(table: NDArray[np.floating]) -> Tuple[Coeffs, ...]:
+def _columns(table: NDArray[np.floating]) -> tuple[Coeffs, ...]:
     """Column j of a C1, C1' or C2 table, cut to the length MATLAB uses."""
     lengths = (5, 5, 4, 4, 3, 3, 2, 2, 1, 1)
     return tuple(tuple(table[:m, j].tolist()) for j, m in enumerate(lengths))
@@ -793,7 +792,7 @@ def _sin_series(c: Coeffs, cos_x: float, sin_x: float) -> float:
     return -sin_x * y2 + 2 * sin_x * cos_x * y1 + sin_x * c[0]
 
 
-def _series(columns: Tuple[Coeffs, ...], e: float, step: float) -> Coeffs:
+def _series(columns: tuple[Coeffs, ...], e: float, step: float) -> Coeffs:
     """Terms e^j * P_j(step) for j = 1..len(columns)."""
     out = []
     e_pow = 1.0
@@ -803,18 +802,18 @@ def _series(columns: Tuple[Coeffs, ...], e: float, step: float) -> Coeffs:
     return tuple(out)
 
 
-def _a1_c1(e: float) -> Tuple[float, Coeffs]:
+def _a1_c1(e: float) -> tuple[float, Coeffs]:
     e2 = e * e
     return _poly_ascending(_A1_COLS, e2) / (1 - e), _series(_C1_COLS, e, e2)
 
 
-def _a2_c2(e: float) -> Tuple[float, Coeffs]:
+def _a2_c2(e: float) -> tuple[float, Coeffs]:
     e2 = e * e
     return _poly_ascending(_A2_COLS, e2) / (1 + e), _series(_C2_COLS, e, e2)
 
 
 @lru_cache(maxsize=8)
-def _a3_c3_coeffs(n: float) -> Tuple[Coeffs, Tuple[Coeffs, ...]]:
+def _a3_c3_coeffs(n: float) -> tuple[Coeffs, tuple[Coeffs, ...]]:
     """MATLAB's computeA3C3Coeffs: the A3 and C3 polynomials in epsilon."""
     a3 = tuple(
         _poly_ascending(tuple(_A3N[:k, k - 1].tolist()), n) for k in range(1, 12)
@@ -830,14 +829,14 @@ def _a3_c3_coeffs(n: float) -> Tuple[Coeffs, Tuple[Coeffs, ...]]:
 
 
 def _a3_c3(
-    a3_coeffs: Coeffs, c3_coeffs: Tuple[Coeffs, ...], e: float
-) -> Tuple[float, Coeffs]:
+    a3_coeffs: Coeffs, c3_coeffs: tuple[Coeffs, ...], e: float
+) -> tuple[float, Coeffs]:
     return _poly_ascending(a3_coeffs, e), _series(c3_coeffs, e, e)
 
 
 def direct(
     lat1: float, lon1: float, az1: float, s12: float, a: float, f: float
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """Karney's direct geodesic solution, transcribed from MATLAB's
     ``directGeodeticProb``. Returns ``(lat2, lon2, az2)``."""
     b = a * (1 - f)
@@ -893,7 +892,7 @@ def direct(
 
 def inverse(
     lat1: float, lon1: float, lat2: float, lon2: float, a: float, f: float
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """Karney's inverse geodesic solution, transcribed from MATLAB's
     ``indirectGeodeticProb``. Returns ``(s12, az1, az2)``."""
     max_iters = 17
@@ -1048,7 +1047,7 @@ def _initial_estimate(
     sin_b1: float,
     sin_b2: float,
     e2: float,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """Spherical estimate of alpha1 with Karney's mean-latitude scaling.
 
     MATLAB's getInitialEstimate also has a nearly antipodal branch, which

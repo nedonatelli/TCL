@@ -7,7 +7,7 @@ distributions with additional functionality useful for tracking applications.
 """
 
 from abc import ABC, abstractmethod
-from typing import Optional, Tuple, Union
+from typing import Optional, Union
 
 import numpy as np
 import scipy.stats as stats
@@ -73,7 +73,7 @@ class Distribution(ABC):
 
     @abstractmethod
     def sample(
-        self, size: Optional[Union[int, Tuple[int, ...]]] = None
+        self, size: Optional[Union[int, tuple[int, ...]]] = None
     ) -> NDArray[np.floating]:
         """Generate random samples.
 
@@ -186,7 +186,7 @@ class Gaussian(Distribution):
         return np.asarray(self._dist.ppf(q), dtype=np.float64)
 
     def sample(
-        self, size: Optional[Union[int, Tuple[int, ...]]] = None
+        self, size: Optional[Union[int, tuple[int, ...]]] = None
     ) -> NDArray[np.floating]:
         """Generate random samples.
 
@@ -310,7 +310,7 @@ class MultivariateGaussian(Distribution):
         raise NotImplementedError("PPF not available for multivariate normal")
 
     def sample(
-        self, size: Optional[Union[int, Tuple[int, ...]]] = None
+        self, size: Optional[Union[int, tuple[int, ...]]] = None
     ) -> NDArray[np.floating]:
         """Generate random samples.
 
@@ -455,7 +455,7 @@ class Uniform(Distribution):
         return np.asarray(self._dist.ppf(q), dtype=np.float64)
 
     def sample(
-        self, size: Optional[Union[int, Tuple[int, ...]]] = None
+        self, size: Optional[Union[int, tuple[int, ...]]] = None
     ) -> NDArray[np.floating]:
         """Generate random samples.
 
@@ -551,7 +551,7 @@ class Exponential(Distribution):
         return np.asarray(self._dist.ppf(q), dtype=np.float64)
 
     def sample(
-        self, size: Optional[Union[int, Tuple[int, ...]]] = None
+        self, size: Optional[Union[int, tuple[int, ...]]] = None
     ) -> NDArray[np.floating]:
         """Generate random samples.
 
@@ -675,7 +675,7 @@ class Gamma(Distribution):
         return np.asarray(self._dist.ppf(q), dtype=np.float64)
 
     def sample(
-        self, size: Optional[Union[int, Tuple[int, ...]]] = None
+        self, size: Optional[Union[int, tuple[int, ...]]] = None
     ) -> NDArray[np.floating]:
         """Generate random samples.
 
@@ -770,7 +770,7 @@ class ChiSquared(Distribution):
         return np.asarray(self._dist.ppf(q), dtype=np.float64)
 
     def sample(
-        self, size: Optional[Union[int, Tuple[int, ...]]] = None
+        self, size: Optional[Union[int, tuple[int, ...]]] = None
     ) -> NDArray[np.floating]:
         """Generate random samples.
 
@@ -875,7 +875,7 @@ class StudentT(Distribution):
         return np.asarray(self._dist.ppf(q), dtype=np.float64)
 
     def sample(
-        self, size: Optional[Union[int, Tuple[int, ...]]] = None
+        self, size: Optional[Union[int, tuple[int, ...]]] = None
     ) -> NDArray[np.floating]:
         """Generate random samples.
 
@@ -979,7 +979,7 @@ class Beta(Distribution):
         return np.asarray(self._dist.ppf(q), dtype=np.float64)
 
     def sample(
-        self, size: Optional[Union[int, Tuple[int, ...]]] = None
+        self, size: Optional[Union[int, tuple[int, ...]]] = None
     ) -> NDArray[np.floating]:
         """Generate random samples.
 
@@ -1076,7 +1076,7 @@ class Poisson(Distribution):
         return np.asarray(self._dist.ppf(q), dtype=np.float64)
 
     def sample(
-        self, size: Optional[Union[int, Tuple[int, ...]]] = None
+        self, size: Optional[Union[int, tuple[int, ...]]] = None
     ) -> NDArray[np.floating]:
         """Generate random samples.
 
@@ -1210,7 +1210,7 @@ class VonMises(Distribution):
         )
 
     def sample(
-        self, size: Optional[Union[int, Tuple[int, ...]]] = None
+        self, size: Optional[Union[int, tuple[int, ...]]] = None
     ) -> NDArray[np.floating]:
         """Generate random samples.
 
@@ -1328,7 +1328,7 @@ class Wishart(Distribution):
         raise NotImplementedError("PPF not available for Wishart distribution")
 
     def sample(
-        self, size: Optional[Union[int, Tuple[int, ...]]] = None
+        self, size: Optional[Union[int, tuple[int, ...]]] = None
     ) -> NDArray[np.floating]:
         """Generate random samples.
 

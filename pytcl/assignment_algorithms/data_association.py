@@ -5,7 +5,7 @@ This module provides algorithms for associating measurements to tracks,
 including Global Nearest Neighbor (GNN) and related methods.
 """
 
-from typing import List, NamedTuple, Optional
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -183,7 +183,7 @@ def nearest_neighbor(
 
     track_to_meas = np.full(n_tracks, -1, dtype=np.intp)
     meas_to_track = np.full(n_meas, -1, dtype=np.intp)
-    costs: List[float] = []
+    costs: list[float] = []
 
     # Mask for available measurements
     available = np.ones(n_meas, dtype=bool)
@@ -303,7 +303,7 @@ def gnn_association(
     # Build output
     track_to_meas = np.full(n_tracks, -1, dtype=np.intp)
     meas_to_track = np.full(n_meas, -1, dtype=np.intp)
-    costs: List[float] = []
+    costs: list[float] = []
 
     for i, j in zip(rows, cols, strict=True):
         track_to_meas[i] = j

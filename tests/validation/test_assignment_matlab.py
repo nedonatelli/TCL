@@ -10,7 +10,7 @@ Fixture format: one line per quantity,
 """
 
 import itertools
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -31,7 +31,7 @@ COST_ATOL = 1e-12
 COST3D_ATOL = 1e-12
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load(name):
     out = {}
     for line in (FIXTURE_DIR / name).read_text().splitlines():

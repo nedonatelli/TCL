@@ -17,7 +17,7 @@ Two MATLAB defects are not copied (#331):
 """
 
 from collections import defaultdict
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -70,7 +70,7 @@ TLES = {
 STATE_RTOL = 6e-14
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load():
     cases = defaultdict(dict)
     for line in (FIXTURE_DIR / "sgp4.csv").read_text().splitlines():

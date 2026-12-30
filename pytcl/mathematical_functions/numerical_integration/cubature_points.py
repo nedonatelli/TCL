@@ -26,7 +26,8 @@ D. F. Crouse, "The Tracker Component Library," IEEE AESS Magazine,
 import itertools
 import math
 from collections import Counter
-from typing import Callable, Optional, Tuple
+from collections.abc import Callable
+from typing import Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -68,7 +69,7 @@ def transform_cubature_points(
     weights: ArrayLike,
     mean: ArrayLike,
     sqrt_cov: ArrayLike,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Affinely map unit cubature points to a given mean and covariance.
 
@@ -126,7 +127,7 @@ def cubature_point_moments(
     func: Callable[[NDArray[np.floating]], NDArray[np.floating]],
     mean: Optional[ArrayLike] = None,
     cov: Optional[ArrayLike] = None,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Propagate a distribution's first two moments through ``func`` by
     cubature integration.
@@ -253,7 +254,7 @@ def second_order_cubature_points(
     n: int,
     w0: float = 1.0 / 3.0,
     alpha: float = 1.0,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Degree-2 cubature points for the standard normal N(0, I): the scaled
     unscented transformation's minimal (n+2)-point spherical-simplex rule.
@@ -415,7 +416,7 @@ def second_order_cubature_points(
 
 def fifth_order_cubature_points(
     n: int,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Degree-5 cubature points for the standard normal N(0, I).
 
@@ -486,7 +487,7 @@ def fifth_order_cubature_points(
 
 def _seventh_order_unit_sphere_points(
     n: int,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Degree-7 rule for the uniform measure on the unit sphere S^(n-1).
 
     Stroud's surface Formula I, the degree-7 spherical-surface building
@@ -532,7 +533,7 @@ def _seventh_order_unit_sphere_points(
     return np.vstack(points), weights / i1
 
 
-def _en_7_1(n: int) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+def _en_7_1(n: int) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Algorithm 1: E_n^{r^2} 7-1 of Stroud (1971), p. 318, n in {3, 4, 6, 7}."""
     root = np.sqrt(3.0 * (8.0 - n))
     r = np.sqrt((3.0 * (8.0 - n) - (n - 2.0) * root) / (2.0 * (5.0 - n)))
@@ -569,7 +570,7 @@ def _en_7_1(n: int) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
     return np.sqrt(2.0) * points, weights
 
 
-def _e2_7_1() -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+def _e2_7_1() -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Algorithm 2: E_2^{r^2} 7-1 of Stroud (1971), p. 324, n = 2, 12 points."""
     r = np.sqrt(3.0)
     s = np.sqrt((9.0 - 3.0 * np.sqrt(5.0)) / 8.0)
@@ -589,7 +590,7 @@ def _e2_7_1() -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
     return np.sqrt(2.0) * points, weights
 
 
-def _e2_7_2() -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+def _e2_7_2() -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Algorithm 3: E_2^{r^2} 7-2 of Stroud (1971), p. 324, n = 2, 17 points.
 
     **Deviation from MATLAB.** MATLAB's ``case 3`` uses r^2 and s^2 each
@@ -642,7 +643,7 @@ def _e2_7_2() -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
     return np.sqrt(2.0) * points, weights
 
 
-def _e3_7_1(sign: float) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+def _e3_7_1(sign: float) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Algorithm 4/5: E_3^{r^2} 7-1 of Stroud (1971), p. 327, n = 3, 27 points.
 
     ``sign = 1.0`` is algorithm 4 (upper signs), ``sign = -1.0`` is
@@ -670,7 +671,7 @@ def _e3_7_1(sign: float) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
     return np.sqrt(2.0) * points, weights
 
 
-def _e3_7_2(sign: float) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+def _e3_7_2(sign: float) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Algorithm 6/7: E_3^{r^2} 7-2 of Stroud (1971), p. 328, n = 3, 33 points.
 
     ``sign = 1.0`` is algorithm 6 (upper signs), ``sign = -1.0`` is
@@ -708,7 +709,7 @@ def _e3_7_2(sign: float) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
     return np.sqrt(2.0) * points, weights
 
 
-def _e4_7_1() -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+def _e4_7_1() -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Algorithm 8: E_4^{r^2} 7-1 of Stroud (1971), p. 329, n = 4, 49 points.
 
     **Deviation from MATLAB.** MATLAB's ``case 8`` takes Stroud's printed
@@ -750,7 +751,7 @@ def _e4_7_1() -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
     return np.sqrt(2.0) * points, weights
 
 
-def _quadrature_1d_degree_4() -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+def _quadrature_1d_degree_4() -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Algorithm 9: MATLAB's ``quadraturePoints1D(4)``, n = 1, 4 points.
 
     pytcl's equivalent is :func:`gauss_hermite` mapped from the
@@ -765,7 +766,7 @@ def _quadrature_1d_degree_4() -> Tuple[NDArray[np.floating], NDArray[np.floating
 
 def seventh_order_cubature_points(
     n: int, algorithm: Optional[int] = None
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Degree-7 cubature points for the standard normal N(0, I).
 
@@ -946,7 +947,7 @@ def seventh_order_cubature_points(
 
 def _sphere_surface_points(
     n: int, degree: int
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Degree-``degree`` rule for the uniform measure on S^(n-1).
 
     Dimension-recursive spherical-coordinate product construction:
@@ -982,7 +983,7 @@ def sphere_surface_to_gauss_points(
     surface_weights: ArrayLike,
     degree: int,
     beta: float = 0.0,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Lift a spherical-surface cubature rule to a Gaussian(-times-\\|x\\|^beta) rule.
 
@@ -1118,7 +1119,7 @@ def sphere_surface_to_gauss_points(
 
 def spherical_radial_points(
     n: int, degree: int, beta: float = 0.0
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Arbitrary-odd-degree spherical-radial cubature points for N(0, I) times
     \\|x\\|^beta.
@@ -1219,7 +1220,7 @@ def spherical_radial_points(
     return sphere_surface_to_gauss_points(surf_pts, surf_w, degree, beta)
 
 
-def _fourteenth_order_unit_sphere_points_3d() -> Tuple[
+def _fourteenth_order_unit_sphere_points_3d() -> tuple[
     NDArray[np.floating], NDArray[np.floating]
 ]:
     """Degree-14 rule for the uniform measure on the unit sphere S^2 (n=3 only).
@@ -1305,7 +1306,7 @@ def _fourteenth_order_unit_sphere_points_3d() -> Tuple[
 
 def fourteenth_order_cubature_points(
     n: int, beta: float = 0.0
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Degree-14 cubature points for the standard normal N(0, I), n = 3 only.
 
@@ -1492,7 +1493,7 @@ def _gk_inner_terms(
 
 
 def _gk_partition_weight(
-    m: int, p: Tuple[int, ...], inner_terms: NDArray[np.floating]
+    m: int, p: tuple[int, ...], inner_terms: NDArray[np.floating]
 ) -> float:
     """The shared weight for every point generated from partition p (MATLAB's computeW).
 
@@ -1544,7 +1545,7 @@ def _gk_partitions_at_most_n(total: int, n: int):
     yield from helper(total, n, total)
 
 
-def _multiset_permutations(seq: Tuple[int, ...]):
+def _multiset_permutations(seq: tuple[int, ...]):
     """Every distinct permutation of seq, each yielded exactly once.
 
     Counterpart of MATLAB's ``genAllMultisetPermutations``: seq typically
@@ -1575,7 +1576,7 @@ def genz_keister_points(
     m: int,
     algorithm: int = 0,
     eps_val: Optional[float] = None,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     r"""
     Genz-Keister nested cubature points for the standard normal N(0, I).
 
@@ -1958,7 +1959,7 @@ def genz_keister_points(
 _SMOLYAK_GK_M = {0: (0, 1, 4, 9), 1: (0, 1, 5)}
 
 
-def _gk_1d(algorithm: int, m: int) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+def _gk_1d(algorithm: int, m: int) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """The 1-D Genz-Keister rule at level m, as sorted (nodes, weights).
 
     Built from the validated n-D generator :func:`genz_keister_points`
@@ -1985,7 +1986,7 @@ def _compositions(total: int, parts: int):
 
 def smolyak_points(
     n: int, level: int, algorithm: int = 0
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     r"""
     Smolyak sparse-grid cubature points over nested Genz-Keister sequences.
 
@@ -2188,7 +2189,7 @@ def smolyak_points(
 
 def student_t_cubature_points(
     n: int, dof: float
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Third-order cubature points for the standard multivariate Student-t.
 

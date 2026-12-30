@@ -76,7 +76,8 @@ Examples
 """
 
 import warnings
-from typing import Any, Callable, NamedTuple, Optional, Tuple
+from collections.abc import Callable
+from typing import Any, NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -170,7 +171,7 @@ def _compute_sigma_weights(
     alpha: float = 1e-3,
     beta: float = 2.0,
     kappa: float = 0.0,
-) -> Tuple[NDArray[np.floating[Any]], NDArray[np.floating[Any]]]:
+) -> tuple[NDArray[np.floating[Any]], NDArray[np.floating[Any]]]:
     """
     Compute UKF sigma point weights (Merwe scaled sigma points).
 

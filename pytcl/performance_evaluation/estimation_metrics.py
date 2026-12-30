@@ -10,7 +10,7 @@ References
   Applications to Tracking and Navigation," Wiley, 2001.
 """
 
-from typing import List, NamedTuple, Optional, Union
+from typing import NamedTuple, Optional, Union
 
 import numpy as np
 from numpy.typing import NDArray
@@ -91,7 +91,7 @@ def rmse(
 def position_rmse(
     true_states: NDArray[np.float64],
     estimated_states: NDArray[np.float64],
-    position_indices: List[int],
+    position_indices: list[int],
 ) -> float:
     """
     Compute RMSE for position components only.
@@ -126,7 +126,7 @@ def position_rmse(
 def velocity_rmse(
     true_states: NDArray[np.float64],
     estimated_states: NDArray[np.float64],
-    velocity_indices: List[int],
+    velocity_indices: list[int],
 ) -> float:
     """
     Compute RMSE for velocity components only.

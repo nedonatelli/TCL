@@ -21,7 +21,7 @@ References
 """
 
 import warnings
-from typing import NamedTuple, Tuple
+from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
@@ -153,7 +153,7 @@ def _gmst_radians(mjd: float) -> float:
 
 def _body_unit_earth_fixed(
     mjd: float, lat_ecl: float, lon_ecl: float
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """Convert a geocentric ecliptic direction to an Earth-fixed unit vector.
 
     Rotates ecliptic coordinates to the equatorial frame (by the mean
@@ -216,7 +216,7 @@ def julian_centuries_j2000(mjd: float) -> float:
     return (mjd - 51544.5) / 36525.0
 
 
-def fundamental_arguments(T: float) -> Tuple[float, float, float, float, float]:
+def fundamental_arguments(T: float) -> tuple[float, float, float, float, float]:
     """
     Compute fundamental astronomical arguments (Delaunay variables).
 
@@ -297,7 +297,7 @@ def fundamental_arguments(T: float) -> Tuple[float, float, float, float, float]:
     )
 
 
-def moon_position_approximate(mjd: float) -> Tuple[float, float, float]:
+def moon_position_approximate(mjd: float) -> tuple[float, float, float]:
     """
     Compute approximate geocentric Moon position.
 
@@ -378,7 +378,7 @@ def moon_position_approximate(mjd: float) -> Tuple[float, float, float]:
     return r, lat, _normalize_angle(lon)
 
 
-def sun_position_approximate(mjd: float) -> Tuple[float, float, float]:
+def sun_position_approximate(mjd: float) -> tuple[float, float, float]:
     """
     Compute approximate geocentric Sun position.
 

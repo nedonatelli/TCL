@@ -32,7 +32,7 @@ Generate a v2.0.0 template:
 import os
 import re
 import warnings
-from typing import Any, ClassVar, Dict, List
+from typing import Any, ClassVar
 
 import numpy as np
 
@@ -57,11 +57,11 @@ class AnalysisResult:
     """
 
     def __init__(self) -> None:
-        self.filter_types: List[str] = []
-        self.storage_patterns: List[str] = []
-        self.recommendations: List[str] = []
+        self.filter_types: list[str] = []
+        self.storage_patterns: list[str] = []
+        self.recommendations: list[str] = []
         self.estimated_complexity: str = "low"
-        self.detected_imports: List[str] = []
+        self.detected_imports: list[str] = []
 
     def __repr__(self) -> str:
         return (
@@ -112,7 +112,7 @@ class MigrationHelper:
         )
 
     # Patterns for detecting filter usage
-    _FILTER_PATTERNS: ClassVar[Dict[str, List[str]]] = {
+    _FILTER_PATTERNS: ClassVar[dict[str, list[str]]] = {
         "kf": [r"\bkf_predict", r"\bkf_update", r"\bkf_predict_update"],
         "ekf": [r"ekf_predict", r"ekf_update", r"ekf_predict_auto"],
         "ukf": [r"\bukf_predict", r"\bukf_update"],
@@ -131,7 +131,7 @@ class MigrationHelper:
         "hinf": [r"hinf_predict", r"hinf_update"],
     }
 
-    _STORAGE_PATTERNS: ClassVar[Dict[str, List[str]]] = {
+    _STORAGE_PATTERNS: ClassVar[dict[str, list[str]]] = {
         "pickle": [r"pickle\.dump", r"pickle\.load", r"\.pkl", r"\.pickle"],
         "numpy": [r"np\.save\b", r"np\.load\b", r"\.npy", r"\.npz"],
         "csv": [r"\.csv", r"np\.savetxt", r"np\.loadtxt", r"to_csv"],
@@ -199,9 +199,9 @@ class MigrationHelper:
 
         return result
 
-    def _generate_recommendations(self, result: AnalysisResult) -> List[str]:
+    def _generate_recommendations(self, result: AnalysisResult) -> list[str]:
         """Generate migration recommendations based on analysis."""
-        recs: List[str] = []
+        recs: list[str] = []
 
         # Storage recommendations
         if "pickle" in result.storage_patterns:
@@ -269,7 +269,7 @@ class MigrationHelper:
 
     def convert_legacy_tracks_to_sql(
         self,
-        legacy_data: Dict[str, Dict[str, Any]],
+        legacy_data: dict[str, dict[str, Any]],
         output_db: str,
     ) -> int:
         """Convert legacy track data to a SQL database.
@@ -322,7 +322,7 @@ class MigrationHelper:
 
     def convert_legacy_tracks_to_hdf5(
         self,
-        legacy_data: Dict[str, Dict[str, Any]],
+        legacy_data: dict[str, dict[str, Any]],
         output_h5: str,
         scenario_id: str = "migrated",
     ) -> int:
@@ -344,7 +344,7 @@ class MigrationHelper:
         """
         from pytcl.io.hdf5_track_storage import TrackHDF5Storage
 
-        tracks: Dict[str, Dict[str, Any]] = {}
+        tracks: dict[str, dict[str, Any]] = {}
         for tid, data in legacy_data.items():
             states = np.asarray(data["states"], dtype=np.float64)
             n_steps, state_dim = states.shape

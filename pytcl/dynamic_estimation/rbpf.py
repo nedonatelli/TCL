@@ -28,7 +28,8 @@ References::
       IEEE Transactions on Signal Processing, 2005.
 """
 
-from typing import Any, Callable, NamedTuple, Optional
+from collections.abc import Callable
+from typing import Any, NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import NDArray

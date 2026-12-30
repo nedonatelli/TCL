@@ -22,8 +22,9 @@ tuples of Python/numpy objects.
 from __future__ import annotations
 
 import os
+from collections.abc import Sequence
 from os import PathLike
-from typing import Any, Sequence
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray

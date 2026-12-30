@@ -5,8 +5,6 @@ This module provides elliptic integrals used in various physical
 applications including orbits, pendulums, and electromagnetic calculations.
 """
 
-from typing import Tuple
-
 import numpy as np
 import scipy.special as sp
 from numpy.typing import ArrayLike, NDArray
@@ -355,7 +353,7 @@ def elliprc(x: ArrayLike, y: ArrayLike) -> NDArray[np.floating]:
 
 def jacobi_elliptic(
     u: ArrayLike, m: ArrayLike
-) -> Tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
     """
     Jacobi elliptic functions sn(u|m), cn(u|m), dn(u|m).
 

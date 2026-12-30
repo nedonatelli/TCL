@@ -23,8 +23,9 @@ loading such a session without the matching keyword argument raises
 
 import json
 from collections import deque
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Optional, Union
+from typing import Any, Optional, Union
 
 import msgspec
 import numpy as np

@@ -39,7 +39,7 @@ pytcl.dynamic_estimation.kalman.linear : CPU Kalman filter
 pytcl.gpu.ekf : GPU Extended Kalman filter
 """
 
-from typing import NamedTuple, Optional, Tuple
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -472,7 +472,7 @@ class CuPyKalmanFilter:
         P: ArrayLike,
         B: Optional[ArrayLike] = None,
         u: Optional[ArrayLike] = None,
-    ) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+    ) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
         """
         Perform batch prediction.
 

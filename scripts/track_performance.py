@@ -21,7 +21,7 @@ import json
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 
@@ -91,7 +91,7 @@ def parse_benchmark_results(json_file: Path) -> list:
         data = json.load(f)
 
     commit, branch = get_git_info()
-    timestamp = datetime.now(timezone.utc).isoformat()
+    timestamp = datetime.now(UTC).isoformat()
 
     # Get machine info
     machine_info = data.get("machine_info", {})

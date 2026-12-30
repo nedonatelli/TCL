@@ -8,7 +8,7 @@ or manually maintained for release information.
 
 import re
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 # Measured figures come from CONTRIBUTING.md's metrics block, which CI's
 # coverage cell and the contract tests keep current; a separate copy here
@@ -25,7 +25,7 @@ PROJECT_INFO = {
 }
 
 
-def read_pyproject_metadata() -> Dict[str, Any]:
+def read_pyproject_metadata() -> dict[str, Any]:
     """Read metadata from pyproject.toml.
 
     Returns
@@ -37,7 +37,7 @@ def read_pyproject_metadata() -> Dict[str, Any]:
 
     metadata = {}
     try:
-        with open(pyproject_path, "r", encoding="utf-8") as f:
+        with open(pyproject_path, encoding="utf-8") as f:
             content = f.read()
 
         # Extract version
@@ -119,7 +119,7 @@ def count_test_functions() -> int:
     count = 0
     for test_file in tests_path.rglob("test_*.py"):
         try:
-            with open(test_file, "r", encoding="utf-8") as f:
+            with open(test_file, encoding="utf-8") as f:
                 content = f.read()
             # Count function definitions starting with 'def test_'
             matches = re.findall(r"def test_\w+", content)
@@ -130,7 +130,7 @@ def count_test_functions() -> int:
     return count
 
 
-def recorded_metrics() -> Dict[str, str]:
+def recorded_metrics() -> dict[str, str]:
     """Coverage (whole percent, rounded down) and full-suite test count as
     CONTRIBUTING.md records them."""
     text = CONTRIBUTING.read_text(encoding="utf-8")
@@ -143,7 +143,7 @@ def recorded_metrics() -> Dict[str, str]:
     return {"coverage": coverage.group(1), "tests": tests.group(1)}
 
 
-def get_project_metadata() -> Dict[str, str]:
+def get_project_metadata() -> dict[str, str]:
     """Get all project metadata for landing page injection.
 
     Returns

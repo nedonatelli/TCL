@@ -27,7 +27,7 @@ number.
 
 import warnings
 from functools import lru_cache
-from typing import Any, Optional, Tuple
+from typing import Any, Optional
 
 import numpy as np
 from numba import njit
@@ -60,7 +60,7 @@ _EIG_FLOOR_REL = 1e-10
 @njit(cache=True)
 def _cholesky_update_core(
     S: NDArray[np.floating[Any]], v: NDArray[np.floating[Any]], n: int
-) -> Tuple[NDArray[np.floating[Any]], bool]:
+) -> tuple[NDArray[np.floating[Any]], bool]:
     """
     Numba-optimized core loop for Cholesky update.
 
@@ -95,7 +95,7 @@ def _cholesky_update_core(
 @njit(cache=True)
 def _cholesky_downdate_core(
     S: NDArray[np.floating[Any]], v: NDArray[np.floating[Any]], n: int
-) -> Tuple[NDArray[np.floating[Any]], bool]:
+) -> tuple[NDArray[np.floating[Any]], bool]:
     """
     Numba-optimized core loop for Cholesky downdate.
 
@@ -534,7 +534,7 @@ def compute_mahalanobis_distance(
 @lru_cache(maxsize=128)
 def _compute_merwe_weights_cached(
     n: int, alpha: float, beta: float, kappa: float
-) -> Tuple[Tuple[float, ...], Tuple[float, ...]]:
+) -> tuple[tuple[float, ...], tuple[float, ...]]:
     """
     Cached computation of Merwe weights.
 
@@ -558,7 +558,7 @@ def _compute_merwe_weights_cached(
 
 def compute_merwe_weights(
     n: int, alpha: float = 1e-3, beta: float = 2.0, kappa: float = 0.0
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Compute sigma point weights for the Van der Merwe scaled UKF.
 

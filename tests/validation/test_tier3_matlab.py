@@ -13,7 +13,7 @@ import importlib.util
 import math
 import warnings
 from fractions import Fraction
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 from typing import ClassVar
 
@@ -51,7 +51,7 @@ FIXTURE_DIR = Path(__file__).parent.parent / "fixtures" / "matlab"
 _HAS_MPMATH = importlib.util.find_spec("mpmath") is not None
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load(name):
     out = {}
     for line in (FIXTURE_DIR / name).read_text().splitlines():

@@ -12,7 +12,7 @@ References
 """
 
 from functools import lru_cache
-from typing import NamedTuple, Optional, Tuple, Union
+from typing import NamedTuple, Optional, Union
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -157,7 +157,7 @@ def normal_gravity_somigliana(
 
 def _normal_gravity_ned(
     lat: ArrayLike, h: ArrayLike, constants: GravityConstants
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Exact normal gravity at geodetic ``(lat, h)``: (north, down) components."""
     lat = np.asarray(lat, dtype=np.float64)
     x = geodetic2ecef(lat, np.zeros_like(lat), h, constants.a, constants.f)
@@ -756,7 +756,7 @@ def ellips_param_to_grav(
     a: float = WGS84.a,
     f: float = WGS84.f,
     gm: float = WGS84.GM,
-) -> Tuple[Union[float, NDArray[np.floating]], Optional[NDArray[np.floating]]]:
+) -> tuple[Union[float, NDArray[np.floating]], Optional[NDArray[np.floating]]]:
     """
     Normal potential and normal gravity vector of a reference ellipsoid.
 

@@ -12,7 +12,8 @@ References
 """
 
 import logging
-from typing import Any, Callable, List, Optional, Tuple
+from collections.abc import Callable
+from typing import Any, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -49,8 +50,8 @@ class VPNode:
     def __init__(self, index: int, radius: float = 0.0):
         self.index = index
         self.radius = radius
-        self.left: Optional["VPNode"] = None
-        self.right: Optional["VPNode"] = None
+        self.left: Optional[VPNode] = None
+        self.right: Optional[VPNode] = None
 
 
 class VPTree(MetricSpatialIndex):
@@ -184,10 +185,10 @@ class VPTree(MetricSpatialIndex):
         self,
         query: NDArray[np.floating],
         k: int,
-    ) -> List[Tuple[int, float]]:
+    ) -> list[tuple[int, float]]:
         """Find k nearest neighbors for a single query."""
         # List of (index, distance) tuples, maintained sorted
-        neighbors: List[Tuple[int, float]] = []
+        neighbors: list[tuple[int, float]] = []
         tau = np.inf  # Current kth nearest distance
 
         def search(node: Optional[VPNode]) -> None:
@@ -234,7 +235,7 @@ class VPTree(MetricSpatialIndex):
         self,
         X: ArrayLike,
         r: float,
-    ) -> List[List[int]]:
+    ) -> list[list[int]]:
         """
         Find all points within radius r of query points.
 
@@ -252,7 +253,7 @@ class VPTree(MetricSpatialIndex):
         """
         X = validate_query_input(X, self.n_features)
         n_queries = X.shape[0]
-        results: List[List[int]] = []
+        results: list[list[int]] = []
 
         for i in range(n_queries):
             indices = self._query_radius_single(X[i], r)
@@ -264,9 +265,9 @@ class VPTree(MetricSpatialIndex):
         self,
         query: NDArray[np.floating],
         r: float,
-    ) -> List[int]:
+    ) -> list[int]:
         """Find all points within radius r of query."""
-        indices: List[int] = []
+        indices: list[int] = []
 
         def search(node: Optional[VPNode]) -> None:
             if node is None:

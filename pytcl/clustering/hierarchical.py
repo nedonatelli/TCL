@@ -12,7 +12,7 @@ References
 """
 
 from enum import Enum
-from typing import Any, List, Literal, NamedTuple, Optional
+from typing import Any, Literal, NamedTuple, Optional
 
 import numpy as np
 from numba import njit
@@ -73,7 +73,7 @@ class HierarchicalResult(NamedTuple):
     labels: NDArray[np.intp]
     n_clusters: int
     linkage_matrix: NDArray[np.floating]
-    dendrogram: List[DendrogramNode]
+    dendrogram: list[DendrogramNode]
 
 
 @njit(cache=True)

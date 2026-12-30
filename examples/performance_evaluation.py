@@ -15,7 +15,6 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from typing import List, Tuple
 
 import numpy as np
 import plotly.graph_objects as go
@@ -205,7 +204,7 @@ def run_filter_get_nees(
     R: np.ndarray,
     Q_filter: np.ndarray,
     n_steps: int,
-) -> Tuple[List[float], List[float]]:
+) -> tuple[list[float], list[float]]:
     """Run a Kalman filter and return its NEES and NIS at each step."""
     x_true = x_true_init.copy()
     true_states = [x_true.copy()]
@@ -235,7 +234,7 @@ def run_filter_get_nees(
     return nees_values, nis_values
 
 
-def monte_carlo_demo() -> Tuple[List[float], List[float], List[float]]:
+def monte_carlo_demo() -> tuple[list[float], list[float], list[float]]:
     """Demonstrate Monte Carlo evaluation of tracker performance."""
     print("\n" + "=" * 60)
     print("4. MONTE CARLO TRACKER EVALUATION")
@@ -362,7 +361,7 @@ def monte_carlo_demo() -> Tuple[List[float], List[float], List[float]]:
     return all_rmse, all_nees, all_nis
 
 
-def ospa_over_time_demo() -> Tuple[List[float], List[float], List[float]]:
+def ospa_over_time_demo() -> tuple[list[float], list[float], list[float]]:
     """Run a GNN multi-target tracker and score its confirmed tracks with OSPA."""
     print("\n" + "=" * 60)
     print("5. OSPA OVER TIME FOR TRACKER EVALUATION")
@@ -453,12 +452,12 @@ def ospa_over_time_demo() -> Tuple[List[float], List[float], List[float]]:
 
 
 def plot_results(
-    mc_rmse: List[float],
-    mc_nees: List[float],
-    mc_nis: List[float],
-    ospa_hist: List[float],
-    loc_hist: List[float],
-    card_hist: List[float],
+    mc_rmse: list[float],
+    mc_nees: list[float],
+    mc_nis: list[float],
+    ospa_hist: list[float],
+    loc_hist: list[float],
+    card_hist: list[float],
 ) -> None:
     """Create performance evaluation plots."""
     fig = make_subplots(

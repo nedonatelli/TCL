@@ -23,7 +23,7 @@ References
   on terrains: a survey." Environment and Planning B 30.5 (2003): 709-728.
 """
 
-from typing import List, NamedTuple
+from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
@@ -472,7 +472,7 @@ def compute_horizon(
     max_range: float = 50000.0,
     samples_per_radial: int = 100,
     earth_radius: float = EARTH_MEAN_RADIUS,
-) -> List[HorizonPoint]:
+) -> list[HorizonPoint]:
     """Compute terrain horizon profile from an observer location.
 
     Parameters

@@ -14,7 +14,7 @@ References
 """
 
 import logging
-from typing import List, NamedTuple, Optional, Tuple
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -105,7 +105,7 @@ class BoundingBox(NamedTuple):
         )
 
 
-def merge_boxes(boxes: List[BoundingBox]) -> BoundingBox:
+def merge_boxes(boxes: list[BoundingBox]) -> BoundingBox:
     """Compute minimum bounding box containing all boxes."""
     if not boxes:
         raise ValueError("Cannot merge empty list of boxes")
@@ -154,10 +154,10 @@ class RTreeNode:
 
     def __init__(self, is_leaf: bool = True):
         self.is_leaf = is_leaf
-        self.children: List["RTreeNode"] = []
-        self.entries: List[Tuple[BoundingBox, int]] = []
+        self.children: list[RTreeNode] = []
+        self.entries: list[tuple[BoundingBox, int]] = []
         self.bbox: Optional[BoundingBox] = None
-        self.parent: Optional["RTreeNode"] = None
+        self.parent: Optional[RTreeNode] = None
 
     def update_bbox(self) -> None:
         """Update bounding box to contain all children/entries."""
@@ -183,8 +183,8 @@ class RTreeResult(NamedTuple):
         Bounding boxes of matching entries.
     """
 
-    indices: List[int]
-    boxes: List[BoundingBox]
+    indices: list[int]
+    boxes: list[BoundingBox]
 
 
 class RTree:
@@ -267,7 +267,7 @@ class RTree:
         self.root = RTreeNode(is_leaf=True)
         self.n_entries = 0
         self.n_features: Optional[int] = None
-        self._data: List[BoundingBox] = []
+        self._data: list[BoundingBox] = []
         self._points: Optional[NDArray[np.floating]] = None
         _logger.debug("RTree initialized with max_entries=%d", max_entries)
 
@@ -378,7 +378,7 @@ class RTree:
         """Insert a point as a zero-volume bounding box."""
         return self.insert(box_from_point(point), data_index)
 
-    def insert_points(self, points: ArrayLike) -> List[int]:
+    def insert_points(self, points: ArrayLike) -> list[int]:
         """Insert multiple points."""
         points = np.asarray(points, dtype=np.float64)
         indices = []
@@ -520,7 +520,7 @@ class RTree:
         self,
         X: ArrayLike,
         r: float,
-    ) -> List[List[int]]:
+    ) -> list[list[int]]:
         """
         Query the tree for all points within radius r.
 
@@ -549,17 +549,17 @@ class RTree:
 
         X = validate_query_input(X, self.n_features)
         n_queries = X.shape[0]
-        results: List[List[int]] = []
+        results: list[list[int]] = []
 
         for i in range(n_queries):
             query = X[i]
-            indices: List[int] = []
+            indices: list[int] = []
 
             def search(
                 node: RTreeNode,
                 *,
                 query: NDArray[np.floating] = query,
-                indices: List[int] = indices,
+                indices: list[int] = indices,
             ) -> None:
                 if node.bbox is None:
                     return
@@ -592,7 +592,7 @@ class RTree:
         self,
         X: ArrayLike,
         r: float,
-    ) -> List[List[int]]:
+    ) -> list[list[int]]:
         """
         Query the tree for all points within radius r.
 
@@ -632,8 +632,8 @@ class RTree:
         result : RTreeResult
             Indices and boxes of intersecting entries.
         """
-        indices: List[int] = []
-        boxes: List[BoundingBox] = []
+        indices: list[int] = []
+        boxes: list[BoundingBox] = []
 
         def search(node: RTreeNode) -> None:
             if node.bbox is None or not node.bbox.intersects(query_bbox):
@@ -665,8 +665,8 @@ class RTree:
         result : RTreeResult
             Indices and boxes of contained entries.
         """
-        indices: List[int] = []
-        boxes: List[BoundingBox] = []
+        indices: list[int] = []
+        boxes: list[BoundingBox] = []
 
         def search(node: RTreeNode) -> None:
             if node.bbox is None or not node.bbox.intersects(query_bbox):
@@ -699,8 +699,8 @@ class RTree:
             Indices and boxes of entries containing the point.
         """
         p = np.asarray(point, dtype=np.float64)
-        indices: List[int] = []
-        boxes: List[BoundingBox] = []
+        indices: list[int] = []
+        boxes: list[BoundingBox] = []
 
         def search(node: RTreeNode) -> None:
             if node.bbox is None or not node.bbox.contains_point(p):
@@ -722,7 +722,7 @@ class RTree:
         self,
         query_point: ArrayLike,
         k: int = 1,
-    ) -> Tuple[List[int], List[float]]:
+    ) -> tuple[list[int], list[float]]:
         """
         Find k nearest entries to a query point.
 
@@ -741,7 +741,7 @@ class RTree:
             Distances to nearest entries.
         """
         query = np.asarray(query_point, dtype=np.float64)
-        neighbors: List[Tuple[float, int]] = []
+        neighbors: list[tuple[float, int]] = []
 
         def min_dist_to_box(point: NDArray[np.floating], bbox: BoundingBox) -> float:
             """Minimum distance from point to bounding box."""

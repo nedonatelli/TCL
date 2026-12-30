@@ -13,7 +13,7 @@ References
 """
 
 from enum import Enum
-from typing import Dict, List, NamedTuple, Optional, Set, Tuple
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import NDArray
@@ -60,7 +60,7 @@ class MHTTrack(NamedTuple):
     covariance: NDArray[np.floating]
     score: float
     status: MHTTrackStatus
-    history: List[int]
+    history: list[int]
     parent_id: int
     scan_created: int
     n_hits: int
@@ -90,7 +90,7 @@ class Hypothesis(NamedTuple):
 
     id: int
     probability: float
-    track_ids: List[int]
+    track_ids: list[int]
     scan_created: int
     parent_id: int
 
@@ -99,7 +99,7 @@ def generate_joint_associations(
     gated: NDArray[np.bool_],
     n_tracks: int,
     n_meas: int,
-) -> List[Dict[int, int]]:
+) -> list[dict[int, int]]:
     """
     Generate all valid joint measurement-to-track associations.
 
@@ -135,8 +135,8 @@ def generate_joint_associations(
 
     def _enumerate(
         track_idx: int,
-        current: Dict[int, int],
-        used_meas: Set[int],
+        current: dict[int, int],
+        used_meas: set[int],
     ) -> None:
         """Recursively enumerate associations."""
         if track_idx == n_tracks:
@@ -164,7 +164,7 @@ def generate_joint_associations(
 
 
 def compute_association_likelihood(
-    association: Dict[int, int],
+    association: dict[int, int],
     likelihood_matrix: NDArray[np.floating],
     detection_prob: float,
     clutter_density: float,
@@ -245,11 +245,11 @@ def compute_association_likelihood(
 
 
 def n_scan_prune(
-    hypotheses: List[Hypothesis],
-    tracks: Dict[int, MHTTrack],
+    hypotheses: list[Hypothesis],
+    tracks: dict[int, MHTTrack],
     n_scan: int,
     current_scan: int,
-) -> Tuple[List[Hypothesis], Set[int]]:
+) -> tuple[list[Hypothesis], set[int]]:
     """
     N-scan pruning of hypotheses.
 
@@ -336,7 +336,7 @@ def n_scan_prune(
             node = tracks.get(node.parent_id)
         return None if node is None else node.id
 
-    def _committed_ancestors(hyp: Hypothesis) -> Set[int]:
+    def _committed_ancestors(hyp: Hypothesis) -> set[int]:
         ancestors = set()
         for track_id in hyp.track_ids:
             ancestor = _ancestor_at_cutoff(track_id)
@@ -371,10 +371,10 @@ def n_scan_prune(
 
 
 def prune_hypotheses_by_probability(
-    hypotheses: List[Hypothesis],
+    hypotheses: list[Hypothesis],
     max_hypotheses: int,
     min_probability: float = 1e-6,
-) -> List[Hypothesis]:
+) -> list[Hypothesis]:
     """
     Prune hypotheses by probability threshold and count limit.
 
@@ -478,8 +478,8 @@ class HypothesisTree:
         self.n_scan = n_scan
         self.min_probability = min_probability
 
-        self.hypotheses: List[Hypothesis] = []
-        self.tracks: Dict[int, MHTTrack] = {}
+        self.hypotheses: list[Hypothesis] = []
+        self.tracks: dict[int, MHTTrack] = {}
         self.current_scan = 0
 
         self._next_hypothesis_id = 0
@@ -487,7 +487,7 @@ class HypothesisTree:
 
     def initialize(
         self,
-        initial_tracks: Optional[List[MHTTrack]] = None,
+        initial_tracks: Optional[list[MHTTrack]] = None,
     ) -> None:
         """
         Initialize the hypothesis tree.
@@ -589,7 +589,7 @@ class HypothesisTree:
         ancestors must survive because N-scan pruning walks the parent
         chain to compare committed decisions.
         """
-        referenced: Set[int] = set()
+        referenced: set[int] = set()
         stack = [tid for hyp in self.hypotheses for tid in hyp.track_ids]
         while stack:
             tid = stack.pop()
@@ -610,14 +610,14 @@ class HypothesisTree:
             return None
         return max(self.hypotheses, key=lambda h: h.probability)
 
-    def get_best_tracks(self) -> List[MHTTrack]:
+    def get_best_tracks(self) -> list[MHTTrack]:
         """Get tracks from the best hypothesis."""
         best = self.get_best_hypothesis()
         if best is None:
             return []
         return [self.tracks[tid] for tid in best.track_ids if tid in self.tracks]
 
-    def get_confirmed_tracks(self) -> List[MHTTrack]:
+    def get_confirmed_tracks(self) -> list[MHTTrack]:
         """Get confirmed tracks from the best hypothesis."""
         tracks = self.get_best_tracks()
         return [t for t in tracks if t.status == MHTTrackStatus.CONFIRMED]

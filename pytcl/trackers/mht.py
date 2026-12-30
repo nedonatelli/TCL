@@ -15,7 +15,8 @@ References
   IEEE Trans. Automatic Control, 1979.
 """
 
-from typing import Callable, Dict, List, NamedTuple, Optional
+from collections.abc import Callable
+from typing import NamedTuple, Optional
 
 import msgspec
 import numpy as np
@@ -87,9 +88,9 @@ class MHTResult(NamedTuple):
         Probability of the best hypothesis.
     """
 
-    confirmed_tracks: List[MHTTrack]
-    tentative_tracks: List[MHTTrack]
-    all_tracks: List[MHTTrack]
+    confirmed_tracks: list[MHTTrack]
+    tentative_tracks: list[MHTTrack]
+    all_tracks: list[MHTTrack]
     n_hypotheses: int
     best_hypothesis_prob: float
 
@@ -185,7 +186,7 @@ class MHTTracker:
 
     def process(
         self,
-        measurements: List[ArrayLike],
+        measurements: list[ArrayLike],
         dt: float,
     ) -> MHTResult:
         """
@@ -241,8 +242,8 @@ class MHTTracker:
         # global track per id -- the last association overwrote all
         # others, so every hypothesis shared a single state and the
         # branching machinery was dead code.)
-        branch_cache: Dict[tuple[int, int], int] = {}
-        new_track_cache: Dict[int, int] = {}
+        branch_cache: dict[tuple[int, int], int] = {}
+        new_track_cache: dict[int, int] = {}
         self._expand_hypotheses(
             predicted_tracks,
             Z,
@@ -257,10 +258,10 @@ class MHTTracker:
 
     def _predict_tracks(
         self,
-        tracks: Dict[int, MHTTrack],
+        tracks: dict[int, MHTTrack],
         F: NDArray[np.floating],
         Q: NDArray[np.floating],
-    ) -> Dict[int, MHTTrack]:
+    ) -> dict[int, MHTTrack]:
         """Predict all tracks forward in time."""
         predicted = {}
         for tid, track in tracks.items():
@@ -287,7 +288,7 @@ class MHTTracker:
 
     def _compute_gating_and_likelihoods(
         self,
-        tracks: Dict[int, MHTTrack],
+        tracks: dict[int, MHTTrack],
         Z: NDArray[np.floating],
     ) -> tuple[set[tuple[int, int]], dict[tuple[int, int], float]]:
         """Compute gating matrix and likelihood values."""
@@ -320,8 +321,8 @@ class MHTTracker:
 
     def _compute_association_likelihood(
         self,
-        association: Dict[int, int],
-        tracks: Dict[int, MHTTrack],
+        association: dict[int, int],
+        tracks: dict[int, MHTTrack],
         Z: NDArray[np.floating],
         likelihood_matrix: dict[tuple[int, int], float],
     ) -> float:
@@ -487,7 +488,7 @@ class MHTTracker:
         parent: MHTTrack,
         meas_idx: int,
         Z: NDArray[np.floating],
-        branch_cache: Dict[tuple[int, int], int],
+        branch_cache: dict[tuple[int, int], int],
     ) -> int:
         """Get (creating and memoizing) the child branch of `parent` for
         one association decision: update with measurement `meas_idx`, or a
@@ -521,7 +522,7 @@ class MHTTracker:
         self,
         meas_idx: int,
         Z: NDArray[np.floating],
-        new_track_cache: Dict[int, int],
+        new_track_cache: dict[int, int],
     ) -> int:
         """Get (creating and memoizing) the new-track branch for an
         unassigned measurement. One node per measurement per scan, shared
@@ -537,12 +538,12 @@ class MHTTracker:
 
     def _expand_hypotheses(
         self,
-        predicted_tracks: Dict[int, MHTTrack],
+        predicted_tracks: dict[int, MHTTrack],
         Z: NDArray[np.floating],
         gated: set[tuple[int, int]],
         likelihood_matrix: dict[tuple[int, int], float],
-        branch_cache: Dict[tuple[int, int], int],
-        new_track_cache: Dict[int, int],
+        branch_cache: dict[tuple[int, int], int],
+        new_track_cache: dict[int, int],
     ) -> None:
         """Expand each hypothesis with the joint associations of its own
         tracks, creating per-association child branches."""
@@ -552,7 +553,7 @@ class MHTTracker:
         # (probability, child track ids, parent hypothesis id), merged by
         # identical track-id sets: different parents can produce the same
         # global interpretation, whose probabilities then add.
-        merged: Dict[frozenset[int], List] = {}
+        merged: dict[frozenset[int], list] = {}
 
         for hyp in tree.hypotheses:
             hyp_tids = [tid for tid in hyp.track_ids if tid in predicted_tracks]
@@ -666,12 +667,12 @@ class MHTTracker:
         )
 
     @property
-    def tracks(self) -> List[MHTTrack]:
+    def tracks(self) -> list[MHTTrack]:
         """Get all tracks from best hypothesis."""
         return self.hypothesis_tree.get_best_tracks()
 
     @property
-    def confirmed_tracks(self) -> List[MHTTrack]:
+    def confirmed_tracks(self) -> list[MHTTrack]:
         """Get confirmed tracks from best hypothesis."""
         return self.hypothesis_tree.get_confirmed_tracks()
 

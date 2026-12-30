@@ -24,7 +24,7 @@ pytcl.gpu.utils : Backend detection and host/device array transfer.
 
 import importlib
 import warnings
-from typing import Any, Optional, Tuple
+from typing import Any, Optional
 
 import numpy as np
 from numpy.typing import NDArray
@@ -154,14 +154,14 @@ class Backend:
     def solve(self, a: Any, b: Any) -> Any:
         raise NotImplementedError
 
-    def qr(self, a: Any, mode: str = "reduced") -> Tuple[Any, Any]:
+    def qr(self, a: Any, mode: str = "reduced") -> tuple[Any, Any]:
         """QR factorization; ``mode`` is ``'reduced'`` or ``'complete'``."""
         raise NotImplementedError
 
-    def eigh(self, a: Any) -> Tuple[Any, Any]:
+    def eigh(self, a: Any) -> tuple[Any, Any]:
         raise NotImplementedError
 
-    def slogdet(self, a: Any) -> Tuple[Any, Any]:
+    def slogdet(self, a: Any) -> tuple[Any, Any]:
         raise NotImplementedError
 
 
@@ -264,14 +264,14 @@ class CuPyBackend(Backend):
     def solve(self, a: Any, b: Any) -> Any:
         return self._cp.linalg.solve(a, b)
 
-    def qr(self, a: Any, mode: str = "reduced") -> Tuple[Any, Any]:
+    def qr(self, a: Any, mode: str = "reduced") -> tuple[Any, Any]:
         q, r = self._cp.linalg.qr(a, mode=mode)
         return q, r
 
-    def eigh(self, a: Any) -> Tuple[Any, Any]:
+    def eigh(self, a: Any) -> tuple[Any, Any]:
         return self._cp.linalg.eigh(a)
 
-    def slogdet(self, a: Any) -> Tuple[Any, Any]:
+    def slogdet(self, a: Any) -> tuple[Any, Any]:
         return self._cp.linalg.slogdet(a)
 
 
@@ -407,7 +407,7 @@ class MLXBackend(Backend):
     def solve(self, a: Any, b: Any) -> Any:
         return self._mx.linalg.solve(a, b, stream=self._cpu)
 
-    def qr(self, a: Any, mode: str = "reduced") -> Tuple[Any, Any]:
+    def qr(self, a: Any, mode: str = "reduced") -> tuple[Any, Any]:
         if mode not in ("reduced", "complete"):
             raise ValueError(f"mode must be 'reduced' or 'complete', got {mode!r}")
         mx = self._mx
@@ -428,10 +428,10 @@ class MLXBackend(Backend):
         r_full = mx.concatenate([r, pad], axis=-2)
         return q_full, r_full
 
-    def eigh(self, a: Any) -> Tuple[Any, Any]:
+    def eigh(self, a: Any) -> tuple[Any, Any]:
         return self._mx.linalg.eigh(a, stream=self._cpu)
 
-    def slogdet(self, a: Any) -> Tuple[Any, Any]:
+    def slogdet(self, a: Any) -> tuple[Any, Any]:
         return self._mx.linalg.slogdet(a, stream=self._cpu)
 
 

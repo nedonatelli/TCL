@@ -127,7 +127,7 @@ def _mp_precision():
         yield
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _ellipsoid():
     """WGS84 (a, f, GM, omega, b, E, e^2) as 40-digit mpmath numbers."""
     with mp.workdps(40):
@@ -275,7 +275,7 @@ def test_clenshaw_geoid_change_from_v2111():
 # ---------------------------------------------------------------------------
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _legendre_derivative_poly(n, k):
     """``d^k P_n / dx^k`` as exact integer coefficients over a common
     denominator, from Rodrigues' formula."""

@@ -7,7 +7,8 @@ related operations commonly used in assignment problems and data association.
 
 import itertools
 import math
-from typing import Any, Iterator, List, Optional, Tuple
+from collections.abc import Iterator
+from typing import Any, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -235,7 +236,7 @@ def permutation_rank(perm: ArrayLike) -> int:
     return rank
 
 
-def permutation_unrank(rank: int, n: int) -> List[int]:
+def permutation_unrank(rank: int, n: int) -> list[int]:
     """
     Compute the permutation with a given lexicographic rank.
 
@@ -272,7 +273,7 @@ def permutation_unrank(rank: int, n: int) -> List[int]:
     return perm
 
 
-def next_permutation(perm: ArrayLike) -> Optional[List[Any]]:
+def next_permutation(perm: ArrayLike) -> Optional[list[Any]]:
     """
     Generate the next permutation in lexicographic order.
 
@@ -367,7 +368,7 @@ def partition_count(n: int, k: Optional[int] = None) -> int:
     return ways[target]
 
 
-def partitions(n: int, k: Optional[int] = None) -> Iterator[Tuple[int, ...]]:
+def partitions(n: int, k: Optional[int] = None) -> Iterator[tuple[int, ...]]:
     """
     Generate all integer partitions of n.
 
@@ -390,8 +391,8 @@ def partitions(n: int, k: Optional[int] = None) -> Iterator[Tuple[int, ...]]:
     """
 
     def gen_partitions(
-        n: int, max_val: int, prefix: Tuple[int, ...]
-    ) -> Iterator[Tuple[int, ...]]:
+        n: int, max_val: int, prefix: tuple[int, ...]
+    ) -> Iterator[tuple[int, ...]]:
         if n == 0:
             yield prefix
             return
@@ -399,8 +400,8 @@ def partitions(n: int, k: Optional[int] = None) -> Iterator[Tuple[int, ...]]:
             yield from gen_partitions(n - i, i, prefix + (i,))
 
     def gen_partitions_k(
-        n: int, k: int, max_val: int, prefix: Tuple[int, ...]
-    ) -> Iterator[Tuple[int, ...]]:
+        n: int, k: int, max_val: int, prefix: tuple[int, ...]
+    ) -> Iterator[tuple[int, ...]]:
         if k == 0:
             if n == 0:
                 yield prefix
@@ -601,8 +602,8 @@ def subfactorial(n: int) -> int:
 
 
 def _next_gray_code(
-    code: Optional[List[int]], n_card: int
-) -> Tuple[Optional[List[int]], int, bool, Optional[int]]:
+    code: Optional[list[int]], n_card: int
+) -> tuple[Optional[list[int]], int, bool, Optional[int]]:
     """One step of MATLAB ``getNextGrayCode.m`` (Nijenhuis and Wilf, NEXSUB).
 
     Returns ``(code, n_card, is_last, j)`` with ``j`` the zero-based index
@@ -721,7 +722,7 @@ def matrix_permanent(
     x = A[:, n - 1] - A.sum(axis=1) / 2
     p = 0
     sgn = -1
-    code: Optional[List[int]] = None
+    code: Optional[list[int]] = None
     n_card = n - 1
     while True:
         sgn = -sgn

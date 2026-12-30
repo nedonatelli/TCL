@@ -5,7 +5,7 @@ This module provides functions for visualizing tracking and estimation
 performance metrics such as RMSE, NEES, NIS, and OSPA.
 """
 
-from typing import List, Optional
+from typing import Optional
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -24,7 +24,7 @@ if HAS_PLOTLY:
 def plot_rmse_over_time(
     errors: ArrayLike,
     time: Optional[ArrayLike] = None,
-    component_names: Optional[List[str]] = None,
+    component_names: Optional[list[str]] = None,
     title: str = "RMSE Over Time",
     ylabel: str = "RMSE",
 ) -> "go.Figure":
@@ -407,7 +407,7 @@ def plot_cardinality_over_time(
 def plot_error_histogram(
     errors: ArrayLike,
     n_bins: int = 50,
-    component_names: Optional[List[str]] = None,
+    component_names: Optional[list[str]] = None,
     title: str = "Error Distribution",
     show_gaussian_fit: bool = True,
 ) -> "go.Figure":
@@ -648,7 +648,7 @@ def plot_consistency_summary(
 def plot_monte_carlo_rmse(
     monte_carlo_errors: ArrayLike,
     time: Optional[ArrayLike] = None,
-    component_names: Optional[List[str]] = None,
+    component_names: Optional[list[str]] = None,
     show_individual: bool = False,
     title: str = "Monte Carlo RMSE",
 ) -> "go.Figure":

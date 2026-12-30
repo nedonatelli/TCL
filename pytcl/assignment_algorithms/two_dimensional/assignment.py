@@ -5,7 +5,7 @@ This module provides algorithms for solving the 2D assignment (bipartite matchin
 problem, which is fundamental to data association in target tracking.
 """
 
-from typing import NamedTuple, Optional, Tuple
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -41,7 +41,7 @@ class AssignmentResult(NamedTuple):
 def linear_sum_assignment(
     cost_matrix: ArrayLike,
     maximize: bool = False,
-) -> Tuple[NDArray[np.intp], NDArray[np.intp]]:
+) -> tuple[NDArray[np.intp], NDArray[np.intp]]:
     """
     Solve the linear sum assignment problem (wrapper around scipy).
 
@@ -82,7 +82,7 @@ def linear_sum_assignment(
 def hungarian(
     cost_matrix: ArrayLike,
     maximize: bool = False,
-) -> Tuple[NDArray[np.intp], NDArray[np.intp], float]:
+) -> tuple[NDArray[np.intp], NDArray[np.intp], float]:
     """
     Solve 2D assignment for the minimum (or maximum) total cost.
 
@@ -137,7 +137,7 @@ def auction(
     epsilon: Optional[float] = None,
     max_iter: Optional[int] = None,
     maximize: bool = False,
-) -> Tuple[NDArray[np.intp], NDArray[np.intp], float]:
+) -> tuple[NDArray[np.intp], NDArray[np.intp], float]:
     """
     Solve 2D assignment using the Auction algorithm.
 

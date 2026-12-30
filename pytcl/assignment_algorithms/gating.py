@@ -5,7 +5,7 @@ This module provides gating methods to determine which measurements
 fall within a validation region around predicted track states.
 """
 
-from typing import Any, List, Tuple
+from typing import Any
 
 import numpy as np
 from numba import njit
@@ -448,7 +448,7 @@ def gate_measurements(
     measurements: ArrayLike,
     gate_threshold: float,
     gate_type: str = "ellipsoidal",
-) -> Tuple[NDArray[np.intp], NDArray[np.float64]]:
+) -> tuple[NDArray[np.intp], NDArray[np.float64]]:
     """
     Gate multiple measurements against a predicted track state.
 
@@ -516,8 +516,8 @@ def gate_measurements(
         _raise_not_pd()
 
     n_meas = Z.shape[0]
-    valid_indices: List[int] = []
-    distances: List[float] = []
+    valid_indices: list[int] = []
+    distances: list[float] = []
 
     for i in range(n_meas):
         innovation = Z[i] - z_pred

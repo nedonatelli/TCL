@@ -48,7 +48,7 @@ def _grid(x: mp.mpf, n: int) -> list:
     return pts
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _debye_oracle(n: int, x: float) -> mp.mpf:
     """D_n(x) at 30 digits from the defining integral."""
     with mp.workdps(30):
@@ -65,7 +65,7 @@ def _debye_oracle(n: int, x: float) -> mp.mpf:
         return n * integral / xx**n
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _heat_capacity_oracle(x: float) -> mp.mpf:
     """C_V / (3 N k_B) at Theta_D / T = x from the phonon-mode integral."""
     with mp.workdps(30):
@@ -77,7 +77,7 @@ def _heat_capacity_oracle(x: float) -> mp.mpf:
         return 3 * mp.quad(mode, _grid(xx, 3), method="gauss-legendre") / xx**3
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _entropy_oracle(x: float) -> mp.mpf:
     """S / (3 N k_B) at Theta_D / T = x from the phonon-mode integral."""
     with mp.workdps(30):

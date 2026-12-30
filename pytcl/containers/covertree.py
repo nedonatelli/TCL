@@ -20,7 +20,8 @@ References
 """
 
 import logging
-from typing import Any, Callable, List, Optional, Tuple
+from collections.abc import Callable
+from typing import Any, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -59,7 +60,7 @@ class CoverTreeNode:
         self.index = index
         self.level = level
         # Children at each level
-        self.children: dict[int, List["CoverTreeNode"]] = {}
+        self.children: dict[int, list[CoverTreeNode]] = {}
         self.max_desc = 0.0
 
     def add_child(self, level: int, child: "CoverTreeNode") -> None:
@@ -125,7 +126,7 @@ class CoverTree(MetricSpatialIndex):
         self.base = base
 
         # Compute distance cache for small datasets
-        self._distance_cache: dict[Tuple[int, int], float] = {}
+        self._distance_cache: dict[tuple[int, int], float] = {}
 
         # Build tree
         self.root: Optional[CoverTreeNode] = None
@@ -209,12 +210,12 @@ class CoverTree(MetricSpatialIndex):
         level = self.max_level
 
         # Find nodes at each level that cover this point
-        cover_sets: dict[int, List[CoverTreeNode]] = {level: [self.root]}
+        cover_sets: dict[int, list[CoverTreeNode]] = {level: [self.root]}
 
         while level > self.min_level - 1:
             cover_dist = self._cover_distance(level)
             next_level = level - 1
-            next_cover: List[CoverTreeNode] = []
+            next_cover: list[CoverTreeNode] = []
 
             for node in cover_sets.get(level, []):
                 # Check if this node covers the new point
@@ -297,12 +298,12 @@ class CoverTree(MetricSpatialIndex):
         self,
         query: NDArray[np.floating],
         k: int,
-    ) -> List[Tuple[int, float]]:
+    ) -> list[tuple[int, float]]:
         """Find k nearest neighbors for a single query."""
         if self.root is None:
             return []
 
-        neighbors: List[Tuple[int, float]] = []
+        neighbors: list[tuple[int, float]] = []
 
         def search(node: CoverTreeNode, dist: float) -> None:
             # Each data point appears in exactly one node, so visiting
@@ -315,7 +316,7 @@ class CoverTree(MetricSpatialIndex):
                 neighbors.sort(key=lambda x: x[1])
 
             # Gather children with their distances, visit closest first
-            child_dists: List[Tuple[float, CoverTreeNode]] = []
+            child_dists: list[tuple[float, CoverTreeNode]] = []
             for children in node.children.values():
                 for child in children:
                     child_dists.append(
@@ -336,7 +337,7 @@ class CoverTree(MetricSpatialIndex):
         self,
         X: ArrayLike,
         r: float,
-    ) -> List[List[int]]:
+    ) -> list[list[int]]:
         """
         Find all points within radius r of query points.
 
@@ -354,7 +355,7 @@ class CoverTree(MetricSpatialIndex):
         """
         X = validate_query_input(X, self.n_features)
         n_queries = X.shape[0]
-        results: List[List[int]] = []
+        results: list[list[int]] = []
 
         for i in range(n_queries):
             indices = self._query_radius_single(X[i], r)
@@ -366,12 +367,12 @@ class CoverTree(MetricSpatialIndex):
         self,
         query: NDArray[np.floating],
         r: float,
-    ) -> List[int]:
+    ) -> list[int]:
         """Find all points within radius r of query."""
         if self.root is None:
             return []
 
-        indices: List[int] = []
+        indices: list[int] = []
 
         def search(node: CoverTreeNode, dist: float) -> None:
             # Check if this point is within radius

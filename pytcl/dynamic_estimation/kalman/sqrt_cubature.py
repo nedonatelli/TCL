@@ -14,7 +14,8 @@ References
    Jun. 2009.
 """
 
-from typing import Callable, NamedTuple, Optional, Tuple
+from collections.abc import Callable
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -70,7 +71,7 @@ class SqrtCKFUpdate(NamedTuple):
     gain: NDArray[np.floating]
 
 
-def _points(xi, w, x_dim) -> Tuple[NDArray, NDArray]:
+def _points(xi, w, x_dim) -> tuple[NDArray, NDArray]:
     if xi is None:
         # Third-order spherical-radial (CKF) points: their weights are
         # all positive, which the sqrt(w) factorization below requires

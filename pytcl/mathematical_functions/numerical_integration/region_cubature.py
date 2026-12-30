@@ -399,7 +399,7 @@ D. F. Crouse, "The Tracker Component Library," IEEE AESS Magazine, 2017.
 
 import itertools
 import math
-from typing import Optional, Tuple
+from typing import Optional
 
 import numpy as np
 from numpy.typing import NDArray
@@ -444,7 +444,7 @@ def _full_sym_perms(x: NDArray[np.floating]) -> NDArray[np.floating]:
 
 def _tensor_grid_rule(
     nodes: NDArray[np.floating], weights: NDArray[np.floating], n: int
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """n-fold tensor product of a 1-D rule (nodes, weights) over [-1, 1]^n."""
     nodes = np.asarray(nodes, dtype=np.float64)
     weights = np.asarray(weights, dtype=np.float64)
@@ -469,7 +469,7 @@ def _simplex_bary_block(tail: NDArray[np.floating], n: int) -> NDArray[np.floati
 
 def _cube_degree1(
     n: int, algorithm: Optional[int]
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm is None:
         algorithm = 1
     V = 2.0**n
@@ -486,7 +486,7 @@ def _cube_degree1(
 
 def _cube_degree2(
     n: int, algorithm: Optional[int]
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm is None:
         algorithm = 0
     V = 2.0**n
@@ -517,7 +517,7 @@ def _cube_degree2(
 
 def _cube_degree3(
     n: int, algorithm: Optional[int]
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm is None:
         algorithm = 0
     V = 2.0**n
@@ -567,7 +567,7 @@ def _cube_degree3(
 
 def _cube_degree5(
     n: int, algorithm: Optional[int]
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm is None:
         algorithm = 0
     V = 2.0**n
@@ -710,7 +710,7 @@ def _cube_degree5(
 
 def _cube_degree7(
     n: int, algorithm: Optional[int]
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm is None:
         algorithm = 0 if n == 2 else 5
     V = 2.0**n
@@ -760,7 +760,7 @@ def _cube_degree7(
     )
 
 
-def _cube_degree9_roots(n: int) -> Tuple[float, float, float]:
+def _cube_degree9_roots(n: int) -> tuple[float, float, float]:
     """The two radii (+disc, -disc branches of the shared quartic) that
     ``_cube_degree9_build`` binds to ``u``/``v`` differently per algorithm,
     plus the cube volume ``V``."""
@@ -780,7 +780,7 @@ def _cube_degree9_roots(n: int) -> Tuple[float, float, float]:
 
 def _cube_degree9_build(
     n: int, u: float, v: float, V: float
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Shared point/weight construction for both Cn 9-1 variants, given
     which root has already been bound to ``u`` vs ``v`` by the caller (see
     ``_cube_degree9``)."""
@@ -857,7 +857,7 @@ def _cube_degree9_build(
 
 def _cube_degree9(
     n: int, algorithm: Optional[int]
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm is None:
         algorithm = 0
     if algorithm not in (0, 1):
@@ -885,7 +885,7 @@ def _cube_degree9(
 
 def cube_cubature_points(
     n: int, degree: int, algorithm: Optional[int] = None
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Cubature points for the ``n``-dimensional cube ``[-1, 1]^n``.
 
@@ -995,7 +995,7 @@ def cube_cubature_points(
 
 def _simplex_degree2(
     n: int, algorithm: Optional[int]
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm not in (None, 0):
         raise ValueError(
             f"algorithm {algorithm} not ported for degree 2 (general-n); "
@@ -1042,7 +1042,7 @@ def _simplex_degree3_alg3_root(n: int) -> float:
 
 def _simplex_degree3(
     n: int, algorithm: Optional[int]
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm is None:
         algorithm = 0
     V = 1.0 / math.factorial(n)
@@ -1248,7 +1248,7 @@ def _simplex_degree3(
 
 def _simplex_degree4(
     n: int, algorithm: Optional[int]
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm not in (None, 0):
         raise ValueError(
             f"algorithm {algorithm} not ported for degree 4 (general-n); "
@@ -1303,7 +1303,7 @@ def _simplex_degree4(
 
 def _simplex_degree5(
     n: int, algorithm: Optional[int]
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm is None:
         if n >= 4:
             algorithm = 0
@@ -1413,7 +1413,7 @@ def _simplex_degree5(
 
 def simplex_cubature_points(
     n: int, degree: int, algorithm: Optional[int] = None
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Cubature points for the standard n-simplex ``{x >= 0, sum(x) <= 1}``.
 
@@ -1521,7 +1521,7 @@ def _ball_volume(n: int, alpha: float) -> float:
 
 def _ball_degree2(
     n: int, algorithm: Optional[int], alpha: float
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm not in (None, 0):
         raise ValueError(
             f"algorithm {algorithm} not ported for degree 2 (general-n); "
@@ -1552,7 +1552,7 @@ def _ball_degree2(
 
 def _ball_degree3(
     n: int, algorithm: Optional[int], alpha: float
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm is None:
         algorithm = 0
     if algorithm == 0:  # Sn 3-1, 2n points, alpha-capable.
@@ -1607,7 +1607,7 @@ def _ball_degree3(
 
 def _ball_degree5(
     n: int, algorithm: Optional[int], alpha: float
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm is None:
         algorithm = 0
     if algorithm == 0:  # Sn 5-2, 2n^2+1 points, alpha-capable.
@@ -1814,7 +1814,7 @@ def _ball_degree5(
 
 def _seventh_order_sphere_surface_alg0(
     n: int,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Spherical_Surface/seventhOrderSpherSurfCubPoints.m algorithm 0
     (Formula I of [1] below, n >= 3), ported ONLY as the dependency
     :func:`ball_cubature_points`'s degree-7 algorithm 0 needs -- real MATLAB's
@@ -1862,7 +1862,7 @@ def _seventh_order_sphere_surface_alg0(
 
 def _ball_degree7(
     n: int, algorithm: Optional[int], alpha: float
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm is None:
         algorithm = 0
     if alpha != 0.0:
@@ -2008,7 +2008,7 @@ def _ball_degree7(
 
 def _quad1d_gegenbauer(
     m: int, c1: float
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """``quadraturePoints1D.m`` algorithm 3 equivalent: ``m``-point Gauss
     quadrature for weight ``(1-x**2)**(c1-0.5)`` on ``(-1, 1)``, ``c1 >
     -0.5``, exact through degree ``2*m-1``. Direct correspondence to
@@ -2023,7 +2023,7 @@ def _quad1d_gegenbauer(
 
 def _quad1d_abs_x_pow(
     m: int, c1: float
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """General real-``c1`` (``c1 > -1``) Gauss quadrature for weight
     ``|x|**c1`` on ``(-1, 1)``, ``m`` points, exact through degree
     ``2*m-1``. NOT a transcription of ``quadraturePoints1D.m`` algorithm 8
@@ -2057,7 +2057,7 @@ def _quad1d_abs_x_pow(
 
 def _ball_arb_order(
     n: int, order: int, alpha: float
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """``Sphere/arbOrderSpherCubPoints.m``: general-dimension, general-order
     (degree ``2*order-1``) ball rule via Stroud Theorem 2.6-2's recursive
     Gegenbauer/radial construction -- see module docstring for the
@@ -2105,7 +2105,7 @@ def _ball_arb_order(
 
 def ball_cubature_points(
     n: int, degree: int, algorithm: Optional[int] = None, alpha: float = 0.0
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Cubature points for the unit n-ball ``{x : |x| <= 1}``, weight ``|x|**alpha``.
 
@@ -2312,7 +2312,7 @@ def _sphsurf_axis_block(n: int, k: int, val: float) -> NDArray[np.floating]:
 
 def _sphsurf_degree1(
     n: int, algorithm: Optional[int]
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm not in (None, 0):
         raise ValueError(
             f"algorithm {algorithm} not ported for degree 1; expected 0 "
@@ -2329,7 +2329,7 @@ def _sphsurf_degree1(
 
 def _sphsurf_degree3(
     n: int, algorithm: Optional[int]
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm is None:
         algorithm = 0
     V = _sphsurf_area(n)
@@ -2361,7 +2361,7 @@ def _sphsurf_degree3(
 
 def _sphsurf_degree5(
     n: int, algorithm: Optional[int]
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm is None:
         algorithm = 0
     V = _sphsurf_area(n)
@@ -2501,7 +2501,7 @@ def _sphsurf_degree5(
 
 def _sphsurf_degree7(
     n: int, algorithm: Optional[int]
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if algorithm is None:
         algorithm = 0
     if n < 2:
@@ -2676,7 +2676,7 @@ def _sphsurf_degree7(
 
 def spherical_surface_cubature_points(
     n: int, degree: int, algorithm: Optional[int] = None
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Cubature points for the unit sphere surface ``S^(n-1) = {x : |x| = 1}``.
 

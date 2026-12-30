@@ -22,7 +22,7 @@ values row-major. ``gasNames`` lines carry strings instead of numbers.
 
 import importlib.util
 import warnings
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 from typing import ClassVar
 
@@ -104,7 +104,7 @@ _SUN_DEC_TOL = 5e-5
 _SUN_LHA_TOL = 1.2e-4
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load(name):
     out = {}
     for line in (FIXTURE_DIR / name).read_text().splitlines():

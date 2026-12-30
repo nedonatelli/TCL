@@ -4,7 +4,7 @@ Applies to doctests collected from pytcl/ (via --doctest-modules), which the
 tests/conftest.py does not cover.
 """
 
-from typing import Iterator
+from collections.abc import Iterator
 
 import numpy as np
 import pytest

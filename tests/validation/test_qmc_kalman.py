@@ -15,7 +15,7 @@ Fixture format: one line per quantity, ``case,key,nRow,nCol,v1,v2,...`` with
 values row-major; a hypermatrix is one key per slice (``PPred_1``, ...).
 """
 
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -115,7 +115,7 @@ class TestDeterministicPartsAgainstMatlab:
         np.testing.assert_allclose(g, _load("qmc_gain.csv"), atol=ATOL)
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load_cases(name):
     out = {}
     for line in (FIXTURE_DIR / name).read_text().splitlines():

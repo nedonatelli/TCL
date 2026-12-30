@@ -28,7 +28,7 @@ import json
 import sys
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -301,7 +301,7 @@ def build_report(
     compliance_pct = (passed / with_slo * 100) if with_slo > 0 else 100.0
 
     return ComplianceReport(
-        timestamp=datetime.now(timezone.utc).isoformat(),
+        timestamp=datetime.now(UTC).isoformat(),
         commit=meta.get("commit", "unknown"),
         branch=meta.get("branch", "unknown"),
         total_benchmarks=len(slo_results),

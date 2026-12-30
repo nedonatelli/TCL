@@ -9,7 +9,7 @@ constant-bearing paths on a sphere and ellipsoid, including:
 - Spherical and ellipsoidal formulations
 """
 
-from typing import NamedTuple, Tuple
+from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
@@ -650,7 +650,7 @@ def rhumb_waypoints(
     lon2: float,
     n_points: int,
     radius: float = EARTH_RADIUS,
-) -> Tuple[NDArray[np.float64], NDArray[np.float64]]:
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """
     Compute multiple waypoints along a rhumb line.
 
@@ -699,7 +699,7 @@ def compare_great_circle_rhumb(
     lat2: float,
     lon2: float,
     radius: float = EARTH_RADIUS,
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """
     Compare great circle and rhumb line paths.
 

@@ -39,7 +39,8 @@ References
 """
 
 import warnings
-from typing import Callable, NamedTuple, Optional, Tuple, Union
+from collections.abc import Callable
+from typing import NamedTuple, Optional, Union
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -758,7 +759,7 @@ def track_purity_lin_approx(
 
 
 def lin_target_is_untrackable(
-    target_params: Union[ArrayLike, Tuple[ArrayLike, ArrayLike, ArrayLike, ArrayLike]],
+    target_params: Union[ArrayLike, tuple[ArrayLike, ArrayLike, ArrayLike, ArrayLike]],
     pd: float,
     lambda_fa: float,
     rel_tol: float = 1e-10,

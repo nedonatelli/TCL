@@ -51,7 +51,7 @@ References
 
 """
 
-from typing import Any, ClassVar, Literal, Optional, Tuple
+from typing import Any, ClassVar, Literal, Optional
 
 import numpy as np
 from numpy.typing import NDArray
@@ -68,7 +68,7 @@ EPSILON_J2000 = float(np.deg2rad(84381.448 / 3600.0))
 
 def _combine_segments(
     segment_a: Any, segment_b: Any, jd: float, jd2: float, sign: float = 1.0
-) -> Tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray]:
     """Compose two SPK segments: ``segment_a + sign * segment_b``.
 
     Used to chain segments for a body/frame pair the kernel has no direct
@@ -262,7 +262,7 @@ class DEEphemeris:
         jd: float,
         frame: Literal["icrf", "ecliptic"] = "icrf",
         jd2: float = 0.0,
-    ) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+    ) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
         """Compute Sun position and velocity.
 
         Parameters
@@ -321,7 +321,7 @@ class DEEphemeris:
         jd: float,
         frame: Literal["icrf", "ecliptic", "earth_centered"] = "icrf",
         jd2: float = 0.0,
-    ) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+    ) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
         """Compute Moon position and velocity.
 
         Parameters
@@ -391,7 +391,7 @@ class DEEphemeris:
         jd: float,
         frame: Literal["icrf", "ecliptic"] = "icrf",
         jd2: float = 0.0,
-    ) -> Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+    ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
         """Compute planet position and velocity.
 
         Parameters
@@ -466,7 +466,7 @@ class DEEphemeris:
 
     def barycenter_position(
         self, body: str, jd: float, jd2: float = 0.0
-    ) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+    ) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
         """Compute position of any body relative to Solar System Barycenter.
 
         Parameters
@@ -517,7 +517,7 @@ def _get_default_ephemeris() -> DEEphemeris:
 
 def sun_position(
     jd: float, frame: Literal["icrf", "ecliptic"] = "icrf", jd2: float = 0.0
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Convenience function: Compute Sun position and velocity.
 
     Parameters
@@ -558,7 +558,7 @@ def moon_position(
     jd: float,
     frame: Literal["icrf", "ecliptic", "earth_centered"] = "icrf",
     jd2: float = 0.0,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Convenience function: Compute Moon position and velocity.
 
     Parameters
@@ -602,7 +602,7 @@ def planet_position(
     jd: float,
     frame: Literal["icrf", "ecliptic"] = "icrf",
     jd2: float = 0.0,
-) -> Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
     """Convenience function: Compute planet position and velocity.
 
     Parameters
@@ -637,7 +637,7 @@ def planet_position(
 
 def barycenter_position(
     body: str, jd: float, jd2: float = 0.0
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Convenience function: Position relative to Solar System Barycenter.
 
     Parameters

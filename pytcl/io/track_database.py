@@ -11,7 +11,7 @@ import sqlite3
 import struct
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Optional, Union
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -193,7 +193,7 @@ class TrackDatabaseManager:
         sensor_id: str,
         timestamp: float,
         covariance: Optional[ArrayLike] = None,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: Optional[dict[str, Any]] = None,
     ) -> None:
         """Store a raw detection/measurement.
 
@@ -257,7 +257,7 @@ class TrackDatabaseManager:
         sensor_id: Optional[str] = None,
         association_status: Optional[str] = None,
         limit: Optional[int] = None,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Query detections by time range, sensor, or association status.
 
         Parameters
@@ -283,8 +283,8 @@ class TrackDatabaseManager:
             previously listed here.
         """
         self._check_open()
-        conditions: List[str] = []
-        params: List[Any] = []
+        conditions: list[str] = []
+        params: list[Any] = []
 
         if start_time is not None:
             conditions.append("timestamp >= ?")
@@ -312,7 +312,7 @@ class TrackDatabaseManager:
         self._cursor.execute(query, params)
         return [self._row_to_detection(row) for row in self._cursor.fetchall()]
 
-    def retrieve_detection(self, detection_id: str) -> Dict[str, Any]:
+    def retrieve_detection(self, detection_id: str) -> dict[str, Any]:
         """Retrieve a single detection by ID.
 
         Parameters
@@ -339,7 +339,7 @@ class TrackDatabaseManager:
             raise KeyError(f"Detection '{detection_id}' not found")
         return self._row_to_detection(row)
 
-    def retrieve_all_detections(self) -> List[Dict[str, Any]]:
+    def retrieve_all_detections(self) -> list[dict[str, Any]]:
         """Retrieve all detections.
 
         Returns
@@ -416,7 +416,7 @@ class TrackDatabaseManager:
         initial_state: ArrayLike,
         initial_covariance: ArrayLike,
         timestamp: float,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: Optional[dict[str, Any]] = None,
     ) -> None:
         """Create a new tentative track with initial state estimate.
 
@@ -466,7 +466,7 @@ class TrackDatabaseManager:
     def get_initiation_queue(
         self,
         max_age: Optional[float] = None,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Get unassociated detections awaiting track initiation.
 
         Parameters
@@ -660,7 +660,7 @@ class TrackDatabaseManager:
         self._cursor.execute("RELEASE store_track_history")
         self._connection.commit()
 
-    def get_track_state(self, track_id: str) -> Dict[str, Any]:
+    def get_track_state(self, track_id: str) -> dict[str, Any]:
         """Get the most recent state estimate for a track.
 
         Parameters
@@ -707,7 +707,7 @@ class TrackDatabaseManager:
         track_id: str,
         start_time: Optional[float] = None,
         end_time: Optional[float] = None,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Get state history for a track within a time range.
 
         Parameters
@@ -758,7 +758,7 @@ class TrackDatabaseManager:
         """
         self._check_open()
         conditions = ["track_id = ?"]
-        params: List[Any] = [track_id]
+        params: list[Any] = [track_id]
 
         if start_time is not None:
             conditions.append("timestamp >= ?")
@@ -782,8 +782,8 @@ class TrackDatabaseManager:
         state_list = [self._deserialize_vector(r[0], r[2]) for r in rows]
         cov_list = [self._deserialize_matrix(r[1], r[2]) for r in rows]
         timestamps = np.array([r[3] for r in rows])
-        states: Union[NDArray[np.float64], List[NDArray[np.float64]]] = state_list
-        covariances: Union[NDArray[np.float64], List[NDArray[np.float64]]] = cov_list
+        states: Union[NDArray[np.float64], list[NDArray[np.float64]]] = state_list
+        covariances: Union[NDArray[np.float64], list[NDArray[np.float64]]] = cov_list
         if len({r[2] for r in rows}) == 1:
             states = np.array(state_list)
             covariances = np.array(cov_list)
@@ -796,7 +796,7 @@ class TrackDatabaseManager:
         ]
         present = [res for res in stored if res is not None]
 
-        residuals: Union[None, NDArray[np.float64], List[Any]] = None
+        residuals: Union[None, NDArray[np.float64], list[Any]] = None
         if present and len({len(res) for res in present}) > 1:
             residuals = stored
         elif present:
@@ -815,7 +815,7 @@ class TrackDatabaseManager:
             "residuals": residuals,
         }
 
-    def get_track(self, track_id: str) -> Dict[str, Any]:
+    def get_track(self, track_id: str) -> dict[str, Any]:
         """Get full track metadata.
 
         Parameters
@@ -840,7 +840,7 @@ class TrackDatabaseManager:
     def retrieve_all_tracks(
         self,
         status: Optional[TrackDatabaseStatus] = None,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Retrieve all tracks, optionally filtered by status.
 
         Parameters
@@ -1226,10 +1226,10 @@ class TrackDatabaseManager:
             )
 
     @staticmethod
-    def _sanitize_metadata(metadata: Optional[Dict[str, Any]]) -> str:
+    def _sanitize_metadata(metadata: Optional[dict[str, Any]]) -> str:
         """Serialize metadata to JSON, converting numpy types to native Python."""
         meta = metadata or {}
-        cleaned: Dict[str, Any] = {}
+        cleaned: dict[str, Any] = {}
         for k, v in meta.items():
             if isinstance(v, (np.integer,)):
                 cleaned[k] = int(v)
@@ -1284,7 +1284,7 @@ class TrackDatabaseManager:
     @staticmethod
     def _serialize_array(
         arr: NDArray[np.float64],
-    ) -> Tuple[bytes, int, str]:
+    ) -> tuple[bytes, int, str]:
         """Serialize ndarray to (bytes, element_count, dtype_str).
 
         The byte string is a shape header (``uint8`` ndim, then ``uint64``
@@ -1376,7 +1376,7 @@ class TrackDatabaseManager:
         """Deserialize bytes to a (dim, dim) ndarray."""
         return np.frombuffer(data, dtype=np.float64).reshape(dim, dim).copy()
 
-    def _row_to_detection(self, row: tuple[Any, ...]) -> Dict[str, Any]:
+    def _row_to_detection(self, row: tuple[Any, ...]) -> dict[str, Any]:
         """Convert a detections table row to a dict."""
         cov = None
         if self._schema_version < 2:
@@ -1405,7 +1405,7 @@ class TrackDatabaseManager:
         }
 
     @staticmethod
-    def _row_to_track(row: tuple[Any, ...]) -> Dict[str, Any]:
+    def _row_to_track(row: tuple[Any, ...]) -> dict[str, Any]:
         """Convert a tracks table row to a dict."""
         return {
             "track_id": row[0],

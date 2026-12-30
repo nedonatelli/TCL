@@ -11,7 +11,7 @@ CDF in the lower tail, ``VonMisesD`` CDF (Hill's series, 1.7e-13), and
 
 import math
 from collections import defaultdict
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -66,7 +66,7 @@ CDF_EXCLUDED = {("expon", 0), ("gauss", 0), ("studentt", 0)}
 INVCDF_EXCLUDED = {("expon", 0), ("gauss", 0)}
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load(name):
     cases = defaultdict(dict)
     for line in (FIXTURE_DIR / name).read_text().splitlines():

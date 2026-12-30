@@ -8,7 +8,7 @@ This module provides geodetic utilities including:
 - Earth ellipsoid parameters
 """
 
-from typing import NamedTuple, Tuple
+from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -74,7 +74,7 @@ def geodetic_to_ecef(
     lon: ArrayLike,
     alt: ArrayLike,
     ellipsoid: Ellipsoid = WGS84,
-) -> Tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     """
     Convert geodetic coordinates to ECEF (Earth-Centered, Earth-Fixed).
 
@@ -198,7 +198,7 @@ def ecef_to_geodetic(
     y: ArrayLike,
     z: ArrayLike,
     ellipsoid: Ellipsoid = WGS84,
-) -> Tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     """
     Convert ECEF coordinates to geodetic.
 
@@ -266,7 +266,7 @@ def ecef_to_enu(
     lon_ref: float,
     alt_ref: float,
     ellipsoid: Ellipsoid = WGS84,
-) -> Tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     """
     Convert ECEF to local ENU (East-North-Up) coordinates.
 
@@ -324,7 +324,7 @@ def enu_to_ecef(
     lon_ref: float,
     alt_ref: float,
     ellipsoid: Ellipsoid = WGS84,
-) -> Tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     """
     Convert local ENU to ECEF coordinates.
 
@@ -378,7 +378,7 @@ def ecef_to_ned(
     lon_ref: float,
     alt_ref: float,
     ellipsoid: Ellipsoid = WGS84,
-) -> Tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     """
     Convert ECEF to local NED (North-East-Down) coordinates.
 
@@ -423,7 +423,7 @@ def ned_to_ecef(
     lon_ref: float,
     alt_ref: float,
     ellipsoid: Ellipsoid = WGS84,
-) -> Tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     """
     Convert local NED to ECEF coordinates.
 
@@ -467,7 +467,7 @@ def direct_geodetic(
     azimuth: float,
     distance: float,
     ellipsoid: Ellipsoid = WGS84,
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """
     Solve the direct geodetic problem (Karney).
 
@@ -532,7 +532,7 @@ def inverse_geodetic(
     lat2: float,
     lon2: float,
     ellipsoid: Ellipsoid = WGS84,
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """
     Solve the inverse geodetic problem (Karney).
 
