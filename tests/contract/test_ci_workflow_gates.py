@@ -140,4 +140,23 @@ def test_coverage_cell_installs_and_requires_the_validation_oracles():
     assert "--group validation" in by_name["Install dependencies"]["run"]
     coverage = by_name["Run tests with coverage"]
     assert coverage["env"]["PYTCL_REQUIRE_ORACLES"] == "1"
-    assert by_name["Download satkit data files"]["if"] == coverage["if"]
+    assert by_name["Cache satkit data files"]["if"] == coverage["if"]
+    download_if = by_name["Download satkit data files"]["if"]
+    assert coverage["if"] in download_if
+    assert "steps.satkit-cache.outputs.cache-hit != 'true'" in download_if
+
+
+def test_satkit_data_is_cached_per_version_and_tests_run_offline():
+    """A live EOP download on every run made celestrak.org outages red CI.
+
+    The cache key must name the locked satkit version, or an upgrade would
+    restore files fetched under the old data manifest; and the test step must
+    forbid satkit's lazy refresh, or the network call moves into the suite.
+    """
+    steps = yaml.safe_load(CI_YML.read_text(encoding="utf-8"))["jobs"]["test"]["steps"]
+    by_name = {s.get("name"): s for s in steps}
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    (version,) = {p["version"] for p in lock["package"] if p["name"] == "satkit"}
+    cache = by_name["Cache satkit data files"]["with"]
+    assert cache["key"] == f"satkit-data-{version}"
+    assert by_name["Run tests with coverage"]["env"]["SATKIT_OFFLINE"] == "1"
