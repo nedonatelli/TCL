@@ -109,8 +109,7 @@ def test_weights_match_scipy_multivariate_normal():
     scipy_stats = pytest.importorskip("scipy.stats")
     n, dim = 400, 2
     pf = gpu_pf.CuPyParticleFilter(n_particles=n, state_dim=dim)
-    np.random.seed(5)
-    pf.initialize(np.zeros(dim), np.eye(dim))
+    pf.initialize(np.zeros(dim), np.eye(dim), seed=5)
     particles = _np(pf.particles, dtype=np.float64)
 
     z = np.array([0.3, -0.2])
@@ -267,8 +266,7 @@ def test_post_resample_weights_are_uniform(method):
     """Resampling resets the weights to 1/N and keeps the particle count."""
     n = 100
     pf = gpu_pf.CuPyParticleFilter(n_particles=n, state_dim=1, resample_method=method)
-    np.random.seed(6)
-    pf.initialize(np.zeros(1), np.eye(1))
+    pf.initialize(np.zeros(1), np.eye(1), seed=6)
 
     # A sharp likelihood collapses the ESS and forces a resample.
     def sharp(p, z):
@@ -352,8 +350,7 @@ def test_initialize_uniform_bounds():
 
 def test_get_state_and_cpu_transfer():
     pf = gpu_pf.CuPyParticleFilter(n_particles=32, state_dim=2)
-    np.random.seed(1)
-    pf.initialize(np.zeros(2), np.eye(2))
+    pf.initialize(np.zeros(2), np.eye(2), seed=1)
     state = pf.get_state()
     assert _np(state.particles).shape == (32, 2)
     assert _np(state.weights).shape == (32,)
