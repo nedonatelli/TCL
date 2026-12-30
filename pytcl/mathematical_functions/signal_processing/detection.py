@@ -24,8 +24,9 @@ References
   Systems, 19(4), 608-621.
 """
 
+from collections.abc import Callable
 from math import comb
-from typing import Any, Callable, NamedTuple, Optional
+from typing import Any, NamedTuple, Optional
 
 import numpy as np
 from numba import njit, prange

@@ -21,7 +21,7 @@ References
    Software version 18, Document revision 1.63, 2021.
 """
 
-from typing import Optional, Tuple
+from typing import Optional
 
 from pytcl.core.exceptions import DependencyError
 
@@ -51,8 +51,8 @@ def tt2tdb(
     jd1: float,
     jd2: float,
     delta_t_ut1: float = 0.0,
-    clock_loc: Optional[Tuple[float, float, float]] = None,
-) -> Tuple[float, float]:
+    clock_loc: Optional[tuple[float, float, float]] = None,
+) -> tuple[float, float]:
     """
     Convert terrestrial time (TT) to barycentric dynamical time (TDB).
 
@@ -111,8 +111,8 @@ def tdb2tt(
     jd1: float,
     jd2: float,
     delta_t_ut1: float = 0.0,
-    clock_loc: Optional[Tuple[float, float, float]] = None,
-) -> Tuple[float, float]:
+    clock_loc: Optional[tuple[float, float, float]] = None,
+) -> tuple[float, float]:
     """
     Convert barycentric dynamical time (TDB) to terrestrial time (TT).
 
@@ -153,7 +153,7 @@ def tdb2tt(
     return float(j1), float(j2)
 
 
-def tt2tcg(jd1: float, jd2: float) -> Tuple[float, float]:
+def tt2tcg(jd1: float, jd2: float) -> tuple[float, float]:
     """
     Convert terrestrial time (TT) to geocentric coordinate time (TCG).
 
@@ -181,7 +181,7 @@ def tt2tcg(jd1: float, jd2: float) -> Tuple[float, float]:
     return float(j1), float(j2)
 
 
-def tcg2tt(jd1: float, jd2: float) -> Tuple[float, float]:
+def tcg2tt(jd1: float, jd2: float) -> tuple[float, float]:
     """
     Convert geocentric coordinate time (TCG) to terrestrial time (TT).
 
@@ -209,7 +209,7 @@ def tcg2tt(jd1: float, jd2: float) -> Tuple[float, float]:
     return float(j1), float(j2)
 
 
-def tdb2tcb(jd1: float, jd2: float) -> Tuple[float, float]:
+def tdb2tcb(jd1: float, jd2: float) -> tuple[float, float]:
     """
     Convert barycentric dynamical time (TDB) to barycentric coordinate
     time (TCB).
@@ -238,7 +238,7 @@ def tdb2tcb(jd1: float, jd2: float) -> Tuple[float, float]:
     return float(j1), float(j2)
 
 
-def tcb2tdb(jd1: float, jd2: float) -> Tuple[float, float]:
+def tcb2tdb(jd1: float, jd2: float) -> tuple[float, float]:
     """
     Convert barycentric coordinate time (TCB) to barycentric dynamical
     time (TDB).
@@ -294,7 +294,7 @@ def tdb2besselian_epoch(jd1: float, jd2: float) -> float:
     return float(_erfa().epb(jd1, jd2))
 
 
-def besselian_epoch2tdb(epoch: float) -> Tuple[float, float]:
+def besselian_epoch2tdb(epoch: float) -> tuple[float, float]:
     """
     Convert a Besselian epoch to a TDB Julian date.
 
@@ -349,7 +349,7 @@ def jul_date2jul_epoch(jd1: float, jd2: float) -> float:
     return float(_erfa().epj(jd1, jd2))
 
 
-def jul_epoch2jul_date(epoch: float) -> Tuple[float, float]:
+def jul_epoch2jul_date(epoch: float) -> tuple[float, float]:
     """
     Convert a Julian epoch to a Julian date.
 
@@ -547,11 +547,11 @@ def tt2last(
 _GPS_TAI_DAYS = 19.0 / 86400.0
 
 
-def _two_part(j1, j2) -> Tuple[float, float]:
+def _two_part(j1, j2) -> tuple[float, float]:
     return float(j1), float(j2)
 
 
-def utc2tai(jd1: float, jd2: float) -> Tuple[float, float]:
+def utc2tai(jd1: float, jd2: float) -> tuple[float, float]:
     """
     Convert UTC, as a two-part quasi-Julian date, to TAI.
 
@@ -589,7 +589,7 @@ def utc2tai(jd1: float, jd2: float) -> Tuple[float, float]:
     return _two_part(*_erfa().utctai(jd1, jd2))
 
 
-def tai2utc(jd1: float, jd2: float) -> Tuple[float, float]:
+def tai2utc(jd1: float, jd2: float) -> tuple[float, float]:
     """
     Convert TAI, as a two-part Julian date, to UTC.
 
@@ -621,7 +621,7 @@ def tai2utc(jd1: float, jd2: float) -> Tuple[float, float]:
     return _two_part(*_erfa().taiutc(jd1, jd2))
 
 
-def tai2tt(jd1: float, jd2: float) -> Tuple[float, float]:
+def tai2tt(jd1: float, jd2: float) -> tuple[float, float]:
     """
     Convert TAI to TT (TT = TAI + 32.184 s), as two-part Julian dates.
 
@@ -638,7 +638,7 @@ def tai2tt(jd1: float, jd2: float) -> Tuple[float, float]:
     return _two_part(*_erfa().taitt(jd1, jd2))
 
 
-def tt2tai(jd1: float, jd2: float) -> Tuple[float, float]:
+def tt2tai(jd1: float, jd2: float) -> tuple[float, float]:
     """
     Convert TT to TAI (TAI = TT - 32.184 s), as two-part Julian dates.
 
@@ -655,7 +655,7 @@ def tt2tai(jd1: float, jd2: float) -> Tuple[float, float]:
     return _two_part(*_erfa().tttai(jd1, jd2))
 
 
-def utc2tt(jd1: float, jd2: float) -> Tuple[float, float]:
+def utc2tt(jd1: float, jd2: float) -> tuple[float, float]:
     """
     Convert UTC (two-part quasi-Julian date) to TT, through TAI.
 
@@ -672,7 +672,7 @@ def utc2tt(jd1: float, jd2: float) -> Tuple[float, float]:
     return tai2tt(*utc2tai(jd1, jd2))
 
 
-def tt2utc(jd1: float, jd2: float) -> Tuple[float, float]:
+def tt2utc(jd1: float, jd2: float) -> tuple[float, float]:
     """
     Convert TT to UTC (two-part quasi-Julian date), through TAI.
 
@@ -689,7 +689,7 @@ def tt2utc(jd1: float, jd2: float) -> Tuple[float, float]:
     return tai2utc(*tt2tai(jd1, jd2))
 
 
-def gps2tai(jd1: float, jd2: float) -> Tuple[float, float]:
+def gps2tai(jd1: float, jd2: float) -> tuple[float, float]:
     """
     Convert GPS time to TAI (TAI = GPS + 19 s), as two-part Julian dates.
 
@@ -710,7 +710,7 @@ def gps2tai(jd1: float, jd2: float) -> Tuple[float, float]:
     return float(jd1), float(jd2 + _GPS_TAI_DAYS)
 
 
-def tai2gps(jd1: float, jd2: float) -> Tuple[float, float]:
+def tai2gps(jd1: float, jd2: float) -> tuple[float, float]:
     """
     Convert TAI to GPS time (GPS = TAI - 19 s), as two-part Julian dates.
 
@@ -732,7 +732,7 @@ def tai2gps(jd1: float, jd2: float) -> Tuple[float, float]:
     return float(jd1), float(jd2 - _GPS_TAI_DAYS)
 
 
-def gps2utc(jd1: float, jd2: float) -> Tuple[float, float]:
+def gps2utc(jd1: float, jd2: float) -> tuple[float, float]:
     """
     Convert GPS time to UTC (two-part quasi-Julian date), through TAI.
 
@@ -749,7 +749,7 @@ def gps2utc(jd1: float, jd2: float) -> Tuple[float, float]:
     return tai2utc(*gps2tai(jd1, jd2))
 
 
-def utc2gps(jd1: float, jd2: float) -> Tuple[float, float]:
+def utc2gps(jd1: float, jd2: float) -> tuple[float, float]:
     """
     Convert UTC (two-part quasi-Julian date) to GPS time, through TAI.
 
@@ -768,7 +768,7 @@ def utc2gps(jd1: float, jd2: float) -> Tuple[float, float]:
 
 def cal2utc(
     year: int, month: int, day: int, hour: int, minute: int, second: float
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """
     Convert a Gregorian calendar date and time in UTC to a two-part UTC
     quasi-Julian date.

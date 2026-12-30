@@ -6,7 +6,7 @@ longitude, altitude) and Earth-centered coordinate systems (ECEF), as well
 as local tangent plane coordinates (ENU, NED).
 """
 
-from typing import Any, Optional, Tuple
+from typing import Any, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -171,7 +171,7 @@ def _vermeille(
     p: NDArray[np.floating],
     a: float,
     e2: float,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     e4 = e2**2
     p_n = (x**2 + y**2) / a**2
     q = (1 - e2) * z**2 / a**2
@@ -192,7 +192,7 @@ def ecef2geodetic(
     a: float = WGS84.a,
     f: float = WGS84.f,
     method: str = "iterative",
-) -> Tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
     """
     Convert ECEF coordinates to geodetic coordinates.
 
@@ -1016,7 +1016,7 @@ def sez2geodetic(
     alt_ref: float,
     a: float = WGS84.a,
     f: float = WGS84.f,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
     """
     Convert local SEZ coordinates to geodetic coordinates.
 
@@ -1250,7 +1250,7 @@ def cart2ellips_harmon(
 
 def get_ellips_harm_axes(
     point_harmon: ArrayLike, E: Optional[float] = None
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Local unit axes of ellipsoidal harmonic coordinates.
 

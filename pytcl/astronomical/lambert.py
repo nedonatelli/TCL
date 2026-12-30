@@ -15,7 +15,7 @@ References
   orbital boundary-value problem," Celestial Mechanics, 1990.
 """
 
-from typing import NamedTuple, Tuple
+from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
@@ -80,7 +80,7 @@ def _stumpff_c3(psi: float) -> float:
 
 def _long_way_y_tof(
     u: float, r1_mag: float, r2_mag: float, half_theta: float, A: float, mu: float
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """``y`` and the time of flight on the long way, for ``psi > pi^2``.
 
     ``u = pi - sqrt(psi) / 2``. For ``psi > 0``,
@@ -477,7 +477,7 @@ def lambert_izzo(
     # Non-dimensional time of flight
     T = np.sqrt(2 * mu / s**3) * tof
 
-    def tof_from_x(x: float) -> Tuple[float, float]:
+    def tof_from_x(x: float) -> tuple[float, float]:
         """Izzo (2015) time-of-flight equation. Returns (T(x), y(x))."""
         y = np.sqrt(1.0 - lam * lam * (1.0 - x * x))
         if abs(1.0 - x) < 1e-13 and multi_rev == 0:
@@ -595,7 +595,7 @@ def minimum_energy_transfer(
     r2: NDArray[np.floating],
     mu: float = GM_EARTH,
     prograde: bool = True,
-) -> Tuple[float, LambertSolution]:
+) -> tuple[float, LambertSolution]:
     """
     Compute minimum energy transfer between two positions.
 
@@ -663,7 +663,7 @@ def hohmann_transfer(
     r1: float,
     r2: float,
     mu: float = GM_EARTH,
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """
     Compute Hohmann transfer between two circular orbits.
 
@@ -717,7 +717,7 @@ def bi_elliptic_transfer(
     r2: float,
     r_intermediate: float,
     mu: float = GM_EARTH,
-) -> Tuple[float, float, float, float]:
+) -> tuple[float, float, float, float]:
     """
     Compute bi-elliptic transfer between two circular orbits.
 

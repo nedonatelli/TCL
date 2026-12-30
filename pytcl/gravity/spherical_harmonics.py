@@ -14,7 +14,7 @@ References
 import logging
 import math
 from functools import lru_cache
-from typing import Any, Optional, Tuple
+from typing import Any, Optional
 
 import numpy as np
 from numba import njit
@@ -214,7 +214,7 @@ def spherical_harmonic_sum(
     R: float,
     GM: float,
     n_max: Optional[int] = None,
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """
     Evaluate spherical harmonic expansion for a scalar field.
 
@@ -362,7 +362,7 @@ def gravity_acceleration(
     n_max: Optional[int] = None,
     a: float = WGS84.a,
     f: float = WGS84.f,
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """
     Compute the gravitational acceleration of a spherical-harmonic field.
 
@@ -481,7 +481,7 @@ def _sectoral_ratio(m: int) -> float:
 
 
 @lru_cache(maxsize=64)
-def _legendre_scaling_factors_cached(n_max: int) -> Tuple[float, ...]:
+def _legendre_scaling_factors_cached(n_max: int) -> tuple[float, ...]:
     """Cached computation of Legendre scaling factors.
 
     Returns tuple for hashability.
@@ -544,7 +544,7 @@ def associated_legendre_scaled(
     n_max: int,
     m_max: int,
     x: float,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Compute scaled associated Legendre functions for ultra-high degrees.
 
     Implements the Holmes & Featherstone (2002) order-wise scaling. The
@@ -653,7 +653,7 @@ def spherical_harmonic_sum_high_degree(
     R: float,
     GM: float,
     n_max: Optional[int] = None,
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """Harmonic synthesis for ultra-high degree models (e.g. EGM2008).
 
     Uses the Holmes & Featherstone (2002) order-wise scaling together with
@@ -804,7 +804,7 @@ def get_legendre_cache_info() -> Any:
 @njit(cache=True, error_model="numpy")
 def _na_legendre_cos_rat_kernel(
     theta: float, M: int, scal: float
-) -> Tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     # NumPy scalars: at theta = 0 or pi the derivative ratios divide by
     # u = 0 and become inf/NaN, as in MATLAB, with or without the JIT.
     u = np.float64(math.sin(theta))
@@ -853,7 +853,7 @@ def _na_legendre_cos_rat_kernel(
 
 def na_legendre_cos_rat(
     theta: float, M: int, scal_factor: float
-) -> Tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     r"""
     Fully normalized associated Legendre ratios ``Pbar_nm(cos theta) / u**m``.
 
@@ -904,7 +904,7 @@ def na_legendre_cos_rat(
 @njit(cache=True, error_model="numpy")
 def _norm_helmholtz_kernel(
     u: float, M: int, scal: float
-) -> Tuple[
+) -> tuple[
     NDArray[np.float64], NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]
 ]:
     H = np.zeros((M + 1, M + 1))
@@ -963,7 +963,7 @@ def _norm_helmholtz_kernel(
 
 def norm_helmholtz(
     u: float, M: int, scal_factor: float = 1.0
-) -> Tuple[
+) -> tuple[
     NDArray[np.float64], NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]
 ]:
     r"""
@@ -1011,7 +1011,7 @@ def norm_helmholtz(
 @njit(cache=True, error_model="numpy")
 def _sin_cos_terms(
     lam: float, M: int
-) -> Tuple[NDArray[np.float64], NDArray[np.float64]]:
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     sin_vec = np.zeros(M + 1)
     cos_vec = np.zeros(M + 1)
     cos_vec[0] = 1.0
@@ -1148,7 +1148,7 @@ def spher_harmonic_eval(
     spher_derivs: bool = False,
     scal_factor: float = 1e-280,
     algorithm: int = 0,
-) -> Tuple[NDArray[Any], NDArray[Any], NDArray[Any]]:
+) -> tuple[NDArray[Any], NDArray[Any], NDArray[Any]]:
     r"""
     Spherical-harmonic potential with its gradient and Hessian.
 
@@ -1293,7 +1293,7 @@ def spher_harmonic_eval(
     r_prev = np.inf
     nc = np.zeros(M + 1, dtype=dtype)
     cr_scal: Any = 0.0
-    legendre_key: Optional[Tuple[float, float]] = None
+    legendre_key: Optional[tuple[float, float]] = None
     legendre_lumps: Any = None
     pines_theta: Optional[float] = None
     pines_H: Any = None

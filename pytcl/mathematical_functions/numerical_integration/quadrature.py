@@ -6,7 +6,8 @@ functions commonly used in state estimation and filtering.
 """
 
 import warnings
-from typing import Any, Callable, Literal, Optional, Tuple
+from collections.abc import Callable
+from typing import Any, Literal, Optional
 
 import numpy as np
 import scipy.integrate as integrate
@@ -15,7 +16,7 @@ from numpy.typing import ArrayLike, NDArray
 
 def gauss_legendre(
     n: int,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Gauss-Legendre quadrature points and weights.
 
@@ -51,7 +52,7 @@ def gauss_legendre(
 
 def gauss_hermite(
     n: int,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Gauss-Hermite quadrature points and weights.
 
@@ -95,7 +96,7 @@ def gauss_hermite(
 
 def gauss_laguerre(
     n: int,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Gauss-Laguerre quadrature points and weights.
 
@@ -132,7 +133,7 @@ def gauss_laguerre(
 def gauss_chebyshev(
     n: int,
     kind: Literal[1, 2] = 1,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Gauss-Chebyshev quadrature points and weights.
 
@@ -181,7 +182,7 @@ def quad(
     a: float,
     b: float,
     **kwargs: Any,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """
     Adaptive quadrature integration.
 
@@ -226,7 +227,7 @@ def dblquad(
     gfun: Callable[[float], float],
     hfun: Callable[[float], float],
     **kwargs: Any,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """
     Double integration.
 
@@ -278,7 +279,7 @@ def tplquad(
     qfun: Callable[[float, float], float],
     rfun: Callable[[float, float], float],
     **kwargs: Any,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """
     Triple integration.
 
@@ -540,7 +541,7 @@ def trapezoid(
 def cubature_gauss_hermite(
     n_dim: int,
     n_points_per_dim: int,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Tensor product Gauss-Hermite cubature rule.
 
@@ -587,7 +588,7 @@ def cubature_gauss_hermite(
 
 def spherical_cubature(
     n_dim: int,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Spherical cubature rule for Gaussian integrals.
 
@@ -648,7 +649,7 @@ def unscented_transform_points(
     alpha: float = 1e-3,
     beta: float = 2.0,
     kappa: Optional[float] = None,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
     """
     Generate sigma points and weights for unscented transform.
 
@@ -733,7 +734,7 @@ def unscented_transform_points(
 
 def clenshaw_curtis_points_1d(
     n: int,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Clenshaw-Curtis quadrature points and weights on [-1, 1].
 
@@ -807,7 +808,7 @@ def clenshaw_curtis_points_1d(
 def fejer_points_1d(
     n: int,
     rule: int = 1,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Fejer quadrature points and weights on [-1, 1].
 
@@ -891,7 +892,7 @@ def conform_map_quad_pts_1d(
     mapping: Optional[int] = None,
     point_type: int = 0,
     param: Optional[float] = None,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Conformally mapped quadrature points and weights on [-1, 1].
 

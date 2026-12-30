@@ -17,7 +17,8 @@ References
 """
 
 import warnings
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray

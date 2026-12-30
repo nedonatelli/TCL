@@ -20,7 +20,8 @@ Bar-Shalom, Y., Li, X. R., & Kirubarajan, T. (2001). Estimation with
 Applications to Tracking and Navigation. Wiley-Interscience.
 """
 
-from typing import Callable, List, NamedTuple, Optional
+from collections.abc import Callable
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -116,7 +117,7 @@ class GaussianSumFilter:
             if prune_threshold is None:
                 prune_threshold = default.prune_threshold
 
-        self.components: List[GaussianComponent] = []
+        self.components: list[GaussianComponent] = []
         self.max_components = max_components
         self.merge_threshold = merge_threshold
         self.prune_threshold = prune_threshold
@@ -344,7 +345,7 @@ class GaussianSumFilter:
 
         return x_est, P_est
 
-    def get_components(self) -> List[GaussianComponent]:
+    def get_components(self) -> list[GaussianComponent]:
         """Get current mixture components.
 
         Returns
@@ -360,11 +361,11 @@ class GaussianSumFilter:
 
 
 def gaussian_sum_filter_predict(
-    components: List[GaussianComponent],
+    components: list[GaussianComponent],
     f: Callable[[NDArray[np.floating]], NDArray[np.floating]],
     F: ArrayLike,
     Q: ArrayLike,
-) -> List[GaussianComponent]:
+) -> list[GaussianComponent]:
     """Convenience function for GSF prediction.
 
     Parameters
@@ -422,12 +423,12 @@ def gaussian_sum_filter_predict(
 
 
 def gaussian_sum_filter_update(
-    components: List[GaussianComponent],
+    components: list[GaussianComponent],
     z: ArrayLike,
     h: Callable[[NDArray[np.floating]], NDArray[np.floating]],
     H: ArrayLike,
     R: ArrayLike,
-) -> List[GaussianComponent]:
+) -> list[GaussianComponent]:
     """Convenience function for GSF update.
 
     Parameters

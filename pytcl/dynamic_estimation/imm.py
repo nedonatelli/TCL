@@ -34,7 +34,7 @@ mix models of unequal state dimension.
 """
 
 import warnings
-from typing import Any, List, NamedTuple, Optional
+from typing import Any, NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -63,8 +63,8 @@ class IMMState(NamedTuple):
 
     x: NDArray[np.floating]
     P: NDArray[np.floating]
-    mode_states: List[NDArray[np.floating]]
-    mode_covs: List[NDArray[np.floating]]
+    mode_states: list[NDArray[np.floating]]
+    mode_covs: list[NDArray[np.floating]]
     mode_probs: NDArray[np.floating]
 
 
@@ -93,8 +93,8 @@ class IMMPrediction(NamedTuple):
 
     x: NDArray[np.floating]
     P: NDArray[np.floating]
-    mode_states: List[NDArray[np.floating]]
-    mode_covs: List[NDArray[np.floating]]
+    mode_states: list[NDArray[np.floating]]
+    mode_covs: list[NDArray[np.floating]]
     mode_probs: NDArray[np.floating]
     mixing_probs: NDArray[np.floating]
 
@@ -120,8 +120,8 @@ class IMMUpdate(NamedTuple):
 
     x: NDArray[np.floating]
     P: NDArray[np.floating]
-    mode_states: List[NDArray[np.floating]]
-    mode_covs: List[NDArray[np.floating]]
+    mode_states: list[NDArray[np.floating]]
+    mode_covs: list[NDArray[np.floating]]
     mode_probs: NDArray[np.floating]
     mode_likelihoods: NDArray[np.floating]
 
@@ -171,10 +171,10 @@ def compute_mixing_probabilities(
 
 
 def mix_states(
-    mode_states: List[NDArray[Any]],
-    mode_covs: List[NDArray[Any]],
+    mode_states: list[NDArray[Any]],
+    mode_covs: list[NDArray[Any]],
     mixing_probs: NDArray[Any],
-) -> tuple[List[NDArray[Any]], List[NDArray[Any]]]:
+) -> tuple[list[NDArray[Any]], list[NDArray[Any]]]:
     """
     Mix states and covariances for interaction step.
 
@@ -225,8 +225,8 @@ def mix_states(
 
 
 def combine_estimates(
-    mode_states: List[NDArray[Any]],
-    mode_covs: List[NDArray[Any]],
+    mode_states: list[NDArray[Any]],
+    mode_covs: list[NDArray[Any]],
     mode_probs: NDArray[Any],
 ) -> tuple[NDArray[Any], NDArray[Any]]:
     """
@@ -270,12 +270,12 @@ def combine_estimates(
 
 
 def imm_predict(
-    mode_states: List[ArrayLike],
-    mode_covs: List[ArrayLike],
+    mode_states: list[ArrayLike],
+    mode_covs: list[ArrayLike],
     mode_probs: ArrayLike,
     transition_matrix: ArrayLike,
-    F_list: List[ArrayLike],
-    Q_list: List[ArrayLike],
+    F_list: list[ArrayLike],
+    Q_list: list[ArrayLike],
 ) -> IMMPrediction:
     """
     IMM prediction step.
@@ -367,12 +367,12 @@ def imm_predict(
 
 
 def imm_update(
-    mode_states: List[ArrayLike],
-    mode_covs: List[ArrayLike],
+    mode_states: list[ArrayLike],
+    mode_covs: list[ArrayLike],
     mode_probs: ArrayLike,
     z: ArrayLike,
-    H_list: List[ArrayLike],
-    R_list: List[ArrayLike],
+    H_list: list[ArrayLike],
+    R_list: list[ArrayLike],
 ) -> IMMUpdate:
     """
     IMM update step.
@@ -487,15 +487,15 @@ def imm_update(
 
 
 def imm_predict_update(
-    mode_states: List[ArrayLike],
-    mode_covs: List[ArrayLike],
+    mode_states: list[ArrayLike],
+    mode_covs: list[ArrayLike],
     mode_probs: ArrayLike,
     transition_matrix: ArrayLike,
     z: ArrayLike,
-    F_list: List[ArrayLike],
-    Q_list: List[ArrayLike],
-    H_list: List[ArrayLike],
-    R_list: List[ArrayLike],
+    F_list: list[ArrayLike],
+    Q_list: list[ArrayLike],
+    H_list: list[ArrayLike],
+    R_list: list[ArrayLike],
 ) -> IMMUpdate:
     """
     Combined IMM prediction and update step.
@@ -650,10 +650,10 @@ class IMMEstimator:
         self.mode_covs = [np.eye(state_dim) for _ in range(n_modes)]
 
         # Mode-specific models (must be set by user)
-        self.F_list: List[NDArray[Any]] = [np.eye(state_dim) for _ in range(n_modes)]
-        self.Q_list: List[NDArray[Any]] = [np.eye(state_dim) for _ in range(n_modes)]
-        self.H_list: List[NDArray[Any]] = []
-        self.R_list: List[NDArray[Any]] = []
+        self.F_list: list[NDArray[Any]] = [np.eye(state_dim) for _ in range(n_modes)]
+        self.Q_list: list[NDArray[Any]] = [np.eye(state_dim) for _ in range(n_modes)]
+        self.H_list: list[NDArray[Any]] = []
+        self.R_list: list[NDArray[Any]] = []
 
         # Combined estimates
         self.x = np.zeros(state_dim)
@@ -894,7 +894,7 @@ def multiple_model_pred(
     algorithm: str,
     x_set: ArrayLike,
     P_set: ArrayLike,
-    trans_funs: List[Any],
+    trans_funs: list[Any],
     num_state_dims: Optional[ArrayLike] = None,
     num_mix_dims: Optional[ArrayLike] = None,
 ) -> tuple[NDArray[np.floating], NDArray[np.floating]]:

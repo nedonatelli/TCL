@@ -5,7 +5,8 @@ This module provides interpolation functions for 1D, 2D, and 3D data,
 commonly used in tracking for measurement interpolation and terrain models.
 """
 
-from typing import Callable, Literal, Optional, Tuple, Union
+from collections.abc import Callable
+from typing import Literal, Optional, Union
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -26,7 +27,7 @@ def interp1d(
         "previous",
         "next",
     ] = "linear",
-    fill_value: Union[float, Tuple[float, float], str] = np.nan,
+    fill_value: Union[float, tuple[float, float], str] = np.nan,
     bounds_error: bool = False,
 ) -> Callable[[ArrayLike], NDArray[np.floating]]:
     """

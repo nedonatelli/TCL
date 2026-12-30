@@ -6,7 +6,8 @@ state estimation.
 """
 
 import warnings
-from typing import Any, Callable, NamedTuple, Optional, Tuple
+from collections.abc import Callable
+from typing import Any, NamedTuple, Optional
 
 import numpy as np
 from numba import njit
@@ -172,7 +173,7 @@ def resample_systematic(
 def _resample_residual_deterministic(
     particles: np.ndarray[Any, Any],
     floor_Nw: np.ndarray[Any, Any],
-) -> Tuple[np.ndarray[Any, Any], int]:
+) -> tuple[np.ndarray[Any, Any], int]:
     """JIT-compiled deterministic copy portion of residual resampling."""
     N = particles.shape[0]
     n = particles.shape[1]
@@ -372,7 +373,7 @@ def _normalize_log_weights(
     prior: NDArray[np.floating],
     log_lik: NDArray[np.floating],
     caller: str,
-) -> Tuple[NDArray[np.floating], float]:
+) -> tuple[NDArray[np.floating], float]:
     """Bayes-update weights in the log domain.
 
     Returns the normalized posterior weights and log sum_i prior_i lik_i.
@@ -450,7 +451,7 @@ def bootstrap_pf_update(
     z: ArrayLike,
     likelihood_func: Callable[[NDArray[Any], NDArray[Any]], float],
     log_domain: bool = False,
-) -> Tuple[NDArray[np.floating], float]:
+) -> tuple[NDArray[np.floating], float]:
     """
     Bootstrap particle filter update step.
 

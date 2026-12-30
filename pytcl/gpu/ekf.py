@@ -72,7 +72,8 @@ pytcl.gpu._backend : Backend dispatch layer (CuPy / MLX).
 pytcl.dynamic_estimation.kalman.extended : CPU reference implementation.
 """
 
-from typing import Any, Callable, NamedTuple, Optional
+from collections.abc import Callable
+from typing import Any, NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray

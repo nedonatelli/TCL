@@ -23,7 +23,8 @@ References
 
 import math
 import warnings
-from typing import List, NamedTuple, Optional, Sequence, Tuple
+from collections.abc import Sequence
+from typing import NamedTuple, Optional
 
 import numpy as np
 
@@ -176,7 +177,7 @@ class _Model:
         zn2: Sequence[float],
         tn2: Sequence[float],
         tgn2: Sequence[float],
-    ) -> Tuple[float, float]:
+    ) -> tuple[float, float]:
         """Temperature/density profiles for the lower atmosphere.
 
         Returns (density-or-temperature, tz), the C double return plus
@@ -271,7 +272,7 @@ class _Model:
         zn1: Sequence[float],
         tn1,
         tgn1,
-    ) -> Tuple[float, float]:
+    ) -> tuple[float, float]:
         """Temperature/density profiles for the MSIS thermosphere.
 
         Returns (density-or-temperature, tz). tn1/tgn1 are mutated at
@@ -1452,7 +1453,7 @@ class _Model:
 
     def _ghp7(
         self, inp: _Input, flags: _Flags, press: float
-    ) -> Tuple[float, NRLMSISEOutput]:
+    ) -> tuple[float, NRLMSISEOutput]:
         """Altitude at a given pressure (hPa), plus the model output
         there. Preserves the NRL modification returning the computed
         altitude."""
@@ -1899,7 +1900,7 @@ def nrlmsise00_alt_for_pressure(
     f107: float = 150.0,
     ap: float = 4.0,
     ap_array: Optional[Sequence[float]] = None,
-) -> Tuple[float, NRLMSISEOutput]:
+) -> tuple[float, NRLMSISEOutput]:
     """
     Altitude at which the atmosphere has the given pressure (``ghp7``).
 
@@ -2008,7 +2009,7 @@ def _default_lst(sec: float, g_long_deg: float) -> float:
     return sec / 3600.0 + g_long_deg / 15.0
 
 
-def _gas_table(out: NRLMSISEOutput) -> List[Tuple[str, float]]:
+def _gas_table(out: NRLMSISEOutput) -> list[tuple[str, float]]:
     return [(name, float(out.d[i])) for name, i in _GAS_TABLE_SPECIES]
 
 
@@ -2021,7 +2022,7 @@ def nrlmsise00_gas_temp(
     f107a: float = 150.0,
     ap_array: Optional[Sequence[float]] = None,
     lst: Optional[float] = None,
-) -> Tuple[List[Tuple[str, float]], NDArray[np.float64], NDArray[np.float64]]:
+) -> tuple[list[tuple[str, float]], NDArray[np.float64], NDArray[np.float64]]:
     """
     Atmospheric constituents and temperature at a geodetic location.
 
@@ -2125,7 +2126,7 @@ def nrlmsise00_pressure_altitude(
     f107a: float = 150.0,
     ap_array: Optional[Sequence[float]] = None,
     lst: Optional[float] = None,
-) -> Tuple[float, List[Tuple[str, float]], NDArray[np.float64], NDArray[np.float64]]:
+) -> tuple[float, list[tuple[str, float]], NDArray[np.float64], NDArray[np.float64]]:
     """
     Altitude of a pressure level at a geodetic location.
 

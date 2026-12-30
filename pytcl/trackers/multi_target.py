@@ -6,8 +6,9 @@ and Kalman filtering with track management (initiation, maintenance, deletion).
 """
 
 from collections import deque
+from collections.abc import Callable, Sequence
 from enum import Enum
-from typing import Callable, List, NamedTuple, Optional, Sequence
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -229,26 +230,26 @@ class MultiTargetTracker:
             self.init_covariance = np.eye(state_dim) * 100.0
 
         # Track storage
-        self._tracks: List[_InternalTrack] = []
+        self._tracks: list[_InternalTrack] = []
         self._next_id: int = 0
         self._time: float = 0.0
 
     @property
-    def tracks(self) -> List[Track]:
+    def tracks(self) -> list[Track]:
         """Get list of active tracks."""
         return [t.to_track() for t in self._tracks if t.status != TrackStatus.DELETED]
 
     @property
-    def confirmed_tracks(self) -> List[Track]:
+    def confirmed_tracks(self) -> list[Track]:
         """Get list of confirmed tracks only."""
         return [t.to_track() for t in self._tracks if t.status == TrackStatus.CONFIRMED]
 
     def process(
         self,
-        measurements: List[ArrayLike],
+        measurements: list[ArrayLike],
         dt: float,
         measurement_covariances: Optional[Sequence[ArrayLike]] = None,
-    ) -> List[Track]:
+    ) -> list[Track]:
         """
         Process measurements at new time step.
 
@@ -331,7 +332,7 @@ class MultiTargetTracker:
         self,
         measurement_covariances: Optional[Sequence[ArrayLike]],
         n_measurements: int,
-    ) -> Optional[List[NDArray[np.float64]]]:
+    ) -> Optional[list[NDArray[np.float64]]]:
         """Check and normalize per-detection covariances, or return None."""
         if measurement_covariances is None:
             return None
@@ -365,7 +366,7 @@ class MultiTargetTracker:
     def _associate(
         self,
         Z: NDArray[np.float64],
-        R_list: Optional[List[NDArray[np.float64]]] = None,
+        R_list: Optional[list[NDArray[np.float64]]] = None,
     ) -> dict[int, int]:
         """
         Associate measurements to tracks using GNN.

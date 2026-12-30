@@ -5,7 +5,7 @@ This module provides functions for visualizing trajectories, tracks,
 measurements, and estimation results in 2D and 3D.
 """
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -194,7 +194,7 @@ def plot_tracking_result(
     true_states: Optional[ArrayLike] = None,
     estimates: Optional[ArrayLike] = None,
     measurements: Optional[ArrayLike] = None,
-    covariances: Optional[List[ArrayLike]] = None,
+    covariances: Optional[list[ArrayLike]] = None,
     x_idx: int = 0,
     y_idx: int = 2,
     cov_xy_idx: tuple[int, int] = (0, 2),
@@ -320,10 +320,10 @@ def plot_tracking_result(
 
 
 def plot_multi_target_tracks(
-    tracks: Dict[Any, ArrayLike],
+    tracks: dict[Any, ArrayLike],
     x_idx: int = 0,
     y_idx: int = 1,
-    colors: Optional[Dict[Any, str]] = None,
+    colors: Optional[dict[Any, str]] = None,
     title: str = "Multi-Target Tracks",
     show_ids: bool = True,
 ) -> "go.Figure":
@@ -414,7 +414,7 @@ def plot_multi_target_tracks(
 def plot_state_time_series(
     states: ArrayLike,
     time: Optional[ArrayLike] = None,
-    state_names: Optional[List[str]] = None,
+    state_names: Optional[list[str]] = None,
     title: str = "State Time Series",
     ncols: int = 2,
 ) -> "go.Figure":
@@ -479,10 +479,10 @@ def plot_state_time_series(
 def plot_estimation_comparison(
     true_states: ArrayLike,
     estimates: ArrayLike,
-    covariances: Optional[List[ArrayLike]] = None,
+    covariances: Optional[list[ArrayLike]] = None,
     time: Optional[ArrayLike] = None,
-    state_indices: Optional[List[int]] = None,
-    state_names: Optional[List[str]] = None,
+    state_indices: Optional[list[int]] = None,
+    state_names: Optional[list[str]] = None,
     n_std: float = 2.0,
     title: str = "Estimation Comparison",
 ) -> "go.Figure":
@@ -594,7 +594,7 @@ def create_animated_tracking(
     true_states: ArrayLike,
     estimates: ArrayLike,
     measurements: ArrayLike,
-    covariances: Optional[List[ArrayLike]] = None,
+    covariances: Optional[list[ArrayLike]] = None,
     x_idx: int = 0,
     y_idx: int = 2,
     cov_xy_idx: tuple[int, int] = (0, 2),

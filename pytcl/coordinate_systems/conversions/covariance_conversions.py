@@ -33,7 +33,7 @@ References
    Lexington, MA, Tech. Rep. 1184, Dec. 2017.
 """
 
-from typing import NamedTuple, Optional, Tuple, Union
+from typing import NamedTuple, Optional, Union
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -84,7 +84,7 @@ def _rep_sqrt(s_r: ArrayLike, d: int, n: int) -> NDArray[np.floating]:
 
 def _points(
     xi: Optional[ArrayLike], w: Optional[ArrayLike], dim: int
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     if xi is None:
         return fifth_order_cubature_points(dim)
     return (
@@ -204,7 +204,7 @@ def uv2spher_ang_cubature(
 def ruv2ruv_cubature(
     z: ArrayLike,
     s_r: ArrayLike,
-    use_half_range: Union[bool, Tuple[bool, bool]] = False,
+    use_half_range: Union[bool, tuple[bool, bool]] = False,
     z_tx1: Optional[ArrayLike] = None,
     z_rx1: Optional[ArrayLike] = None,
     m1: Optional[ArrayLike] = None,
@@ -396,7 +396,7 @@ def camera_coords2uv_cubature(
 
 def _cm1_conversion(
     r: float, u: float, v: float, sr2: float, su2: float, sv2: float
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """The first-order CM1 conversion of Tian and Bar-Shalom."""
     w = np.sqrt(abs(1.0 - u * u - v * v))
     dfzdr = w
@@ -419,7 +419,7 @@ def _cm1_conversion(
 
 def _cm2_corrected_conversion(
     r: float, u: float, v: float, sr2: float, su2: float, sv2: float
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """The corrected second-order CM2 conversion of Cookson et al."""
     su4 = su2 * su2
     sv4 = sv2 * sv2
@@ -459,7 +459,7 @@ def _cm2_corrected_conversion(
 
 def _cm3_conversion(
     r: float, u: float, v: float, sr2: float, su2: float, sv2: float
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """The third-order CM3 conversion of Cookson et al."""
     su4 = su2 * su2
     su6 = su4 * su2
@@ -547,7 +547,7 @@ def _cm3_conversion(
 
 def _cm2_original_conversion(
     r: float, u: float, v: float, sr2: float, su2: float, sv2: float
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """The uncorrected CM2 conversion of Tian and Bar-Shalom (the
     original's undocumented algorithm 3)."""
     temp1 = np.sqrt(abs(1.0 - u * u - v * v))

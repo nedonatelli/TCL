@@ -22,7 +22,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Optional
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -65,9 +65,9 @@ def simulate_radar_targets(
     noise_std: float = 5.0,
     pd: float = 0.9,
     fa_rate: float = 0.2,
-    scene_bounds: Tuple[float, float, float, float] = (-50, -50, 250, 150),
+    scene_bounds: tuple[float, float, float, float] = (-50, -50, 250, 150),
     seed: int = 42,
-) -> Tuple[List[np.ndarray], List[List[np.ndarray]]]:
+) -> tuple[list[np.ndarray], list[list[np.ndarray]]]:
     """Simulate RADAR targets with constant velocity motion.
 
     Returns (true_states, measurements) where true_states is a list of
@@ -83,14 +83,14 @@ def simulate_radar_targets(
         np.array([50.0, 0.5, 100.0, -1.0]),
     ]
 
-    true_states: List[np.ndarray] = []
-    measurements: List[List[np.ndarray]] = []
+    true_states: list[np.ndarray] = []
+    measurements: list[list[np.ndarray]] = []
     R = np.eye(2) * noise_std**2
 
     for k in range(n_steps):
         t = k * dt
         states_k = np.zeros((n_targets, 4))
-        meas_k: List[np.ndarray] = []
+        meas_k: list[np.ndarray] = []
 
         for i in range(n_targets):
             s = starts[i % len(starts)]
@@ -125,13 +125,13 @@ def simulate_radar_targets(
 
 
 def simulate_lidar_detections(
-    true_states: List[np.ndarray],
-    target_indices: List[int],
+    true_states: list[np.ndarray],
+    target_indices: list[int],
     dt_lidar: float = 0.5,
     noise_std: float = 1.0,
     pd: float = 0.95,
     seed: int = 43,
-) -> List[Tuple[float, List[np.ndarray]]]:
+) -> list[tuple[float, list[np.ndarray]]]:
     """Generate LiDAR measurements at higher rate with lower noise.
 
     Returns list of (timestamp, measurements) tuples.
@@ -141,7 +141,7 @@ def simulate_lidar_detections(
     n_steps = len(true_states)
     dt_radar = 1.0  # assumed radar dt
 
-    lidar_scans: List[Tuple[float, List[np.ndarray]]] = []
+    lidar_scans: list[tuple[float, list[np.ndarray]]] = []
 
     for k in range(n_steps):
         t_radar = k * dt_radar
@@ -149,7 +149,7 @@ def simulate_lidar_detections(
         n_lidar = int(dt_radar / dt_lidar)
         for j in range(n_lidar):
             t_lidar = t_radar + j * dt_lidar
-            meas: List[np.ndarray] = []
+            meas: list[np.ndarray] = []
             for idx in target_indices:
                 if idx < true_states[k].shape[0]:
                     state = true_states[k][idx]
@@ -169,7 +169,7 @@ def setup_cv_tracker_params(
     dt: float = 1.0,
     q_std: float = 0.5,
     r_std: float = 5.0,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Return constant-velocity model parameters for 2D tracking.
 
     State: [x, vx, y, vy], Measurement: [x, y].
@@ -364,7 +364,7 @@ def workflow_multi_sensor_fusion(
     R_lidar = np.eye(2) * 1.0
     gate = chi2_gate_threshold(0.99, 2)
 
-    radar_events: List[Tuple[float, str, List[np.ndarray]]] = [
+    radar_events: list[tuple[float, str, list[np.ndarray]]] = [
         (float(k), "radar", radar_meas[k]) for k in range(n_steps)
     ]
     # Stable sort keeps a RADAR scan ahead of the LiDAR scan sharing its time,
@@ -380,7 +380,7 @@ def workflow_multi_sensor_fusion(
     ospa_p = 2
 
     def run_tracker(
-        events: List[Tuple[float, str, List[np.ndarray]]],
+        events: list[tuple[float, str, list[np.ndarray]]],
         db: TrackDatabaseManager,
         prefix: str,
     ) -> np.ndarray:
@@ -392,9 +392,9 @@ def workflow_multi_sensor_fusion(
         OSPA is taken between the true target positions and every active
         track, so spurious tracks are penalized along with missed targets.
         """
-        active_tracks: Dict[str, Dict[str, Any]] = {}
+        active_tracks: dict[str, dict[str, Any]] = {}
         next_track_id = 0
-        ospa_history: List[Tuple[float, float, float]] = []
+        ospa_history: list[tuple[float, float, float]] = []
 
         def initiate(z: np.ndarray, t: float) -> None:
             nonlocal next_track_id
@@ -731,7 +731,7 @@ def workflow_track_comparison(
 
     # Run both trackers
     print("\n  Running GNN tracker...")
-    gnn_tracks_history: Dict[int, Dict[str, List]] = {}
+    gnn_tracks_history: dict[int, dict[str, list]] = {}
     for k in range(n_steps):
         tracks = gnn_tracker.process(measurements[k], dt=1.0)
         for track in tracks:
@@ -749,7 +749,7 @@ def workflow_track_comparison(
     print(f"    GNN: {len(gnn_tracks_history)} confirmed tracks")
 
     print("  Running MHT tracker...")
-    mht_tracks_history: Dict[int, Dict[str, List]] = {}
+    mht_tracks_history: dict[int, dict[str, list]] = {}
     for k in range(n_steps):
         result = mht_tracker.process(measurements[k], dt=1.0)
         for track in result.confirmed_tracks:
@@ -772,7 +772,7 @@ def workflow_track_comparison(
 
     def _store_track_dict(
         storage: Any,
-        tracks_dict: Dict[int, Dict[str, List]],
+        tracks_dict: dict[int, dict[str, list]],
         scenario_id: str,
     ) -> None:
         track_data = {}
@@ -795,7 +795,7 @@ def workflow_track_comparison(
     print(f"    MHT-only tracks: {comparison.get('only_in_second', 'N/A')}")
 
     # Compute position RMSE against ground truth for each tracker
-    def _compute_rmse(tracks_dict: Dict[int, Dict[str, List]]) -> float:
+    def _compute_rmse(tracks_dict: dict[int, dict[str, list]]) -> float:
         errors = []
         for data in tracks_dict.values():
             for i, t in enumerate(data["timestamps"]):
@@ -871,7 +871,7 @@ def workflow_scenario_replay(
         init_covariance=params["P0"],
     )
 
-    tracker_output: Dict[int, Dict[str, List]] = {}
+    tracker_output: dict[int, dict[str, list]] = {}
     for k in range(n_steps):
         tracks = tracker.process(measurements[k], dt=1.0)
         for track in tracks:
@@ -1042,7 +1042,7 @@ def workflow_clutter_handling(
 
     total_dets = 0
     n_associated = 0
-    queue_depths: List[int] = []
+    queue_depths: list[int] = []
 
     for k in range(n_steps):
         t = float(k)

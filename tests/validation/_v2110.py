@@ -28,7 +28,7 @@ def _unavailable(reason: str) -> None:
     )
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _load(relpath: str) -> types.ModuleType:
     if shutil.which("git") is None:
         _unavailable("git executable not found")

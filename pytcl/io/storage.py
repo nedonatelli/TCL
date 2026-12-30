@@ -6,7 +6,7 @@ in different formats (HDF5, SQL, etc.).
 
 from abc import ABC, abstractmethod
 from types import TracebackType
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Optional, Union
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -79,7 +79,7 @@ class StorageBackend(ABC):
         self,
         name: str,
         data: ArrayLike,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: Optional[dict[str, Any]] = None,
     ) -> None:
         """Store a numpy array, replacing any array already under that name.
 
@@ -138,7 +138,7 @@ class StorageBackend(ABC):
         self,
         name: str,
         value: Union[int, float, str, bool],
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: Optional[dict[str, Any]] = None,
     ) -> None:
         """Store a scalar value, replacing any scalar already under that name.
 
@@ -179,7 +179,7 @@ class StorageBackend(ABC):
         pass
 
     @abstractmethod
-    def store_group(self, name: str, metadata: Optional[Dict[str, Any]] = None) -> None:
+    def store_group(self, name: str, metadata: Optional[dict[str, Any]] = None) -> None:
         """Create a logical group/container for related data.
 
         Parameters
@@ -192,7 +192,7 @@ class StorageBackend(ABC):
         pass
 
     @abstractmethod
-    def list_keys(self, group: str = "/") -> List[str]:
+    def list_keys(self, group: str = "/") -> list[str]:
         """List all stored keys/datasets in a group.
 
         Parameters
@@ -208,7 +208,7 @@ class StorageBackend(ABC):
         pass
 
     @abstractmethod
-    def get_metadata(self, name: str) -> Dict[str, Any]:
+    def get_metadata(self, name: str) -> dict[str, Any]:
         """Get metadata associated with a dataset.
 
         Parameters

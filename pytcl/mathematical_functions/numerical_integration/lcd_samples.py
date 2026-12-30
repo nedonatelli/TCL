@@ -70,7 +70,8 @@ D. F. Crouse, "The Tracker Component Library," IEEE AESS Magazine, 2017.
 """
 
 import warnings
-from typing import Callable, Optional, Tuple
+from collections.abc import Callable
+from typing import Optional
 
 import numpy as np
 from numpy.typing import NDArray
@@ -468,7 +469,7 @@ def _mod_cvm_dist(
     is_even: bool,
     abs_tol: float,
     rel_tol: float,
-    s_dims: Tuple[int, int],
+    s_dims: tuple[int, int],
 ) -> float:
     """Modified CvM distance between the Gaussian LCD and the Dirac-mixture LCD.
 
@@ -515,7 +516,7 @@ def _mod_cvm_dist_grad(
     is_even: bool,
     abs_tol: float,
     rel_tol: float,
-    s_dims: Tuple[int, int],
+    s_dims: tuple[int, int],
 ) -> NDArray[np.floating]:
     """Gradient of ``_mod_cvm_dist`` w.r.t. every stacked entry of ``s_flat``.
 
@@ -560,7 +561,7 @@ def _lcd_objective(
     b_max: float = 70.0,
     abs_tol: float = 1e-14,
     rel_tol: float = 1e-14,
-) -> Tuple[float, NDArray[np.floating]]:
+) -> tuple[float, NDArray[np.floating]]:
     """Value and gradient of the modified CvM cost for the LCD optimization.
 
     Combined objective/gradient pair mirroring the MATLAB cost-function
@@ -609,7 +610,7 @@ def gaussian_lcd_samples(
     force_cov_match: bool = True,
     rng: Optional[np.random.Generator] = None,
     max_iter: int = 1000,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Localized cumulative distribution (LCD) cubature points for N(0, I).
 
     Port of the MATLAB Tracker Component Library's ``GaussianLCDSamples.m``

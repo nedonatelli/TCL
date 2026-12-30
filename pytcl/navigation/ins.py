@@ -18,7 +18,7 @@ References
 - J. Farrell, "Aided Navigation: GPS with High Rate Sensors", McGraw-Hill, 2008.
 """
 
-from typing import NamedTuple, Optional, Tuple
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -303,7 +303,7 @@ def transport_rate_ned(
 def radii_of_curvature(
     lat: float,
     ellipsoid: Ellipsoid = WGS84,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """
     Compute principal radii of curvature.
 
@@ -448,7 +448,7 @@ def compensate_imu_data(
     gyro_prev: ArrayLike,
     gyro_curr: ArrayLike,
     dt: float,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Compute compensated angular and velocity increments with coning/sculling corrections.
 
@@ -823,7 +823,7 @@ def initialize_ins_state(
 def coarse_alignment(
     accel: ArrayLike,
     lat: float,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """
     Perform coarse leveling alignment from accelerometer readings.
 

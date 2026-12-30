@@ -14,8 +14,9 @@ machine-dependent, not a guarantee, and well short of the previously
 claimed 25-40% at the low end.
 """
 
+from collections.abc import Callable
 from functools import lru_cache
-from typing import Any, Callable, Optional, Tuple
+from typing import Any, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -38,7 +39,7 @@ def _quantize_angle(angle: float) -> float:
 @lru_cache(maxsize=256)
 def _enu_jacobian_cached(
     lat_q: float, lon_q: float
-) -> Tuple[Tuple[float, ...], Tuple[float, ...], Tuple[float, ...]]:
+) -> tuple[tuple[float, ...], tuple[float, ...], tuple[float, ...]]:
     """Cached ENU Jacobian computation with quantized inputs."""
     sin_lat = np.sin(lat_q)
     cos_lat = np.cos(lat_q)
@@ -55,7 +56,7 @@ def _enu_jacobian_cached(
 @lru_cache(maxsize=256)
 def _ned_jacobian_cached(
     lat_q: float, lon_q: float
-) -> Tuple[Tuple[float, ...], Tuple[float, ...], Tuple[float, ...]]:
+) -> tuple[tuple[float, ...], tuple[float, ...], tuple[float, ...]]:
     """Cached NED Jacobian computation with quantized inputs."""
     sin_lat = np.sin(lat_q)
     cos_lat = np.cos(lat_q)

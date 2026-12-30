@@ -52,7 +52,7 @@ References
 """
 
 import math
-from typing import List, Optional, Tuple
+from typing import Optional
 
 import numpy as np
 from numpy.typing import NDArray
@@ -70,7 +70,7 @@ _RESCALE_FACTOR = 1e-140
 _RESCALE_DECADES = 140
 
 
-def _recursion_coefficients(m: int, n_max: int) -> Tuple[List[float], List[float]]:
+def _recursion_coefficients(m: int, n_max: int) -> tuple[list[float], list[float]]:
     """Coefficients a_{n+1,m}, b_{n+2,m} for n = m..n_max, as Python lists.
 
     All integer products fit exactly in float64 for the supported degrees,
@@ -119,7 +119,7 @@ def clenshaw_sum_order(
     C: NDArray[np.floating],
     S: NDArray[np.floating],
     n_max: int,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """Clenshaw summation for fixed order m, summing over degrees n=m to n_max.
 
     Evaluates the partial sums:
@@ -229,7 +229,7 @@ def clenshaw_sum_order_derivative(
     C: NDArray[np.floating],
     S: NDArray[np.floating],
     n_max: int,
-) -> Tuple[float, float, float, float]:
+) -> tuple[float, float, float, float]:
     """Clenshaw summation with derivative for fixed order m.
 
     Evaluates both the partial sums and their derivatives with respect
@@ -619,7 +619,7 @@ def clenshaw_gravity(
     R: float,
     GM: float,
     n_max: Optional[int] = None,
-) -> Tuple[float, float, float]:
+) -> tuple[float, float, float]:
     """Compute the gradient of a spherical-harmonic potential by Clenshaw summation.
 
     Evaluates the gradient of the potential defined by ``C``, ``S``, ``R``

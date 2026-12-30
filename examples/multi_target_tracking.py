@@ -15,7 +15,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from typing import List, Tuple
 
 import numpy as np
 import plotly.graph_objects as go
@@ -30,7 +29,7 @@ from pytcl.trackers import (
 def simulate_targets(
     n_steps: int = 50,
     dt: float = 1.0,
-) -> Tuple[List[np.ndarray], List[List[np.ndarray]]]:
+) -> tuple[list[np.ndarray], list[list[np.ndarray]]]:
     """
     Simulate two crossing targets with position measurements.
 
@@ -90,9 +89,9 @@ def simulate_targets(
 
 
 def run_tracker(
-    measurements: List[List[np.ndarray]],
+    measurements: list[list[np.ndarray]],
     dt: float = 1.0,
-) -> List[List]:
+) -> list[list]:
     """
     Run multi-target tracker on measurements.
 
@@ -154,9 +153,9 @@ def run_tracker(
 
 
 def plot_results(
-    true_states: List[np.ndarray],
-    measurements: List[List[np.ndarray]],
-    track_history: List[List],
+    true_states: list[np.ndarray],
+    measurements: list[list[np.ndarray]],
+    track_history: list[list],
 ) -> None:
     """Plot tracking results."""
     fig = go.Figure()

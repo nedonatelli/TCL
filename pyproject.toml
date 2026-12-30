@@ -254,9 +254,11 @@ select = [
     "E", "F", "W", "I", "B", "BLE001", "A001", "A002", "PGH003",
     "PT011", "PT017", "PT030",
     "RUF001", "RUF002", "RUF003", "RUF012", "RUF100",
-    "NPY002",
+    "NPY002", "UP",
 ]
-ignore = ["E501"]
+# UP007/UP045 would rewrite Union[...]/Optional[...] as X | Y; the project
+# convention keeps the typing forms.
+ignore = ["E501", "UP007", "UP045"]
 # Plot labels use the sigma glyph deliberately; ASCII-only applies to console output.
 allowed-confusables = ["σ"]
 

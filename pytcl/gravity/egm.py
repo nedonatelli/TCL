@@ -24,7 +24,7 @@ References
 import logging
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, NamedTuple, Optional, Tuple
+from typing import Any, NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -113,7 +113,7 @@ class GravityDisturbance(NamedTuple):
 
 
 # Model parameters
-EGM_PARAMETERS: Dict[str, Dict[str, float]] = {
+EGM_PARAMETERS: dict[str, dict[str, float]] = {
     "EGM96": {
         "GM": 3.986004415e14,  # m^3/s^2
         "R": 6378136.3,  # m (reference radius)
@@ -139,7 +139,7 @@ def _parse_coefficient(token: str) -> float:
 def parse_egm_file(
     filepath: Path,
     n_max: Optional[int] = None,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Parse an EGM coefficient file in NGA format.
 
     The file format is:
@@ -165,7 +165,7 @@ def parse_egm_file(
     """
     # First pass: determine maximum degree in file
     max_n_in_file = 0
-    with open(filepath, "r") as f:
+    with open(filepath) as f:
         for line in f:
             line = line.strip()
             if not line or line.startswith("#"):
@@ -192,7 +192,7 @@ def parse_egm_file(
     C[0, 0] = 1.0
 
     # Second pass: read coefficients
-    with open(filepath, "r") as f:
+    with open(filepath) as f:
         for line in f:
             line = line.strip()
             if not line or line.startswith("#"):
@@ -420,7 +420,7 @@ _NGA_ZERO_DEGREE = {"EGM2008": -0.41, "EGM96": -0.53}
 
 def _pad_to_degree_3(
     C: NDArray[Any], S: NDArray[Any]
-) -> Tuple[NDArray[Any], NDArray[Any]]:
+) -> tuple[NDArray[Any], NDArray[Any]]:
     # spher_harmonic_eval needs degree >= 3, as MATLAB's does; zero
     # coefficients change nothing (MATLAB's own advice).
     if C.shape[0] >= 4:
@@ -439,7 +439,7 @@ def _base_model(coefficients: EGMCoefficients) -> str:
 
 def egm_wgs84_t_coeffs(
     coefficients: EGMCoefficients, use_nga_approx: bool = True
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Disturbing-potential coefficients of an EGM model relative to WGS84.
 
@@ -487,10 +487,10 @@ def egm_wgs84_t_coeffs(
     return C, np.array(coefficients.S, dtype=np.float64)
 
 
-def _parse_zeta_file(filepath: Path, n_max: int) -> Tuple[NDArray[Any], NDArray[Any]]:
+def _parse_zeta_file(filepath: Path, n_max: int) -> tuple[NDArray[Any], NDArray[Any]]:
     C = np.zeros((n_max + 1, n_max + 1))
     S = np.zeros((n_max + 1, n_max + 1))
-    with open(filepath, "r") as f:
+    with open(filepath) as f:
         for line in f:
             parts = line.split()
             if len(parts) < 4:
@@ -506,7 +506,7 @@ def _parse_zeta_file(filepath: Path, n_max: int) -> Tuple[NDArray[Any], NDArray[
 @lru_cache(maxsize=2)
 def _load_zeta_cached(
     model: str, n_max: Optional[int]
-) -> Tuple[NDArray[Any], NDArray[Any]]:
+) -> tuple[NDArray[Any], NDArray[Any]]:
     if model not in _ZETA_FILES:
         raise ValueError(f"Unknown model: {model}. Use 'EGM96' or 'EGM2008'.")
     name, full = _ZETA_FILES[model]
@@ -524,7 +524,7 @@ def _load_zeta_cached(
 
 def load_egm_zeta_to_n_coefficients(
     model: str = "EGM2008", n_max: Optional[int] = None
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Load the coefficients converting height anomaly to geoid height.
 
@@ -580,7 +580,7 @@ def _geoid_heights(
     model: str,
     n_max: Optional[int],
     coefficients: Optional[EGMCoefficients],
-    zeta_to_n: Optional[Tuple[ArrayLike, ArrayLike]],
+    zeta_to_n: Optional[tuple[ArrayLike, ArrayLike]],
     tide_system: int,
     use_nga_approx: bool,
 ) -> NDArray[np.floating]:
@@ -658,7 +658,7 @@ def geoid_height(
     n_max: Optional[int] = None,
     coefficients: Optional[EGMCoefficients] = None,
     *,
-    zeta_to_n: Optional[Tuple[ArrayLike, ArrayLike]] = None,
+    zeta_to_n: Optional[tuple[ArrayLike, ArrayLike]] = None,
     tide_system: int = 0,
     use_nga_approx: bool = False,
 ) -> float:
@@ -751,7 +751,7 @@ def geoid_heights(
     n_max: Optional[int] = None,
     coefficients: Optional[EGMCoefficients] = None,
     *,
-    zeta_to_n: Optional[Tuple[ArrayLike, ArrayLike]] = None,
+    zeta_to_n: Optional[tuple[ArrayLike, ArrayLike]] = None,
     tide_system: int = 0,
     use_nga_approx: bool = False,
 ) -> NDArray[np.floating]:
@@ -798,7 +798,7 @@ def _resolve_coefficients(
 
 def _disturbing_field(
     lat: float, lon: float, h: float, coefficients: EGMCoefficients, monopole: bool
-) -> Tuple[NDArray[Any], float, float, NDArray[Any], NDArray[Any]]:
+) -> tuple[NDArray[Any], float, float, NDArray[Any], NDArray[Any]]:
     """Point (ECEF), radius, T, grad T (ECEF) and normal gravity (ECEF).
 
     T is relative to WGS84 (:func:`egm_wgs84_t_coeffs`); ``monopole=False``
@@ -945,7 +945,7 @@ def deflection_of_vertical(
     coefficients: Optional[EGMCoefficients] = None,
     *,
     h: float = 0.0,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """Deflection of the vertical from an EGM model.
 
     The angles between the actual plumb line (the direction of ``-g``,

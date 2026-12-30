@@ -17,7 +17,8 @@ References
    Magazine, vol. 29, no. 8, Part II, pp. 4-53, Aug. 2014.
 """
 
-from typing import Callable, NamedTuple, Optional
+from collections.abc import Callable
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray

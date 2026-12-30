@@ -13,7 +13,8 @@ The unified interface ensures all spatial indices provide consistent:
 
 import logging
 from abc import ABC, abstractmethod
-from typing import Any, Callable, List, NamedTuple, Optional
+from collections.abc import Callable
+from typing import Any, NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -142,7 +143,7 @@ class BaseSpatialIndex(ABC):
         self,
         X: ArrayLike,
         r: float,
-    ) -> List[List[int]]:
+    ) -> list[list[int]]:
         """
         Query the index for all points within radius r.
 
@@ -165,7 +166,7 @@ class BaseSpatialIndex(ABC):
         self,
         X: ArrayLike,
         r: float,
-    ) -> List[List[int]]:
+    ) -> list[list[int]]:
         """
         Query the index for all points within radius r.
 

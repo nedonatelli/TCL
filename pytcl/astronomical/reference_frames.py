@@ -23,7 +23,7 @@ References
 
 import logging
 from functools import lru_cache
-from typing import Any, Optional, Tuple
+from typing import Any, Optional
 
 import numpy as np
 from numpy.typing import NDArray
@@ -195,7 +195,7 @@ def julian_centuries_j2000(jd: float) -> float:
     return (jd - JD_J2000) / 36525.0
 
 
-def precession_angles_iau76(T: float) -> Tuple[float, float, float]:
+def precession_angles_iau76(T: float) -> tuple[float, float, float]:
     """
     Compute IAU 1976 precession angles.
 
@@ -291,7 +291,7 @@ def _fundamental_arguments_iau80(t: float) -> NDArray[np.floating]:
     return arcsec * _ARCSEC2RAD + np.fmod(_NUT80_ARG_REVS * t, 1.0) * (2 * np.pi)
 
 
-def nutation_angles_iau80(jd: float) -> Tuple[float, float]:
+def nutation_angles_iau80(jd: float) -> tuple[float, float]:
     """
     Compute the IAU 1980 nutation angles.
 
@@ -1080,7 +1080,7 @@ def teme_to_itrf_with_velocity(
     jd_ut1: float,
     xp: float = 0.0,
     yp: float = 0.0,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Transform position and velocity from TEME to ITRF.
 
@@ -1131,7 +1131,7 @@ def itrf_to_teme_with_velocity(
     jd_ut1: float,
     xp: float = 0.0,
     yp: float = 0.0,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Transform position and velocity from ITRF to TEME.
 

@@ -17,7 +17,7 @@ References
   Kalman Filtering", 4th ed., Wiley, 2012.
 """
 
-from typing import List, NamedTuple, Optional, Tuple
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -193,7 +193,7 @@ class TightCoupledResult(NamedTuple):
 
     state: INSGNSSState
     innovations: NDArray[np.floating]
-    dop: Tuple[float, float, float, float]
+    dop: tuple[float, float, float, float]
 
 
 # =============================================================================
@@ -255,7 +255,7 @@ def position_velocity_measurement_matrix() -> NDArray[np.floating]:
 def compute_line_of_sight(
     user_pos: ArrayLike,
     sat_pos: ArrayLike,
-) -> Tuple[NDArray[np.floating], float]:
+) -> tuple[NDArray[np.floating], float]:
     """
     Compute line-of-sight unit vector and range from user to satellite.
 
@@ -285,7 +285,7 @@ def compute_line_of_sight(
 
 def pseudorange_measurement_matrix(
     user_pos: ArrayLike,
-    satellites: List[SatelliteInfo],
+    satellites: list[SatelliteInfo],
     include_clock: bool = True,
 ) -> NDArray[np.floating]:
     """
@@ -326,7 +326,7 @@ def pseudorange_measurement_matrix(
 def compute_dop(
     H: ArrayLike,
     user_lla: Optional[ArrayLike] = None,
-) -> Tuple[float, float, float, float]:
+) -> tuple[float, float, float, float]:
     """
     Compute Dilution of Precision from a geometry matrix.
 
@@ -399,7 +399,7 @@ def satellite_elevation_azimuth(
     user_lla: ArrayLike,
     sat_ecef: ArrayLike,
     ellipsoid: Ellipsoid = WGS84,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """
     Compute satellite elevation and azimuth angles from user position.
 
@@ -903,9 +903,9 @@ def loose_coupled_update(
 
 def tight_coupled_pseudorange_innovation(
     state: INSGNSSState,
-    satellites: List[SatelliteInfo],
+    satellites: list[SatelliteInfo],
     ellipsoid: Ellipsoid = WGS84,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Compute pseudorange innovations for tightly-coupled update.
 
@@ -951,7 +951,7 @@ def tight_coupled_pseudorange_innovation(
 
 def tight_coupled_measurement_matrix(
     state: INSGNSSState,
-    satellites: List[SatelliteInfo],
+    satellites: list[SatelliteInfo],
     ellipsoid: Ellipsoid = WGS84,
 ) -> NDArray[np.floating]:
     """
@@ -1027,7 +1027,7 @@ def tight_coupled_measurement_matrix(
 
 def tight_coupled_update(
     state: INSGNSSState,
-    satellites: List[SatelliteInfo],
+    satellites: list[SatelliteInfo],
     pseudorange_std: float = 3.0,
     ellipsoid: Ellipsoid = WGS84,
 ) -> TightCoupledResult:

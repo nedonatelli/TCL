@@ -7,15 +7,11 @@ that move together (formations, convoys, etc.).
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
 from typing import (
     Any,
-    Dict,
-    Iterable,
-    Iterator,
-    List,
     NamedTuple,
     Optional,
-    Tuple,
     Union,
 )
 
@@ -47,7 +43,7 @@ class TrackCluster(NamedTuple):
     """
 
     id: int
-    track_ids: Tuple[int, ...]
+    track_ids: tuple[int, ...]
     centroid: NDArray[np.float64]
     covariance: NDArray[np.float64]
     time: float
@@ -78,7 +74,7 @@ class ClusterStats(NamedTuple):
 
 def compute_cluster_centroid(
     tracks: Iterable[Track],
-    state_indices: Tuple[int, int] = (0, 2),
+    state_indices: tuple[int, int] = (0, 2),
 ) -> NDArray[np.float64]:
     """
     Compute the centroid of a group of tracks.
@@ -125,7 +121,7 @@ def compute_cluster_centroid(
 
 def compute_cluster_covariance(
     tracks: Iterable[Track],
-    state_indices: Tuple[int, int] = (0, 2),
+    state_indices: tuple[int, int] = (0, 2),
 ) -> NDArray[np.float64]:
     """
     Compute the covariance of track positions in a cluster.
@@ -176,8 +172,8 @@ def cluster_tracks_dbscan(
     tracks: TrackList,
     eps: float,
     min_samples: int = 2,
-    state_indices: Tuple[int, int] = (0, 2),
-) -> "ClusterSet":
+    state_indices: tuple[int, int] = (0, 2),
+) -> ClusterSet:
     """
     Cluster tracks using DBSCAN algorithm.
 
@@ -235,9 +231,9 @@ def cluster_tracks_dbscan(
 def cluster_tracks_kmeans(
     tracks: TrackList,
     n_clusters: int,
-    state_indices: Tuple[int, int] = (0, 2),
+    state_indices: tuple[int, int] = (0, 2),
     rng: Optional[np.random.Generator] = None,
-) -> "ClusterSet":
+) -> ClusterSet:
     """
     Cluster tracks using K-means algorithm.
 
@@ -335,15 +331,15 @@ class ClusterSet:
     def __init__(self, clusters: Optional[Iterable[TrackCluster]] = None) -> None:
         """Initialize cluster set."""
         if clusters is None:
-            self._clusters: List[TrackCluster] = []
+            self._clusters: list[TrackCluster] = []
         else:
             self._clusters = list(clusters)
 
         # Build lookups
-        self._id_to_idx: Dict[int, int] = {
+        self._id_to_idx: dict[int, int] = {
             c.id: i for i, c in enumerate(self._clusters)
         }
-        self._track_to_cluster: Dict[int, int] = {}
+        self._track_to_cluster: dict[int, int] = {}
         for cluster in self._clusters:
             for track_id in cluster.track_ids:
                 self._track_to_cluster[track_id] = cluster.id
@@ -394,7 +390,7 @@ class ClusterSet:
         """Iterate over clusters."""
         return iter(self._clusters)
 
-    def __getitem__(self, idx: Union[int, slice]) -> Union[TrackCluster, "ClusterSet"]:
+    def __getitem__(self, idx: Union[int, slice]) -> Union[TrackCluster, ClusterSet]:
         """
         Get cluster by index or slice.
 
@@ -461,7 +457,7 @@ class ClusterSet:
 
     def clusters_in_region(
         self, center: ArrayLike, radius: float
-    ) -> List[TrackCluster]:
+    ) -> list[TrackCluster]:
         """
         Get clusters with centroids within a spatial region.
 
@@ -488,7 +484,7 @@ class ClusterSet:
         return result
 
     @property
-    def cluster_ids(self) -> List[int]:
+    def cluster_ids(self) -> list[int]:
         """Get list of all cluster IDs."""
         return [c.id for c in self._clusters]
 
@@ -501,8 +497,8 @@ class ClusterSet:
         self,
         cluster_id: int,
         tracks: Optional[TrackList] = None,
-        state_indices: Tuple[int, int] = (0, 2),
-        velocity_indices: Tuple[int, int] = (1, 3),
+        state_indices: tuple[int, int] = (0, 2),
+        velocity_indices: tuple[int, int] = (1, 3),
     ) -> Optional[ClusterStats]:
         """
         Compute statistics for a cluster.
@@ -588,9 +584,9 @@ class ClusterSet:
     def all_stats(
         self,
         tracks: Optional[TrackList] = None,
-        state_indices: Tuple[int, int] = (0, 2),
-        velocity_indices: Tuple[int, int] = (1, 3),
-    ) -> Dict[int, ClusterStats]:
+        state_indices: tuple[int, int] = (0, 2),
+        velocity_indices: tuple[int, int] = (1, 3),
+    ) -> dict[int, ClusterStats]:
         """
         Compute statistics for all clusters.
 
@@ -720,7 +716,7 @@ class ClusterSet:
         new_id_1: Optional[int] = None,
         new_id_2: Optional[int] = None,
         tracks: Optional[TrackList] = None,
-        state_indices: Tuple[int, int] = (0, 2),
+        state_indices: tuple[int, int] = (0, 2),
     ) -> ClusterSet:
         """
         Split a cluster into two.

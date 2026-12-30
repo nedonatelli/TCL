@@ -13,7 +13,7 @@ Fixture format: one line per quantity, ``case,key,nRow,nCol,v1,v2,...`` with
 values row-major.
 """
 
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 from typing import ClassVar
 
@@ -47,7 +47,7 @@ POLY_KAL_TOL = 4e-16  # measured max disagreement 0.0 (same Taylor terms)
 GAUSS_MARKOV_TOL = 5e-14
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load(name):
     out = {}
     for line in (FIXTURE_DIR / name).read_text().splitlines():

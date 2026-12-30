@@ -6,7 +6,8 @@ temperature, pressure, and density at various altitudes.
 """
 
 import warnings
-from typing import NamedTuple, Sequence, Tuple
+from collections.abc import Sequence
+from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -67,7 +68,7 @@ ISA_MAX_GEOPOTENTIAL_M = 80000.0  # ISO 2533's defined ceiling (geopotential)
 
 def _layered_atmosphere(
     h: NDArray[np.float64], temperature_offset: float
-) -> Tuple[NDArray[np.float64], NDArray[np.float64]]:
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Temperature and pressure of the US76 layer table at geopotential ``h``.
 
     ``temperature_offset`` shifts every layer's temperature; pressure is
@@ -608,7 +609,7 @@ def speed_of_sound_cramer(
 def speed_of_sound_gas_table(
     temperature: float,
     pressure: float,
-    gas_table: Sequence[Tuple[str, float]],
+    gas_table: Sequence[tuple[str, float]],
 ) -> float:
     """
     Speed of sound in a gas mixture from constituent number densities.

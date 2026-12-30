@@ -64,7 +64,6 @@ pytcl.core.optional_deps : Optional dependency management.
 """
 
 from enum import IntEnum
-from typing import Dict, List
 
 
 class MaturityLevel(IntEnum):
@@ -90,7 +89,7 @@ class MaturityLevel(IntEnum):
 
 # Module maturity classifications
 # Keys are module paths relative to pytcl (e.g., "dynamic_estimation.kalman.linear")
-MODULE_MATURITY: Dict[str, MaturityLevel] = {
+MODULE_MATURITY: dict[str, MaturityLevel] = {
     # =========================================================================
     # STABLE (3) - Production-ready, frozen API
     # =========================================================================
@@ -375,7 +374,7 @@ def get_maturity(module_path: str) -> MaturityLevel:
     return MODULE_MATURITY.get(module_path, MaturityLevel.EXPERIMENTAL)
 
 
-def get_modules_by_maturity(level: MaturityLevel) -> List[str]:
+def get_modules_by_maturity(level: MaturityLevel) -> list[str]:
     """
     Get all modules at a specific maturity level.
 
@@ -398,7 +397,7 @@ def get_modules_by_maturity(level: MaturityLevel) -> List[str]:
     return [path for path, mat in MODULE_MATURITY.items() if mat == level]
 
 
-def get_maturity_summary() -> Dict[MaturityLevel, int]:
+def get_maturity_summary() -> dict[MaturityLevel, int]:
     """
     Get a summary count of modules at each maturity level.
 

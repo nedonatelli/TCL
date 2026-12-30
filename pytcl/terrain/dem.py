@@ -25,7 +25,7 @@ References
   198.3 (2014): 1544-1555.
 """
 
-from typing import List, NamedTuple, Optional, Tuple
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import NDArray
@@ -213,7 +213,7 @@ class DEMGrid:
             and self._unwrap_lon(lon) <= self.lon_max
         )
 
-    def _get_indices(self, lat: float, lon: float) -> Tuple[int, int, float, float]:
+    def _get_indices(self, lat: float, lon: float) -> tuple[int, int, float, float]:
         """Get grid indices and fractional parts for interpolation.
 
         Returns
@@ -430,7 +430,7 @@ def get_elevation_profile(
     lat_end: float,
     lon_end: float,
     n_points: int = 100,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """Extract elevation profile along a path.
 
     Parameters
@@ -560,7 +560,7 @@ def interpolate_dem(
 
 
 def merge_dems(
-    dems: List[DEMGrid],
+    dems: list[DEMGrid],
     lat_min: float,
     lat_max: float,
     lon_min: float,

@@ -12,7 +12,6 @@ This module provides conversions between various time systems:
 """
 
 import warnings
-from typing import List, Tuple
 
 # Constants
 JD_UNIX_EPOCH = 2440587.5  # Julian date of Unix epoch (1970-01-01 00:00:00 UTC)
@@ -51,7 +50,7 @@ class LeapSecondTable:
     def __init__(self) -> None:
         # Leap second table: (year, month, day, TAI-UTC offset in seconds)
         # From IERS Bulletin C
-        self.entries: List[Tuple[int, int, int, int]] = [
+        self.entries: list[tuple[int, int, int, int]] = [
             (1972, 1, 1, 10),
             (1972, 7, 1, 11),
             (1973, 1, 1, 12),
@@ -231,7 +230,7 @@ def cal_to_jd(
     return jd
 
 
-def jd_to_cal(jd: float) -> Tuple[int, int, int, int, int, float]:
+def jd_to_cal(jd: float) -> tuple[int, int, int, int, int, float]:
     """
     Convert Julian Date to calendar date.
 
@@ -419,7 +418,7 @@ def utc_to_tai(
     return jd_utc + leap_seconds / 86400.0
 
 
-def tai_to_utc(jd_tai: float) -> Tuple[float, int]:
+def tai_to_utc(jd_tai: float) -> tuple[float, int]:
     """
     Convert TAI (Julian Date) to UTC.
 
@@ -547,7 +546,7 @@ def utc_to_tt(
     return tai_to_tt(jd_tai)
 
 
-def tt_to_utc(jd_tt: float) -> Tuple[float, int]:
+def tt_to_utc(jd_tt: float) -> tuple[float, int]:
     """
     Convert TT to UTC.
 
@@ -635,7 +634,7 @@ def utc_to_gps(
     return tai_to_gps(jd_tai)
 
 
-def gps_to_utc(jd_gps: float) -> Tuple[float, int]:
+def gps_to_utc(jd_gps: float) -> tuple[float, int]:
     """
     Convert GPS time to UTC.
 
@@ -655,7 +654,7 @@ def gps_to_utc(jd_gps: float) -> Tuple[float, int]:
     return tai_to_utc(jd_tai)
 
 
-def gps_week_seconds(jd_gps: float) -> Tuple[int, float]:
+def gps_week_seconds(jd_gps: float) -> tuple[int, float]:
     """
     Convert GPS Julian Date to GPS week and seconds of week.
 
@@ -683,7 +682,7 @@ def gps_week_seconds(jd_gps: float) -> Tuple[int, float]:
     return week, seconds
 
 
-def gps_week_to_utc(week: int, seconds: float) -> Tuple[float, int]:
+def gps_week_to_utc(week: int, seconds: float) -> tuple[float, int]:
     """
     Convert GPS week and seconds to UTC.
 

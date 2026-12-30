@@ -17,7 +17,8 @@ False
 """
 
 import sys
-from typing import Any, Optional, Sequence
+from collections.abc import Sequence
+from typing import Any, Optional
 
 from loguru import logger as _logger
 

@@ -7,7 +7,7 @@ dependency (see pyproject.toml); no optional install step is needed.
 
 import json
 import warnings
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Optional
 
 import h5py
 import numpy as np
@@ -164,7 +164,7 @@ class TrackHDF5Storage:
         states: ArrayLike,
         covariances: ArrayLike,
         timestamps: ArrayLike,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: Optional[dict[str, Any]] = None,
         residuals: Optional[ArrayLike] = None,
         scenario_id: Optional[str] = None,
     ) -> None:
@@ -317,7 +317,7 @@ class TrackHDF5Storage:
         self,
         track_id: str,
         scenario_id: Optional[str] = None,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Retrieve a complete track.
 
         Parameters
@@ -341,7 +341,7 @@ class TrackHDF5Storage:
 
         grp = self._file[group_path]
 
-        result: Dict[str, Any] = {
+        result: dict[str, Any] = {
             "states": np.array(grp["state_history"]),
             "covariances": np.array(grp["covariance_history"]),
             "timestamps": np.array(grp["timestamps"]),
@@ -365,7 +365,7 @@ class TrackHDF5Storage:
         timestamp: float,
         sensor_id: str,
         covariance: Optional[ArrayLike] = None,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: Optional[dict[str, Any]] = None,
         scenario_id: Optional[str] = None,
     ) -> None:
         """Store a single detection.
@@ -421,7 +421,7 @@ class TrackHDF5Storage:
         self,
         detection_id: str,
         scenario_id: Optional[str] = None,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Retrieve a single detection.
 
         Parameters
@@ -445,7 +445,7 @@ class TrackHDF5Storage:
 
         grp = self._file[group_path]
 
-        result: Dict[str, Any] = {
+        result: dict[str, Any] = {
             "detection_id": detection_id,
             "measurement": np.array(grp["measurement"]),
             "timestamp": float(grp.attrs["timestamp"]),
@@ -473,7 +473,7 @@ class TrackHDF5Storage:
         start_time: Optional[float] = None,
         end_time: Optional[float] = None,
         scenario_id: Optional[str] = None,
-    ) -> Dict[str, NDArray[np.float64]]:
+    ) -> dict[str, NDArray[np.float64]]:
         """Extract a track segment within a time range.
 
         Selects by boolean mask over the full timestamp array -- a linear
@@ -540,7 +540,7 @@ class TrackHDF5Storage:
         time: float,
         interpolate: bool = False,
         scenario_id: Optional[str] = None,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Get state at a specific time.
 
         Parameters
@@ -615,11 +615,11 @@ class TrackHDF5Storage:
 
     def get_tracks_in_region(
         self,
-        bbox: List[float],
-        time_range: Optional[List[float]] = None,
-        state_indices: Tuple[int, int] = (0, 2),
+        bbox: list[float],
+        time_range: Optional[list[float]] = None,
+        state_indices: tuple[int, int] = (0, 2),
         scenario_id: Optional[str] = None,
-    ) -> List[str]:
+    ) -> list[str]:
         """Find track IDs with states inside a bounding box.
 
         Parameters
@@ -680,9 +680,9 @@ class TrackHDF5Storage:
     def store_tracking_scenario(
         self,
         scenario_id: str,
-        tracks: Dict[str, Dict[str, Any]],
-        detections: Optional[Dict[str, Dict[str, Any]]] = None,
-        metadata: Optional[Dict[str, Any]] = None,
+        tracks: dict[str, dict[str, Any]],
+        detections: Optional[dict[str, dict[str, Any]]] = None,
+        metadata: Optional[dict[str, Any]] = None,
     ) -> None:
         """Store a complete tracking scenario.
 
@@ -740,7 +740,7 @@ class TrackHDF5Storage:
     def retrieve_tracking_scenario(
         self,
         scenario_id: str,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Retrieve a complete scenario.
 
         Parameters
@@ -775,7 +775,7 @@ class TrackHDF5Storage:
             "metadata": dict(scenario_grp.attrs),
         }
 
-    def list_scenarios(self) -> List[str]:
+    def list_scenarios(self) -> list[str]:
         """List all stored scenario IDs.
 
         Returns
@@ -791,7 +791,7 @@ class TrackHDF5Storage:
     def list_tracks(
         self,
         scenario_id: Optional[str] = None,
-    ) -> List[str]:
+    ) -> list[str]:
         """List all track IDs.
 
         Parameters
@@ -817,7 +817,7 @@ class TrackHDF5Storage:
     def list_detections(
         self,
         scenario_id: Optional[str] = None,
-    ) -> List[str]:
+    ) -> list[str]:
         """List all detection IDs.
 
         Parameters
@@ -844,7 +844,7 @@ class TrackHDF5Storage:
         self,
         scenario_id1: str,
         scenario_id2: str,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Compare two scenarios.
 
         Parameters
@@ -882,7 +882,7 @@ class TrackHDF5Storage:
         tracks2 = set(self.list_tracks(scenario_id2))
 
         common = tracks1 & tracks2
-        differences: Dict[str, float] = {}
+        differences: dict[str, float] = {}
 
         for tid in common:
             t1 = self.retrieve_track(tid, scenario_id1)
@@ -984,7 +984,7 @@ class TrackHDF5Storage:
         """
         self._check_open()
 
-        tracks_data: Dict[str, Dict[str, Any]] = {}
+        tracks_data: dict[str, dict[str, Any]] = {}
         for track_info in db_manager.retrieve_all_tracks():
             tid = track_info["track_id"]
             try:
@@ -1004,7 +1004,7 @@ class TrackHDF5Storage:
             except KeyError:
                 continue
 
-        detections_data: Dict[str, Dict[str, Any]] = {}
+        detections_data: dict[str, dict[str, Any]] = {}
         for det in db_manager.retrieve_all_detections():
             detections_data[det["detection_id"]] = {
                 "measurement": det["measurement"],

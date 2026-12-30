@@ -10,7 +10,7 @@ import os
 import sqlite3
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Optional, Union
 from urllib.parse import quote
 
 import numpy as np
@@ -202,7 +202,7 @@ class SQLStorage(StorageBackend):
         self,
         name: str,
         data: ArrayLike,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: Optional[dict[str, Any]] = None,
     ) -> None:
         """Store array as blob in SQL table.
 
@@ -312,7 +312,7 @@ class SQLStorage(StorageBackend):
         self,
         name: str,
         value: Union[int, float, str, bool],
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: Optional[dict[str, Any]] = None,
     ) -> None:
         """Store a scalar value as metadata.
 
@@ -378,7 +378,7 @@ class SQLStorage(StorageBackend):
         value_json = json.loads(row[0])
         return value_json.get("value")
 
-    def store_group(self, name: str, metadata: Optional[Dict[str, Any]] = None) -> None:
+    def store_group(self, name: str, metadata: Optional[dict[str, Any]] = None) -> None:
         """Mark a group/namespace for organization.
 
         Parameters
@@ -418,7 +418,7 @@ class SQLStorage(StorageBackend):
 
         self._connection.commit()
 
-    def list_keys(self, group: str = "/") -> List[str]:
+    def list_keys(self, group: str = "/") -> list[str]:
         """List all keys in storage or a group.
 
         Parameters
@@ -466,7 +466,7 @@ class SQLStorage(StorageBackend):
 
         return [row[0] for row in self._cursor.fetchall()]
 
-    def get_metadata(self, name: str) -> Dict[str, Any]:
+    def get_metadata(self, name: str) -> dict[str, Any]:
         """Get metadata for an entry.
 
         Parameters

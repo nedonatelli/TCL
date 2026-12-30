@@ -299,6 +299,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Ruff's pyupgrade rules (UP) are enabled, except UP007/UP045.** Builtin
+  generics replace `typing.List`/`Dict`/`Tuple`/`Set`/`Type`, abstract
+  types come from `collections.abc`, `lru_cache(maxsize=None)` is
+  `functools.cache`, and a few redundant forms are gone. `Union[...]` and
+  `Optional[...]` stay, per the project convention. No behavior change.
 - **`VonMises.cdf` and `ppf` follow MATLAB's `VonMisesD.CDF`.** `cdf(x,
   start_angle=-pi)` is the probability of the arc from `start_angle` to `x`,
   wrapped into [0, 1); `ppf` takes the same `start_angle` and returns angles

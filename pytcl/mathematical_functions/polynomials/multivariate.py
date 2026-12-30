@@ -15,8 +15,9 @@ References
    Leuven, Flanders, Belgium, Sep. 2013.
 """
 
+from collections.abc import Sequence
 from math import comb
-from typing import NamedTuple, Optional, Sequence
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray

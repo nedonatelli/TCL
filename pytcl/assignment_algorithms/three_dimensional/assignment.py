@@ -11,7 +11,7 @@ cost subject to the constraint that each index appears in at most one
 selected tuple.
 """
 
-from typing import Any, List, NamedTuple, Optional, Tuple
+from typing import Any, NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -54,7 +54,7 @@ class Assignment3DResult(NamedTuple):
 
 def _validate_cost_tensor(
     cost_tensor: NDArray[np.float64],
-) -> Tuple[int, int, int]:
+) -> tuple[int, int, int]:
     """Validate cost tensor and return dimensions."""
     if cost_tensor.ndim != 3:
         raise ValueError(f"Cost tensor must be 3-dimensional, got {cost_tensor.ndim}")
@@ -123,7 +123,7 @@ def greedy_3d(
     used_j = np.zeros(n2, dtype=bool)
     used_k = np.zeros(n3, dtype=bool)
 
-    assignments: List[Tuple[int, int, int]] = []
+    assignments: list[tuple[int, int, int]] = []
     total_cost = 0.0
 
     # Maximum possible assignments
@@ -238,7 +238,7 @@ def decompose_to_2d(
     used_j = np.zeros(n2, dtype=bool)
     used_k = np.zeros(n3, dtype=bool)
 
-    assignments: List[Tuple[int, int, int]] = []
+    assignments: list[tuple[int, int, int]] = []
     total_cost = 0.0
 
     for i in range(n1):
@@ -606,7 +606,7 @@ def assign3d_auction(
     prices = np.zeros((n2, n3), dtype=np.float64)
 
     # Assignment: assign_i[i] = (j, k) or None
-    assign_i: List[Optional[Tuple[int, int]]] = [None] * n1
+    assign_i: list[Optional[tuple[int, int]]] = [None] * n1
 
     # Reverse: which i is assigned to (j, k)
     reverse: dict[tuple[int, int], int] = {}

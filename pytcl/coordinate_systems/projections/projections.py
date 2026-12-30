@@ -25,7 +25,7 @@ References
   nanometers." Journal of Geodesy 85.8 (2011): 475-485.
 """
 
-from typing import Any, NamedTuple, Optional, Tuple, Union, cast
+from typing import Any, NamedTuple, Optional, Union, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -237,7 +237,7 @@ def mercator_inverse(
     e: float = WGS84_E,
     tol: float = 1e-12,
     max_iter: int = 10,
-) -> Tuple[
+) -> tuple[
     Union[float, NDArray[np.floating[Any]]], Union[float, NDArray[np.floating[Any]]]
 ]:
     """
@@ -477,7 +477,7 @@ def transverse_mercator_inverse(
     k0: float = 1.0,
     a: float = WGS84_A,
     e2: float = WGS84_E2,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """
     Transverse Mercator projection (inverse).
 
@@ -774,7 +774,7 @@ def utm2geodetic(
     northing: float,
     zone: int,
     hemisphere: str = "N",
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """
     Convert UTM coordinates to geodetic.
 
@@ -963,7 +963,7 @@ def stereographic_inverse(
     e2: float = WGS84_E2,
     tol: float = 1e-12,
     max_iter: int = 10,
-) -> Tuple[
+) -> tuple[
     Union[float, NDArray[np.floating[Any]]], Union[float, NDArray[np.floating[Any]]]
 ]:
     """
@@ -1272,7 +1272,7 @@ def lambert_conformal_conic_inverse(
     e2: float = WGS84_E2,
     tol: float = 1e-12,
     max_iter: int = 10,
-) -> Tuple[
+) -> tuple[
     Union[float, NDArray[np.floating[Any]]], Union[float, NDArray[np.floating[Any]]]
 ]:
     """
@@ -1509,7 +1509,7 @@ def azimuthal_equidistant_inverse(
     lon0: float,
     a: float = WGS84_A,
     e2: float = WGS84_E2,
-) -> Tuple[
+) -> tuple[
     Union[float, NDArray[np.floating[Any]]], Union[float, NDArray[np.floating[Any]]]
 ]:
     """
@@ -1567,7 +1567,7 @@ def azimuthal_equidistant_inverse(
 
 def _sterea_constants(
     lat0: float, k0: float, a: float, e2: float
-) -> Tuple[float, float, float, float, float]:
+) -> tuple[float, float, float, float, float]:
     """Conformal-sphere constants of EPSG method 9809 at the origin.
 
     Returns (R, n, c, chi0, e) where R is the conformal sphere radius,
@@ -1765,7 +1765,7 @@ def oblique_stereographic_inverse(
     k0: float = 1.0,
     a: float = WGS84_A,
     e2: float = WGS84_E2,
-) -> Tuple[
+) -> tuple[
     Union[float, NDArray[np.floating[Any]]], Union[float, NDArray[np.floating[Any]]]
 ]:
     """
@@ -1915,7 +1915,7 @@ def azimuthal_equidistant_exact(
 
     lat, lon = np.broadcast_arrays(lat, lon)
 
-    def _project(lat_i: float, lon_i: float) -> Tuple[float, float, float]:
+    def _project(lat_i: float, lon_i: float) -> tuple[float, float, float]:
         g = geod.Inverse(
             np.degrees(lat0),
             np.degrees(lon0),
@@ -1967,7 +1967,7 @@ def azimuthal_equidistant_exact_inverse(
     lon0: float,
     a: float = WGS84_A,
     e2: float = WGS84_E2,
-) -> Tuple[
+) -> tuple[
     Union[float, NDArray[np.floating[Any]]], Union[float, NDArray[np.floating[Any]]]
 ]:
     """
@@ -2017,7 +2017,7 @@ def azimuthal_equidistant_exact_inverse(
     geod = _karney_geodesic(a, e2)
     x, y = np.broadcast_arrays(x, y)
 
-    def _unproject(x_i: float, y_i: float) -> Tuple[float, float]:
+    def _unproject(x_i: float, y_i: float) -> tuple[float, float]:
         s = float(np.hypot(x_i, y_i))
         if s < 1e-9:
             return float(lat0), float(lon0)

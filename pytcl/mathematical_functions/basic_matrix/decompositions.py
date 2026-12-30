@@ -6,7 +6,7 @@ with consistent APIs matching the MATLAB TrackerComponentLibrary conventions.
 """
 
 import warnings
-from typing import Literal, Optional, Tuple
+from typing import Literal, Optional
 
 import numpy as np
 import scipy.linalg as la
@@ -369,7 +369,7 @@ def matrix_sqrt(
 def rank_revealing_qr(
     A: ArrayLike,
     tol: Optional[float] = None,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.intp], int]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.intp], int]:
     """
     Compute rank-revealing QR decomposition with column pivoting.
 

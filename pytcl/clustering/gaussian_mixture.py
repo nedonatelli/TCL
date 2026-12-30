@@ -13,7 +13,7 @@ References
   Journal of the Royal Statistical Society, Series B, vol. 55, no. 2, 1993.
 """
 
-from typing import List, NamedTuple, Optional, Tuple
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -69,7 +69,7 @@ class ReductionResult(NamedTuple):
         Total cost incurred by merging.
     """
 
-    components: List[GaussianComponent]
+    components: list[GaussianComponent]
     n_original: int
     n_reduced: int
     total_cost: float
@@ -77,9 +77,9 @@ class ReductionResult(NamedTuple):
 
 def moment_match(
     weights: ArrayLike,
-    means: List[ArrayLike],
-    covariances: List[ArrayLike],
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+    means: list[ArrayLike],
+    covariances: list[ArrayLike],
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Compute moment-matched mean and covariance from mixture components.
 
@@ -268,9 +268,9 @@ def merge_gaussians(
 
 
 def prune_mixture(
-    components: List[GaussianComponent],
+    components: list[GaussianComponent],
     weight_threshold: float = 1e-5,
-) -> List[GaussianComponent]:
+) -> list[GaussianComponent]:
     """
     Remove components with weights below threshold and renormalize.
 
@@ -356,7 +356,7 @@ def _runnalls_bdist(w1, w2, mu1, mu2, P1, P2, w_logdet1, w_logdet2):
 
 
 def reduce_mixture_runnalls(
-    components: List[GaussianComponent],
+    components: list[GaussianComponent],
     max_components: int,
     weight_threshold: float = 1e-5,
     *,
@@ -543,7 +543,7 @@ def _west_ise_distance(mu1, P1, mu2, P2, jrr2):
 
 
 def reduce_mixture_west(
-    components: List[GaussianComponent],
+    components: list[GaussianComponent],
     max_components: int,
     weight_threshold: float = 1e-5,
     *,
@@ -724,9 +724,9 @@ class GaussianMixture:
     array([1., 1.])
     """
 
-    def __init__(self, components: Optional[List[GaussianComponent]] = None):
+    def __init__(self, components: Optional[list[GaussianComponent]] = None):
         if components is None:
-            self.components: List[GaussianComponent] = []
+            self.components: list[GaussianComponent] = []
         else:
             self.components = list(components)
 
@@ -770,12 +770,12 @@ class GaussianMixture:
         return np.array([c.weight for c in self.components])
 
     @property
-    def means(self) -> List[NDArray[np.floating]]:
+    def means(self) -> list[NDArray[np.floating]]:
         """List of component means."""
         return [c.mean for c in self.components]
 
     @property
-    def covariances(self) -> List[NDArray[np.floating]]:
+    def covariances(self) -> list[NDArray[np.floating]]:
         """List of component covariances."""
         return [c.covariance for c in self.components]
 

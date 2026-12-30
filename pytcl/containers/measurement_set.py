@@ -7,7 +7,8 @@ with spatial query support.
 
 from __future__ import annotations
 
-from typing import Iterable, Iterator, List, NamedTuple, Optional, Tuple, Union
+from collections.abc import Iterable, Iterator
+from typing import NamedTuple, Optional, Union
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -52,8 +53,8 @@ class MeasurementQuery(NamedTuple):
         Original indices of the matching measurements.
     """
 
-    measurements: List[Measurement]
-    indices: List[int]
+    measurements: list[Measurement]
+    indices: list[int]
 
 
 class MeasurementSet:
@@ -95,7 +96,7 @@ class MeasurementSet:
     def __init__(self, measurements: Optional[Iterable[Measurement]] = None) -> None:
         """Initialize measurement set."""
         if measurements is None:
-            self._measurements: List[Measurement] = []
+            self._measurements: list[Measurement] = []
         else:
             self._measurements = list(measurements)
 
@@ -314,12 +315,12 @@ class MeasurementSet:
         return np.unique([m.time for m in self._measurements])
 
     @property
-    def sensors(self) -> List[int]:
+    def sensors(self) -> list[int]:
         """Get unique sensor IDs."""
         return list(set(m.sensor_id for m in self._measurements))
 
     @property
-    def time_range(self) -> Tuple[float, float]:
+    def time_range(self) -> tuple[float, float]:
         """
         Get time range of measurements.
 

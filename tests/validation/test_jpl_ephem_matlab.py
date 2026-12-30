@@ -11,7 +11,7 @@ The kernel is a prerequisite, as in ``tests/unit/test_ephemerides.py``;
 without it in ``~/.jplephem`` these tests skip rather than download it.
 """
 
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -34,7 +34,7 @@ VELOCITY_RTOL = 8e-15
 PLANETS = {1: "mercury", 2: "venus", 3: "earth", 4: "mars", 5: "jupiter", 8: "neptune"}
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load():
     cases = {}
     for line in (FIXTURE_DIR / "jpl_ephem.csv").read_text().splitlines():
@@ -44,7 +44,7 @@ def _load():
     return cases
 
 
-@lru_cache(maxsize=None)
+@cache
 def _ephemeris():
     pytest.importorskip("jplephem")
     if not _DE440_PATH.exists():

@@ -12,7 +12,7 @@ References
   with Noise," KDD 1996.
 """
 
-from typing import Any, List, NamedTuple, Set
+from typing import Any, NamedTuple
 
 import numpy as np
 from numba import njit
@@ -61,7 +61,7 @@ def _compute_distance_matrix(X: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
 def compute_neighbors(
     X: NDArray[np.floating],
     eps: float,
-) -> List[NDArray[np.intp]]:
+) -> list[NDArray[np.intp]]:
     """
     Compute neighbors within eps distance for all points.
 
@@ -180,8 +180,8 @@ def dbscan(
 
         # Start new cluster with BFS
         labels[i] = cluster_id
-        queue: List[int] = [i]
-        visited: Set[int] = {i}
+        queue: list[int] = [i]
+        visited: set[int] = {i}
 
         while queue:
             current = queue.pop(0)

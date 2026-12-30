@@ -12,7 +12,7 @@ for prolate ellipsoids, in its nearly antipodal starting estimate (#325).
 
 import math
 from collections import defaultdict
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -51,7 +51,7 @@ ELLIPSOIDAL_RHUMB_DIST_RTOL = 3e-12
 NEAR_EAST_WEST_TOL = 1e-9
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load(name):
     cases = defaultdict(dict)
     for line in (FIXTURE_DIR / name).read_text().splitlines():

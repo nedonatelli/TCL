@@ -13,7 +13,7 @@ The main algorithms are:
 """
 
 import warnings
-from typing import List, NamedTuple, Optional
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -51,10 +51,10 @@ class RTSResult(NamedTuple):
         Filtered covariances (forward pass).
     """
 
-    x_smooth: List[NDArray[np.floating]]
-    P_smooth: List[NDArray[np.floating]]
-    x_filt: List[NDArray[np.floating]]
-    P_filt: List[NDArray[np.floating]]
+    x_smooth: list[NDArray[np.floating]]
+    P_smooth: list[NDArray[np.floating]]
+    x_filt: list[NDArray[np.floating]]
+    P_filt: list[NDArray[np.floating]]
 
 
 class FixedLagResult(NamedTuple):
@@ -70,23 +70,23 @@ class FixedLagResult(NamedTuple):
         Smoothing lag used.
     """
 
-    x_smooth: List[NDArray[np.floating]]
-    P_smooth: List[NDArray[np.floating]]
+    x_smooth: list[NDArray[np.floating]]
+    P_smooth: list[NDArray[np.floating]]
     lag: int
 
 
 def rts_smoother(
     x0: ArrayLike,
     P0: ArrayLike,
-    measurements: List[ArrayLike],
+    measurements: list[ArrayLike],
     F: ArrayLike,
     Q: ArrayLike,
     H: ArrayLike,
     R: ArrayLike,
-    F_list: Optional[List[ArrayLike]] = None,
-    Q_list: Optional[List[ArrayLike]] = None,
-    H_list: Optional[List[ArrayLike]] = None,
-    R_list: Optional[List[ArrayLike]] = None,
+    F_list: Optional[list[ArrayLike]] = None,
+    Q_list: Optional[list[ArrayLike]] = None,
+    H_list: Optional[list[ArrayLike]] = None,
+    R_list: Optional[list[ArrayLike]] = None,
 ) -> RTSResult:
     """
     Rauch-Tung-Striebel (RTS) fixed-interval smoother.
@@ -170,11 +170,11 @@ def rts_smoother(
     n_steps = len(measurements)
 
     # Storage for forward pass
-    x_filt: List[NDArray[np.floating]] = []
-    P_filt: List[NDArray[np.floating]] = []
-    x_pred: List[NDArray[np.floating]] = []
-    P_pred: List[NDArray[np.floating]] = []
-    F_used: List[NDArray[np.floating]] = []
+    x_filt: list[NDArray[np.floating]] = []
+    P_filt: list[NDArray[np.floating]] = []
+    x_pred: list[NDArray[np.floating]] = []
+    P_pred: list[NDArray[np.floating]] = []
+    F_used: list[NDArray[np.floating]] = []
 
     # Forward pass (Kalman filter)
     x = x0.copy()
@@ -208,8 +208,8 @@ def rts_smoother(
         P_filt.append(P.copy())
 
     # Backward pass (RTS smoother)
-    x_smooth: List[NDArray[np.floating]] = [None] * n_steps  # ty: ignore[invalid-assignment]
-    P_smooth: List[NDArray[np.floating]] = [None] * n_steps  # ty: ignore[invalid-assignment]
+    x_smooth: list[NDArray[np.floating]] = [None] * n_steps  # ty: ignore[invalid-assignment]
+    P_smooth: list[NDArray[np.floating]] = [None] * n_steps  # ty: ignore[invalid-assignment]
 
     # Initialize with last filtered estimate
     x_smooth[n_steps - 1] = x_filt[n_steps - 1]
@@ -240,7 +240,7 @@ def rts_smoother(
 def fixed_lag_smoother(
     x0: ArrayLike,
     P0: ArrayLike,
-    measurements: List[ArrayLike],
+    measurements: list[ArrayLike],
     F: ArrayLike,
     Q: ArrayLike,
     H: ArrayLike,
@@ -315,13 +315,13 @@ def fixed_lag_smoother(
 
     # Ring buffer for filter results (size = lag + 1)
     buffer_size = lag + 1
-    x_buffer: List[Optional[NDArray[np.floating]]] = [None] * buffer_size
-    P_buffer: List[Optional[NDArray[np.floating]]] = [None] * buffer_size
-    x_pred_buffer: List[Optional[NDArray[np.floating]]] = [None] * buffer_size
-    P_pred_buffer: List[Optional[NDArray[np.floating]]] = [None] * buffer_size
+    x_buffer: list[Optional[NDArray[np.floating]]] = [None] * buffer_size
+    P_buffer: list[Optional[NDArray[np.floating]]] = [None] * buffer_size
+    x_pred_buffer: list[Optional[NDArray[np.floating]]] = [None] * buffer_size
+    P_pred_buffer: list[Optional[NDArray[np.floating]]] = [None] * buffer_size
 
-    x_smooth: List[NDArray[np.floating]] = []
-    P_smooth: List[NDArray[np.floating]] = []
+    x_smooth: list[NDArray[np.floating]] = []
+    P_smooth: list[NDArray[np.floating]] = []
 
     x = x0.copy()
     P = P0.copy()
@@ -390,7 +390,7 @@ def fixed_lag_smoother(
 def fixed_interval_smoother(
     x0: ArrayLike,
     P0: ArrayLike,
-    measurements: List[ArrayLike],
+    measurements: list[ArrayLike],
     F: ArrayLike,
     Q: ArrayLike,
     H: ArrayLike,
@@ -471,7 +471,7 @@ def two_filter_smoother(
     P0_fwd: ArrayLike,
     x0_bwd: ArrayLike,
     P0_bwd: ArrayLike,
-    measurements: List[ArrayLike],
+    measurements: list[ArrayLike],
     F: ArrayLike,
     Q: ArrayLike,
     H: ArrayLike,
@@ -562,8 +562,8 @@ def two_filter_smoother(
     n_steps = len(measurements)
 
     # Forward filter pass
-    x_fwd: List[NDArray[np.floating]] = []
-    P_fwd: List[NDArray[np.floating]] = []
+    x_fwd: list[NDArray[np.floating]] = []
+    P_fwd: list[NDArray[np.floating]] = []
 
     x = x0_fwd.copy()
     P = P0_fwd.copy()
@@ -583,8 +583,8 @@ def two_filter_smoother(
         P_fwd.append(P.copy())
 
     # Backward filter pass (using inverse transition)
-    x_bwd: List[NDArray[np.floating]] = [None] * n_steps  # ty: ignore[invalid-assignment]
-    P_bwd: List[NDArray[np.floating]] = [None] * n_steps  # ty: ignore[invalid-assignment]
+    x_bwd: list[NDArray[np.floating]] = [None] * n_steps  # ty: ignore[invalid-assignment]
+    P_bwd: list[NDArray[np.floating]] = [None] * n_steps  # ty: ignore[invalid-assignment]
 
     x = x0_bwd.copy()
     P = P0_bwd.copy()
@@ -631,8 +631,8 @@ def two_filter_smoother(
             P = P_pred
 
     # Fuse forward and backward estimates using information form
-    x_smooth: List[NDArray[np.floating]] = []
-    P_smooth: List[NDArray[np.floating]] = []
+    x_smooth: list[NDArray[np.floating]] = []
+    P_smooth: list[NDArray[np.floating]] = []
 
     for k in range(n_steps):
         # Convert to information form

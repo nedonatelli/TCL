@@ -27,7 +27,8 @@ heading as NaN.
 
 from __future__ import annotations
 
-from typing import Any, NamedTuple, Sequence, Union
+from collections.abc import Sequence
+from typing import Any, NamedTuple, Union
 
 import numpy as np
 from numpy.typing import NDArray

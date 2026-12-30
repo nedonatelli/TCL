@@ -7,15 +7,11 @@ with filtering, querying, and batch operations.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable, Iterator
 from typing import (
     TYPE_CHECKING,
-    Callable,
-    Iterable,
-    Iterator,
-    List,
     NamedTuple,
     Optional,
-    Tuple,
     Union,
 )
 
@@ -40,8 +36,8 @@ class TrackQuery(NamedTuple):
         Original indices of the matching tracks.
     """
 
-    tracks: List[Track]
-    indices: List[int]
+    tracks: list[Track]
+    indices: list[int]
 
 
 class TrackListStats(NamedTuple):
@@ -115,7 +111,7 @@ class TrackList:
     def __init__(self, tracks: Optional[Iterable[Track]] = None) -> None:
         """Initialize track list."""
         if tracks is None:
-            self._tracks: List[Track] = []
+            self._tracks: list[Track] = []
         else:
             self._tracks = list(tracks)
 
@@ -263,7 +259,7 @@ class TrackList:
         self,
         center: ArrayLike,
         radius: float,
-        state_indices: Tuple[int, int] = (0, 2),
+        state_indices: tuple[int, int] = (0, 2),
     ) -> TrackList:
         """
         Filter tracks by spatial region.
@@ -320,7 +316,7 @@ class TrackList:
         return self.filter_by_status(TrackStatus.TENTATIVE)
 
     @property
-    def track_ids(self) -> List[int]:
+    def track_ids(self) -> list[int]:
         """Get list of all track IDs."""
         return [t.id for t in self._tracks]
 
@@ -350,7 +346,7 @@ class TrackList:
             return np.zeros((0, 0, 0))
         return np.array([t.covariance for t in self._tracks])
 
-    def positions(self, indices: Tuple[int, int] = (0, 2)) -> NDArray[np.float64]:
+    def positions(self, indices: tuple[int, int] = (0, 2)) -> NDArray[np.float64]:
         """
         Extract track positions.
 

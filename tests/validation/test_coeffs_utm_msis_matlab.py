@@ -13,7 +13,7 @@ outside UTM, where it also flags ``invalidLat``.
 import math
 import warnings
 from collections import defaultdict
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -37,7 +37,7 @@ COEFF_TOL = 1e-17
 MSIS_RTOL = 2e-14
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load(name):
     cases = defaultdict(dict)
     for line in (FIXTURE_DIR / name).read_text().splitlines():

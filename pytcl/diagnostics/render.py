@@ -1,6 +1,7 @@
 """Rich-based rendering: track tables and progress bars, ASCII-safe."""
 
-from typing import Any, Iterable, Iterator, Optional, Sequence
+from collections.abc import Iterable, Iterator, Sequence
+from typing import Any, Optional
 
 import numpy as np
 from rich import box

@@ -20,7 +20,7 @@ References
 """
 
 from enum import Enum
-from typing import Any, NamedTuple, Tuple
+from typing import Any, NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
@@ -79,7 +79,7 @@ class FlowEdge(NamedTuple):
 
 def assignment_to_flow_network(
     cost_matrix: NDArray[np.float64],
-) -> Tuple[list[FlowEdge], NDArray[np.floating], NDArray[Any]]:
+) -> tuple[list[FlowEdge], NDArray[np.floating], NDArray[Any]]:
     """
     Convert 2D assignment problem to min-cost flow network.
 
@@ -489,8 +489,8 @@ def min_cost_flow_simplex(
 def assignment_from_flow_solution(
     flow: NDArray[np.float64],
     edges: list[FlowEdge],
-    cost_matrix_shape: Tuple[int, int],
-) -> Tuple[NDArray[np.intp], float]:
+    cost_matrix_shape: tuple[int, int],
+) -> tuple[NDArray[np.intp], float]:
     """
     Extract assignment from flow network solution.
 
@@ -579,7 +579,7 @@ def assignment_from_flow_solution(
 def min_cost_assignment_via_flow(
     cost_matrix: NDArray[np.float64],
     use_simplex: bool = True,
-) -> Tuple[NDArray[np.intp], float]:
+) -> tuple[NDArray[np.intp], float]:
     """
     Solve 2D assignment problem via min-cost flow network.
 

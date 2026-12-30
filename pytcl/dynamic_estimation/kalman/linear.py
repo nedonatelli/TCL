@@ -6,7 +6,7 @@ linear dynamics and linear measurements with Gaussian noise.
 """
 
 import warnings
-from typing import NamedTuple, Optional, Tuple
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -326,7 +326,7 @@ def kf_smooth(
     x_smooth_next: ArrayLike,
     P_smooth_next: ArrayLike,
     F: ArrayLike,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Rauch-Tung-Striebel (RTS) smoother backward step.
 
@@ -416,7 +416,7 @@ def information_filter_predict(
     Y: ArrayLike,
     F: ArrayLike,
     Q: ArrayLike,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Information filter prediction step.
 
@@ -487,7 +487,7 @@ def information_filter_update(
     z: ArrayLike,
     H: ArrayLike,
     R: ArrayLike,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Information filter update step.
 

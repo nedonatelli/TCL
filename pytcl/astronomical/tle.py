@@ -52,7 +52,7 @@ References
 - CelesTrak, https://celestrak.org/NORAD/documentation/tle-fmt.php
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import NamedTuple
 
 import numpy as np
@@ -471,7 +471,7 @@ def tle_epoch_to_datetime(tle: TLE) -> datetime:
     day_frac = day_of_year - day_int
 
     # Convert to datetime
-    dt = datetime(year, 1, 1, tzinfo=timezone.utc) + __import__("datetime").timedelta(
+    dt = datetime(year, 1, 1, tzinfo=UTC) + __import__("datetime").timedelta(
         days=day_int - 1 + day_frac
     )
 

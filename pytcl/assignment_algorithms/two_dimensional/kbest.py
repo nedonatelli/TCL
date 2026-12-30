@@ -6,7 +6,7 @@ This module provides algorithms for finding the k best solutions to the
 Multiple Hypothesis Tracking (MHT).
 """
 
-from typing import List, NamedTuple, Optional, Tuple
+from typing import NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -30,7 +30,7 @@ class KBestResult(NamedTuple):
         Number of assignments found (may be less than k if fewer exist).
     """
 
-    assignments: List[AssignmentResult]
+    assignments: list[AssignmentResult]
     costs: NDArray[np.float64]
     n_found: int
 
@@ -45,10 +45,10 @@ class _PartitionNode:
     def __init__(
         self,
         cost_matrix: NDArray[np.float64],
-        required: List[Tuple[int, int]],
-        forbidden: List[Tuple[int, int]],
+        required: list[tuple[int, int]],
+        forbidden: list[tuple[int, int]],
         cost: float,
-        assignment: Optional[Tuple[NDArray[np.intp], NDArray[np.intp]]] = None,
+        assignment: Optional[tuple[NDArray[np.intp], NDArray[np.intp]]] = None,
     ):
         self.cost_matrix = cost_matrix
         self.required = required
@@ -62,10 +62,10 @@ class _PartitionNode:
 
 def _solve_constrained(
     cost_matrix: NDArray[np.float64],
-    required: List[Tuple[int, int]],
-    forbidden: List[Tuple[int, int]],
+    required: list[tuple[int, int]],
+    forbidden: list[tuple[int, int]],
     maximize: bool = False,
-) -> Optional[Tuple[NDArray[np.intp], NDArray[np.intp], float]]:
+) -> Optional[tuple[NDArray[np.intp], NDArray[np.intp], float]]:
     """Solve assignment with required and forbidden constraints.
 
     Parameters
@@ -175,7 +175,7 @@ def _augmented_for_non_assignment(
     cost: NDArray[np.float64],
     cost_of_non_assignment: float,
     maximize: bool,
-) -> Tuple[NDArray[np.float64], float]:
+) -> tuple[NDArray[np.float64], float]:
     """Encode optional non-assignment as a plain rectangular assignment.
 
     ``assign2d`` charges ``cost_of_non_assignment`` for every unassigned row
@@ -231,7 +231,7 @@ def _decode_augmented(
     row_ind: NDArray[np.intp],
     col_ind: NDArray[np.intp],
     n_real_cols: int,
-) -> Tuple[NDArray[np.intp], NDArray[np.intp]]:
+) -> tuple[NDArray[np.intp], NDArray[np.intp]]:
     """Drop dummy columns, leaving the real assignment pairs."""
     keep = col_ind < n_real_cols
     return row_ind[keep], col_ind[keep]
@@ -343,10 +343,10 @@ def murty(
     real_rows, real_cols = _decode_augmented(first_rows, first_cols, m)
     first_cost = float(first_work_cost) + constant
 
-    assignments: List[AssignmentResult] = [
+    assignments: list[AssignmentResult] = [
         _make_result(cost, real_rows, real_cols, first_cost)
     ]
-    costs: List[float] = [first_cost]
+    costs: list[float] = [first_cost]
 
     if k == 1:
         return KBestResult(
@@ -358,7 +358,7 @@ def murty(
     # Priority queue (min-heap) of partition nodes
     import heapq
 
-    heap: List[_PartitionNode] = []
+    heap: list[_PartitionNode] = []
 
     # Create initial partition nodes from the first solution
     _partition_solution(work, first_rows, first_cols, [], [], heap, maximize)
@@ -401,9 +401,9 @@ def _partition_solution(
     cost_matrix: NDArray[np.float64],
     row_ind: NDArray[np.intp],
     col_ind: NDArray[np.intp],
-    required: List[Tuple[int, int]],
-    forbidden: List[Tuple[int, int]],
-    heap: List[_PartitionNode],
+    required: list[tuple[int, int]],
+    forbidden: list[tuple[int, int]],
+    heap: list[_PartitionNode],
     maximize: bool,
 ) -> None:
     """Partition the solution space based on current assignment.
@@ -523,10 +523,10 @@ def kbest_assign2d(
             return KBestResult(assignments=[], costs=np.array([]), n_found=0)
 
     real_rows, real_cols = _decode_augmented(first_rows, first_cols, m)
-    assignments: List[AssignmentResult] = [
+    assignments: list[AssignmentResult] = [
         _make_result(cost, real_rows, real_cols, first_cost)
     ]
-    costs: List[float] = [first_cost]
+    costs: list[float] = [first_cost]
 
     if k == 1:
         return KBestResult(
@@ -537,7 +537,7 @@ def kbest_assign2d(
 
     import heapq
 
-    heap: List[_PartitionNode] = []
+    heap: list[_PartitionNode] = []
 
     _partition_solution(work, first_rows, first_cols, [], [], heap, maximize)
 

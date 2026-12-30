@@ -23,7 +23,7 @@ References
   Drug Discovery," Perspectives in Drug Discovery and Design, 2003.
 """
 
-from typing import List, NamedTuple, Optional, Tuple, Union
+from typing import NamedTuple, Optional, Union
 
 import numpy as np
 from numpy.typing import NDArray
@@ -63,7 +63,7 @@ class AssignmentNDResult(NamedTuple):
     gap: float
 
 
-def validate_cost_tensor(cost_tensor: NDArray[np.float64]) -> Tuple[int, ...]:
+def validate_cost_tensor(cost_tensor: NDArray[np.float64]) -> tuple[int, ...]:
     """
     Validate cost tensor and return dimensions.
 
@@ -194,7 +194,7 @@ def _recover_feasible_nd(
     cost_tensor: NDArray[np.float64],
     rows: NDArray[np.intp],
     cols: NDArray[np.intp],
-) -> Tuple[NDArray[np.intp], float]:
+) -> tuple[NDArray[np.intp], float]:
     """Build a feasible N-D assignment from a fixed set of (dim0, dim1) pairs.
 
     The relaxed solution satisfies the first two dimensions' constraints but may
@@ -570,7 +570,7 @@ def auction_assignment_nd(
 
 def detect_dimension_conflicts(
     assignments: NDArray[np.intp],
-    dims: Tuple[int, ...],
+    dims: tuple[int, ...],
 ) -> bool:
     """
     Check if assignments violate dimension uniqueness.
@@ -654,7 +654,7 @@ class SparseCostTensor:
 
     def __init__(
         self,
-        dims: Tuple[int, ...],
+        dims: tuple[int, ...],
         indices: NDArray[np.intp],
         costs: NDArray[np.float64],
         default_cost: float = np.inf,
@@ -679,7 +679,7 @@ class SparseCostTensor:
         self.default_cost = default_cost
 
         # Build lookup for O(1) cost retrieval
-        self._cost_map: dict[Tuple[int, ...], float] = {}
+        self._cost_map: dict[tuple[int, ...], float] = {}
         for i in range(len(self.costs)):
             key = tuple(self.indices[i])
             self._cost_map[key] = self.costs[i]
@@ -707,7 +707,7 @@ class SparseCostTensor:
         sparse_size = self.n_valid * (8 + self.n_dims * 8)  # cost + indices
         return max(0, 1 - sparse_size / dense_size) if dense_size > 0 else 0.0
 
-    def get_cost(self, index: Tuple[int, ...]) -> float:
+    def get_cost(self, index: tuple[int, ...]) -> float:
         """Get cost for a specific index tuple."""
         return self._cost_map.get(index, self.default_cost)
 
@@ -817,8 +817,8 @@ def greedy_assignment_nd_sparse(
     # Sort valid entries by cost
     sorted_indices = np.argsort(sparse_cost.costs)
 
-    assignments: List[Tuple[int, ...]] = []
-    used_indices: List[set[int]] = [set() for _ in range(n_dims)]
+    assignments: list[tuple[int, ...]] = []
+    used_indices: list[set[int]] = [set() for _ in range(n_dims)]
     total_cost = 0.0
 
     for sorted_idx in sorted_indices:

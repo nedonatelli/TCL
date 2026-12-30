@@ -128,7 +128,7 @@ def copy_landing_page(app, exception):
     landing_src = build_dir / "_static" / "landing.html"
     if landing_src.exists():
         # Read landing page content
-        with open(landing_src, "r", encoding="utf-8") as f:
+        with open(landing_src, encoding="utf-8") as f:
             content = f.read()
 
         # Get all project metadata

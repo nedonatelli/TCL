@@ -5,7 +5,7 @@ This module provides geometric functions for points, lines, planes,
 polygons, and related operations used in tracking applications.
 """
 
-from typing import Any, Optional, Tuple, Union
+from typing import Any, Optional, Union
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -91,7 +91,7 @@ def points_in_polygon(
     return np.array([point_in_polygon(p, polygon) for p in points])
 
 
-def convex_hull(points: ArrayLike) -> Tuple[NDArray[np.floating], NDArray[np.intp]]:
+def convex_hull(points: ArrayLike) -> tuple[NDArray[np.floating], NDArray[np.intp]]:
     """
     Compute the convex hull of a set of points.
 
@@ -556,7 +556,7 @@ def delaunay_triangulation(
 
 def bounding_box(
     points: ArrayLike,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Compute axis-aligned bounding box.
 
@@ -588,7 +588,7 @@ def bounding_box(
 def minimum_bounding_circle(
     points: ArrayLike,
     rng: Optional[Union[int, np.random.Generator]] = None,
-) -> Tuple[NDArray[np.floating], float]:
+) -> tuple[NDArray[np.floating], float]:
     """
     Compute minimum enclosing circle (2D).
 
@@ -722,7 +722,7 @@ def minimum_bounding_circle(
 
 def oriented_bounding_box(
     points: ArrayLike,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating], float]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating], float]:
     """
     Compute minimum-area oriented bounding box (2D).
 

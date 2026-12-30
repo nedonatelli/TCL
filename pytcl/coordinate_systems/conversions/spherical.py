@@ -5,7 +5,7 @@ This module provides functions for converting between Cartesian and
 spherical/polar coordinate systems, following tracking conventions.
 """
 
-from typing import Literal, Tuple
+from typing import Literal
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -14,7 +14,7 @@ from numpy.typing import ArrayLike, NDArray
 def cart2sphere(
     cart_points: ArrayLike,
     system_type: Literal["standard", "az-el", "range-az-el"] = "standard",
-) -> Tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
     """
     Convert Cartesian coordinates to spherical coordinates.
 
@@ -181,7 +181,7 @@ def sphere2cart(
 
 def cart2pol(
     cart_points: ArrayLike,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Convert 2D Cartesian coordinates to polar coordinates.
 
@@ -280,7 +280,7 @@ def pol2cart(
 
 def cart2cyl(
     cart_points: ArrayLike,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
     """
     Convert 3D Cartesian coordinates to cylindrical coordinates.
 
@@ -460,7 +460,7 @@ def ruv2cart(
 
 def cart2ruv(
     cart_points: ArrayLike,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
     """
     Convert Cartesian coordinates to r-u-v (range, direction cosines).
 

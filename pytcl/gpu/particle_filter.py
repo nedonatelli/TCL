@@ -59,7 +59,8 @@ Examples
 (2,)
 """
 
-from typing import Any, Callable, NamedTuple, Optional, Tuple
+from collections.abc import Callable
+from typing import Any, NamedTuple, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -287,7 +288,7 @@ def gpu_resample_stratified(
 
 def gpu_normalize_weights(
     log_weights: ArrayLike,
-) -> Tuple[NDArray[np.floating[Any]], float]:
+) -> tuple[NDArray[np.floating[Any]], float]:
     """
     Normalize log weights to proper weights on GPU.
 
@@ -600,7 +601,7 @@ def batch_particle_filter_update(
         [NDArray[np.floating[Any]], NDArray[np.floating[Any]]],
         NDArray[np.floating[Any]],
     ],
-) -> Tuple[
+) -> tuple[
     NDArray[np.floating[Any]], NDArray[np.floating[Any]], NDArray[np.floating[Any]]
 ]:
     """

@@ -14,7 +14,7 @@ References
 """
 
 import logging
-from typing import List, Optional, Tuple
+from typing import Optional
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -63,8 +63,8 @@ class KDNode:
         self.point = point
         self.index = index
         self.split_dim = split_dim
-        self.left: Optional["KDNode"] = None
-        self.right: Optional["KDNode"] = None
+        self.left: Optional[KDNode] = None
+        self.right: Optional[KDNode] = None
         #: Indices of every point held by this node when it is a leaf, or
         #: None for an internal node. A leaf is scanned exhaustively rather
         #: than split further; see ``KDTree.leaf_size``.
@@ -218,10 +218,10 @@ class KDTree(BaseSpatialIndex):
         self,
         query: NDArray[np.floating],
         k: int,
-    ) -> List[Tuple[int, float]]:
+    ) -> list[tuple[int, float]]:
         """Find k nearest neighbors for a single query point."""
         # List of (index, distance) tuples, maintained as a bounded heap
-        neighbors: List[Tuple[int, float]] = []
+        neighbors: list[tuple[int, float]] = []
 
         def _search(node: Optional[KDNode], depth: int) -> None:
             if node is None:
@@ -269,7 +269,7 @@ class KDTree(BaseSpatialIndex):
         self,
         X: ArrayLike,
         r: float,
-    ) -> List[List[int]]:
+    ) -> list[list[int]]:
         """
         Query the tree for all points within radius r.
 
@@ -293,7 +293,7 @@ class KDTree(BaseSpatialIndex):
         """
         X = validate_query_input(X, self.n_features)
         n_queries = X.shape[0]
-        results: List[List[int]] = []
+        results: list[list[int]] = []
 
         for i in range(n_queries):
             indices = self._query_radius_single(X[i], r)
@@ -305,9 +305,9 @@ class KDTree(BaseSpatialIndex):
         self,
         query: NDArray[np.floating],
         r: float,
-    ) -> List[int]:
+    ) -> list[int]:
         """Find all points within radius r of query point."""
-        indices: List[int] = []
+        indices: list[int] = []
 
         def _search(node: Optional[KDNode]) -> None:
             if node is None:
@@ -337,7 +337,7 @@ class KDTree(BaseSpatialIndex):
         _search(self.root)
         return indices
 
-    def query_box(self, box_min: ArrayLike, box_max: ArrayLike) -> List[List[int]]:
+    def query_box(self, box_min: ArrayLike, box_max: ArrayLike) -> list[list[int]]:
         """
         Indices of the points inside each axis-aligned box.
 
@@ -400,7 +400,7 @@ class KDTree(BaseSpatialIndex):
 
     def _validate_boxes(
         self, box_min: ArrayLike, box_max: ArrayLike
-    ) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+    ) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
         lows = validate_query_input(box_min, self.n_features)
         highs = validate_query_input(box_max, self.n_features)
         if lows.shape != highs.shape:
@@ -412,8 +412,8 @@ class KDTree(BaseSpatialIndex):
 
     def _query_box_single(
         self, lo: NDArray[np.floating], hi: NDArray[np.floating]
-    ) -> List[int]:
-        indices: List[int] = []
+    ) -> list[int]:
+        indices: list[int] = []
 
         def _search(node: Optional[KDNode]) -> None:
             if node is None:
@@ -481,12 +481,12 @@ class BallTree(BaseSpatialIndex):
 
         # Build tree using indices
         self._indices = np.arange(self.n_samples)
-        self._centroids: List[NDArray[np.floating]] = []
-        self._radii: List[float] = []
-        self._left: List[int] = []
-        self._right: List[int] = []
-        self._is_leaf: List[bool] = []
-        self._leaf_indices: List[Optional[NDArray[np.intp]]] = []
+        self._centroids: list[NDArray[np.floating]] = []
+        self._radii: list[float] = []
+        self._left: list[int] = []
+        self._right: list[int] = []
+        self._is_leaf: list[bool] = []
+        self._leaf_indices: list[Optional[NDArray[np.intp]]] = []
 
         self._build_tree(self._indices)
         _logger.debug("BallTree built with leaf_size=%d", leaf_size)
@@ -589,7 +589,7 @@ class BallTree(BaseSpatialIndex):
         self,
         X: ArrayLike,
         r: float,
-    ) -> List[List[int]]:
+    ) -> list[list[int]]:
         """
         Query the tree for all points within radius r.
 
@@ -607,7 +607,7 @@ class BallTree(BaseSpatialIndex):
         """
         X = validate_query_input(X, self.n_features)
         n_queries = X.shape[0]
-        results: List[List[int]] = []
+        results: list[list[int]] = []
 
         for i in range(n_queries):
             indices = self._query_radius_single(X[i], r)
@@ -619,9 +619,9 @@ class BallTree(BaseSpatialIndex):
         self,
         query: NDArray[np.floating],
         r: float,
-    ) -> List[int]:
+    ) -> list[int]:
         """Find all points within radius r of query point."""
-        indices: List[int] = []
+        indices: list[int] = []
 
         def _search(node_id: int) -> None:
             if node_id < 0:
@@ -657,9 +657,9 @@ class BallTree(BaseSpatialIndex):
         self,
         query: NDArray[np.floating],
         k: int,
-    ) -> List[Tuple[int, float]]:
+    ) -> list[tuple[int, float]]:
         """Find k nearest neighbors for a single point."""
-        neighbors: List[Tuple[int, float]] = []
+        neighbors: list[tuple[int, float]] = []
 
         def _search(node_id: int) -> None:
             if node_id < 0:

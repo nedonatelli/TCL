@@ -8,7 +8,7 @@ install step is needed.
 import json
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Optional, Union
 
 import h5py
 import numpy as np
@@ -24,7 +24,7 @@ def _decodes_to_json_str(value: str) -> bool:
         return False
 
 
-def _write_metadata_attrs(attrs: Any, metadata: Dict[str, Any]) -> None:
+def _write_metadata_attrs(attrs: Any, metadata: dict[str, Any]) -> None:
     """Write `metadata` into an h5py attribute set.
 
     Values h5py cannot store are written as ``json.dumps(str(v))``, which
@@ -98,7 +98,7 @@ class HDF5Storage(StorageBackend):
         self,
         name: str,
         data: ArrayLike,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: Optional[dict[str, Any]] = None,
     ) -> None:
         """Store a numpy array as an HDF5 dataset.
 
@@ -194,7 +194,7 @@ class HDF5Storage(StorageBackend):
         self,
         name: str,
         value: Union[int, float, str, bool],
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: Optional[dict[str, Any]] = None,
     ) -> None:
         """Store a scalar value, replacing any scalar already under that name.
 
@@ -250,7 +250,7 @@ class HDF5Storage(StorageBackend):
             return value.decode("utf-8")
         return value.item() if hasattr(value, "item") else value
 
-    def store_group(self, name: str, metadata: Optional[Dict[str, Any]] = None) -> None:
+    def store_group(self, name: str, metadata: Optional[dict[str, Any]] = None) -> None:
         """Create a group for organizing related datasets.
 
         Parameters
@@ -270,7 +270,7 @@ class HDF5Storage(StorageBackend):
         if metadata:
             _write_metadata_attrs(self._file[name].attrs, metadata)
 
-    def list_keys(self, group: str = "/") -> List[str]:
+    def list_keys(self, group: str = "/") -> list[str]:
         """List datasets and groups in a location.
 
         Parameters
@@ -291,7 +291,7 @@ class HDF5Storage(StorageBackend):
         except KeyError as err:
             raise KeyError(f"Group '{group}' not found in HDF5 file") from err
 
-    def get_metadata(self, name: str) -> Dict[str, Any]:
+    def get_metadata(self, name: str) -> dict[str, Any]:
         """Get metadata for a dataset or group.
 
         Parameters

@@ -9,7 +9,7 @@ stochastic differential equations of the form:
 where W is a Wiener process.
 """
 
-from typing import Optional, Tuple
+from typing import Optional
 
 import numpy as np
 import scipy.linalg
@@ -358,7 +358,7 @@ def continuous_to_discrete(
     G: ArrayLike,
     Q_c: ArrayLike,
     T: float,
-) -> Tuple[NDArray[np.floating], NDArray[np.floating]]:
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
     """
     Convert continuous-time model to discrete-time using Van Loan method.
 
@@ -451,7 +451,7 @@ def discretize_lti(
     A: ArrayLike,
     B: Optional[ArrayLike] = None,
     T: float = 1.0,
-) -> Tuple[NDArray[np.floating], Optional[NDArray[np.floating]]]:
+) -> tuple[NDArray[np.floating], Optional[NDArray[np.floating]]]:
     """
     Discretize a linear time-invariant system.
 
