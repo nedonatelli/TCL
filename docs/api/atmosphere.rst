@@ -93,3 +93,14 @@ Ionosphere
    :members:
    :undoc-members:
    :show-inheritance:
+
+PyIRI legacy ionosphere model
+-----------------------------
+
+A port of PyIRI 0.1.7's legacy CCIR/URSI path, distributed under PyIRI's
+MIT License rather than pytcl's public-domain dedication.
+
+.. automodule:: pytcl.atmosphere.pyiri
+   :members:
+   :undoc-members:
+   :show-inheritance:

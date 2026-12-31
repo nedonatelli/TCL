@@ -68,6 +68,14 @@ from pytcl.atmosphere.nrlmsise00 import (
     nrlmsise00_pressure_altitude,
     uses_compiled_backend,
 )
+from pytcl.atmosphere.pyiri import (
+    ELayer,
+    EsLayer,
+    F1Layer,
+    F2Layer,
+    PyIRIParameters,
+    pyiri_parameters,
+)
 from pytcl.atmosphere.refraction import (
     AstroRefParams,
     AstroRefractionResult,
@@ -136,6 +144,12 @@ __all__ = [
     "dual_frequency_tec",
     "ionospheric_delay_from_tec",
     "simple_iri",
+    "PyIRIParameters",
+    "F2Layer",
+    "F1Layer",
+    "ELayer",
+    "EsLayer",
+    "pyiri_parameters",
     "magnetic_latitude",
     "scintillation_index",
     "F_L1",

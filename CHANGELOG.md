@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **PyIRI legacy ionosphere parameters.** `pytcl.atmosphere.pyiri`
+  ports the legacy CCIR/URSI path of PyIRI 0.1.7: `pyiri_parameters`
+  returns daily F2, F1, E and sporadic-E layer parameters (critical
+  frequency, peak density and height, thicknesses, F1 probability) for
+  any grid of times and points, interpolated between monthly means and in
+  solar activity from F10.7. It reproduces PyIRI to 1e-13 of each field's
+  scale with two corrections, both recorded in a divergence issue: the
+  magnetic inclination comes from pytcl's IGRF (PyIRI's is up to 1.4 deg
+  off), and foF1 no longer depends on the other points in the request.
+  Against IRI-2020, foF2 agrees to 0.08% and hmF2 to 4%; foE runs up to
+  2x high at night, by design of PyIRI's NeQuick foE. This is PyIRI's
+  model, not IRI, and the module is EXPERIMENTAL. It and its 0.5 MB
+  coefficient file are MIT-licensed (PyIRI's license ships with them), so
+  the package license is now `LicenseRef-NRL-Public-Domain AND MIT`. The
+  density profile and TEC, which will replace `simple_iri`, follow.
 - **Two-part dates for the JPL ephemeris.** `DEEphemeris.sun_position`,
   `moon_position`, `planet_position` and `barycenter_position`, and the
   module-level functions of the same names, take `jd2` (default 0.0), the
