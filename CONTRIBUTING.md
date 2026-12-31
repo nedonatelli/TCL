@@ -558,11 +558,11 @@ pytest --cov=pytcl --cov-report=term
 ```
 
 Current metrics (v2.13.0), with the function, module and test counts
-re-measured on the v2.13.0 branch:
-- **Functions:** 1,650+ (top-level `def`; measured 1,670 via
+re-measured on main at cda466c2 during v2.14.0 development:
+- **Functions:** 1,750+ (top-level `def`; measured 1,759 via
   `grep -r "^def " pytcl/ | wc -l`)
-- **Modules:** 220
-- **Tests:** 12,000+ (all passing; measured 13,203 via
+- **Modules:** 222
+- **Tests:** 14,000+ (all passing; measured 14,204 via
   `pytest --collect-only`)
 - **Coverage:** 95.72% as CI's gate measures it (`NUMBA_DISABLE_JIT=1`,
   `--cov-branch`, `--extra all`, no MLX -- the ubuntu-3.11 cell at commit
