@@ -10,7 +10,7 @@ history lives in `CHANGELOG.md
 Current State (v2.14.0)
 -----------------------
 
-* **14,000+ tests** passing; coverage measured honestly (95.72% as CI's
+* **14,000+ tests** passing; coverage measured honestly (96.02% as CI's
   branch-coverage gate measures it, ubuntu-3.11 cell), docstring examples
   run in CI
 * **MATLAB parity** (v2.14.0): every row of the MATLAB migration map is

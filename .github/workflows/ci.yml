@@ -217,7 +217,7 @@ jobs:
           # satkit refreshes EOP/space-weather lazily; offline, a missing
           # file raises instead of reaching the network mid-suite.
           SATKIT_OFFLINE: "1"
-        run: uv run pytest tests/ --cov=pytcl --cov-branch --cov-report=xml --cov-fail-under=92 --benchmark-skip -m "not examples"
+        run: uv run pytest tests/ --cov=pytcl --cov-branch --cov-report=xml --cov-fail-under=93 --benchmark-skip -m "not examples"
 
       # The contract tests keep every coverage figure equal to CONTRIBUTING's;
       # this keeps CONTRIBUTING's within a point of what this cell measures
