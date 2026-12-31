@@ -686,9 +686,8 @@ class TestParticleFilterMath:
         rng = np.random.default_rng(3)
         w = rng.random(50)
         w /= w.sum()
-        np.random.seed(1)
-        for _ in range(20):
-            idx = np.asarray(gpu_pf.gpu_resample_systematic(w))
+        for t in range(20):
+            idx = np.asarray(gpu_pf.gpu_resample_systematic(w, seed=t))
             assert idx.shape == (50,)
             assert idx.min() >= 0 and idx.max() < 50
             counts = np.bincount(idx, minlength=50)
@@ -700,11 +699,10 @@ class TestParticleFilterMath:
         rng = np.random.default_rng(4)
         w = rng.random(20)
         w /= w.sum()
-        np.random.seed(2)
         trials, n = 500, 20
         counts = np.zeros(n)
-        for _ in range(trials):
-            idx = np.asarray(gpu_pf.gpu_resample_multinomial(w))
+        for t in range(trials):
+            idx = np.asarray(gpu_pf.gpu_resample_multinomial(w, seed=t))
             counts += np.bincount(idx, minlength=n)
         total = trials * n
         _, p_value = scipy_stats.chisquare(counts, f_exp=w * total)
@@ -714,9 +712,8 @@ class TestParticleFilterMath:
         rng = np.random.default_rng(5)
         w = rng.random(40)
         w /= w.sum()
-        np.random.seed(3)
-        for _ in range(20):
-            idx = np.asarray(gpu_pf.gpu_resample_stratified(w))
+        for t in range(20):
+            idx = np.asarray(gpu_pf.gpu_resample_stratified(w, seed=t))
             counts = np.bincount(idx, minlength=40)
             # stratified: |count_i - n*w_i| < 2
             assert np.abs(counts - 40 * w).max() < 2.0
@@ -734,9 +731,8 @@ class TestParticleFilterMath:
         w = rng.random(n)
         w /= w.sum()
         target = np.dot(w, values)
-        np.random.seed(4)
         trials = 300
-        means = [values[np.asarray(fn(w))].mean() for _ in range(trials)]
+        means = [values[np.asarray(fn(w, seed=t))].mean() for t in range(trials)]
         est = np.mean(means)
         # Multinomial std of a single-trial mean bounds systematic too
         sigma_trial = np.sqrt(np.dot(w, (values - target) ** 2) / n)
@@ -747,8 +743,7 @@ class TestParticleFilterMath:
         scipy_stats = pytest.importorskip("scipy.stats")
         n, dim = 400, 2
         pf = gpu_pf.CuPyParticleFilter(n_particles=n, state_dim=dim)
-        np.random.seed(5)
-        pf.initialize(np.zeros(dim), np.eye(dim))
+        pf.initialize(np.zeros(dim), np.eye(dim), seed=5)
         particles = np.asarray(pf.particles).copy()
         z = np.array([0.3, -0.2])
         R = np.diag([0.5, 0.8])
@@ -774,8 +769,7 @@ class TestParticleFilterMath:
 
     def test_particle_filter_resampling_resets_weights(self):
         pf = gpu_pf.CuPyParticleFilter(n_particles=100, state_dim=1)
-        np.random.seed(6)
-        pf.initialize(np.zeros(1), np.eye(1))
+        pf.initialize(np.zeros(1), np.eye(1), seed=6)
 
         def sharp_likelihood(p, z):
             return np.exp(-50.0 * (np.asarray(p)[:, 0] - 5.0) ** 2)
