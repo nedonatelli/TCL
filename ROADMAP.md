@@ -40,10 +40,6 @@ and git history.
 The v2.14.0 release is about MATLAB parity. What has landed so far is in
 the CHANGELOG's [Unreleased] section. Still open for it:
 
-- **MATLAB comparisons for the remaining ports.** 56 ported functions
-  have no test comparing them against MATLAB yet; they are listed in
-  `tests/contract/matlab_parity_baseline.txt`, which the CI gate keeps
-  from growing.
 - **PyIRI's spherical-harmonic models.** `pytcl.atmosphere.pyiri` covers
   PyIRI's legacy CCIR/URSI path; its newer spherical-harmonic models
   (netCDF coefficients) are a separate port.
@@ -60,13 +56,6 @@ Each entry is a MATLAB TCL function or directory (at commit `a9acd8f`)
 with no pytcl counterpart, or with one that is weak or divergent. Every
 gap was checked against `pytcl/` by name and by synonym; the MATLAB
 source is the spec. No dates are attached because none have been decided.
-
-### Cross-cutting
-
-- **MATLAB comparisons for ported functions.** The 56 entries of
-  `tests/contract/matlab_parity_baseline.txt` (v2.14.0 above).
-- **Refresh `docs/matlab_parity_inventory.rst`.** Some of its "Missing"
-  notes predate ports from v2.9.0 on; this backlog is the checked list.
 
 ### Dynamic_Estimation
 
@@ -368,9 +357,7 @@ self-contained port with the MATLAB source as the spec: transcribe it, do
 not reinvent it. A port lands with a row in `docs/matlab_migration_map.rst`
 and, where MATLAB is available to capture fixtures
 (`scripts/matlab_capture/`), a test marked `matlab_validated` that compares
-it against MATLAB output. Comparing the 56 already-ported functions in
-`tests/contract/matlab_parity_baseline.txt` needs MATLAB access but no
-porting. Open an issue naming the MATLAB file(s) before starting one.
+it against MATLAB output. Open an issue naming the MATLAB file(s) before starting one.
 
 The Beyond Parity items are open to contributors too, but are not
 reviewed ahead of parity work.
