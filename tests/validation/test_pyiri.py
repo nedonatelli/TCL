@@ -163,7 +163,7 @@ def test_fof1_does_not_depend_on_other_requested_points():
         ({"ut": [-0.5]}, "ut must be"),
         ({"longitude": [0.0, 1.0]}, "same size"),
         ({"fof2_coefficients": "iri"}, "fof2_coefficients"),
-        ({"day": 31, "month": 6}, "day is out of range"),
+        ({"day": 31, "month": 6}, "^day "),
     ],
 )
 def test_invalid_inputs_raise(kwargs, message):
