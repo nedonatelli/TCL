@@ -1,5 +1,5 @@
 """
-PyIRI legacy ionosphere model: F2, F1, E and sporadic-E layer parameters.
+PyIRI legacy ionosphere model: layer parameters, electron density, vTEC.
 
 A port of the legacy CCIR/URSI path of PyIRI 0.1.7
 (https://github.com/victoriyaforsythe/PyIRI; Forsythe et al. 2023,
@@ -46,7 +46,9 @@ __all__ = [
     "ELayer",
     "EsLayer",
     "PyIRIParameters",
+    "pyiri_density",
     "pyiri_parameters",
+    "pyiri_vtec",
 ]
 
 _COEFFICIENT_FILE = Path(__file__).parent / "pyiri_data" / "pyiri_coefficients.npz"
@@ -220,7 +222,7 @@ def _coefficients() -> dict[str, NDArray[np.float64]]:
 
 
 def _fexp(x: NDArray[np.float64]) -> NDArray[np.float64]:
-    y = np.empty(x.shape)
+    y = np.zeros(x.shape)
     y[x > 80.0] = 5.5406e34
     y[x < -80.0] = 1.8049e-35
     mid = (x >= -80.0) & (x <= 80.0)
@@ -703,3 +705,176 @@ def pyiri_parameters(
         modip=np.radians(mag["modip"]),
         magnetic_dip_latitude=np.radians(mag["mag_dip_lat"]),
     )
+
+
+def _epstein(amplitude, hm, thickness, alt):
+    with np.errstate(divide="ignore", invalid="ignore"):
+        alpha = np.where(thickness != 0, (alt - hm) / thickness, 30.0)
+        e = _fexp(alpha)
+        return np.where(alpha <= 25.0, amplitude * e / (1.0 + e) ** 2, 0.0)
+
+
+def _epstein_topside(amplitude, hm, thickness, alt):
+    r, g = 100.0, 0.125
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        dh = alt - hm
+        z = dh / (thickness * (1 + (r * g * dh / (r * thickness + g * dh))))
+        e = _fexp(z)
+        return np.where(
+            e > 1e11,
+            amplitude / e,
+            np.where(e <= 1e11, amplitude * e / (e + 1) ** 2, 0.0),
+        )
+
+
+def _drops(alt, lower, upper):
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return (
+            1.0 - ((alt - lower) / (upper - lower)) ** 4.0,
+            1.0 - ((upper - alt) / (upper - lower)) ** 4.0,
+        )
+
+
+def pyiri_density(parameters: PyIRIParameters, altitude: ArrayLike) -> NDArray:
+    """
+    Electron density profile from PyIRI legacy layer parameters.
+
+    Port of PyIRI 0.1.7's ``EDP_builder``: Epstein layers for the F2
+    topside and bottomside, F1 and E, joined across the E-F1 (or E-F2)
+    valley by quartic drop weights. Sporadic E is not part of the profile.
+
+    Parameters
+    ----------
+    parameters : PyIRIParameters
+        Output of :func:`pyiri_parameters`, shape (n_times, n_points).
+    altitude : array_like
+        Altitudes in km, shape (n_altitudes,).
+
+    Returns
+    -------
+    density : ndarray
+        Electron density in m^-3, shape (n_times, n_altitudes, n_points),
+        floored at 1 m^-3.
+
+    Raises
+    ------
+    ValueError
+        If ``altitude`` is not 1-D.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> p = pyiri_parameters(2020, 6, 15, [14.0], np.radians([30.0]),
+    ...                      np.radians([0.0]), 150.0)
+    >>> ne = pyiri_density(p, [100.0, 300.0, 1000.0])
+    >>> ne.shape
+    (1, 3, 1)
+    >>> bool(ne[0, 1, 0] > max(ne[0, 0, 0], ne[0, 2, 0]))
+    True
+    """
+    alt = np.atleast_1d(np.asarray(altitude, dtype=np.float64))
+    if alt.ndim != 1:
+        raise ValueError("altitude must be 1-D")
+    alt = alt[:, None, None]
+    f2, f1, e = parameters.f2, parameters.f1, parameters.e
+    b_f1_bot = np.where(f1.b_bot <= 0, 10.0, f1.b_bot)
+    b_f2_top = np.where(f2.b_top <= 0, 30.0, f2.b_top)
+    a_f2, a_f1, a_e = 4.0 * f2.nm, 4.0 * f1.nm, 4.0 * e.nm
+
+    dens_f2 = np.where(alt >= f2.hm, _epstein_topside(a_f2, f2.hm, b_f2_top, alt), 0)
+    dens_e = np.where(alt <= e.hm, _epstein(a_e, e.hm, e.b_bot, alt), 0.0)
+
+    f1_present = np.isfinite(f1.nm) & np.isfinite(b_f1_bot) & np.isfinite(f1.hm)
+    f2_bottom = _epstein(a_f2, f2.hm, f2.b_bot, alt)
+    dens_f2 = np.where(f1_present & (alt < f2.hm) & (alt >= f1.hm), f2_bottom, dens_f2)
+
+    e_top = _epstein(a_e, e.hm, e.b_top, alt)
+    valley = (alt > e.hm) & (alt < f1.hm)
+    drop_e, drop_f1 = _drops(alt, e.hm, f1.hm)
+    dens_e = np.where(valley, e_top * drop_e, dens_e)
+    dens_f1 = np.where(valley, _epstein(a_f1, f1.hm, b_f1_bot, alt) * drop_f1, 0.0)
+
+    f1_absent = np.isnan(f1.nm) | np.isnan(f1.hm) | np.isnan(b_f1_bot)
+    valley = f1_absent & (alt < f2.hm) & (alt > e.hm)
+    drop_e, drop_f2 = _drops(alt, e.hm, f2.hm)
+    dens_e = np.where(valley, e_top * drop_e, dens_e)
+    dens_f2 = np.where(valley, f2_bottom * drop_f2, dens_f2)
+
+    density = dens_f2 + dens_f1 + dens_e
+    density = np.where(density <= 1, 1.0, density)
+    return np.moveaxis(density, 0, 1)
+
+
+def pyiri_vtec(
+    density: ArrayLike,
+    altitude: ArrayLike,
+    min_altitude: float | None = None,
+    max_altitude: float | None = None,
+) -> NDArray:
+    """
+    Vertical total electron content of a PyIRI density profile.
+
+    Port of PyIRI 0.1.7's ``edp_to_vtec``: a rectangle-rule sum in which
+    each density sample covers the distance up to the next altitude (the
+    last sample reuses the final spacing).
+
+    Parameters
+    ----------
+    density : array_like
+        Electron density in m^-3, shape (n_times, n_altitudes, n_points),
+        as returned by :func:`pyiri_density`.
+    altitude : array_like
+        Strictly increasing altitudes in km, shape (n_altitudes,), at
+        least two.
+    min_altitude, max_altitude : float, optional
+        Inclusive altitude limits in km of the samples summed. They only
+        narrow the grid; the default is the whole grid.
+
+    Returns
+    -------
+    vtec : ndarray
+        Vertical TEC in TECU (1e16 m^-2), shape (n_times, n_points).
+
+    Raises
+    ------
+    ValueError
+        If ``altitude`` is not strictly increasing with at least two
+        values, does not match ``density``, or no altitude lies within
+        the limits.
+
+    Notes
+    -----
+    Over 60-2000 km at the 60 points of :func:`pyiri_parameters`'s
+    IRI-2020 comparison, with IRI's density summed by the same rule, the
+    ratio of this model's vTEC to IRI-2020's spans 0.614 (min), 0.694
+    (median) and 0.796 (max). foF2 agrees to 0.1% there, so the
+    difference is the profile shape: PyIRI's Epstein layers are its own,
+    not IRI's profile functions. Points outside that grid were not
+    measured.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> p = pyiri_parameters(2020, 6, 15, [14.0], np.radians([30.0]),
+    ...                      np.radians([0.0]), 150.0)
+    >>> alt = np.arange(60.0, 2001.0, 2.0)
+    >>> tec = pyiri_vtec(pyiri_density(p, alt), alt)
+    >>> tec.shape
+    (1, 1)
+    >>> bool(10.0 < tec[0, 0] < 100.0)
+    True
+    """
+    density = np.asarray(density, dtype=np.float64)
+    alt = np.asarray(altitude, dtype=np.float64)
+    if alt.ndim != 1 or alt.size < 2 or np.any(np.diff(alt) <= 0):
+        raise ValueError("altitude must be 1-D, strictly increasing, at least 2 long")
+    if density.ndim != 3 or density.shape[1] != alt.size:
+        raise ValueError("density must have shape (n_times, altitude.size, n_points)")
+    low = -np.inf if min_altitude is None else min_altitude
+    high = np.inf if max_altitude is None else max_altitude
+    mask = (alt >= low) & (alt <= high)
+    if not mask.any():
+        raise ValueError("no altitude lies within [min_altitude, max_altitude]")
+    width = np.diff(alt) * 1000.0
+    width = np.append(width, width[-1])
+    return (density[:, mask, :] * width[mask][None, :, None]).sum(axis=1) * 1.0e-16

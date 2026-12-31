@@ -23,14 +23,12 @@ from pytcl.atmosphere.ionosphere import (
     F_L1,
     F_L2,
     SPEED_OF_LIGHT,
-    IonosphereState,
     KlobucharCoefficients,
     dual_frequency_tec,
     ionospheric_delay_from_tec,
     klobuchar_delay,
     magnetic_latitude,
     scintillation_index,
-    simple_iri,
 )
 
 
@@ -342,120 +340,6 @@ class TestIonosphericDelayFromTec:
 
 
 # =============================================================================
-# Tests for simple_iri
-# =============================================================================
-
-
-class TestSimpleIri:
-    """Tests for simplified IRI model."""
-
-    def test_simple_iri_noon_vs_night(self):
-        """Test that TEC is higher at noon than at night."""
-        state_noon = simple_iri(
-            latitude=np.radians(40),
-            longitude=np.radians(-105),
-            altitude=300e3,
-            hour=14,  # Afternoon
-        )
-
-        state_night = simple_iri(
-            latitude=np.radians(40),
-            longitude=np.radians(-105),
-            altitude=300e3,
-            hour=2,  # Night
-        )
-
-        assert state_noon.tec > state_night.tec
-
-    def test_simple_iri_solar_activity(self):
-        """Test effect of solar activity on TEC."""
-        state_low = simple_iri(
-            latitude=np.radians(40),
-            longitude=np.radians(-105),
-            altitude=300e3,
-            hour=12,
-            solar_flux=80,  # Low activity
-        )
-
-        state_high = simple_iri(
-            latitude=np.radians(40),
-            longitude=np.radians(-105),
-            altitude=300e3,
-            hour=12,
-            solar_flux=200,  # High activity
-        )
-
-        assert state_high.tec > state_low.tec
-
-    def test_simple_iri_delay_consistency(self):
-        """Test that delays are consistent with TEC."""
-        state = simple_iri(
-            latitude=np.radians(40),
-            longitude=np.radians(-105),
-            altitude=300e3,
-            hour=12,
-        )
-
-        # Compute expected delay from TEC
-        expected_l1 = ionospheric_delay_from_tec(state.tec, F_L1)
-        expected_l2 = ionospheric_delay_from_tec(state.tec, F_L2)
-
-        assert state.delay_l1 == pytest.approx(expected_l1)
-        assert state.delay_l2 == pytest.approx(expected_l2)
-
-    def test_simple_iri_warns_that_altitude_and_longitude_are_ignored(self):
-        """simple_iri accepts altitude and longitude but its result does
-        not depend on either -- see test_simple_iri_tec_is_altitude_and_
-        longitude_independent_as_documented below. Callers get a warning
-        naming both parameters rather than a silently wrong answer."""
-        with pytest.warns(UserWarning, match="altitude and longitude are ignored"):
-            simple_iri(
-                latitude=np.radians(40),
-                longitude=np.radians(-105),
-                altitude=300e3,
-                hour=12,
-            )
-
-    def test_simple_iri_tec_is_altitude_and_longitude_independent_as_documented(
-        self,
-    ):
-        """Pins a known limitation (task 2.9): simple_iri is a
-        latitude/local-time/solar-flux/season fit with no altitude or
-        longitude dependence at all. A future fix that makes it actually
-        altitude- or longitude-sensitive must update this test."""
-        with pytest.warns(
-            UserWarning, match=r"simple_iri: altitude and longitude are ignored"
-        ):
-            low = simple_iri(
-                latitude=np.radians(40),
-                longitude=np.radians(-105),
-                altitude=100e3,
-                hour=12,
-            )
-        with pytest.warns(
-            UserWarning, match=r"simple_iri: altitude and longitude are ignored"
-        ):
-            high = simple_iri(
-                latitude=np.radians(40),
-                longitude=np.radians(-105),
-                altitude=1_000e3,
-                hour=12,
-            )
-        with pytest.warns(
-            UserWarning, match=r"simple_iri: altitude and longitude are ignored"
-        ):
-            other_lon = simple_iri(
-                latitude=np.radians(40),
-                longitude=np.radians(170),
-                altitude=300e3,
-                hour=12,
-            )
-
-        assert low.tec == pytest.approx(high.tec)
-        assert low.tec == pytest.approx(other_lon.tec)
-
-
-# =============================================================================
 # Tests for magnetic_latitude
 # =============================================================================
 
@@ -588,47 +472,3 @@ class TestScintillationIndex:
         assert len(s4) == 3
         assert np.all(s4 >= 0)
         assert np.all(s4 <= 1)
-
-
-# =============================================================================
-# Tests for IonosphereState NamedTuple
-# =============================================================================
-
-
-class TestIonosphereState:
-    """Tests for IonosphereState type."""
-
-    def test_ionosphere_state_creation(self):
-        """Test creating IonosphereState."""
-        state = IonosphereState(
-            tec=20.0,
-            delay_l1=3.5,
-            delay_l2=5.8,
-            f_peak=8.0,
-            h_peak=300.0,
-        )
-
-        assert state.tec == 20.0
-        assert state.delay_l1 == 3.5
-        assert state.delay_l2 == 5.8
-        assert state.f_peak == 8.0
-        assert state.h_peak == 300.0
-
-    def test_ionosphere_state_with_arrays(self):
-        """Test IonosphereState with array values."""
-        tec = np.array([10.0, 20.0, 30.0])
-        delay_l1 = np.array([1.75, 3.5, 5.25])
-        delay_l2 = np.array([2.9, 5.8, 8.7])
-        f_peak = np.array([6.0, 8.0, 10.0])
-        h_peak = np.array([280.0, 300.0, 320.0])
-
-        state = IonosphereState(
-            tec=tec,
-            delay_l1=delay_l1,
-            delay_l2=delay_l2,
-            f_peak=f_peak,
-            h_peak=h_peak,
-        )
-
-        assert len(state.tec) == 3
-        np.testing.assert_array_equal(state.tec, tec)

@@ -8,7 +8,6 @@ These are essential for GPS/GNSS corrections and radio wave propagation.
 Models
 ------
 - Klobuchar: GPS broadcast ionospheric model (single-frequency correction)
-- IRI: International Reference Ionosphere simplified model (``simple_iri``)
 - Dual-frequency TEC estimation and TEC-based delay
 
 References
@@ -18,7 +17,6 @@ References
   Electronic Systems, AES-23(3), 325-331.
 """
 
-import warnings
 from typing import NamedTuple
 
 import numpy as np
@@ -28,31 +26,6 @@ from numpy.typing import ArrayLike, NDArray
 SPEED_OF_LIGHT = 299792458.0  # m/s
 F_L1 = 1575.42e6  # GPS L1 frequency (Hz)
 F_L2 = 1227.60e6  # GPS L2 frequency (Hz)
-
-
-class IonosphereState(NamedTuple):
-    """
-    Ionospheric state at a given location and time.
-
-    Attributes
-    ----------
-    tec : float or ndarray
-        Total Electron Content in TECU (10^16 electrons/m²).
-    delay_l1 : float or ndarray
-        Ionospheric delay at L1 frequency in meters.
-    delay_l2 : float or ndarray
-        Ionospheric delay at L2 frequency in meters.
-    f_peak : float or ndarray
-        Critical frequency of F2 layer in MHz.
-    h_peak : float or ndarray
-        Height of F2 layer peak in km.
-    """
-
-    tec: float | NDArray[np.float64]
-    delay_l1: float | NDArray[np.float64]
-    delay_l2: float | NDArray[np.float64]
-    f_peak: float | NDArray[np.float64]
-    h_peak: float | NDArray[np.float64]
 
 
 class KlobucharCoefficients(NamedTuple):
@@ -304,151 +277,6 @@ def ionospheric_delay_from_tec(
     return delay
 
 
-def simple_iri(
-    latitude: ArrayLike,
-    longitude: ArrayLike,
-    altitude: ArrayLike,
-    hour: ArrayLike,
-    month: int = 6,
-    solar_flux: float = 150.0,
-) -> IonosphereState:
-    """
-    Empirical, latitude-and-time-only approximation of F2-layer TEC.
-
-    This is **not** a reduced IRI model in the sense of evaluating a
-    coarser electron-density profile: it fits the F2 critical frequency
-    (foF2) and total electron content (TEC) from latitude, local hour,
-    month and solar flux alone, using no explicit vertical electron
-    density profile. ``altitude`` and ``longitude`` are accepted for a
-    call signature that resembles a full IRI evaluation, but neither
-    one affects the result -- a warning names both on every call. TEC
-    is identical at 100 km and at 1000 km, and identical at any two
-    longitudes. It is also far from IRI where it does respond: see
-    Notes. For ionospheric values, use an IRI implementation such as
-    IRI-2020 or PyIRI.
-
-    Parameters
-    ----------
-    latitude : array_like
-        Geodetic latitude in radians.
-    longitude : array_like
-        Geodetic longitude in radians. Accepted but ignored -- see
-        Warns.
-    altitude : array_like
-        Altitude in meters. Accepted but ignored -- see Warns.
-    hour : array_like
-        Local hour (0-24).
-    month : int, optional
-        Month of year (1-12). Default is 6 (June).
-    solar_flux : float, optional
-        F10.7 solar flux in SFU. Default is 150 (moderate activity).
-
-    Returns
-    -------
-    state : IonosphereState
-        Ionospheric state with TEC, delays, and F2 layer parameters.
-
-    Warns
-    -----
-    UserWarning
-        Always: ``altitude`` and ``longitude`` are accepted but do not
-        affect the returned state.
-
-    Notes
-    -----
-    The fit is pytcl's own; MATLAB TCL has no IRI. Measured against
-    PyIRI 0.1.7 (CCIR coefficients, TEC integrated from 60 to 2000 km)
-    at 60 points -- latitudes -60 to 60 deg, local hours 2, 8, 14 and
-    20, June and December at F10.7 150 and June at F10.7 70 -- the
-    ratio ``simple_iri / PyIRI`` spans:
-
-    ======  =====  ======  =====
-    Value   Min    Median  Max
-    ======  =====  ======  =====
-    foF2    0.58   1.08    2.78
-    hmF2    0.60   1.02    1.33
-    TEC     0.51   1.71    12.4
-    ======  =====  ======  =====
-
-    The TEC error is largest at night and at low solar flux: at 60 deg
-    S, 20:00 local, June, F10.7 70, PyIRI gives 0.95 TECU and this
-    function 11.8. The result is not reliable even to an order of
-    magnitude, and points outside that grid were not measured. For F2
-    peak parameters use :func:`pytcl.atmosphere.pyiri.pyiri_parameters`.
-
-    Examples
-    --------
-    >>> import warnings
-    >>> with warnings.catch_warnings():
-    ...     warnings.simplefilter("ignore")
-    ...     state = simple_iri(np.radians(40), np.radians(-105), 300e3, 12)
-    >>> state.tec > 0
-    True
-    """
-    warnings.warn(
-        "simple_iri: altitude and longitude are ignored -- this model "
-        "depends only on latitude, hour, month and solar_flux; TEC is "
-        "identical for any altitude or longitude at the same "
-        "latitude/hour/month/solar_flux",
-        stacklevel=2,
-    )
-    latitude = np.asarray(latitude, dtype=np.float64)
-    longitude = np.asarray(longitude, dtype=np.float64)
-    altitude = np.asarray(altitude, dtype=np.float64)
-    hour = np.asarray(hour, dtype=np.float64)
-
-    # Convert latitude to degrees for calculations
-    lat_deg = np.degrees(latitude)
-
-    # Simplified F2 layer critical frequency (foF2) model
-    # Based on typical diurnal and latitudinal variations
-    lat_factor = np.cos(latitude) ** 0.8
-    hour_angle = 2 * np.pi * (hour - 14) / 24  # Peak around 14:00 local
-    diurnal = 0.5 * (1 + np.cos(hour_angle))
-
-    # Solar activity factor
-    solar_factor = 0.5 + 0.5 * (solar_flux - 70) / 180
-    solar_factor = np.clip(solar_factor, 0.3, 1.2)
-
-    # Seasonal factor (simplified)
-    season_angle = 2 * np.pi * (month - 1) / 12
-    season_factor = 1.0 + 0.2 * np.cos(season_angle - np.pi * np.sign(lat_deg))
-
-    # F2 layer critical frequency (MHz)
-    f_peak = 5.0 + 8.0 * lat_factor * diurnal * solar_factor * season_factor
-    f_peak = np.maximum(f_peak, 2.0)
-
-    # F2 layer peak height (km)
-    h_peak = 250 + 100 * (1 - lat_factor) + 50 * (1 - diurnal)
-
-    # Simplified TEC calculation (TECU)
-    # TEC roughly scales with foF2 squared
-    base_tec = 0.5 * f_peak**2
-    tec = base_tec * solar_factor * season_factor
-
-    # Ionospheric delays
-    delay_l1 = ionospheric_delay_from_tec(tec, F_L1)
-    delay_l2 = ionospheric_delay_from_tec(tec, F_L2)
-
-    # Handle scalar vs array output
-    if np.ndim(latitude) == 0:
-        return IonosphereState(
-            tec=float(tec),
-            delay_l1=float(delay_l1),
-            delay_l2=float(delay_l2),
-            f_peak=float(f_peak),
-            h_peak=float(h_peak),
-        )
-
-    return IonosphereState(
-        tec=tec,
-        delay_l1=delay_l1,
-        delay_l2=delay_l2,
-        f_peak=f_peak,
-        h_peak=h_peak,
-    )
-
-
 def magnetic_latitude(
     latitude: ArrayLike,
     longitude: ArrayLike,
@@ -580,13 +408,11 @@ def scintillation_index(
 
 
 __all__ = [
-    "IonosphereState",
     "KlobucharCoefficients",
     "DEFAULT_KLOBUCHAR",
     "klobuchar_delay",
     "dual_frequency_tec",
     "ionospheric_delay_from_tec",
-    "simple_iri",
     "magnetic_latitude",
     "scintillation_index",
     # Constants

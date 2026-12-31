@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **PyIRI legacy ionosphere parameters.** `pytcl.atmosphere.pyiri`
+- **PyIRI legacy ionosphere model.** `pytcl.atmosphere.pyiri`
   ports the legacy CCIR/URSI path of PyIRI 0.1.7: `pyiri_parameters`
   returns daily F2, F1, E and sporadic-E layer parameters (critical
   frequency, peak density and height, thicknesses, F1 probability) for
@@ -22,8 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   2x high at night, by design of PyIRI's NeQuick foE. This is PyIRI's
   model, not IRI, and the module is EXPERIMENTAL. It and its 0.5 MB
   coefficient file are MIT-licensed (PyIRI's license ships with them), so
-  the package license is now `LicenseRef-NRL-Public-Domain AND MIT`. The
-  density profile and TEC, which will replace `simple_iri`, follow.
+  the package license is now `LicenseRef-NRL-Public-Domain AND MIT`.
+  `pyiri_density` builds PyIRI's Epstein electron density profile on any
+  altitude grid from those parameters, and `pyiri_vtec` integrates it to
+  vertical TEC; both reproduce PyIRI to 3e-13 of the profile peak and
+  5e-14 of the vTEC. PyIRI's vTEC is 0.61 to 0.80 of IRI-2020's on the
+  same grid, since its profile shape is its own.
 - **Two-part dates for the JPL ephemeris.** `DEEphemeris.sun_position`,
   `moon_position`, `planet_position` and `barycenter_position`, and the
   module-level functions of the same names, take `jd2` (default 0.0), the
@@ -414,6 +418,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- **`simple_iri` and `IonosphereState`.** `simple_iri` was an invented
+  closed-form fit, not an IRI evaluation: it ignored altitude and
+  longitude, and its TEC was up to 12.4x off PyIRI. Use
+  `pyiri_parameters`, `pyiri_density` and `pyiri_vtec`; slant delay from
+  a TEC is still `ionospheric_delay_from_tec`.
 - **`clear_geodesy_cache` and `get_geodesy_cache_info`.** The geodesy cache
   held Vincenty results; the Karney port has no per-call cache, so the two
   functions are gone from `pytcl.navigation` and `pytcl.navigation.geodesy`.
