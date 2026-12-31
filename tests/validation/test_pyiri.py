@@ -1,8 +1,9 @@
 """pytcl.atmosphere.pyiri against PyIRI 0.1.7 and IRI-2020.
 
-``pyiri_0.1.7_parameters.csv`` is PyIRI run with the port's two corrections
-applied to it (scripts/capture_pyiri_parameters.py), so the port must
-reproduce every value to rounding. ``iri2020_iricore_1.9.0.csv`` is the
+``pyiri_0.1.7_parameters.csv`` and ``pyiri_0.1.7_profiles.csv`` are PyIRI
+run with the port's two corrections applied to it
+(scripts/capture_pyiri_parameters.py), so the port must reproduce every
+value to rounding. ``iri2020_iricore_1.9.0.csv`` is the
 independent cross-check whose ratios the docstring tabulates.
 """
 
@@ -11,13 +12,28 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from pytcl.atmosphere.pyiri import pyiri_parameters
+from pytcl.atmosphere.pyiri import (
+    ELayer,
+    F1Layer,
+    F2Layer,
+    PyIRIParameters,
+    pyiri_density,
+    pyiri_parameters,
+    pyiri_vtec,
+)
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "iri"
 
 # Error relative to each field's largest magnitude in a case. Measured
 # 2.5e-14 at most (F1 B_bot, Es fo), on macOS arm64 numpy 2.x.
 SCALED_RTOL = 1e-13
+# Density error relative to each profile's peak, through the whole chain
+# from the date: measured 8.8e-14 (the parameter error grown through exp).
+PROFILE_RTOL = 3e-13
+# vTEC error relative to each case's largest vTEC: measured 9.9e-15.
+VTEC_RTOL = 5e-14
+VTEC_ALTS = np.arange(60.0, 2001.0, 2.0)
+VTEC_LIMITS = (100.0, 1000.0)
 
 LAYERS = {
     "F2": ("f2", {"Nm": "nm", "fo": "fo", "M3000": "m3000", "hm": "hm"}),
@@ -49,6 +65,12 @@ def _cases():
 
 
 CASES = list(_cases())
+PROFILES = np.genfromtxt(
+    FIXTURES / "pyiri_0.1.7_profiles.csv", delimiter=",", names=True
+)
+PROFILE_ALTS = np.array(
+    [float(name[3:]) for name in PROFILES.dtype.names if name.startswith("ne_")]
+)
 
 
 @pytest.fixture(scope="module", params=CASES, ids=lambda c: f"case{c[0]}")
@@ -179,3 +201,97 @@ def test_invalid_inputs_raise(kwargs, message):
     args.update(kwargs)
     with pytest.raises(ValueError, match=message):
         pyiri_parameters(**args)
+
+
+def _profile_rows(rows, n_t, n_g):
+    profile = PROFILES[PROFILES["case"] == rows["case"][0]]
+    np.testing.assert_array_equal(profile["lat"], rows["lat"])
+    density = np.stack([profile[f"ne_{a:g}"] for a in PROFILE_ALTS], axis=1)
+    return profile, density.reshape(n_t, n_g, -1).transpose(0, 2, 1)
+
+
+def test_density_matches_pyiri(case):
+    rows, n_t, n_g, params = case
+    _, expected = _profile_rows(rows, n_t, n_g)
+    got = pyiri_density(params, PROFILE_ALTS)
+    assert got.shape == (n_t, PROFILE_ALTS.size, n_g)
+    peak = expected.max(axis=1, keepdims=True)
+    assert np.max(np.abs(got - expected) / peak) <= PROFILE_RTOL
+
+
+def test_density_from_pyiri_parameters_matches_pyiri(case):
+    """The profile builder alone, fed PyIRI's own layer values: measured
+    bit-identical on macOS arm64; the tolerance allows libm differences."""
+    rows, n_t, n_g, params = case
+    _, expected = _profile_rows(rows, n_t, n_g)
+
+    def col(name):
+        return rows[name].reshape(n_t, n_g)
+
+    pyiri = PyIRIParameters(
+        f2=F2Layer(*(col(f"F2_{k}") for k in LAYERS["F2"][1])),
+        f1=F1Layer(*(col(f"F1_{k}") for k in LAYERS["F1"][1])),
+        e=ELayer(*(col(f"E_{k}") for k in LAYERS["E"][1])),
+        es=params.es,
+        subsolar_latitude=params.subsolar_latitude,
+        subsolar_longitude=params.subsolar_longitude,
+        inclination=params.inclination,
+        modip=params.modip,
+        magnetic_dip_latitude=params.magnetic_dip_latitude,
+    )
+    got = pyiri_density(pyiri, PROFILE_ALTS)
+    np.testing.assert_allclose(got, expected, rtol=1e-14, atol=0)
+
+
+@pytest.mark.parametrize("limits", [(None, None), VTEC_LIMITS], ids=["all", "100-1000"])
+def test_vtec_matches_pyiri(case, limits):
+    rows, n_t, n_g, params = case
+    profile, _ = _profile_rows(rows, n_t, n_g)
+    column = "vtec" if limits[0] is None else "vtec_limited"
+    expected = profile[column].reshape(n_t, n_g)
+    got = pyiri_vtec(pyiri_density(params, VTEC_ALTS), VTEC_ALTS, *limits)
+    assert np.max(np.abs(got - expected)) <= VTEC_RTOL * expected.max()
+
+
+def test_iri2020_vtec_ratio_matches_the_docstring_table():
+    data = np.genfromtxt(
+        FIXTURES / "iri2020_iricore_1.9.0.csv", delimiter=",", names=True
+    )
+    ratios = []
+    for month, f107 in [(6, 150.0), (12, 150.0), (6, 70.0)]:
+        rows = data[(data["month"] == month) & (data["f107"] == f107)]
+        uts = np.unique(rows["ut_hours"])
+        lats = np.unique(rows["lat_deg"])
+        p = pyiri_parameters(
+            2020, month, 15, uts, np.radians(lats), np.zeros(lats.size), f107
+        )
+        vtec = pyiri_vtec(pyiri_density(p, VTEC_ALTS), VTEC_ALTS)
+        for row in rows:
+            it = np.searchsorted(uts, row["ut_hours"])
+            ig = np.searchsorted(lats, row["lat_deg"])
+            ratios.append(vtec[it, ig] / row["vtec_tecu"])
+    r = np.array(ratios)
+    assert r.size == 60
+    measured = (r.min(), np.median(r), r.max())
+    assert measured == pytest.approx((0.614, 0.694, 0.796), abs=5e-4)
+
+
+def test_density_rejects_non_1d_altitude():
+    p = pyiri_parameters(2020, 6, 15, [12.0], [0.5], [0.0], 150.0)
+    with pytest.raises(ValueError, match="altitude must be 1-D"):
+        pyiri_density(p, [[100.0, 200.0]])
+
+
+@pytest.mark.parametrize(
+    "altitude, limits, message",
+    [
+        ([300.0], (None, None), "strictly increasing"),
+        ([300.0, 200.0, 400.0], (None, None), "strictly increasing"),
+        ([100.0, 200.0], (None, None), "density must have shape"),
+        ([100.0, 200.0, 300.0], (400.0, 500.0), "no altitude"),
+    ],
+)
+def test_vtec_invalid_inputs_raise(altitude, limits, message):
+    density = np.ones((1, 3, 1))
+    with pytest.raises(ValueError, match=message):
+        pyiri_vtec(density, altitude, *limits)

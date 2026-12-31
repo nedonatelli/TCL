@@ -204,7 +204,7 @@ MODULE_MATURITY: dict[str, MaturityLevel] = {
     "astronomical.time_systems": MaturityLevel.MATURE,
     # atmosphere
     "atmosphere.humidity": MaturityLevel.EXPERIMENTAL,
-    "atmosphere.ionosphere": MaturityLevel.EXPERIMENTAL,  # demoted v2.11.1: simple_iri silently ignored altitude and longitude (task 2.9); v2.13.0: measured against PyIRI 0.1.7, TEC up to 12.4x off; a PyIRI port is deferred
+    "atmosphere.ionosphere": MaturityLevel.EXPERIMENTAL,  # demoted v2.11.1 for simple_iri, removed v2.14.0 (replaced by atmosphere.pyiri); the remaining functions have not been re-reviewed
     "atmosphere.models": MaturityLevel.MATURE,
     "atmosphere.refraction": MaturityLevel.EXPERIMENTAL,
     "atmosphere.jacchia": MaturityLevel.EXPERIMENTAL,  # new this release

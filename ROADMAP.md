@@ -44,12 +44,9 @@ the CHANGELOG's [Unreleased] section. Still open for it:
   have no test comparing them against MATLAB yet; they are listed in
   `tests/contract/matlab_parity_baseline.txt`, which the CI gate keeps
   from growing.
-- **IRI via a PyIRI port** (#282), replacing `simple_iri`, whose TEC is
-  up to 12.4x off PyIRI. The port covers PyIRI's legacy CCIR/URSI path
-  (MIT): F2/F1/E/Es parameters, the Epstein electron density profile and
-  vertical TEC, about 1,800 lines plus ~3 MB of ASCII coefficients, with
-  modip from pytcl's existing IGRF. PyIRI's newer spherical-harmonic
-  models (netCDF coefficients) are a separate step.
+- **PyIRI's spherical-harmonic models.** `pytcl.atmosphere.pyiri` covers
+  PyIRI's legacy CCIR/URSI path; its newer spherical-harmonic models
+  (netCDF coefficients) are a separate port.
 - **`generalized_hypergeometric` overflow** (#308): it returns `inf`
   for a finite value near 1e307.
 

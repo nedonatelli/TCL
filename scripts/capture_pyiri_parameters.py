@@ -1,4 +1,4 @@
-"""Capture tests/fixtures/iri/pyiri_0.1.7_parameters.csv from PyIRI.
+"""Capture the PyIRI 0.1.7 parameter and profile fixtures.
 
 PyIRI 0.1.7 is the reference for ``pytcl.atmosphere.pyiri``, with two
 corrections applied to it here exactly as the port applies them:
@@ -13,7 +13,12 @@ Run from the repository root::
 
     uv run --no-project --with PyIRI==0.1.7 --with-editable . \
         python scripts/capture_pyiri_parameters.py \
-        tests/fixtures/iri/pyiri_0.1.7_parameters.csv
+        tests/fixtures/iri/pyiri_0.1.7_parameters.csv \
+        tests/fixtures/iri/pyiri_0.1.7_profiles.csv
+
+The profile file holds ``EDP_builder`` densities at PROFILE_ALTS and
+``edp_to_vtec`` over 60-2000 km in 2 km steps, whole and limited to
+VTEC_LIMITS.
 """
 
 import sys
@@ -67,24 +72,39 @@ LAYERS = {
     "Es": ["Nm", "fo", "hm", "B_bot", "B_top"],
 }
 
+PROFILE_ALTS = np.array(
+    [60, 80, 90, 95, 100, 105, 110, 115, 120, 130, 140, 150, 160, 170, 180]
+    + [190, 200, 220, 240, 260, 280, 300, 320, 350, 400, 500, 700, 1000, 2000],
+    dtype=float,
+)
+VTEC_ALTS = np.arange(60.0, 2001.0, 2.0)
+VTEC_LIMITS = (100.0, 1000.0)
+
 header = ["case", "year", "month", "day", "f107", "ursi", "ut", "lat", "lon"]
 header += [f"{layer}_{key}" for layer, keys in LAYERS.items() for key in keys]
 header += ["sun_lon", "sun_lat", "inc", "modip", "mag_dip_lat"]
 rows = [",".join(header)]
+profile_header = ["case", "ut", "lat", "lon"]
+profile_header += [f"ne_{alt:g}" for alt in PROFILE_ALTS]
+profile_header += ["vtec", "vtec_limited"]
+profile_rows = [",".join(profile_header)]
 for case, (year, month, day, f107, ursi) in enumerate(CASES):
-    F2, F1, E, Es, sun, mag, _ = ml.IRI_density_1day(
+    F2, F1, E, Es, sun, mag, edp = ml.IRI_density_1day(
         year,
         month,
         day,
         UTS,
         LONS,
         LATS,
-        np.array([300.0]),
+        VTEC_ALTS,
         f107,
         PyIRI.coeff_dir,
         ccir_or_ursi=ursi,
     )
     dicts = {"F2": F2, "F1": F1, "E": E, "Es": Es}
+    profile = ml.reconstruct_density_from_parameters_1level(F2, F1, E, PROFILE_ALTS)
+    vtec = ml.edp_to_vtec(edp, VTEC_ALTS)
+    vtec_limited = ml.edp_to_vtec(edp, VTEC_ALTS, *VTEC_LIMITS)
     for it, ut in enumerate(UTS):
         for ig in range(LATS.size):
             values = [case, year, month, day, f107, ursi, ut, LATS[ig], LONS[ig]]
@@ -96,5 +116,9 @@ for case, (year, month, day, f107, ursi) in enumerate(CASES):
             values += [sun["lon"][it], sun["lat"][it]]
             values += [mag["inc"][ig], mag["modip"][ig], mag["mag_dip_lat"][ig]]
             rows.append(",".join(f"{float(v):.17g}" for v in values))
-with open(sys.argv[1], "w") as f:
-    f.write("\n".join(rows) + "\n")
+            values = [case, ut, LATS[ig], LONS[ig], *profile[it, :, ig]]
+            values += [vtec[it, ig], vtec_limited[it, ig]]
+            profile_rows.append(",".join(f"{float(v):.17g}" for v in values))
+for path, lines in zip(sys.argv[1:3], (rows, profile_rows), strict=True):
+    with open(path, "w") as f:
+        f.write("\n".join(lines) + "\n")
