@@ -7,12 +7,20 @@ regularly updated plan lives in `ROADMAP.md
 history lives in `CHANGELOG.md
 <https://github.com/nedonatelli/TCL/blob/main/CHANGELOG.md>`_.
 
-Current State (v2.13.0)
+Current State (v2.14.0)
 -----------------------
 
-* **12,000+ tests** passing; coverage measured honestly (95.72% as CI's
+* **14,000+ tests** passing; coverage measured honestly (95.72% as CI's
   branch-coverage gate measures it, ubuntu-3.11 cell), docstring examples
   run in CI
+* **MATLAB parity** (v2.14.0): every row of the MATLAB migration map is
+  exercised by a test against captured MATLAB output, and the defects
+  those comparisons found are fixed (``rhumb_intersect``, ``cart2sphere``
+  near the poles, the coordinated turns at small ``omega*T``, the QMC
+  Kalman factor, ``jacobi_elliptic``); Karney geodesics replace Vincenty;
+  two-part dates for the time scales and the JPL ephemeris; the PyIRI
+  legacy ionosphere model replaces ``simple_iri`` (see the CHANGELOG's
+  numbered list)
 * **Ports and the pre-release audit** (v2.13.0): MATLAB ports of the
   multiple-model estimators (IMM, AMM, GPB1, GPB2), the EGM geoid chain
   (``geoid_height`` as ``getEGMGeoidHeight``, exact gravity disturbance

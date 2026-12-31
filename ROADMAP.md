@@ -1,7 +1,7 @@
 # TCL (Tracker Component Library) - Development Roadmap
 
-**Current Version:** v2.13.0, released 15 December 2026
-**Test Suite:** 13,000+ tests passing, ty-checked; every exported function is reached by a test with no standing exemptions (enforced by `tests/contract/test_public_api_coverage.py`, so the count tracks the surface automatically)
+**Current Version:** v2.14.0, released 31 December 2026
+**Test Suite:** 14,000+ tests passing, ty-checked; every exported function is reached by a test with no standing exemptions (enforced by `tests/contract/test_public_api_coverage.py`, so the count tracks the surface automatically)
 **Status:** MATLAB parity is the project's focus. The core tracking
 workflow (filter, associate, track, evaluate, in Earth-referenced
 coordinates) is ported and oracle-validated, but only 310 of the MATLAB
@@ -32,18 +32,10 @@ and git history.
 
 ## Next Release
 
-### v2.14.0 -- in progress
+### v2.15.0 -- planned
 
 <!-- docs/roadmap.rst includes everything from here to the end marker. -->
 <!-- roadmap-next:start -->
-
-The v2.14.0 release is about MATLAB parity: the parity baseline is empty
-and the PyIRI legacy model has landed. What has landed is in the
-CHANGELOG's [Unreleased] section; nothing else is open for it.
-
-<!-- roadmap-next:end -->
-
-### v2.15.0 -- planned
 
 - **PyIRI's spherical-harmonic model** (Servan-Schreiber et al. 2026).
   `pytcl.atmosphere.pyiri` covers PyIRI's legacy CCIR/URSI path. The newer
@@ -53,6 +45,8 @@ CHANGELOG's [Unreleased] section; nothing else is open for it.
   profile with an IRI-style bottomside. It is about 1,000 lines and
   needs about 17 MB of coefficients, against 0.5 MB for the legacy port;
   how those ship is undecided.
+
+<!-- roadmap-next:end -->
 
 ---
 
@@ -399,5 +393,5 @@ for reference implementations.
 
 ---
 
-**Next:** v2.14.0 above, then the parity backlog by MATLAB area.
+**Next:** v2.15.0 above, then the parity backlog by MATLAB area.
 No dates are attached to anything in this document: none have been decided.
