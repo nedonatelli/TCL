@@ -37,12 +37,20 @@ and git history.
 <!-- docs/roadmap.rst includes everything from here to the end marker. -->
 <!-- roadmap-next:start -->
 
-The v2.14.0 release is about MATLAB parity. What has landed so far is in
-the CHANGELOG's [Unreleased] section. Still open for it:
+The v2.14.0 release is about MATLAB parity: the parity baseline is empty
+and the PyIRI legacy model has landed. What has landed is in the
+CHANGELOG's [Unreleased] section; nothing else is open for it.
 
-- **PyIRI's spherical-harmonic models.** `pytcl.atmosphere.pyiri` covers
-  PyIRI's legacy CCIR/URSI path; its newer spherical-harmonic models
-  (netCDF coefficients) are a separate port.
+### v2.15.0 -- planned
+
+- **PyIRI's spherical-harmonic model** (Servan-Schreiber et al. 2026).
+  `pytcl.atmosphere.pyiri` covers PyIRI's legacy CCIR/URSI path. The newer
+  model is a separate port: foF2, hmF2 (SHU-2015, AMTB-2013), B0, B1,
+  M(3000)F2 and foEs as spherical-harmonic maps in quasi-dipole latitude
+  and magnetic local time, PyIRI's apex-coordinate fit, and a continuous
+  profile with an IRI-style bottomside. It is about 1,000 lines and
+  needs about 17 MB of coefficients, against 0.5 MB for the legacy port;
+  how those ship is undecided.
 
 <!-- roadmap-next:end -->
 
