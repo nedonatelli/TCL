@@ -7,314 +7,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+## [2.14.0] - 2026-12-31
 
-- **PyIRI legacy ionosphere model.** `pytcl.atmosphere.pyiri`
-  ports the legacy CCIR/URSI path of PyIRI 0.1.7: `pyiri_parameters`
-  returns daily F2, F1, E and sporadic-E layer parameters (critical
-  frequency, peak density and height, thicknesses, F1 probability) for
-  any grid of times and points, interpolated between monthly means and in
-  solar activity from F10.7. It reproduces PyIRI to 1e-13 of each field's
-  scale with two corrections, both recorded in a divergence issue: the
-  magnetic inclination comes from pytcl's IGRF (PyIRI's is up to 1.4 deg
-  off), and foF1 no longer depends on the other points in the request.
-  Against IRI-2020, foF2 agrees to 0.08% and hmF2 to 4%; foE runs up to
-  2x high at night, by design of PyIRI's NeQuick foE. This is PyIRI's
-  model, not IRI, and the module is EXPERIMENTAL. It and its 0.5 MB
-  coefficient file are MIT-licensed (PyIRI's license ships with them), so
-  the package license is now `LicenseRef-NRL-Public-Domain AND MIT`.
-  `pyiri_density` builds PyIRI's Epstein electron density profile on any
-  altitude grid from those parameters, and `pyiri_vtec` integrates it to
-  vertical TEC; both reproduce PyIRI to 3e-13 of the profile peak and
-  5e-14 of the vTEC. PyIRI's vTEC is 0.61 to 0.80 of IRI-2020's on the
-  same grid, since its profile shape is its own.
-- **Two-part dates for the JPL ephemeris.** `DEEphemeris.sun_position`,
-  `moon_position`, `planet_position` and `barycenter_position`, and the
-  module-level functions of the same names, take `jd2` (default 0.0), the
-  second part of a two-part TDB Julian date, as MATLAB's `readJPLEphem`
-  does. A single float near the present resolves about 40 microseconds,
-  which is up to 2 m of Mercury's motion; existing single-date calls are
-  unchanged.
-- **JPL ephemeris compared against MATLAB.** `DEEphemeris` on NAIF's
-  `de440.bsp` is checked against `readJPLEphem` on JPL's raw DE440t binary
-  (`scripts/matlab_capture/capture_jpl_ephem.m`) for nine bodies from the
-  solar system barycenter and the Moon from the Earth, from 1600 to 2600:
-  4.5e-16 relative on positions and 1.6e-15 on velocities. This closes
-  the last row of the MATLAB parity baseline.
-- **`KDTree.query_box` and `KDTree.count_box`.** Axis-aligned box queries,
-  ports of MATLAB's `kdTree.rangeQuery` and `rangeCount`: the sorted indices
-  (or the number) of the points with `box_min <= point <= box_max` in every
-  coordinate, for one or several boxes.
-- **k-d tree, metric tree and k-means compared against MATLAB.**
-  `KDTree.query`, `query_box`, `count_box`, `VPTree.query_radius` and
-  `kmeans` are checked against `kdTree.findmBestNN`, `rangeQuery`,
-  `rangeCount`, `metricTree.searchRadius` and `kMeanspp`
-  (`scripts/matlab_capture/capture_containers_kmeans.m`): box and radius
-  queries exactly, neighbor distances to 4.4e-16, and k-means to the same
-  partition and cost on well-separated clusters. The migration map no
-  longer pairs MATLAB's `ClusterSet`, a ragged-array container, with
-  pytcl's unrelated track-cluster `ClusterSet`; it has no pytcl
-  counterpart.
-- **SGP4/SDP4 compared against MATLAB.** `sgp4_propagate` is checked
-  against `propagateOrbitSGP4` (a MEX built from the in-tree Vallado code,
-  `scripts/matlab_capture/capture_sgp4.m`) on eight orbits from near-earth
-  to GEO, Molniya and Vallado's 11801, over -1 to +3 days: 1.3e-14
-  relative once MATLAB's two defects are accounted for (#331). MATLAB's MEX
-  passes BSTAR into the unused `xnddot` slot of `sgp4init`, so it never
-  applies drag (22 km off for the ISS after three days), and
-  `TLE2SGP4OrbEls` returns a TT epoch where TLE epochs are UTC (up to
-  300 m on deep-space orbits). pytcl applies drag and matches the
-  reference `sgp4` package.
-- **Geomagnetic coefficients, UTM zones and the NRLMSISE-00 pressure
-  altitude compared against MATLAB.** `create_igrf14_coefficients`,
-  `create_wmm2025_coefficients`, the WMMHR2025 coefficients,
-  `utm_zone` and `nrlmsise00_pressure_altitude` are checked against
-  `getIGRFCoeffs`, `getWMMCoeffs`, `findUTMZone` and `NRLMSISE00Alt4Pres`
-  (`scripts/matlab_capture/capture_coeffs_utm_msis.m`): coefficients to
-  2e-18 relative at every captured year, zones exactly. Two MATLAB defects
-  are documented, not copied (#329): the `NRLMSISE00Alt4Pres` MEX
-  multiplies Pascals by 100 for millibars, solving for 10,000 times the
-  given pressure (sea level comes out at -25 km), and `findUTMZone` applies
-  the Svalbard exception at 84 degrees and above, outside UTM. The
-  migration map now points `findUTMZone` at `utm_zone` and `getWMMCoeffs` at
-  the coefficient factories rather than `utm_central_meridian` and `wmm`.
-- **Distributions and special functions compared against MATLAB.** `Beta`,
-  `ChiSquared`, `Exponential`, `Gamma`, `Gaussian`, `MultivariateGaussian`,
-  `Poisson`, `StudentT`, `Uniform`, `VonMises`, `Wishart`, `GaussianMixture`,
-  `erfi`, `falling_factorial`, `polygamma` and `vec` are checked against
-  MATLAB's `BetaD` ... `WishartD`, `GaussianMixtureD`, `erfI`,
-  `fallingFactorial`, `polygamma` and `vec` on the methods both have
-  (`scripts/matlab_capture/capture_distributions.m`): within 3e-14 relative
-  on the captured cases. Where MATLAB loses precision (exponential, Gaussian
-  and Student t tails, the von Mises CDF series) or is wrong
-  (`fallingFactorial` returns 0 for non-integer x below n - 1), pytcl is
-  checked against mpmath instead (#327).
-- **Geodesics compared against MATLAB.** `direct_geodetic` and
-  `inverse_geodetic` are checked against MATLAB's `directGeodeticProb` and
-  `indirectGeodeticProb` on 21 WGS84 cases and 2 prolate ones
-  (`scripts/matlab_capture/capture_navigation.m`): angles agree to 1.5e-14
-  rad and distances to 3.7e-9 m, except on the four cases where MATLAB is
-  wrong (#325).
-- **Rhumb-line and great-circle functions compared against MATLAB.**
-  `direct_rhumb`, `direct_rhumb_spherical`, `indirect_rhumb`,
-  `indirect_rhumb_spherical`, `rhumb_intersect`, `great_circle_inverse`,
-  `great_circle_distance` and `great_circle_intersect` are checked against
-  MATLAB's `directRhumbProblem` (Carlton), `directRhumbSpherProblem`,
-  `indirectRhumbProblem`, `indirectRhumbSpherProblem`, `rhumbIntersect`,
-  `greatCircleAzimuth`, `greatCircleDistance` and `greatCircleIntersect`
-  (`scripts/matlab_capture/capture_navigation.m`); angles agree to 1e-14 rad
-  and distances to 6.3e-13 relative on the captured cases. Three MATLAB
-  defects are documented, not copied (#323): a 270-degree heading in
-  `directRhumbSpherProblem` returns the start longitude, headings just off
-  east-west lose 1e-10 rad to cancellation, and `greatCircleIntersect`
-  returns a point off the second great circle when the bearings point to
-  opposite sides of the sensor baseline.
-- **Two-part UTC, TAI, TT and GPS conversions, compared against MATLAB.**
-  `pytcl.astronomical.time_scales` gains `utc2tai`, `tai2utc`, `utc2tt`,
-  `tt2utc`, `utc2gps`, `gps2utc`, `tai2tt`, `tt2tai`, `tai2gps`, `gps2tai` and
-  `cal2utc`, ports of MATLAB's `UTC2TAI` ... `Cal2UTC` on two-part Julian
-  dates, with UTC as SOFA's quasi-Julian date (a leap-second day is 86401 s
-  long) and SOFA's pre-1972 drift. The migration map now points those 11
-  MATLAB functions at them. `pytcl.astronomical.time_systems`, which takes
-  single-float dates or calendar input with its own leap-second table, is
-  unchanged. With these, all 21 time-scale functions in the map are compared
-  against MATLAB (`scripts/matlab_capture/capture_time_scales.m`; MEX files
-  compiled from the in-tree SOFA sources): 19 are bit-identical on every
-  captured case on macOS (`besselian_epoch2tdb` is one ulp off in 3 of 6
-  cases on Linux, where pyerfa's multiply-add rounds differently), including a time inside the 2016-12-31 leap second, the
-  1965 drift era and dubious years (pytcl warns where MATLAB does).
-  `tt2tdb` and `tdb2tt` agree to 4e-14 s without a clock location; with one,
-  MATLAB differs by up to 4.3 microseconds because it counts UT1 from noon
-  (#321). Upstream MATLAB defect: the `TT2TDB` and `TDB2TT` MEX files divide
-  the caller's `clockLoc` array by 1000 in place.
-- **A pytcl warning hierarchy.** `PytclWarning(UserWarning)` is the root of
-  pytcl's runtime warnings; `ConvergenceWarning` means an iterative method did
-  not converge and `OutsideValidityWarning` means an input lies outside a
-  model's documented validity range and the result was computed anyway. All
-  three are in `pytcl.core.exceptions` and `pytcl.core`. Because they subclass
-  `UserWarning`, existing `UserWarning` filters keep working. Other modules
-  adopt them as they are touched.
-- **Validity windows on the magnetic models.** `MagneticCoefficients` and
-  `HighResCoefficients` gain `valid_start` and `valid_end` (decimal years,
-  default `None`, meaning no window is known and nothing is checked). The
-  built-in sets carry them: WMM2020 2020.0-2025.0, WMM2025 2025.0-2030.0,
-  IGRF-14 from `create_igrf14_coefficients` the selected epoch to epoch + 5
-  (silent for every year 1900.0-2030.0 through `igrf`), the single-epoch
-  `IGRF14` constant 2025.0-2030.0 and IGRF-13 2020.0-2025.0 (the one epoch each
-  embeds), and EMM2017 and WMMHR2025 from `EMM_PARAMETERS`, which
-  `emm` previously read by model name only. `wmm`, `magnetic_declination`,
-  `magnetic_inclination`, `magnetic_field_intensity`, `magnetic_field_spherical`,
-  `igrf`, `igrf_declination`, `igrf_inclination`, `magnetic_north_pole`,
-  `create_igrf14_coefficients`, `emm`, `wmmhr`, the `emm_*` helpers and every
-  function in `pytcl.magnetism.coordinates` that takes `year` warn once with
-  `OutsideValidityWarning` when the year is outside the window. Field values are bit-identical to before.
+**This release changes behavior and numerical results.** It is the MATLAB
+parity release: every row of the MATLAB migration map is now exercised
+by a test against captured MATLAB output (the parity baseline is empty),
+and those comparisons found the defects fixed under Fixed. It also adds
+the PyIRI legacy ionosphere model, the Karney geodesics and two-part
+dates. Most likely to affect you first, in this order (their full entries
+are under Changed, Removed and Fixed):
 
-- **Special functions, the Legendre and Helmholtz polynomials and six matrix
-  routines are now compared against MATLAB.**
-  `scripts/matlab_capture/capture_tier3.m` ran no MEX file: `wrapRange`,
-  `NALegendreCosRat`, `normHelmholtz` and `matrixRank` have C++ sources but no
-  compiled MEX, so the `.m` files ran. `na_legendre_cos_rat`, `norm_helmholtz`
-  and the commutation, duplication and elimination matrices are bit-identical;
-  `jacobi_elliptic` agrees to 3e-15 over `m` from -3 to 4; `wrap_to_range` agrees
-  except for the documented value just below `low` and one ulp above `2*pi`
-  where MATLAB's `mod` snaps to 0; `debye` agrees with `Debye` after the
-  `x^n / n` normalization to 1e-14 (MATLAB's integral is 3e-11 off at
-  `x = 1e-6`); `total_least_squares` to 1e-15; `null_space` by its projector
-  (its rank tolerance is `matrixRank` algorithm 3, not MATLAB's default);
-  `chol_semi_def` on positive definite and rank-deficient input (it raises on
-  an indefinite matrix where MATLAB returns a factor with `L L'` far from
-  `A`). `marcum_q` matches `MarcumQ` to 2e-11 absolute where MATLAB converged;
-  MATLAB computes `1 - P`, returns 0 or noise below 1e-16, warns for
-  `alpha >= 200`, and returns 0 for `MarcumQ(mu, alpha, 0)` with `alpha > 0`
-  where `Q = 1`, while pytcl matches mpmath to 4e-14 down to 1e-300. Upstream
-  MATLAB defect: `nullspace` errors on a single row or column
-  (`matrixRank.m` line 41). The migration-map rows state each limit.
+1. **The package license is now `LicenseRef-NRL-Public-Domain AND MIT`.**
+   `pytcl.atmosphere.pyiri` and its coefficient file are derived from
+   PyIRI and carry its MIT license (`pyiri_data/LICENSE-PyIRI.txt`); the
+   rest of pytcl stays in the public domain.
+2. **`simple_iri` and `IonosphereState` are removed.** Use
+   `pyiri_parameters`, `pyiri_density` and `pyiri_vtec`
+   (EXPERIMENTAL); `simple_iri`'s TEC was up to 12.4x off.
+3. **`direct_geodetic` and `inverse_geodetic` use Karney's algorithm.**
+   Distances move by up to 2e-5 m toward geographiclib, nearly antipodal
+   pairs no longer raise `ConvergenceError`, and `clear_geodesy_cache` and
+   `get_geodesy_cache_info` are gone. The inverse takes about 42 us
+   (Vincenty took 10 us).
+4. **`VonMises.cdf` and `ppf` integrate from `start_angle=-pi`**, as
+   MATLAB's `VonMisesD.CDF` does, not from `mu - pi`; pass
+   `start_angle=mu - pi` for the old origin.
+5. **`rhumb_intersect` is ellipsoidal and forward-only**, a port of
+   MATLAB's `rhumbIntersect`; results change for every input.
+6. **Magnetic models.** `magnetism.coordinates` picks the IGRF-14 epoch for
+   the requested year instead of 2025.0 (the dipole axis moves 0.73 deg at
+   Denver for 1950). `MagneticCoefficients` and `HighResCoefficients`
+   gained two fields, so positional tuple unpacking of them fails. Years
+   outside a model's window warn with `OutsideValidityWarning`.
+7. **Warning categories.** `PytclWarning`, `ConvergenceWarning` and
+   `OutsideValidityWarning` are new; the magnetic and NRLMSISE-00 warnings
+   use them. All subclass `UserWarning`, so existing filters still match.
+8. **Test-data generators no longer touch numpy's global random state.**
+   `create_test_coefficients`, `create_synthetic_terrain`,
+   `create_test_gebco_dem` and `create_test_earth2014_dem` draw from their
+   own `default_rng(seed)`; pass `seed` to reproduce, and expect new
+   values for a given seed.
+9. **Fixes found by the MATLAB comparisons** that change results:
+   `cart2sphere(..., "standard")` near the poles,
+   `state_to_orbital_elements` near 0 and pi, `srkf_update` on a
+   rank-deficient factor, `f_coord_turn_2d` and `f_coord_turn_polar` for
+   small `omega*T`, `jacobi_elliptic` for `m < 0` and `m > 1`, the QMC
+   Kalman covariance factor, and `tt2tdb`/`tdb2tt` with a non-canonical
+   date split.
+10. **Hypergeometric functions.** `hyp1f1`, `hyp1f1_regularized` and
+    `generalized_hypergeometric` no longer lose digits on cancelling or
+    out-of-range sums, stop a series only on a valid bound, and return
+    NaN with a warning where they cannot certify a result.
 
-- **The combinatorics, `triangle_area`, `nmea_checksum`, `nees` and `rmse` are
-  now compared against MATLAB.** All eight functions ran as `.m` (none has a
-  compiled MEX). MATLAB's `BellNumber` table entries are the nearest doubles
-  to `bell_number(n)` through `n = 218` (MATLAB returns `Inf` from 219);
-  `catalan_number` is exact through `n = 30` and within 1.1e-15 relative
-  after; `nmea_checksum` agrees on ASCII sentences; `nees` and `rmse` match per
-  sample after MATLAB's `1/x_dim` and `sqrt(x_dim)` normalizations.
-  `getNextPermutation` is not compared: `next_permutation` is a different
-  algorithm (lexicographic and stateless, where MATLAB walks Heap's order), so
-  its map row is removed and the inventory lists it as missing. Upstream
-  MATLAB defects, left unfixed in pytcl: `subfactorial` is inexact from
-  `n = 18` (`subfactorial.m` line 26; `n = 0` is outside its documented
-  domain and returns 0, where pytcl returns 1), and
-  `triangleArea` loses the area far from the origin, 0 for a triangle of area
-  0.5 at `1e8` (`triangleArea.m` line 63). `triangle_area` is more accurate
-  there and matches exact rational arithmetic.
-
-- **`triangle_area(..., return_gradient=True)`** returns MATLAB `triangleArea`'s
-  second output `dAdv1`, the derivative of the area with respect to the first
-  vertex, as `(area, gradient)`. Two-dimensional vertices only; the default
-  return is unchanged.
-
-- **The Jacchia atmosphere, NRLMSISE-00 gas table, sidereal times and EGM
-  zeta-to-N coefficients are now compared against MATLAB.**
-  `scripts/matlab_capture/capture_geo_tier2.m` ran MEX files compiled from the
-  tree's own C sources (the NRLMSISE-00 MEX shipped in `0_Compiled_Code`; SOFA
-  wrappers built for the capture) and `jacchiaAtmosParam` from a copy that
-  assigns the EOP variables the shipped file never defines.
-  `tt2gmst` and `tt2gast` are bit-identical to `TT2GMST` and `TT2GAST` (IAU
-  2006, 1962-2050, with `deltaT` given; MATLAB fills an omitted one from
-  `getEOP` while pytcl defaults it to 0, about 0.3 degree off for current
-  dates; MATLAB's `version` 1982 and 2000 are unported).
-  `tt2lmst` and `tt2last` agree to 8.7e-11 rad with polar motion zero, and
-  differ by up to 3e-6 rad when MATLAB is given polar motion of 2e-6 rad,
-  which they cannot take. `nrlmsise00_gas_temp` agrees to 2.2e-15 relative
-  when called with `lst=16.0` at default Ap and fluxes, the only mode the MEX
-  has (it hardcodes `lst` and ignores Ap, F107 and F107A).
-  `load_egm_zeta_to_n_coefficients` is bit-identical for both models, and a
-  verbatim 231-line excerpt of each NGA file tests the parser without the
-  130 MB download. `jacchia_atmos_param` differs from the full MATLAB chain by
-  at most 6e-5 relative in density and 0.017 K in temperature, all of it from
-  pytcl's almanac Sun (0.0027 degree in declination, 0.0067 degree in hour
-  angle against MATLAB's JPL ephemeris); the docstring and migration map now
-  say so. `gravSolidTideOffset` returns offsets to geopotential coefficients
-  while `solid_earth_tide_displacement` returns a station displacement, so the
-  migration-map row is removed and the parity inventory lists the function as
-  missing. Closes the other seven rows in the parity baseline.
-- **Quaternions, coordinate conversions and Kepler orbits are now compared
-  against MATLAB.** `scripts/matlab_capture/capture_geo_tier2.m` (extended; no
-  MEX files needed) captures `quat2RotMat`, `rotMat2Quat`, `Cart2Sphere`
-  (`systemType` 0 to 3), `Cart2Pol`, `pol2Cart`, `ellips2Cart`, `ECEF2ENU`,
-  `ENU2ECEF`, `ECEF2NED`, `NED2ECEF`, `solveKeplersEq`, `orbEls2State`,
-  `state2OrbEls` and `propagateOrbitKepler`. pytcl's quaternion is MATLAB's
-  default right-handed one (scalar first, Hamilton, active), so matrices agree
-  to 1.1e-16 and quaternions up to sign to 4.4e-16, including rotations
-  within 1e-9 of 180 degrees. `Cart2Sphere` `systemType` 0 and 2 are
-  `"az-el"` and `"standard"`, and 1 and 3 are axis permutations of `"az-el"`;
-  all agree exactly, except the `systemType` 2 polar angle (2.2e-16 absolute;
-  MATLAB's form cancels near +z, see Fixed). The local-frame functions agree to 4.7e-10 m (4e-10 at
-  references 1e-9 rad from the pole) when given the reference's ECEF position
-  with its height. MATLAB's orbit elements are Gooding universal or equinoctial
-  ones where pytcl's are classical, so the comparison maps between them:
-  states agree to 8.8e-13 relative, elements to 6.2e-12 (`a`) and 1.8e-14
-  (angles), with `omega + nu`, `raan + s * omega` (`s = -1` near i = pi, where
-  `raan - omega` is the defined combination) or the true longitude compared
-  where an angle is ill-conditioned or undefined; Kepler propagation over up to 51 periods agrees to 1e-13
-  relative (3.9e-11 at e = 0.999). Two upstream MATLAB numerical defects are
-  recorded and pytcl stays correct: `propagateOrbitKepler` divides by the
-  eccentricity and is off the exact Kepler state by 8.5e-8 relative at
-  e = 1e-9, and `solveKeplersEq`'s hyperbolic branch forms `1 - 1/e`, off by
-  6.4e-11 relative at e = 1 + 1e-9. Unported: the bistatic arguments of the
-  spherical and polar conversions, MATLAB's `'left'` quaternions, equinoctial
-  elements, parabolic and rectilinear orbits, and `solveKeplersEq`'s
-  `eqSel` 2 and 3. Together with the entry above, closes 22 rows in
-  the parity baseline (98 to 76).
-- **`qmc_kf_predict`, `qmc_kf_update` and `qmc_kf_meas_pred` take
-  `normal_draws`, and all three are now compared against MATLAB.** The new
-  argument replaces the internal standard-normal draw (MATLAB's
-  `randn(xDim, numSamples)`) and conflicts with `rng`: `(x_dim, num_samples)`
-  for predict and update, and `(x_dim, num_samples, num_comp)` for
-  `qmc_kf_meas_pred`, whose MATLAB original draws a fresh matrix per component
-  (a 2-D matrix is accepted only for one component). Their MATLAB originals
-  take no random-number argument, so
-  `scripts/matlab_capture/capture_qmc_samplers.m` records the matrix each call
-  consumed (asserting it was the only draw) and
-  `tests/validation/test_qmc_kalman.py` replays it: linear and nonlinear
-  models, circular-state hooks, the default `numSamples` and a two-component
-  bank agree to 2e-15 (predict), 1e-13 (update) and 5e-14 (measurement
-  prediction); the measured maxima are 6.7e-16, 3.6e-14 and 2.1e-14. A
-  rank-deficient prior agrees to rounding in all three, and covariances for
-  which MATLAB's `ldl` pivots (`[0.1 0.2; 0.2 1]` and a 3x3 one) agree to 2e-15
-  from the raw draws. Closes the three QMC rows in the parity baseline.
-- **The dynamic models and the Gaussian cubature point generators are now
-  compared against MATLAB.** `scripts/matlab_capture/capture_dynamic_models.m`
-  and `capture_gauss_cubature.m` (all `.m` paths, commit `a9acd8f`) capture
-  `FCoordTurn2D`, `FPolyKal` (orders 0-3), `FGaussMarkov` (order 2),
-  `secondOrderCubPoints`, `fifthOrderCubPoints` (algorithm 3, the rule pytcl
-  implements; MATLAB's default is a different one),
-  `fourteenthOrderCubPoints`, `spherSurfPoints2GaussPoints`,
-  `arbOrderGaussCubPoints`, `thirdOrderStudentTCubPoints`, `GenzKeisterPoints`
-  (both generators), `transformCubPoints` and `calcCubPointMoments`. Point sets
-  are compared as sets with their weights, and agree to 1e-15 or better, except
-  the fourteenth-order points (2.8e-14) and the transition matrices of
-  `FGaussMarkov` (2.0e-14, MATLAB's cancellation at small `T/tau`).
-  `arbOrderGaussCubPoints` is a different rule from `spherical_radial_points`
-  of the same exactness, so those are compared on the moments both must
-  reproduce. MATLAB's `spherSurfPoints2GaussPoints` (and algorithm 1 of
-  `arbOrderGaussCubPoints`) returns weights that do not sum to the weighting
-  function's mass when `ceil((order + 1)/2)` is odd, because its radial rule has
-  a node at zero kept at full weight or dropped; pytcl is correct there and the
-  tests record the defect. The `fifth_order_cubature_points` docstring named
-  the rule 5-3; it is Stroud's 5-2. Closes 12 rows in the parity baseline
-  (110 to 98).
-- **A CI gate that tracks which MATLAB ports have no MATLAB comparison.** Tests
-  that compare pytcl to MATLAB output now carry `@pytest.mark.matlab_validated`
-  (applied across 37 test files). A guard plugin, `tests/matlab_marker_guard.py`,
-  fails any test that opens a file under `tests/fixtures/matlab/` without the
-  marker. `scripts/matlab_parity_gaps.py` lists the migration-map rows no tagged
-  test references, and `tests/contract/test_matlab_parity.py` freezes that list
-  (130 rows today) in `tests/contract/matlab_parity_baseline.txt` so it can only
-  shrink unless a row is added deliberately.
-- **`assign2d`, `hungarian`, `assign3d` and `murty` are now compared against
-  MATLAB.** `scripts/matlab_capture/capture_assignment.m` captures `assign2D`,
-  `assign2DHungarian`, `assign3D` and `kBest2DAssign` (all `.m` paths, commit
-  `a9acd8f`) on rectangular, maximizing, `Inf`-forbidden, tied and infeasible
-  problems; `tests/validation/test_assignment_matlab.py` agrees on gain and
-  assignment (max cost disagreement 1.1e-13) and on the k-best cost list. The
-  two 3D solvers are both approximate, so only feasibility, the exact-optimum
-  bound and the cases where MATLAB's duality gap closes are compared. Closes
-  the four Assignment rows in the parity baseline (130 to 126).
-- **The Kalman-family filters are now compared against MATLAB.**
-  `scripts/matlab_capture/capture_filters.m` captures `KalmanUpdate`,
-  `discKalPred`, `EKFUpdate`, `discEKFPred`, `sqrtKalmanUpdate`,
-  `sqrtDiscKalPred`, `infoFilterUpdate`, `infoFilterDiscPred`,
-  `HInfinityUpdate`, `cubKalUpdate`, `discCubKalPred`,
-  `KalmanFIRSmootherCoeffs` and `sqrtInfoBatchSmoother` (all `.m` paths,
-  commit `a9acd8f`); `tests/validation/test_filters_matlab.py` agrees to
-  1.4e-13 or better on every output (square-root factors through `S S'`).
-  The `sqrtInfoBatchSmoother` comparison runs MATLAB on two shims generated
-  from the shipped file at capture time, since the shipped file returns NaN
-  at its first smoothed step. `HInfinityUpdate` matches only where its
-  information matrix is positive definite: MATLAB inverts an indefinite one
-  and returns an indefinite covariance, where `hinf_update` reports
-  `feasible=False` and regularizes. Closes 13 rows in the parity baseline
-  (126 to 113).
+API stability: `check_release_stability.py v2.13.0` lists 15 STABLE
+modules as changed. Their public names, signatures and defaults were
+compared against v2.13.0: none is removed or renamed. The additions are
+`KDTree.query_box` and `KDTree.count_box` and the three warning classes in
+`pytcl.core.exceptions`. Results change in two of them, both fixes:
+`cart2sphere` and the coordinated-turn models (item 9). The rest change
+only in type annotations (ruff UP), docstrings and internal loop forms.
 
 ### Changed
 
@@ -779,6 +530,315 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The returned angles also stay in `[0, 2*pi)`: a true angle of -1e-17 came out
   as exactly `2*pi` (17 of 150 swept orbits with an angle at 0, 1e-17, -1e-17,
   1e-12 or -1e-12), now 0.
+
+### Added
+
+- **PyIRI legacy ionosphere model.** `pytcl.atmosphere.pyiri`
+  ports the legacy CCIR/URSI path of PyIRI 0.1.7: `pyiri_parameters`
+  returns daily F2, F1, E and sporadic-E layer parameters (critical
+  frequency, peak density and height, thicknesses, F1 probability) for
+  any grid of times and points, interpolated between monthly means and in
+  solar activity from F10.7. It reproduces PyIRI to 1e-13 of each field's
+  scale with two corrections, both recorded in a divergence issue: the
+  magnetic inclination comes from pytcl's IGRF (PyIRI's is up to 1.4 deg
+  off), and foF1 no longer depends on the other points in the request.
+  Against IRI-2020, foF2 agrees to 0.08% and hmF2 to 4%; foE runs up to
+  2x high at night, by design of PyIRI's NeQuick foE. This is PyIRI's
+  model, not IRI, and the module is EXPERIMENTAL. It and its 0.5 MB
+  coefficient file are MIT-licensed (PyIRI's license ships with them), so
+  the package license is now `LicenseRef-NRL-Public-Domain AND MIT`.
+  `pyiri_density` builds PyIRI's Epstein electron density profile on any
+  altitude grid from those parameters, and `pyiri_vtec` integrates it to
+  vertical TEC; both reproduce PyIRI to 3e-13 of the profile peak and
+  5e-14 of the vTEC. PyIRI's vTEC is 0.61 to 0.80 of IRI-2020's on the
+  same grid, since its profile shape is its own.
+- **Two-part dates for the JPL ephemeris.** `DEEphemeris.sun_position`,
+  `moon_position`, `planet_position` and `barycenter_position`, and the
+  module-level functions of the same names, take `jd2` (default 0.0), the
+  second part of a two-part TDB Julian date, as MATLAB's `readJPLEphem`
+  does. A single float near the present resolves about 40 microseconds,
+  which is up to 2 m of Mercury's motion; existing single-date calls are
+  unchanged.
+- **JPL ephemeris compared against MATLAB.** `DEEphemeris` on NAIF's
+  `de440.bsp` is checked against `readJPLEphem` on JPL's raw DE440t binary
+  (`scripts/matlab_capture/capture_jpl_ephem.m`) for nine bodies from the
+  solar system barycenter and the Moon from the Earth, from 1600 to 2600:
+  4.5e-16 relative on positions and 1.6e-15 on velocities. This closes
+  the last row of the MATLAB parity baseline.
+- **`KDTree.query_box` and `KDTree.count_box`.** Axis-aligned box queries,
+  ports of MATLAB's `kdTree.rangeQuery` and `rangeCount`: the sorted indices
+  (or the number) of the points with `box_min <= point <= box_max` in every
+  coordinate, for one or several boxes.
+- **k-d tree, metric tree and k-means compared against MATLAB.**
+  `KDTree.query`, `query_box`, `count_box`, `VPTree.query_radius` and
+  `kmeans` are checked against `kdTree.findmBestNN`, `rangeQuery`,
+  `rangeCount`, `metricTree.searchRadius` and `kMeanspp`
+  (`scripts/matlab_capture/capture_containers_kmeans.m`): box and radius
+  queries exactly, neighbor distances to 4.4e-16, and k-means to the same
+  partition and cost on well-separated clusters. The migration map no
+  longer pairs MATLAB's `ClusterSet`, a ragged-array container, with
+  pytcl's unrelated track-cluster `ClusterSet`; it has no pytcl
+  counterpart.
+- **SGP4/SDP4 compared against MATLAB.** `sgp4_propagate` is checked
+  against `propagateOrbitSGP4` (a MEX built from the in-tree Vallado code,
+  `scripts/matlab_capture/capture_sgp4.m`) on eight orbits from near-earth
+  to GEO, Molniya and Vallado's 11801, over -1 to +3 days: 1.3e-14
+  relative once MATLAB's two defects are accounted for (#331). MATLAB's MEX
+  passes BSTAR into the unused `xnddot` slot of `sgp4init`, so it never
+  applies drag (22 km off for the ISS after three days), and
+  `TLE2SGP4OrbEls` returns a TT epoch where TLE epochs are UTC (up to
+  300 m on deep-space orbits). pytcl applies drag and matches the
+  reference `sgp4` package.
+- **Geomagnetic coefficients, UTM zones and the NRLMSISE-00 pressure
+  altitude compared against MATLAB.** `create_igrf14_coefficients`,
+  `create_wmm2025_coefficients`, the WMMHR2025 coefficients,
+  `utm_zone` and `nrlmsise00_pressure_altitude` are checked against
+  `getIGRFCoeffs`, `getWMMCoeffs`, `findUTMZone` and `NRLMSISE00Alt4Pres`
+  (`scripts/matlab_capture/capture_coeffs_utm_msis.m`): coefficients to
+  2e-18 relative at every captured year, zones exactly. Two MATLAB defects
+  are documented, not copied (#329): the `NRLMSISE00Alt4Pres` MEX
+  multiplies Pascals by 100 for millibars, solving for 10,000 times the
+  given pressure (sea level comes out at -25 km), and `findUTMZone` applies
+  the Svalbard exception at 84 degrees and above, outside UTM. The
+  migration map now points `findUTMZone` at `utm_zone` and `getWMMCoeffs` at
+  the coefficient factories rather than `utm_central_meridian` and `wmm`.
+- **Distributions and special functions compared against MATLAB.** `Beta`,
+  `ChiSquared`, `Exponential`, `Gamma`, `Gaussian`, `MultivariateGaussian`,
+  `Poisson`, `StudentT`, `Uniform`, `VonMises`, `Wishart`, `GaussianMixture`,
+  `erfi`, `falling_factorial`, `polygamma` and `vec` are checked against
+  MATLAB's `BetaD` ... `WishartD`, `GaussianMixtureD`, `erfI`,
+  `fallingFactorial`, `polygamma` and `vec` on the methods both have
+  (`scripts/matlab_capture/capture_distributions.m`): within 3e-14 relative
+  on the captured cases. Where MATLAB loses precision (exponential, Gaussian
+  and Student t tails, the von Mises CDF series) or is wrong
+  (`fallingFactorial` returns 0 for non-integer x below n - 1), pytcl is
+  checked against mpmath instead (#327).
+- **Geodesics compared against MATLAB.** `direct_geodetic` and
+  `inverse_geodetic` are checked against MATLAB's `directGeodeticProb` and
+  `indirectGeodeticProb` on 21 WGS84 cases and 2 prolate ones
+  (`scripts/matlab_capture/capture_navigation.m`): angles agree to 1.5e-14
+  rad and distances to 3.7e-9 m, except on the four cases where MATLAB is
+  wrong (#325).
+- **Rhumb-line and great-circle functions compared against MATLAB.**
+  `direct_rhumb`, `direct_rhumb_spherical`, `indirect_rhumb`,
+  `indirect_rhumb_spherical`, `rhumb_intersect`, `great_circle_inverse`,
+  `great_circle_distance` and `great_circle_intersect` are checked against
+  MATLAB's `directRhumbProblem` (Carlton), `directRhumbSpherProblem`,
+  `indirectRhumbProblem`, `indirectRhumbSpherProblem`, `rhumbIntersect`,
+  `greatCircleAzimuth`, `greatCircleDistance` and `greatCircleIntersect`
+  (`scripts/matlab_capture/capture_navigation.m`); angles agree to 1e-14 rad
+  and distances to 6.3e-13 relative on the captured cases. Three MATLAB
+  defects are documented, not copied (#323): a 270-degree heading in
+  `directRhumbSpherProblem` returns the start longitude, headings just off
+  east-west lose 1e-10 rad to cancellation, and `greatCircleIntersect`
+  returns a point off the second great circle when the bearings point to
+  opposite sides of the sensor baseline.
+- **Two-part UTC, TAI, TT and GPS conversions, compared against MATLAB.**
+  `pytcl.astronomical.time_scales` gains `utc2tai`, `tai2utc`, `utc2tt`,
+  `tt2utc`, `utc2gps`, `gps2utc`, `tai2tt`, `tt2tai`, `tai2gps`, `gps2tai` and
+  `cal2utc`, ports of MATLAB's `UTC2TAI` ... `Cal2UTC` on two-part Julian
+  dates, with UTC as SOFA's quasi-Julian date (a leap-second day is 86401 s
+  long) and SOFA's pre-1972 drift. The migration map now points those 11
+  MATLAB functions at them. `pytcl.astronomical.time_systems`, which takes
+  single-float dates or calendar input with its own leap-second table, is
+  unchanged. With these, all 21 time-scale functions in the map are compared
+  against MATLAB (`scripts/matlab_capture/capture_time_scales.m`; MEX files
+  compiled from the in-tree SOFA sources): 19 are bit-identical on every
+  captured case on macOS (`besselian_epoch2tdb` is one ulp off in 3 of 6
+  cases on Linux, where pyerfa's multiply-add rounds differently), including a time inside the 2016-12-31 leap second, the
+  1965 drift era and dubious years (pytcl warns where MATLAB does).
+  `tt2tdb` and `tdb2tt` agree to 4e-14 s without a clock location; with one,
+  MATLAB differs by up to 4.3 microseconds because it counts UT1 from noon
+  (#321). Upstream MATLAB defect: the `TT2TDB` and `TDB2TT` MEX files divide
+  the caller's `clockLoc` array by 1000 in place.
+- **A pytcl warning hierarchy.** `PytclWarning(UserWarning)` is the root of
+  pytcl's runtime warnings; `ConvergenceWarning` means an iterative method did
+  not converge and `OutsideValidityWarning` means an input lies outside a
+  model's documented validity range and the result was computed anyway. All
+  three are in `pytcl.core.exceptions` and `pytcl.core`. Because they subclass
+  `UserWarning`, existing `UserWarning` filters keep working. Other modules
+  adopt them as they are touched.
+- **Validity windows on the magnetic models.** `MagneticCoefficients` and
+  `HighResCoefficients` gain `valid_start` and `valid_end` (decimal years,
+  default `None`, meaning no window is known and nothing is checked). The
+  built-in sets carry them: WMM2020 2020.0-2025.0, WMM2025 2025.0-2030.0,
+  IGRF-14 from `create_igrf14_coefficients` the selected epoch to epoch + 5
+  (silent for every year 1900.0-2030.0 through `igrf`), the single-epoch
+  `IGRF14` constant 2025.0-2030.0 and IGRF-13 2020.0-2025.0 (the one epoch each
+  embeds), and EMM2017 and WMMHR2025 from `EMM_PARAMETERS`, which
+  `emm` previously read by model name only. `wmm`, `magnetic_declination`,
+  `magnetic_inclination`, `magnetic_field_intensity`, `magnetic_field_spherical`,
+  `igrf`, `igrf_declination`, `igrf_inclination`, `magnetic_north_pole`,
+  `create_igrf14_coefficients`, `emm`, `wmmhr`, the `emm_*` helpers and every
+  function in `pytcl.magnetism.coordinates` that takes `year` warn once with
+  `OutsideValidityWarning` when the year is outside the window. Field values are bit-identical to before.
+
+- **Special functions, the Legendre and Helmholtz polynomials and six matrix
+  routines are now compared against MATLAB.**
+  `scripts/matlab_capture/capture_tier3.m` ran no MEX file: `wrapRange`,
+  `NALegendreCosRat`, `normHelmholtz` and `matrixRank` have C++ sources but no
+  compiled MEX, so the `.m` files ran. `na_legendre_cos_rat`, `norm_helmholtz`
+  and the commutation, duplication and elimination matrices are bit-identical;
+  `jacobi_elliptic` agrees to 3e-15 over `m` from -3 to 4; `wrap_to_range` agrees
+  except for the documented value just below `low` and one ulp above `2*pi`
+  where MATLAB's `mod` snaps to 0; `debye` agrees with `Debye` after the
+  `x^n / n` normalization to 1e-14 (MATLAB's integral is 3e-11 off at
+  `x = 1e-6`); `total_least_squares` to 1e-15; `null_space` by its projector
+  (its rank tolerance is `matrixRank` algorithm 3, not MATLAB's default);
+  `chol_semi_def` on positive definite and rank-deficient input (it raises on
+  an indefinite matrix where MATLAB returns a factor with `L L'` far from
+  `A`). `marcum_q` matches `MarcumQ` to 2e-11 absolute where MATLAB converged;
+  MATLAB computes `1 - P`, returns 0 or noise below 1e-16, warns for
+  `alpha >= 200`, and returns 0 for `MarcumQ(mu, alpha, 0)` with `alpha > 0`
+  where `Q = 1`, while pytcl matches mpmath to 4e-14 down to 1e-300. Upstream
+  MATLAB defect: `nullspace` errors on a single row or column
+  (`matrixRank.m` line 41). The migration-map rows state each limit.
+
+- **The combinatorics, `triangle_area`, `nmea_checksum`, `nees` and `rmse` are
+  now compared against MATLAB.** All eight functions ran as `.m` (none has a
+  compiled MEX). MATLAB's `BellNumber` table entries are the nearest doubles
+  to `bell_number(n)` through `n = 218` (MATLAB returns `Inf` from 219);
+  `catalan_number` is exact through `n = 30` and within 1.1e-15 relative
+  after; `nmea_checksum` agrees on ASCII sentences; `nees` and `rmse` match per
+  sample after MATLAB's `1/x_dim` and `sqrt(x_dim)` normalizations.
+  `getNextPermutation` is not compared: `next_permutation` is a different
+  algorithm (lexicographic and stateless, where MATLAB walks Heap's order), so
+  its map row is removed and the inventory lists it as missing. Upstream
+  MATLAB defects, left unfixed in pytcl: `subfactorial` is inexact from
+  `n = 18` (`subfactorial.m` line 26; `n = 0` is outside its documented
+  domain and returns 0, where pytcl returns 1), and
+  `triangleArea` loses the area far from the origin, 0 for a triangle of area
+  0.5 at `1e8` (`triangleArea.m` line 63). `triangle_area` is more accurate
+  there and matches exact rational arithmetic.
+
+- **`triangle_area(..., return_gradient=True)`** returns MATLAB `triangleArea`'s
+  second output `dAdv1`, the derivative of the area with respect to the first
+  vertex, as `(area, gradient)`. Two-dimensional vertices only; the default
+  return is unchanged.
+
+- **The Jacchia atmosphere, NRLMSISE-00 gas table, sidereal times and EGM
+  zeta-to-N coefficients are now compared against MATLAB.**
+  `scripts/matlab_capture/capture_geo_tier2.m` ran MEX files compiled from the
+  tree's own C sources (the NRLMSISE-00 MEX shipped in `0_Compiled_Code`; SOFA
+  wrappers built for the capture) and `jacchiaAtmosParam` from a copy that
+  assigns the EOP variables the shipped file never defines.
+  `tt2gmst` and `tt2gast` are bit-identical to `TT2GMST` and `TT2GAST` (IAU
+  2006, 1962-2050, with `deltaT` given; MATLAB fills an omitted one from
+  `getEOP` while pytcl defaults it to 0, about 0.3 degree off for current
+  dates; MATLAB's `version` 1982 and 2000 are unported).
+  `tt2lmst` and `tt2last` agree to 8.7e-11 rad with polar motion zero, and
+  differ by up to 3e-6 rad when MATLAB is given polar motion of 2e-6 rad,
+  which they cannot take. `nrlmsise00_gas_temp` agrees to 2.2e-15 relative
+  when called with `lst=16.0` at default Ap and fluxes, the only mode the MEX
+  has (it hardcodes `lst` and ignores Ap, F107 and F107A).
+  `load_egm_zeta_to_n_coefficients` is bit-identical for both models, and a
+  verbatim 231-line excerpt of each NGA file tests the parser without the
+  130 MB download. `jacchia_atmos_param` differs from the full MATLAB chain by
+  at most 6e-5 relative in density and 0.017 K in temperature, all of it from
+  pytcl's almanac Sun (0.0027 degree in declination, 0.0067 degree in hour
+  angle against MATLAB's JPL ephemeris); the docstring and migration map now
+  say so. `gravSolidTideOffset` returns offsets to geopotential coefficients
+  while `solid_earth_tide_displacement` returns a station displacement, so the
+  migration-map row is removed and the parity inventory lists the function as
+  missing. Closes the other seven rows in the parity baseline.
+- **Quaternions, coordinate conversions and Kepler orbits are now compared
+  against MATLAB.** `scripts/matlab_capture/capture_geo_tier2.m` (extended; no
+  MEX files needed) captures `quat2RotMat`, `rotMat2Quat`, `Cart2Sphere`
+  (`systemType` 0 to 3), `Cart2Pol`, `pol2Cart`, `ellips2Cart`, `ECEF2ENU`,
+  `ENU2ECEF`, `ECEF2NED`, `NED2ECEF`, `solveKeplersEq`, `orbEls2State`,
+  `state2OrbEls` and `propagateOrbitKepler`. pytcl's quaternion is MATLAB's
+  default right-handed one (scalar first, Hamilton, active), so matrices agree
+  to 1.1e-16 and quaternions up to sign to 4.4e-16, including rotations
+  within 1e-9 of 180 degrees. `Cart2Sphere` `systemType` 0 and 2 are
+  `"az-el"` and `"standard"`, and 1 and 3 are axis permutations of `"az-el"`;
+  all agree exactly, except the `systemType` 2 polar angle (2.2e-16 absolute;
+  MATLAB's form cancels near +z, see Fixed). The local-frame functions agree to 4.7e-10 m (4e-10 at
+  references 1e-9 rad from the pole) when given the reference's ECEF position
+  with its height. MATLAB's orbit elements are Gooding universal or equinoctial
+  ones where pytcl's are classical, so the comparison maps between them:
+  states agree to 8.8e-13 relative, elements to 6.2e-12 (`a`) and 1.8e-14
+  (angles), with `omega + nu`, `raan + s * omega` (`s = -1` near i = pi, where
+  `raan - omega` is the defined combination) or the true longitude compared
+  where an angle is ill-conditioned or undefined; Kepler propagation over up to 51 periods agrees to 1e-13
+  relative (3.9e-11 at e = 0.999). Two upstream MATLAB numerical defects are
+  recorded and pytcl stays correct: `propagateOrbitKepler` divides by the
+  eccentricity and is off the exact Kepler state by 8.5e-8 relative at
+  e = 1e-9, and `solveKeplersEq`'s hyperbolic branch forms `1 - 1/e`, off by
+  6.4e-11 relative at e = 1 + 1e-9. Unported: the bistatic arguments of the
+  spherical and polar conversions, MATLAB's `'left'` quaternions, equinoctial
+  elements, parabolic and rectilinear orbits, and `solveKeplersEq`'s
+  `eqSel` 2 and 3. Together with the entry above, closes 22 rows in
+  the parity baseline (98 to 76).
+- **`qmc_kf_predict`, `qmc_kf_update` and `qmc_kf_meas_pred` take
+  `normal_draws`, and all three are now compared against MATLAB.** The new
+  argument replaces the internal standard-normal draw (MATLAB's
+  `randn(xDim, numSamples)`) and conflicts with `rng`: `(x_dim, num_samples)`
+  for predict and update, and `(x_dim, num_samples, num_comp)` for
+  `qmc_kf_meas_pred`, whose MATLAB original draws a fresh matrix per component
+  (a 2-D matrix is accepted only for one component). Their MATLAB originals
+  take no random-number argument, so
+  `scripts/matlab_capture/capture_qmc_samplers.m` records the matrix each call
+  consumed (asserting it was the only draw) and
+  `tests/validation/test_qmc_kalman.py` replays it: linear and nonlinear
+  models, circular-state hooks, the default `numSamples` and a two-component
+  bank agree to 2e-15 (predict), 1e-13 (update) and 5e-14 (measurement
+  prediction); the measured maxima are 6.7e-16, 3.6e-14 and 2.1e-14. A
+  rank-deficient prior agrees to rounding in all three, and covariances for
+  which MATLAB's `ldl` pivots (`[0.1 0.2; 0.2 1]` and a 3x3 one) agree to 2e-15
+  from the raw draws. Closes the three QMC rows in the parity baseline.
+- **The dynamic models and the Gaussian cubature point generators are now
+  compared against MATLAB.** `scripts/matlab_capture/capture_dynamic_models.m`
+  and `capture_gauss_cubature.m` (all `.m` paths, commit `a9acd8f`) capture
+  `FCoordTurn2D`, `FPolyKal` (orders 0-3), `FGaussMarkov` (order 2),
+  `secondOrderCubPoints`, `fifthOrderCubPoints` (algorithm 3, the rule pytcl
+  implements; MATLAB's default is a different one),
+  `fourteenthOrderCubPoints`, `spherSurfPoints2GaussPoints`,
+  `arbOrderGaussCubPoints`, `thirdOrderStudentTCubPoints`, `GenzKeisterPoints`
+  (both generators), `transformCubPoints` and `calcCubPointMoments`. Point sets
+  are compared as sets with their weights, and agree to 1e-15 or better, except
+  the fourteenth-order points (2.8e-14) and the transition matrices of
+  `FGaussMarkov` (2.0e-14, MATLAB's cancellation at small `T/tau`).
+  `arbOrderGaussCubPoints` is a different rule from `spherical_radial_points`
+  of the same exactness, so those are compared on the moments both must
+  reproduce. MATLAB's `spherSurfPoints2GaussPoints` (and algorithm 1 of
+  `arbOrderGaussCubPoints`) returns weights that do not sum to the weighting
+  function's mass when `ceil((order + 1)/2)` is odd, because its radial rule has
+  a node at zero kept at full weight or dropped; pytcl is correct there and the
+  tests record the defect. The `fifth_order_cubature_points` docstring named
+  the rule 5-3; it is Stroud's 5-2. Closes 12 rows in the parity baseline
+  (110 to 98).
+- **A CI gate that tracks which MATLAB ports have no MATLAB comparison.** Tests
+  that compare pytcl to MATLAB output now carry `@pytest.mark.matlab_validated`
+  (applied across 37 test files). A guard plugin, `tests/matlab_marker_guard.py`,
+  fails any test that opens a file under `tests/fixtures/matlab/` without the
+  marker. `scripts/matlab_parity_gaps.py` lists the migration-map rows no tagged
+  test references, and `tests/contract/test_matlab_parity.py` freezes that list
+  (130 rows today) in `tests/contract/matlab_parity_baseline.txt` so it can only
+  shrink unless a row is added deliberately.
+- **`assign2d`, `hungarian`, `assign3d` and `murty` are now compared against
+  MATLAB.** `scripts/matlab_capture/capture_assignment.m` captures `assign2D`,
+  `assign2DHungarian`, `assign3D` and `kBest2DAssign` (all `.m` paths, commit
+  `a9acd8f`) on rectangular, maximizing, `Inf`-forbidden, tied and infeasible
+  problems; `tests/validation/test_assignment_matlab.py` agrees on gain and
+  assignment (max cost disagreement 1.1e-13) and on the k-best cost list. The
+  two 3D solvers are both approximate, so only feasibility, the exact-optimum
+  bound and the cases where MATLAB's duality gap closes are compared. Closes
+  the four Assignment rows in the parity baseline (130 to 126).
+- **The Kalman-family filters are now compared against MATLAB.**
+  `scripts/matlab_capture/capture_filters.m` captures `KalmanUpdate`,
+  `discKalPred`, `EKFUpdate`, `discEKFPred`, `sqrtKalmanUpdate`,
+  `sqrtDiscKalPred`, `infoFilterUpdate`, `infoFilterDiscPred`,
+  `HInfinityUpdate`, `cubKalUpdate`, `discCubKalPred`,
+  `KalmanFIRSmootherCoeffs` and `sqrtInfoBatchSmoother` (all `.m` paths,
+  commit `a9acd8f`); `tests/validation/test_filters_matlab.py` agrees to
+  1.4e-13 or better on every output (square-root factors through `S S'`).
+  The `sqrtInfoBatchSmoother` comparison runs MATLAB on two shims generated
+  from the shipped file at capture time, since the shipped file returns NaN
+  at its first smoothed step. `HInfinityUpdate` matches only where its
+  information matrix is positive definite: MATLAB inverts an indefinite one
+  and returns an indefinite covariance, where `hinf_update` reports
+  `feasible=False` and regularizes. Closes 13 rows in the parity baseline
+  (126 to 113).
 
 ## [2.13.0] - 2026-12-15
 

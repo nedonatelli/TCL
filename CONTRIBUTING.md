@@ -489,7 +489,7 @@ When porting a function from the original MATLAB library:
 
 ## Current Development Status
 
-**Version:** v2.13.0 (released). See "Current metrics" under
+**Version:** v2.14.0 (released). See "Current metrics" under
 [Verify Current Metrics](#2-verify-current-metrics) below for up-to-date
 function/module/test/coverage numbers -- this section used to duplicate
 those and drift out of sync, so it now just points there.
@@ -557,17 +557,17 @@ pytest --collect-only -q | tail -1
 pytest --cov=pytcl --cov-report=term
 ```
 
-Current metrics (v2.13.0), with the function, module and test counts
-re-measured on main at cda466c2 during v2.14.0 development:
+Current metrics (v2.14.0), with the function, module and test counts
+re-measured on the v2.14.0 release branch:
 - **Functions:** 1,750+ (top-level `def`; measured 1,759 via
   `grep -r "^def " pytcl/ | wc -l`)
 - **Modules:** 222
 - **Tests:** 14,000+ (all passing; measured 14,204 via
   `pytest --collect-only`)
-- **Coverage:** 95.72% as CI's gate measures it (`NUMBA_DISABLE_JIT=1`,
+- **Coverage:** 96.02% as CI's gate measures it (`NUMBA_DISABLE_JIT=1`,
   `--cov-branch`, `--extra all`, no MLX -- the ubuntu-3.11 cell at commit
-  583b651, run 49552823209, the v2.13.0 release PR). CI gate is
-  `--cov-fail-under=92`
+  0322e4d3, run 52999415524, the v2.14.0 release PR). CI gate is
+  `--cov-fail-under=93`
   (the measurement minus the house 3 points).
 
 An earlier version of this list cited "100% MATLAB Parity (NRLMSISE-00, CEKF,
