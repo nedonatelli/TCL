@@ -41,6 +41,8 @@ The v2.14.0 release is about MATLAB parity: the parity baseline is empty
 and the PyIRI legacy model has landed. What has landed is in the
 CHANGELOG's [Unreleased] section; nothing else is open for it.
 
+<!-- roadmap-next:end -->
+
 ### v2.15.0 -- planned
 
 - **PyIRI's spherical-harmonic model** (Servan-Schreiber et al. 2026).
@@ -51,8 +53,6 @@ CHANGELOG's [Unreleased] section; nothing else is open for it.
   profile with an IRI-style bottomside. It is about 1,000 lines and
   needs about 17 MB of coefficients, against 0.5 MB for the legacy port;
   how those ship is undecided.
-
-<!-- roadmap-next:end -->
 
 ---
 
