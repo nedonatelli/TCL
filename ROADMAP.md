@@ -37,16 +37,22 @@ and git history.
 <!-- docs/roadmap.rst includes everything from here to the end marker. -->
 <!-- roadmap-next:start -->
 
-The v2.14.0 release is about MATLAB parity. What has landed so far is in
-the CHANGELOG's [Unreleased] section. Still open for it:
-
-- **PyIRI's spherical-harmonic models.** `pytcl.atmosphere.pyiri` covers
-  PyIRI's legacy CCIR/URSI path; its newer spherical-harmonic models
-  (netCDF coefficients) are a separate port.
-- **`generalized_hypergeometric` overflow** (#308): it returns `inf`
-  for a finite value near 1e307.
+The v2.14.0 release is about MATLAB parity: the parity baseline is empty
+and the PyIRI legacy model has landed. What has landed is in the
+CHANGELOG's [Unreleased] section; nothing else is open for it.
 
 <!-- roadmap-next:end -->
+
+### v2.15.0 -- planned
+
+- **PyIRI's spherical-harmonic model** (Servan-Schreiber et al. 2026).
+  `pytcl.atmosphere.pyiri` covers PyIRI's legacy CCIR/URSI path. The newer
+  model is a separate port: foF2, hmF2 (SHU-2015, AMTB-2013), B0, B1,
+  M(3000)F2 and foEs as spherical-harmonic maps in quasi-dipole latitude
+  and magnetic local time, PyIRI's apex-coordinate fit, and a continuous
+  profile with an IRI-style bottomside. It is about 1,000 lines and
+  needs about 17 MB of coefficients, against 0.5 MB for the legacy port;
+  how those ship is undecided.
 
 ---
 
@@ -321,7 +327,6 @@ what is still open.
 | CuPy tests skip on machines without an NVIDIA GPU | By design; exercised manually on real NVIDIA hardware for 2.0.0 and 2.1.0 (see the CHANGELOG). The manual `GPU` workflow (`.github/workflows/gpu.yml`) has no default runner: `workflow_dispatch` requires a `runner` input, the label of a registered self-hosted runner on an NVIDIA machine, and the job runs on `runs-on: ${{ inputs.runner }}`. No GitHub-hosted GPU runner is provisioned for this repository and no self-hosted runner is registered, so the workflow cannot run yet; the one run against the old `gpu-t4-4-core` default queued and was canceled. Every hardware run to date remains ad hoc |
 | Debye functions are 20-30x slower on large arrays at large x | Open; not claimed by a release |
 | `lambert_w_real` is 1 ulp inside -1/e (2.9e-9 / 1.5e-8 relative) | Inherited from scipy; open |
-| `generalized_hypergeometric` returns `inf` for a finite value near 1e307 (#308) | Open; planned for v2.14.0 |
 | `us_standard_atmosphere_1976` clamps above 86 km | Open; documented as clamping since v2.13.0 |
 | State-ordering converter | Open; carried from the audit, not claimed by a release |
 | The INS 15x15 error-state model rebuild | Open; the strict-xfail inventory in `tests/validation/test_ins_error_matrix.py` is the acceptance list |
