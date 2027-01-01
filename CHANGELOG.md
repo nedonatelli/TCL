@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The MATLAB divergence ledger.** `docs/matlab_divergences.rst` lists
+  every upstream defect pytcl does not copy: 27 in MATLAB TCL (from the
+  `differs-from-matlab` issues) and 2 in PyIRI, each with what pytcl does
+  instead and the test that holds it to a reference independent of MATLAB.
+  A contract test fails if a named test is renamed, removed or loses its
+  `independent_oracle` mark. Two defects gained such a test: MATLAB's IMM
+  keeping the prior model probabilities on a missed detection (checked
+  against exact Markov propagation) and the 26.9 in its mean-tide geoid
+  conversion (checked against NGA's permanent-tide formula). The EnKF
+  type-2 and `cholSemiDef` checks now assert the closed-form gain and a
+  negative eigenvalue instead of leaning on pytcl's own filter.
 - **A gate for MATLAB-only checks.** A test that compares pytcl against
   captured MATLAB output passes just as well when MATLAB is wrong, so a
   second marker, `@pytest.mark.independent_oracle`, tags tests that check

@@ -23,6 +23,10 @@ alongside the code actually work.
   marked test must import (or `importorskip`) a reference library, be marked per
   test or class rather than per module, and name its reference and inputs in a
   `Reference: ...; inputs: ...` docstring line
+- `test_matlab_divergences.py` checks that every test
+  `docs/matlab_divergences.rst` names exists and is marked
+  `independent_oracle`, and that each entry names a migration-map row (or
+  says `(unmapped)`) and an issue
 
 Every one of these was added after the thing it guards had already broken. The
 notebook CI gate ended in `|| echo`, the docs job only failed on ERROR, and
