@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A gate for MATLAB-only checks.** A test that compares pytcl against
+  captured MATLAB output passes just as well when MATLAB is wrong, so a
+  second marker, `@pytest.mark.independent_oracle`, tags tests that check
+  values against a reference independent of MATLAB and of pytcl (mpmath,
+  scipy, geographiclib, astropy/ERFA, closed forms, exact arithmetic).
+  `scripts/matlab_parity_gaps.py --independent` lists the migration-map rows
+  a MATLAB comparison covers but no such test does, and
+  `tests/contract/independent_oracle_baseline.txt` freezes that list so it
+  can only shrink. 108 existing tests qualified and are marked, each with a
+  docstring line naming its reference and inputs; the list starts at 257 of
+  the 310 MATLAB-compared rows.
+
 ## [2.14.0] - 2026-12-31
 
 **This release changes behavior and numerical results.** It is the MATLAB
