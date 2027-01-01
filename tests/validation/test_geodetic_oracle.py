@@ -301,13 +301,17 @@ def test_fukushima_forward_residual_from_the_center_out(a, f):
     assert worst < 2e-8
 
 
+@pytest.mark.independent_oracle
 @pytest.mark.parametrize(
     "point",
     [(1e-300, 0.0, 0.0), (1e-100, 1e-100, 0.0), (30191.81391213, 30191.81391213, 0.0)],
 )
 def test_fukushima_equatorial_plane_is_exact(point):
     """MATLAB's Cart2Ellipse returns alt = -b at these points (its step
-    divides 0 by 0 and it takes them for z-axis points), 2.1e4 m wrong."""
+    divides 0 by 0 and it takes them for z-axis points), 2.1e4 m wrong.
+
+    Reference: the exact equatorial solution lat = 0, alt = p - a; inputs: equatorial-plane points where MATLAB divides 0 by 0.
+    """
     lat, _, h = ecef2geodetic(np.array(point), method="fukushima")
     assert lat == 0.0
     assert h == np.hypot(point[0], point[1]) - WGS84.a

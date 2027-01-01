@@ -436,12 +436,18 @@ class TestCholSemiDefAgainstMatlab:
             got @ got.T, ref @ ref.T, rtol=0, atol=self.RECON_ATOL
         )
 
+    @pytest.mark.independent_oracle
     def test_indefinite_raises_where_matlab_returns_a_wrong_factor(self):
+        """Reference: scipy.linalg.eigvalsh (a negative eigenvalue means no
+        real factor exists); inputs: two indefinite matrices MATLAB factors."""
         # Deliberate deviation: MATLAB floors a negative pivot and returns a
         # factor with L L' far from A; pytcl raises.
+        from scipy.linalg import eigvalsh
+
         data = _cases("tier3_chol_semi_def.csv")
         for name, matlab_error in (("indef_diag", 1.0), ("indef_2", 3.5)):
             a, ref = data[name]["A"], data[name]["lower"]
+            assert eigvalsh(a).min() < 0
             assert np.max(np.abs(ref @ ref.T - a)) == pytest.approx(
                 matlab_error, abs=1e-12
             )

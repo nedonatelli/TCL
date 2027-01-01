@@ -128,9 +128,13 @@ def test_utm_zone(case):
     assert (flipped < 0) == (lat < 0)
 
 
+@pytest.mark.independent_oracle
 def test_utm_zone_above_84_degrees_diverges():
     """MATLAB flags these invalidLat yet applies the Svalbard exception;
-    pytcl's band X is 72 <= lat < 84 as in the standard."""
+    pytcl's band X is 72 <= lat < 84 as in the standard.
+
+    Reference: the UTM standard's band X (72 <= lat < 84); inputs: latitudes of 84 deg and above.
+    """
     rows = [_load("utm_zone.csv")[k] for k in UTM]
     high = [r for r in rows if math.degrees(r["latLon"][0]) >= 84]
     assert len(high) == 2
@@ -161,9 +165,13 @@ def test_pressure_altitude_on_matlab_effective_inputs(case):
     np.testing.assert_allclose(d, c["d"], rtol=MSIS_RTOL, atol=0)
 
 
+@pytest.mark.independent_oracle
 def test_pressure_altitude_diverges_at_sea_level():
     """At 101325 Pa MATLAB returns -24986 m (ghp7 fed 1.01325e7 mbar); pytcl
-    puts sea-level pressure within a few hundred meters of the surface."""
+    puts sea-level pressure within a few hundred meters of the surface.
+
+    Reference: the physical bound that sea-level pressure lies near the surface (loose); inputs: 101325 Pa.
+    """
     c = _load("nrlmsise_alt4pres.csv")["msis1"]
     day, second, pressure, lat, lon, ap, f107, f107a = c["in"]
     assert pressure == 101325.0

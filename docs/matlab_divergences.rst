@@ -1,0 +1,251 @@
+MATLAB Divergences
+==================
+
+pytcl ports the MATLAB Tracker Component Library and treats its source as
+the specification, with one exception: where MATLAB computes a wrong answer,
+pytcl computes the right one. This page lists every such upstream defect
+found so far, what pytcl does instead, and the test that holds pytcl to a
+reference independent of MATLAB. A comparison against MATLAB output alone
+would pass a copied defect, so each test here checks a closed form, an
+exact computation or another library.
+
+Each row also names the GitHub issue (label ``differs-from-matlab``) that
+records the measurement. ``tests/contract/test_matlab_divergences.py``
+checks that every test named here exists and carries the
+``independent_oracle`` mark. The MATLAB source is matlab-tcl at ``a9acd8f``.
+
+See :doc:`matlab_migration_map` for the function mapping.
+
+MATLAB TCL
+----------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 30 22 16 12 6
+
+   * - MATLAB function
+     - Defect
+     - pytcl
+     - Reference
+     - Test
+     - Issue
+   * - ``Cart2Ellipse``
+     - Algorithm 2 divides 0 by 0 in the equatorial plane and returns
+       ``alt = -b``, 2.1e4 m wrong on WGS84.
+     - The exact ``lat = 0``, ``alt = p - a``.
+     - The exact equatorial solution
+     - ``tests/validation/test_geodetic_oracle.py::test_fukushima_equatorial_plane_is_exact``
+     - #237
+   * - ``multipleModelUpdate``
+     - The IMM branch returns the prior model probabilities on a missed
+       detection, dropping one Markov transition while the states take it.
+     - ``Lambda' mu``, normalized, as MATLAB's own GPB branches do.
+     - Exact rational Markov propagation
+     - ``tests/validation/test_multiple_model_matlab.py::test_imm_missed_detection_propagates_the_model_probabilities``
+     - #256
+   * - ``getEGMGeoidHeight``
+     - The mean-tide conversion uses 26.9 where its zero-tide line and the
+       formula use 29.6: up to 3.5 cm at the poles.
+     - 29.6.
+     - NGA's permanent-tide conversion
+     - ``tests/validation/test_geoid_oracle.py::test_tide_system_offsets_follow_the_permanent_tide_formula``
+     - #263
+   * - ``indirectRhumbProblem``
+     - The ``dlat / dpsi`` ratio cancels on nearly east-west legs, losing
+       every digit (kilometers on long legs).
+     - A cancellation-free form, to 4.3e-16.
+     - 40-digit mpmath meridian arc
+     - ``tests/unit/test_rhumb.py::TestRhumbExactOracle::test_distance_near_east_west_ellipsoidal``
+     - #269
+   * - ``directRhumbProblem``
+     - The same cancellation on nearly east-west legs (1.6e-10 rad at
+       89.9999 deg), and a latitude beyond 90 deg past a pole.
+     - A cancellation-free form; NaN past a pole.
+     - 40-digit mpmath rhumb direct problem
+     - ``tests/unit/test_rhumb.py::TestRhumbExactOracle::test_direct_near_east_west``
+     - #269, #323
+   * - ``directRhumbSpherProblem``
+     - A 270 deg heading misses the east-west branch (the azimuth is not
+       wrapped) and returns the start longitude.
+     - The due-west longitude.
+     - The closed-form due-west longitude
+     - ``tests/validation/test_navigation_matlab.py::test_direct_rhumb_spherical_270_degrees_diverges``
+     - #323
+   * - ``directRhumbSpherProblem``
+     - Just outside the east-west branch, ``tan(az) (psi - psi0)`` cancels:
+       9.5e-11 rad off.
+     - 2e-16 rad.
+     - 40-digit mpmath closed form
+     - ``tests/validation/test_navigation_matlab.py::test_direct_rhumb_spherical_near_east_west_matches_closed_form``
+     - #323
+   * - ``greatCircleIntersect``
+     - The spherical-triangle formula assumes both bearings point to the
+       same side of the baseline; otherwise the point is 0.062 rad off the
+       second circle.
+     - Intersects the circle planes; both points lie on both circles.
+     - The circle normals, from their definition
+     - ``tests/validation/test_navigation_matlab.py::test_great_circle_intersect_opposite_sides_diverges``
+     - #323
+   * - ``indirectGeodeticProb``
+     - The bisection bracket stores the unevaluated Newton update, on the
+       wrong side, and cos^2 beta2 - cos^2 beta1 cancels near the equator:
+       nearly antipodal pairs come out 2e7 m short.
+     - Karney's algorithm with a correct bracket and the difference formed
+       without cancellation.
+     - geographiclib
+     - ``tests/validation/test_navigation_matlab.py::test_inverse_geodetic_nearly_antipodal_diverges``
+     - #325
+   * - ``indirectGeodeticProb``
+     - On prolate ellipsoids the nearly antipodal starting estimate leaves it
+       1.97e7 m off.
+     - Converges on prolate ellipsoids.
+     - geographiclib
+     - ``tests/validation/test_navigation_matlab.py::test_inverse_geodetic_prolate_diverges``
+     - #325
+   * - ``solveKeplersEq``
+     - The hyperbolic branch forms ``1 - 1/e``, which carries the rounding
+       of ``1/e``: H 6.4e-11 off at e = 1 + 1e-9.
+     - ``(e - 1) / e``; below 4e-16 relative.
+     - 50-digit mpmath roots
+     - ``tests/validation/test_astro_audit.py::TestAnomalyConversions::test_hyperbolic_kepler_vs_mpmath``
+     - #269
+   * - ``EnKFUpdate``
+     - Type 2 leaves the perturbed-measurement covariance out of the
+       innovation covariance: gain 1.0 where the Kalman gain is 1/3.
+     - Adds the term.
+     - The closed-form Kalman gain
+     - ``tests/validation/test_enkf_esrif.py::TestEnKFConvergesToKalman::test_large_ensemble_gain_matches_kf``
+     - #273
+   * - ``wrapRange``
+     - Returns ``maxBound`` when the result rounds to it, though it
+       documents ``minBound <= wrapVals < maxBound``.
+     - Returns ``minBound``.
+     - Hand-derived half-open values
+     - ``tests/validation/test_core_terrain_audit.py::TestArrayUtilsGroundTruth::test_wrap_to_range_is_half_open``
+     - #275
+   * - ``tria``
+     - Errors on a single-column matrix (``diag`` of an n x 1 factor builds
+       a matrix).
+     - Returns the factor.
+     - The closed form S = abs(A)
+     - ``tests/unit/test_matrix_decompositions.py::TestTria::test_single_column``
+     - #279
+   * - ``cholSemiDef``
+     - Floors a negative pivot and returns a factor with L L' far from an
+       indefinite A.
+     - Raises ``LinAlgError``.
+     - scipy ``eigvalsh`` (A has a negative eigenvalue)
+     - ``tests/validation/test_tier3_matlab.py::TestCholSemiDefAgainstMatlab::test_indefinite_raises_where_matlab_returns_a_wrong_factor``
+     - #291
+   * - ``FCoordTurn2D``
+     - ``(1 - cos(omega T)) / omega`` rounds to 0 for omega below about
+       1e-9: a 100% relative error.
+     - Cancellation-free forms, to 1.2e-16 relative.
+     - 60-digit mpmath
+     - ``tests/validation/test_dynamic_models_matlab.py::TestFCoordTurn2DAgainstMatlab::test_small_omega_matlab_error_is_cancellation``
+     - #292
+   * - ``Cart2Sphere``
+     - ``pi/2 - atan2(z, hypot(x, y))`` cancels near the +z axis: 1.3e-4
+       relative at a polar angle of 1e-12.
+     - ``atan2(hypot(x, y), z)``, a few ulp everywhere.
+     - 60-digit mpmath
+     - ``tests/unit/test_coordinate_systems.py::TestSphericalConversions::test_cart2sphere_standard_polar_angle_relative_accuracy``
+     - #294
+   * - ``TT2TDB``, ``TDB2TT``
+     - The topocentric terms take UT1 from noon where SOFA's ``dtdb``
+       expects it from midnight: up to 4.3 us off.
+     - Midnight-based UT1 from both parts of the date.
+     - pyerfa ``dtdb``
+     - ``tests/validation/test_time_scales_matlab.py::TestRelativistic::test_topocentric_tdb_differs_only_by_noon_based_ut1``
+     - #321
+   * - ``ExponentialD``
+     - ``CDF`` and ``invCDF`` evaluate ``1 - exp(-lambda x)`` and
+       ``-log(1 - p)`` directly: 8.3e-8 relative at 1e-10.
+     - ``expm1`` and ``log1p`` forms.
+     - 50-digit mpmath
+     - ``tests/validation/test_distributions_matlab.py::test_matlab_loses_precision_in_the_tails``
+     - #327
+   * - ``GaussianD``
+     - ``CDF`` cancels in the lower tail (60% off at -8.35 sigma) and
+       ``invCDF`` is 2.3e-9 relative off at p = 1e-10.
+     - Tail-accurate forms.
+     - 50-digit mpmath
+     - ``tests/validation/test_distributions_matlab.py::test_matlab_loses_precision_in_the_tails``
+     - #327
+   * - ``StudentTD``
+     - ``CDF`` is 1.7e-13 relative off at x = -20.
+     - Accurate to rounding.
+     - 50-digit mpmath
+     - ``tests/validation/test_distributions_matlab.py::test_matlab_loses_precision_in_the_tails``
+     - #327
+   * - ``VonMisesD``
+     - ``CDF`` (Hill's series) is up to 1.7e-13 from quadrature.
+     - Within 1.1e-14.
+     - 40-digit mpmath quadrature
+     - ``tests/validation/test_distributions_matlab.py::test_von_mises_cdf_against_quadrature``
+     - #327
+   * - ``fallingFactorial``
+     - Clamps ``gammaln``'s argument at 0, so (2.5, 5) returns 0; errors for
+       x < -1.
+     - The product, 1.40625.
+     - The exact product
+     - ``tests/validation/test_distributions_matlab.py::test_falling_factorial_noninteger_below_n_diverges``
+     - #327
+   * - ``NRLMSISE00Alt4Pres``
+     - Multiplies Pascals by 100 where the millibar conversion divides: it
+       solves for 10,000 times the pressure (-24,986 m at sea level).
+     - Divides by 100.
+     - Sea-level pressure lies near the surface (loose bound)
+     - ``tests/validation/test_coeffs_utm_msis_matlab.py::test_pressure_altitude_diverges_at_sea_level``
+     - #329
+   * - ``findUTMZone``
+     - Flags latitudes of 84 deg and above as invalid yet applies the
+       Svalbard exception there.
+     - Band X is 72 <= lat < 84, as the standard defines it.
+     - The UTM standard's band X
+     - ``tests/validation/test_coeffs_utm_msis_matlab.py::test_utm_zone_above_84_degrees_diverges``
+     - #329
+   * - ``propagateOrbitSGP4``
+     - Passes BSTAR as ``xnddot``, so no propagation has drag.
+     - Applies BSTAR.
+     - The sgp4 package (Vallado's code)
+     - ``tests/validation/test_sgp4_matlab.py::test_drag_diverges_and_pytcl_matches_reference_sgp4``
+     - #331
+   * - ``TLE2SGP4OrbEls`` (unmapped)
+     - Returns the element epoch in TT; deep-space terms read it, moving
+       orbits by up to 300 m over days.
+     - Uses the TLE's UTC epoch, as Vallado's code does.
+     - The sgp4 package (Vallado's code)
+     - ``tests/validation/test_sgp4_matlab.py::test_drag_diverges_and_pytcl_matches_reference_sgp4``
+     - #331
+
+PyIRI
+-----
+
+pytcl's :mod:`pytcl.atmosphere.pyiri` ports PyIRI 0.1.7 under the same
+rule (label ``differs-from-reference``).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 30 22 16 12 6
+
+   * - PyIRI function
+     - Defect
+     - pytcl
+     - Reference
+     - Test
+     - Issue
+   * - ``igrf_library.legendre_poly`` (unmapped)
+     - Differentiates the Legendre functions wrongly for every term with
+       m >= 2 and n >= 3: inclination up to 1.4 deg off, foF2 up to 3.2%.
+     - Inclination from pytcl's IGRF.
+     - IRI-2020 (iricore)
+     - ``tests/validation/test_pyiri.py::test_iri2020_ratios_match_the_docstring_table``
+     - #339
+   * - ``Probability_F1`` (unmapped)
+     - Normalizes the F1 weight by its maximum over the request, so a
+       point's foF1 depends on the other points.
+     - Normalizes by the cap.
+     - Grid invariance
+     - ``tests/validation/test_pyiri.py::test_fof1_does_not_depend_on_other_requested_points``
+     - #339

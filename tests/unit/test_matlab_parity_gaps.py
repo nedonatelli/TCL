@@ -255,7 +255,14 @@ def test_reference_roots_counts_imports_and_importorskip():
 
             def f():
                 erfa = pytest.importorskip("erfa")
+                api = pytest.importorskip("sgp4.api")
             """
         )
     )
-    assert mpg.reference_roots(tree) == {"mpmath", "scipy", "geographiclib", "erfa"}
+    assert mpg.reference_roots(tree) == {
+        "mpmath",
+        "scipy",
+        "geographiclib",
+        "erfa",
+        "sgp4",
+    }

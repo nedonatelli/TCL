@@ -28,7 +28,19 @@ BASELINE = Path(__file__).with_name("independent_oracle_baseline.txt")
 # Test files that hold independent_oracle tests without importing a
 # REFERENCE_IMPORTS module, each with the closed form or enumeration that
 # serves as the reference.
-ORACLE_FILE_EXEMPTIONS: dict[str, str] = {}
+ORACLE_FILE_EXEMPTIONS: dict[str, str] = {
+    "tests/unit/test_matrix_decompositions.py": (
+        "tria's single-column case is checked against the closed form S = |A|"
+    ),
+    "tests/validation/test_coeffs_utm_msis_matlab.py": (
+        "UTM band X is the standard's closed-form rule (72 <= lat < 84), and "
+        "sea-level pressure is checked against the physical bound on altitude"
+    ),
+    "tests/validation/test_pyiri.py": (
+        "the reference is IRI-2020 itself, captured by iricore into "
+        "tests/fixtures/iri/, plus a grid-invariance property"
+    ),
+}
 
 
 def _lines():

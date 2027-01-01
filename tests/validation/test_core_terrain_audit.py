@@ -358,6 +358,7 @@ class TestArrayUtilsGroundTruth:
             assert 0.0 <= wrap_to_360(x) < 360.0
             assert -180.0 <= wrap_to_pm180(x) < 180.0
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize(
         "x, low, high, expected",
         [
@@ -370,6 +371,7 @@ class TestArrayUtilsGroundTruth:
         ],
     )
     def test_wrap_to_range_is_half_open(self, x, low, high, expected):
+        """Reference: hand-derived half-open wrap values; inputs: values at and one ulp around the bounds."""
         assert wrap_to_range(x, low, high) == expected
 
     def test_wrap_to_range_and_degree_wrappers(self):

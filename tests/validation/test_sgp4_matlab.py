@@ -126,12 +126,16 @@ def test_elements_match_tle2sgp4orbels(name):
     np.testing.assert_allclose(got, el, rtol=2e-16, atol=0)
 
 
+@pytest.mark.independent_oracle
 @pytest.mark.parametrize(
     "name", [n for n in sorted(TLES) if _load()[n]["el"].ravel()[6] != 0]
 )
 def test_drag_diverges_and_pytcl_matches_reference_sgp4(name):
     """With its BSTAR, pytcl moves away from MATLAB (which ignores drag) and
-    onto the reference implementation."""
+    onto the reference implementation.
+
+    Reference: the sgp4 package (Vallado's code, UTC epoch); inputs: every captured TLE with nonzero BSTAR, near-Earth and deep-space.
+    """
     api = pytest.importorskip("sgp4.api")
     c = _load()[name]
     tle = parse_tle(*TLES[name])
