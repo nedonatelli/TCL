@@ -5,11 +5,16 @@ references (statically, without importing the test module) the object one of
 its pytcl targets resolves to. Everything is compared by canonical name, so a
 re-export and its defining module count as the same object.
 
+With ``--independent`` it lists instead the rows a MATLAB-fixture test covers
+but no ``@pytest.mark.independent_oracle`` test does: ports whose value checks
+rest on MATLAB alone, where a copied MATLAB defect would go unnoticed.
+
 Usage::
 
     uv run python scripts/matlab_parity_gaps.py
     uv run python scripts/matlab_parity_gaps.py --check BASELINE
     uv run python scripts/matlab_parity_gaps.py --write BASELINE
+    uv run python scripts/matlab_parity_gaps.py --independent --check BASELINE
 """
 
 from __future__ import annotations
@@ -32,8 +37,32 @@ TESTS = ROOT / "tests"
 ROW = re.compile(r"^   \* - ``(\w+)``$")
 TARGET = re.compile(r"``(pytcl\.[A-Za-z0-9_.]+)``")
 MARKER = "matlab_validated"
+ORACLE_MARKER = "independent_oracle"
 
 INDIRECT_ONLY: dict[str, str] = {}
+
+# MATLAB name -> why no reference independent of MATLAB and pytcl exists.
+NO_INDEPENDENT_REFERENCE: dict[str, str] = {}
+
+# MATLAB name -> why the independent_oracle tests that reference it only use
+# it to build inputs, so it stays a gap.
+ORACLE_INDIRECT_ONLY: dict[str, str] = {}
+
+# Top-level modules whose import marks a file as holding a reference.
+REFERENCE_IMPORTS = frozenset(
+    {
+        "mpmath",
+        "scipy",
+        "geographiclib",
+        "astropy",
+        "erfa",
+        "pyproj",
+        "fractions",
+        "decimal",
+        "sympy",
+        "iricore",
+    }
+)
 
 
 class MapRow(NamedTuple):
@@ -95,10 +124,10 @@ def canonical(dotted: str) -> str | None:
     return None
 
 
-def _is_marker(node: ast.expr) -> bool:
+def _is_marker(node: ast.expr, marker: str = MARKER) -> bool:
     if isinstance(node, ast.Call):
         node = node.func
-    return isinstance(node, ast.Attribute) and node.attr == MARKER
+    return isinstance(node, ast.Attribute) and node.attr == marker
 
 
 def _imports(tree: ast.Module) -> dict[str, str]:
@@ -133,29 +162,29 @@ def _dotted(node: ast.expr) -> list[str] | None:
     return None
 
 
-def _body_marked(body: list[ast.stmt]) -> bool:
+def _body_marked(body: list[ast.stmt], marker: str = MARKER) -> bool:
     for node in body:
         if isinstance(node, ast.Assign) and any(
             isinstance(t, ast.Name) and t.id == "pytestmark" for t in node.targets
         ):
-            return any(_is_marker(n) for n in ast.walk(node.value))
+            return any(_is_marker(n, marker) for n in ast.walk(node.value))
     return False
 
 
-def _file_references(tree: ast.Module) -> set[str]:
+def _file_references(tree: ast.Module, marker: str = MARKER) -> set[str]:
     imports = _imports(tree)
     module_defs = {
         n.name: n
         for n in tree.body
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
-    module_marked = _body_marked(tree.body)
+    module_marked = _body_marked(tree.body, marker)
 
     entries: list[tuple[ast.FunctionDef | ast.AsyncFunctionDef, dict]] = []
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             if node.name.startswith("test") and (
-                module_marked or any(_is_marker(d) for d in node.decorator_list)
+                module_marked or any(_is_marker(d, marker) for d in node.decorator_list)
             ):
                 entries.append((node, module_defs))
         elif isinstance(node, ast.ClassDef):
@@ -166,12 +195,13 @@ def _file_references(tree: ast.Module) -> set[str]:
             }
             class_marked = (
                 module_marked
-                or _body_marked(node.body)
-                or any(_is_marker(d) for d in node.decorator_list)
+                or _body_marked(node.body, marker)
+                or any(_is_marker(d, marker) for d in node.decorator_list)
             )
             for method in methods.values():
                 if method.name.startswith("test") and (
-                    class_marked or any(_is_marker(d) for d in method.decorator_list)
+                    class_marked
+                    or any(_is_marker(d, marker) for d in method.decorator_list)
                 ):
                     entries.append((method, {**module_defs, **methods}))
 
@@ -202,11 +232,31 @@ def _file_references(tree: ast.Module) -> set[str]:
     return refs
 
 
-def tagged_references(tests_root: Path) -> set[str]:
+def reference_roots(tree: ast.Module) -> set[str]:
+    """``REFERENCE_IMPORTS`` modules a test file imports or ``importorskip``s."""
+    roots: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            roots |= {alias.name.split(".")[0] for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            roots.add(node.module.split(".")[0])
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "importorskip"
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[0].value, str)
+        ):
+            roots.add(node.args[0].value.split(".")[0])
+    return roots & REFERENCE_IMPORTS
+
+
+def tagged_references(tests_root: Path, marker: str = MARKER) -> set[str]:
     raw: set[str] = set()
     for path in sorted(tests_root.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        raw |= _file_references(tree)
+        raw |= _file_references(tree, marker)
     resolved = (canonical(name) for name in raw)
     return {name for name in resolved if name is not None}
 
@@ -227,6 +277,29 @@ def gaps(rows: list[MapRow], covered: set[str]) -> list[MapRow]:
     return sorted(uncovered, key=lambda r: (r.section, r.matlab.lower()))
 
 
+def oracle_gaps(
+    rows: list[MapRow], matlab_covered: set[str], oracle_covered: set[str]
+) -> list[MapRow]:
+    """Rows a MATLAB-fixture test covers but no independent-oracle test does.
+
+    Rows in ``NO_INDEPENDENT_REFERENCE`` are accounted for and left out; rows
+    in ``ORACLE_INDIRECT_ONLY`` stay gaps even when an oracle test references
+    them.
+    """
+
+    def covered(row: MapRow, refs: set[str]) -> bool:
+        return any(canonical(t) in refs for t in row.targets)
+
+    listed = [
+        row
+        for row in rows
+        if covered(row, matlab_covered)
+        and row.matlab not in NO_INDEPENDENT_REFERENCE
+        and (row.matlab in ORACLE_INDIRECT_ONLY or not covered(row, oracle_covered))
+    ]
+    return sorted(listed, key=lambda r: (r.section, r.matlab.lower()))
+
+
 def format_gaps(rows: list[MapRow]) -> str:
     return "".join(f"{row.section} | {row.matlab}\n" for row in rows)
 
@@ -235,9 +308,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", metavar="BASELINE", type=Path)
     parser.add_argument("--write", metavar="PATH", type=Path)
+    parser.add_argument("--independent", action="store_true")
     args = parser.parse_args(argv)
 
-    actual = format_gaps(gaps(map_rows(), tagged_references(TESTS)))
+    matlab_refs = tagged_references(TESTS)
+    if args.independent:
+        oracle_refs = tagged_references(TESTS, marker=ORACLE_MARKER)
+        actual = format_gaps(oracle_gaps(map_rows(), matlab_refs, oracle_refs))
+    else:
+        actual = format_gaps(gaps(map_rows(), matlab_refs))
     if args.write is not None:
         args.write.write_text(actual, encoding="utf-8", newline="\n")
         return 0

@@ -1,5 +1,6 @@
 """Tests for scripts/matlab_parity_gaps.py."""
 
+import ast
 import textwrap
 
 import pytest
@@ -189,3 +190,72 @@ def test_write_mode_writes_the_gap_list(tmp_path):
     assert mpg.main(["--write", str(out)]) == 0
     rows = mpg.gaps(mpg.map_rows(), mpg.tagged_references(mpg.TESTS))
     assert out.read_bytes() == mpg.format_gaps(rows).encode("utf-8")
+
+
+_ORACLE_SOURCE = """
+import pytest
+from pytcl.core.array_utils import wrap_to_range
+
+@pytest.mark.independent_oracle
+def test_it():
+    wrap_to_range(1.0, 0.0, 1.0)
+"""
+
+
+def test_marker_parameter_selects_oracle_tests(tmp_path):
+    (tmp_path / "test_sample.py").write_text(textwrap.dedent(_ORACLE_SOURCE))
+    target = "pytcl.core.array_utils.wrap_to_range"
+    oracle = mpg.tagged_references(tmp_path, marker="independent_oracle")
+    assert target in oracle
+    assert target not in mpg.tagged_references(tmp_path)
+
+
+_WRAP = "pytcl.core.array_utils.wrap_to_pi"
+
+
+def test_oracle_gaps_lists_matlab_only_rows(monkeypatch):
+    row = mpg.MapRow("S", "wrapToPi", (_WRAP,))
+    assert mpg.oracle_gaps([row], {_WRAP}, set()) == [row]
+    assert mpg.oracle_gaps([row], {_WRAP}, {_WRAP}) == []
+    monkeypatch.setitem(mpg.NO_INDEPENDENT_REFERENCE, "wrapToPi", "reason")
+    assert mpg.oracle_gaps([row], {_WRAP}, set()) == []
+
+
+def test_oracle_indirect_only_row_stays_a_gap_when_covered(monkeypatch):
+    row = mpg.MapRow("S", "wrapToPi", (_WRAP,))
+    monkeypatch.setitem(mpg.ORACLE_INDIRECT_ONLY, "wrapToPi", "builds inputs")
+    assert mpg.oracle_gaps([row], {_WRAP}, {_WRAP}) == [row]
+
+
+def test_rows_without_matlab_coverage_are_not_oracle_gaps():
+    row = mpg.MapRow("S", "wrapToPi", (_WRAP,))
+    assert mpg.oracle_gaps([row], set(), set()) == []
+
+
+def test_independent_write_mode_writes_the_oracle_gap_list(tmp_path):
+    out = tmp_path / "oracle.txt"
+    assert mpg.main(["--independent", "--write", str(out)]) == 0
+    rows = mpg.oracle_gaps(
+        mpg.map_rows(),
+        mpg.tagged_references(mpg.TESTS),
+        mpg.tagged_references(mpg.TESTS, marker="independent_oracle"),
+    )
+    assert out.read_bytes() == mpg.format_gaps(rows).encode("utf-8")
+
+
+def test_reference_roots_counts_imports_and_importorskip():
+    tree = ast.parse(
+        textwrap.dedent(
+            """
+            import numpy as np
+            import mpmath as mp
+            from scipy.stats import norm
+            import pytest
+            Geodesic = pytest.importorskip("geographiclib.geodesic").Geodesic
+
+            def f():
+                erfa = pytest.importorskip("erfa")
+            """
+        )
+    )
+    assert mpg.reference_roots(tree) == {"mpmath", "scipy", "geographiclib", "erfa"}

@@ -192,6 +192,7 @@ POINTS_DEG = [
 ]
 
 
+@pytest.mark.independent_oracle
 @pytest.mark.parametrize("lat_deg,lon_deg", POINTS_DEG)
 def test_geoid_height_uses_geocentric_latitude_at_the_ellipsoid_radius(
     lat_deg, lon_deg
@@ -203,6 +204,7 @@ def test_geoid_height_uses_geocentric_latitude_at_the_ellipsoid_radius(
     ``q0``, about 3e-7 m of geoid (measured 0.9e-7 to 2.9e-7 m here); the
     oracle computes J2 in mpmath and does not share that cancellation.
     The geocentric-latitude defect is meters.
+    Reference: from-scratch mpmath Legendre sums, Bruns' formula and numerical gradients; inputs: a few points from -70 to 45 deg latitude.
     """
     lat, lon = np.radians(lat_deg), np.radians(lon_deg)
     coef = create_test_coefficients(n_max=10)
@@ -236,6 +238,7 @@ def test_clenshaw_geoid_of_pure_reference_field_is_zero(lat_deg, lon_deg):
     assert N == pytest.approx(0.0, abs=1e-6)
 
 
+@pytest.mark.independent_oracle
 @pytest.mark.parametrize("lat_deg,lon_deg", [(0.0, 0.0), (45.0, 10.0), (-70.0, 45.0)])
 def test_clenshaw_geoid_matches_bruns_formula_at_the_true_point(lat_deg, lon_deg):
     """A C20 delta over the reference field follows Bruns' formula at the
@@ -246,6 +249,7 @@ def test_clenshaw_geoid_matches_bruns_formula_at_the_true_point(lat_deg, lon_deg
     actually depends on both halves of the task 2.2 fix; see the fix
     report's revert-check for confirmation that it fails if either half
     (geocentric latitude, or true radius) is reverted alone.
+    Reference: from-scratch mpmath Legendre sums, Bruns' formula and numerical gradients; inputs: a few points from -70 to 45 deg latitude.
     """
     n_max = 2
     delta = 1.0e-8
@@ -289,6 +293,7 @@ def _independent_zonal_disturbing_potential(r, lat_gc, R, GM, delta, n=2):
     return GM / r * (R / r) ** n * full_norm_legendre(n, 0, x) * delta
 
 
+@pytest.mark.independent_oracle
 @pytest.mark.parametrize(
     "lat_deg,lon_deg,h",
     [(45.0, 10.0, 1000.0), (-70.0, 45.0, 500.0), (89.9, 0.0, 2000.0)],
@@ -305,6 +310,7 @@ def test_gravity_disturbance_uses_geocentric_latitude_at_true_radius(
     to discriminate the defect: at h=0 the radius half is invisible
     (R + 0 == R), and at the pole/equator geodetic and geocentric
     latitude coincide.
+    Reference: from-scratch mpmath Legendre sums, Bruns' formula and numerical gradients; inputs: a few points from -70 to 45 deg latitude.
     """
     n_max = 2
     delta = 1.0e-8

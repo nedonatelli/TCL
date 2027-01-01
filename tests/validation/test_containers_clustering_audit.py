@@ -551,7 +551,9 @@ def test_prune_mixture_renormalizes():
     assert abs(pruned[0].weight - 1.0) < 1e-15
 
 
+@pytest.mark.independent_oracle
 def test_gaussian_mixture_class():
+    """Reference: scipy.stats.multivariate_normal; nominal inputs only."""
     from scipy.stats import multivariate_normal
 
     gm = GaussianMixture()

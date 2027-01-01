@@ -215,6 +215,7 @@ testpaths = ["tests"]
 markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
     "matlab_validated: tests validated against MATLAB reference output",
+    "independent_oracle: tests checking values against a reference independent of MATLAB and of pytcl",
     "benchmark: marks tests as benchmarks",
     "light: marks benchmark as part of light (PR) suite",
     "full: marks benchmark as part of full (main) suite",

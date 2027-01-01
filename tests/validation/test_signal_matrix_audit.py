@@ -932,23 +932,31 @@ class TestDistributions:
         assert_allclose(d.cdf(d.ppf(q)), q, atol=1e-9)
         assert_allclose(np.exp(d.logpdf(points)), d.pdf(points), rtol=1e-10)
 
+    @pytest.mark.independent_oracle
     def test_gaussian(self):
+        """Reference: closed-form moments and scipy quadrature of the density; nominal inputs only."""
         self._check_univariate(
             Gaussian(2.0, 4.0), (-30, 30), 2.0, 4.0, np.array([0.0, 2.0, 5.0])
         )
         assert Gaussian(0, 1).pdf(0) == pytest.approx(1 / np.sqrt(2 * np.pi))
 
+    @pytest.mark.independent_oracle
     def test_uniform(self):
+        """Reference: closed-form moments and scipy quadrature of the density; nominal inputs only."""
         self._check_univariate(
             Uniform(1.0, 3.0), (0.9, 3.1), 2.0, 4.0 / 12, np.array([1.5, 2.5])
         )
 
+    @pytest.mark.independent_oracle
     def test_exponential(self):
+        """Reference: closed-form moments and scipy quadrature of the density; nominal inputs only."""
         self._check_univariate(
             Exponential(2.0), (0, 40), 0.5, 0.25, np.array([0.1, 1.0])
         )
 
+    @pytest.mark.independent_oracle
     def test_gamma_rate_and_scale(self):
+        """Reference: closed-form moments and scipy quadrature of the density; nominal inputs only."""
         self._check_univariate(
             Gamma(3.0, rate=2.0), (0, 60), 1.5, 0.75, np.array([0.5, 2.0])
         )
@@ -957,27 +965,37 @@ class TestDistributions:
         with pytest.raises(ValueError, match=r"Specify either rate or scale, not both"):
             Gamma(3.0, rate=1.0, scale=1.0)
 
+    @pytest.mark.independent_oracle
     def test_chi_squared(self):
+        """Reference: closed-form moments and scipy quadrature of the density; nominal inputs only."""
         self._check_univariate(ChiSquared(5), (0, 100), 5.0, 10.0, np.array([1.0, 5.0]))
 
+    @pytest.mark.independent_oracle
     def test_student_t(self):
+        """Reference: closed-form moments and scipy quadrature of the density; nominal inputs only."""
         d = StudentT(5.0, loc=1.0, scale=2.0)
         self._check_univariate(d, (-200, 200), 1.0, 4.0 * 5 / 3, np.array([0.0, 1.0]))
         assert np.isinf(StudentT(1.5).var())
 
+    @pytest.mark.independent_oracle
     def test_beta(self):
+        """Reference: closed-form moments and scipy quadrature of the density; nominal inputs only."""
         self._check_univariate(
             Beta(2.0, 3.0), (0, 1), 0.4, 6.0 / (25 * 6), np.array([0.2, 0.7])
         )
 
+    @pytest.mark.independent_oracle
     def test_poisson_pmf(self):
+        """Reference: closed-form moments and scipy quadrature of the density; nominal inputs only."""
         d = Poisson(3.0)
         k = np.arange(0, 60)
         assert np.sum(d.pdf(k)) == pytest.approx(1.0, abs=1e-12)
         assert d.mean() == 3.0 and d.var() == 3.0
         assert d.pdf(2) == pytest.approx(scipy.stats.poisson(3.0).pmf(2))
 
+    @pytest.mark.independent_oracle
     def test_von_mises(self):
+        """Reference: closed-form moments and scipy quadrature of the density; nominal inputs only."""
         d = VonMises(mu=0.5, kappa=2.0)
         integral, _ = quad(lambda x: float(d.pdf(x)), 0.5 - np.pi, 0.5 + np.pi)
         assert integral == pytest.approx(1.0, abs=1e-8)
@@ -1164,7 +1182,9 @@ class TestDecompositions:
         assert_allclose(A[:, P], Q @ R, atol=1e-10)
         assert_allclose(Q.T @ Q, np.eye(3), atol=1e-10)
 
+    @pytest.mark.independent_oracle
     def test_null_space(self):
+        """Reference: scipy.linalg.null_space and the defining property; nominal inputs only."""
         A = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
         N = null_space(A)
         assert N.shape == (3, 1)

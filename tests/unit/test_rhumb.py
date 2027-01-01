@@ -218,7 +218,9 @@ class TestRhumbExactOracle:
     ``dlat`` = 1.2e-12 rad), and pole-to-pole legs, where the v2.12 midpoint
     meridional radius was 98.7 km off."""
 
+    @pytest.mark.independent_oracle
     def test_distance_near_east_west_ellipsoidal(self):
+        """Reference: 40-digit mpmath meridian arc and isometric latitude; inputs: nearly constant-latitude legs."""
         lat, dlats = _near_east_west_legs()
         dlon = np.radians(90.0)
         worst = 0.0
@@ -229,7 +231,9 @@ class TestRhumbExactOracle:
         # measured 4.3e-16
         assert worst < 1e-15
 
+    @pytest.mark.independent_oracle
     def test_distance_near_east_west_spherical(self):
+        """Reference: 40-digit mpmath isometric latitude; inputs: nearly constant-latitude legs."""
         lat, dlats = _near_east_west_legs()
         dlon = np.radians(90.0)
         worst = 0.0
@@ -240,8 +244,10 @@ class TestRhumbExactOracle:
         # measured 4.3e-16
         assert worst < 1e-15
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("ellipsoidal", [True, False])
     def test_inverse_random_legs(self, ellipsoidal):
+        """Reference: 40-digit mpmath rhumb inverse; inputs: 40 random legs within 89 deg of the equator, ellipsoid and sphere."""
         rng = np.random.default_rng(11)
         a, e2 = (_A, _E2) if ellipsoidal else (_R_SPH, 0)
         worst_d = worst_b = 0.0
@@ -281,8 +287,10 @@ class TestRhumbExactOracle:
         # measured 6.7e-15 (the elliptic difference loses a few digits)
         assert worst < 2e-14
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("ellipsoidal", [True, False])
     def test_direct_random_legs(self, ellipsoidal):
+        """Reference: 40-digit mpmath rhumb direct problem; inputs: random legs, ellipsoid and sphere."""
         rng = np.random.default_rng(13)
         a, e2 = (_A, _E2) if ellipsoidal else (_R_SPH, 0)
         worst = 0.0
@@ -306,8 +314,10 @@ class TestRhumbExactOracle:
         # measured 4.4e-9 m (last-bit rounding of the output radians)
         assert worst < 2e-8
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("ellipsoidal", [True, False])
     def test_direct_near_east_west(self, ellipsoidal):
+        """Reference: 40-digit mpmath rhumb direct problem; inputs: nearly constant-latitude legs, ellipsoid and sphere."""
         lat = np.radians(30.0)
         a, e2 = (_A, _E2) if ellipsoidal else (_R_SPH, 0)
         worst = 0.0

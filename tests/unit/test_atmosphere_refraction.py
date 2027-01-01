@@ -55,7 +55,9 @@ class TestSimpleAstroRefParamsMatlab:
         radio = simple_astro_ref_params(0.5, 101325.0, 288.15, 0.03)
         assert opt.a != pytest.approx(radio.a, rel=1e-3)
 
+    @pytest.mark.independent_oracle
     def test_matches_pyerfa_when_available(self):
+        """Reference: pyerfa refco; nominal inputs only."""
         erfa = pytest.importorskip("erfa")
         for rh, P, T, wl in [
             (0.0, 101325.0, 288.15, 0.574e-6),

@@ -244,8 +244,10 @@ class TestMarcumQAgainstMatlab:
         wrong = np.abs(q[sel][deep] - got[deep]) > 0.5 * got[deep]
         assert wrong.all()
 
+    @pytest.mark.independent_oracle
     def test_matlab_warns_for_large_alpha_and_pytcl_stays_accurate(self):
         # Benton's loop is capped at 5000 iterations, so alpha >= 200 warns.
+        """Reference: scipy.stats.ncx2; inputs: alpha >= 200, where MATLAB warns."""
         mu, alpha, beta, q, _, warned = _marcum()
         big = (warned == 1) & (alpha >= 200)
         assert big.sum() == 80
@@ -272,8 +274,10 @@ class TestMarcumQAgainstMatlab:
             _marcum_pytcl(mu[sel], alpha[sel], beta[sel]), 1.0
         )
 
+    @pytest.mark.independent_oracle
     @pytest.mark.skipif(not _HAS_MPMATH, reason="mpmath not installed")
     def test_pytcl_matches_mpmath_in_the_deep_tail(self):
+        """Reference: 40-digit mpmath; inputs: 180 deep-tail points."""
         import mpmath
 
         mu, alpha, beta, q, _, warned = _marcum()
@@ -342,8 +346,10 @@ class TestDebyeAgainstMatlab:
             assert raw[x == 0][0] == 0.0
             assert debye(n, 0.0)[0] == 1.0
 
+    @pytest.mark.independent_oracle
     @pytest.mark.skipif(not _HAS_MPMATH, reason="mpmath not installed")
     def test_pytcl_is_closer_to_mpmath_at_small_x(self):
+        """Reference: 30-digit mpmath quadrature; inputs: x = 1e-6."""
         import mpmath
 
         case = _cases("tier3_debye.csv")["debye1"]
@@ -671,7 +677,9 @@ class TestTriangleAreaAgainstMatlab:
                 case["Apos"][0, 0], rel=self.RTOL, abs=0
             )
 
+    @pytest.mark.independent_oracle
     def test_far_from_origin_matches_exact_not_matlab(self):
+        """Reference: exact rational arithmetic; inputs: triangles far from the origin."""
         data = _cases("tier3_triangle_area.csv")
         for name in ("tri5", "tri6", "tri8"):
             case = data[name]

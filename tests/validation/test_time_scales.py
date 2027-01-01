@@ -74,44 +74,56 @@ def _astropy(jd1, jd2, scale):
 
 
 class TestAgainstAstropy:
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("jd1,jd2", EPOCHS)
     def test_tt_to_tcg(self, jd1, jd2):
+        """Reference: astropy Time (ERFA); inputs: five two-part dates from 1950 to 2050, including non-canonical splits."""
         got = sum(tt2tcg(jd1, jd2))
         ref = _astropy(jd1, jd2, "tt").tcg
         np.testing.assert_allclose(got, ref.jd1 + ref.jd2, rtol=0, atol=1e-9 / 86400)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("jd1,jd2", EPOCHS)
     def test_tdb_to_tcb(self, jd1, jd2):
+        """Reference: astropy Time (ERFA); inputs: five two-part dates from 1950 to 2050, including non-canonical splits."""
         got = sum(tdb2tcb(jd1, jd2))
         ref = _astropy(jd1, jd2, "tdb").tcb
         np.testing.assert_allclose(got, ref.jd1 + ref.jd2, rtol=0, atol=1e-9 / 86400)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("jd1,jd2", EPOCHS)
     def test_tt_to_tdb(self, jd1, jd2):
         # Astropy's TT->TDB uses the same Fairhead-Bretagnon series
         # with its own UT argument; agreement to 10 microseconds is
         # far inside the series' 10-nanosecond-scale disagreement
         # budget quoted for different UT approximations.
+        """Reference: astropy Time (ERFA); inputs: five two-part dates from 1950 to 2050, including non-canonical splits."""
         got = sum(tt2tdb(jd1, jd2))
         ref = _astropy(jd1, jd2, "tt").tdb
         np.testing.assert_allclose(got, ref.jd1 + ref.jd2, rtol=0, atol=1e-5 / 86400)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("jd1,jd2", EPOCHS)
     def test_besselian_epoch(self, jd1, jd2):
+        """Reference: astropy Time (ERFA); inputs: five two-part dates from 1950 to 2050, including non-canonical splits."""
         got = tdb2besselian_epoch(jd1, jd2)
         ref = _astropy(jd1, jd2, "tdb").byear
         np.testing.assert_allclose(got, ref, rtol=0, atol=1e-10)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("jd1,jd2", EPOCHS)
     def test_julian_epoch(self, jd1, jd2):
+        """Reference: astropy Time (ERFA); inputs: five two-part dates from 1950 to 2050, including non-canonical splits."""
         got = jul_date2jul_epoch(jd1, jd2)
         ref = _astropy(jd1, jd2, "tt").jyear
         np.testing.assert_allclose(got, ref, rtol=0, atol=1e-10)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("jd1,jd2", EPOCHS)
     def test_gmst(self, jd1, jd2):
         # Astropy computes sidereal time from UT1; with delta_t_ut1=0
         # our UT1 equals TT, so build the astropy time the same way.
+        """Reference: astropy Time (ERFA); inputs: five two-part dates from 1950 to 2050, including non-canonical splits."""
         t = astropy_time.Time(jd1, jd2, format="jd", scale="ut1")
         t_tt = astropy_time.Time(jd1, jd2, format="jd", scale="tt")
         ref = t.sidereal_time("mean", "greenwich", model="IAU2006").radian

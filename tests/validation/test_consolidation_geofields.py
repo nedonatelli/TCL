@@ -226,6 +226,7 @@ def test_reference_field_matches_closed_form_normal_potential(lat_deg, h):
     assert abs(float(series - truth)) < 1.0e-5
 
 
+@pytest.mark.independent_oracle
 def test_geoid_of_the_exact_normal_field_is_zero():
     """A field that is exactly the WGS84 normal field (40-digit zonals in
     the EGM frame, central term 1) has zero disturbing potential beyond
@@ -233,7 +234,10 @@ def test_geoid_of_the_exact_normal_field_is_zero():
     zero-degree term and ``clenshaw_geoid`` to 0. Both are within 3.5e-7 m
     of that (the q0 cancellation in ``ellipsGravCoeffs``) over latitudes
     -90 to 90 deg every 5 deg; v2.11.1 gave 0.38 mm (``geoid_height``) and
-    1.52 mm (``clenshaw_geoid``)."""
+    1.52 mm (``clenshaw_geoid``).
+
+    Reference: analytic zero: the field equals the normal field (40-digit mpmath zonals); inputs: 37 latitudes from -90 to 90 deg.
+    """
     n_max = 20
     C = np.zeros((n_max + 1, n_max + 1))
     S = np.zeros_like(C)

@@ -402,6 +402,7 @@ class TestRhumbReference:
         sol = solve_ivp(f, [0, dist], [lat0, lon0], rtol=1e-12, atol=1e-14)
         return sol.y[0][-1], sol.y[1][-1]
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize(
         "lat1,lon1,brg,dist",
         [
@@ -413,6 +414,7 @@ class TestRhumbReference:
         ],
     )
     def test_direct_spherical_vs_ode(self, lat1, lon1, brg, dist):
+        """Reference: scipy ODE integration and quadrature of the rhumb-line equations; nominal inputs only."""
         got = direct_rhumb_spherical(lat1, lon1, brg, dist)
         ref = self._lox_ode(brg, dist, lat1, lon1, ellipsoidal=False)
         assert got.lat == pytest.approx(ref[0], abs=1e-10)
@@ -458,9 +460,11 @@ class TestRhumbReference:
         b = rhumb_bearing(d(10), d(170), d(10), d(-170))
         assert b == pytest.approx(np.pi / 2, abs=1e-9)
 
+    @pytest.mark.independent_oracle
     def test_direct_ellipsoidal_vs_ode(self):
         # The ellipsoidal direct problem integrates the exact meridian arc;
         # measured 2.2e-6 m, the ODE oracle's own tolerance (rtol 1e-12).
+        """Reference: scipy ODE integration and quadrature of the rhumb-line equations; nominal inputs only."""
         for lat1, lon1, brg, dist in [
             (d(40), d(-74), d(78), 5.8e6),
             (d(-30), d(100), d(200), 4e6),
@@ -487,8 +491,10 @@ class TestRhumbReference:
             dlon = (dst.lon - lo2 + np.pi) % (2 * np.pi) - np.pi
             assert abs(dlon) < 1e-8
 
+    @pytest.mark.independent_oracle
     def test_distance_ellipsoidal_moderate_leg(self):
         # NYC->London leg: reference distance = meridian arc / cos(bearing)
+        """Reference: scipy ODE integration and quadrature of the rhumb-line equations; nominal inputs only."""
         from scipy.integrate import quad
 
         a, e2 = WGS84.a, WGS84.e2

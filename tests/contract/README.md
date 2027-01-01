@@ -16,6 +16,13 @@ alongside the code actually work.
 - `test_matlab_parity.py` freezes the migration-map rows with no
   `@pytest.mark.matlab_validated` test in `matlab_parity_baseline.txt`; the list
   may only shrink
+- `test_independent_oracle.py` freezes the rows a `matlab_validated` test covers
+  but no `@pytest.mark.independent_oracle` test does, in
+  `independent_oracle_baseline.txt`: ports whose value checks rest on MATLAB
+  alone, where a copied MATLAB defect would pass. The list may only shrink; a
+  marked test must import (or `importorskip`) a reference library, be marked per
+  test or class rather than per module, and name its reference and inputs in a
+  `Reference: ...; inputs: ...` docstring line
 
 Every one of these was added after the thing it guards had already broken. The
 notebook CI gate ended in `|| echo`, the docs job only failed on ERROR, and

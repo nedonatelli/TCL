@@ -221,7 +221,9 @@ class TestLinearEquivalence:
         np.testing.assert_allclose(pred.x, F @ X0 + B @ u)
         np.testing.assert_allclose(pred.P, F @ P0 @ F.T + Q)
 
+    @pytest.mark.independent_oracle
     def test_kf_likelihood(self):
+        """Reference: scipy.stats.multivariate_normal density; nominal inputs only."""
         pred = kf_predict(X0, P0, F, Q)
         upd = kf_update(pred.x, pred.P, ZS[0], H, R)
         S = H @ pred.P @ H.T + R
@@ -553,9 +555,13 @@ def _H_rb(x):
 
 
 class TestNonlinearConsistency:
+    @pytest.mark.independent_oracle
     def test_nees_chi2_consistency(self):
         """UKF and EKF NEES must be chi-squared consistent on a mildly
-        nonlinear range-bearing tracking problem (seeded Monte Carlo)."""
+        nonlinear range-bearing tracking problem (seeded Monte Carlo).
+
+        Reference: chi-squared NEES bounds (scipy.stats), seeded Monte Carlo; inputs: a mildly nonlinear range-bearing track.
+        """
         F4 = np.eye(4)
         F4[0, 1] = F4[2, 3] = 1.0
         Q4 = np.kron(np.eye(2), np.array([[1 / 3, 1 / 2], [1 / 2, 1.0]])) * 0.01
@@ -1130,9 +1136,13 @@ class TestParticleFilters:
             np.cov(st.particles.T), np.diag([0.5, 2.0]), atol=0.05
         )
 
+    @pytest.mark.independent_oracle
     def test_update_weights_and_log_likelihood(self):
         """Weight update is Bayes' rule; the returned log-likelihood must
-        match the analytic KF marginal p(z) = N(z; 0, P0 + R)."""
+        match the analytic KF marginal p(z) = N(z; 0, P0 + R).
+
+        Reference: the analytic Kalman marginal via scipy.stats; nominal inputs only.
+        """
         rng = np.random.default_rng(3)
         Np = 200000
         Rm = np.array([[0.4]])

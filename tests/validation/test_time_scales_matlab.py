@@ -182,6 +182,7 @@ class TestRelativistic:
             GEOCENTRIC_TDB_TOL_S
         )
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize(
         "case",
         [c for c in _REL if "tdb" in c[1] and c[1]["clock"].size],
@@ -190,6 +191,7 @@ class TestRelativistic:
     def test_topocentric_tdb_differs_only_by_noon_based_ut1(self, case):
         # #321: MATLAB's UT1 fraction is frac(JD), counted from noon; SOFA's
         # is from midnight. MATLAB - pytcl must be exactly that effect.
+        """Reference: pyerfa dtdb; inputs: a clock location, noon- versus midnight-based UT1."""
         _, c = case
         jd = _pair(c["jul"])
         dt = c["deltaT"].item()

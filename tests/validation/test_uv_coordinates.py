@@ -187,11 +187,15 @@ class TestStateCart2Ruv:
         np.testing.assert_allclose(state_cart2ruv(X), want, rtol=1e-14, atol=0)
         np.testing.assert_allclose(state_cart2ruv(X[:6]), want[:6], rtol=1e-14, atol=0)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("k", range(5))
     def test_derivatives_match_the_definition(self, k):
         """REFERENCE: r = |p(t)|, u = x(t) / r, v = y(t) / r with
         p(t) = p + v t + a t^2 / 2, differentiated at t = 0 in 50-digit
-        mpmath (measured agreement 5.6e-16 relative)."""
+        mpmath (measured agreement 5.6e-16 relative).
+
+        Reference: 50-digit mpmath derivatives of the definition; nominal inputs only.
+        """
         import mpmath as mp
 
         from pytcl.coordinate_systems.conversions.uv import state_cart2ruv

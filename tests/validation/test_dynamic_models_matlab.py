@@ -116,8 +116,10 @@ class TestFCoordTurn2DAgainstMatlab:
         expected = ref["F"][np.ix_(self.PERM, self.PERM)][:4, :4]
         np.testing.assert_allclose(F, expected, atol=self._atol(omega), rtol=0)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("case", _SMALL_OMEGA_CASES)
     def test_small_omega_matlab_error_is_cancellation(self, case):
+        """Reference: 60-digit mpmath (1 - cos(omega T)) / omega; inputs: omega*T down to 1e-12."""
         ref = _load("dynamic_models_coord_turn.csv")[case]
         omega, T = ref["omega"][0, 0], ref["T"][0, 0]
         import mpmath as mp

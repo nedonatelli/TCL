@@ -113,29 +113,39 @@ def _debye_value(n, x):
 class TestDebyeValues:
     """D_n(x) against 30-digit quadrature, rel 1e-13."""
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("n", _ORDERS)
     @pytest.mark.parametrize("x", _XS)
     def test_grid(self, n, x):
+        """Reference: mpmath quadrature of the Debye integral; inputs: the order-by-x grid."""
         assert _debye_value(n, x) == pytest.approx(
             float(_debye_oracle(n, x)), rel=1e-13, abs=0
         )
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("n", _BOUNDARY_ORDERS)
     @pytest.mark.parametrize("x", _BOUNDARY_XS)
     def test_small_x_branch_boundary(self, n, x):
-        """x in [0.99, 2.0] straddles the former x0 = 1 and x0 = 2 switches."""
+        """x in [0.99, 2.0] straddles the former x0 = 1 and x0 = 2 switches.
+
+        Reference: mpmath quadrature of the Debye integral; inputs: x in [0.99, 2.0] across the old branch switches.
+        """
         assert _debye_value(n, x) == pytest.approx(
             float(_debye_oracle(n, x)), rel=1e-13, abs=0
         )
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize(("n", "x"), _SWITCH_POINTS)
     def test_large_x_regime_boundary(self, n, x):
+        """Reference: mpmath quadrature of the Debye integral; inputs: the large-x regime switch points."""
         assert _debye_value(n, x) == pytest.approx(
             float(_debye_oracle(n, x)), rel=1e-13, abs=0
         )
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("n", (1, 3, 12, 50))
     def test_array_input_matches_oracle_elementwise(self, n):
+        """Reference: mpmath quadrature of the Debye integral; inputs: array input, n in {1, 3, 12, 50}."""
         x = np.array([0.5, 2.0, 17.0, 150.0])
         got = debye(n, x)
         expected = [float(_debye_oracle(n, float(v))) for v in x]
@@ -215,14 +225,18 @@ class TestDebyeNegativeX:
         reflected = float(_debye_oracle(n, -x)) + n * (-x) / (n + 1)
         assert want == pytest.approx(reflected, rel=1e-13, abs=0)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("n", (1, 3, 4, 10))
     @pytest.mark.parametrize("x", (-0.5, -1.0))
     def test_negative_x_matches_signed_quadrature(self, n, x):
+        """Reference: signed mpmath quadrature; inputs: x = -0.5 and -1."""
         assert _debye_value(n, x) == pytest.approx(
             float(_debye_oracle(n, x)), rel=1e-13, abs=0
         )
 
+    @pytest.mark.independent_oracle
     def test_negative_element_in_array(self):
+        """Reference: signed mpmath quadrature; inputs: an array with a negative element."""
         got = debye(3, np.array([-1.0, 0.0, 1.0]))
         want = [float(_debye_oracle(3, -1.0)), 1.0, float(_debye_oracle(3, 1.0))]
         np.testing.assert_allclose(got, want, rtol=1e-13, atol=0)
