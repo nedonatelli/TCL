@@ -6,7 +6,6 @@ Astronomical Code | orbEls2State
 Astronomical Code | propagateOrbitKepler
 Astronomical Code | propagateOrbitSGP4
 Astronomical Code | readJPLEphem
-Astronomical Code | solveKeplersEq
 Astronomical Code | state2OrbEls
 Atmosphere and Refraction | absHumid2NumberDensH2O
 Atmosphere and Refraction | absHumid2RelHumid
@@ -28,7 +27,6 @@ Atmosphere and Refraction | relHumid2SpecHumid
 Atmosphere and Refraction | removeAstroRefrac
 Atmosphere and Refraction | ruv2CartStdRefrac
 Atmosphere and Refraction | ruv2CartStdRefracCubature
-Atmosphere and Refraction | simpAstroRefParam
 Atmosphere and Refraction | SinclairAtmos
 Atmosphere and Refraction | specHumid2AbsHumid
 Atmosphere and Refraction | specHumid2RelHumid
@@ -59,14 +57,11 @@ Coordinate Systems | calcSpherJacob
 Coordinate Systems | calcSpherRRJacob
 Coordinate Systems | cameraCoords2UVCoords
 Coordinate Systems | cameraCoords2UVCoordsCubature
-Coordinate Systems | Cart2Ellipse
 Coordinate Systems | Cart2EllipsHarmon
 Coordinate Systems | Cart2Pol
 Coordinate Systems | Cart2Ruv
-Coordinate Systems | Cart2Sphere
 Coordinate Systems | ECEF2ENU
 Coordinate Systems | ECEF2NED
-Coordinate Systems | ellips2Cart
 Coordinate Systems | ENU2ECEF
 Coordinate Systems | findUTMZone
 Coordinate Systems | getEllipsHarmAxes
@@ -74,7 +69,6 @@ Coordinate Systems | GPS2TAI
 Coordinate Systems | GPS2UTC
 Coordinate Systems | HessianChainRule
 Coordinate Systems | HessianOfAffineTransFun
-Coordinate Systems | JulDate2JulEpoch
 Coordinate Systems | JulEpoch2JulDate
 Coordinate Systems | monostatRuv2CartTaylor
 Coordinate Systems | NED2ECEF
@@ -84,12 +78,10 @@ Coordinate Systems | pol2Cart
 Coordinate Systems | polAngGradient
 Coordinate Systems | polarU2DCrossGrad
 Coordinate Systems | polarU2DCrossHessian
-Coordinate Systems | quat2RotMat
 Coordinate Systems | rangeGradient
 Coordinate Systems | rangeHessian
 Coordinate Systems | rangeRateGradient
 Coordinate Systems | rotAxis2Vec
-Coordinate Systems | rotMat2Quat
 Coordinate Systems | ruv2Cart
 Coordinate Systems | ruv2Ruv
 Coordinate Systems | ruv2RuvCubature
@@ -98,24 +90,17 @@ Coordinate Systems | spherAngGradient
 Coordinate Systems | spherAngHessian
 Coordinate Systems | spherAngUvCrossGrad
 Coordinate Systems | spherAngUvCrossHessian
-Coordinate Systems | stateCart2Ruv
 Coordinate Systems | stateRuv2Cart
 Coordinate Systems | TAI2GPS
 Coordinate Systems | TAI2TT
 Coordinate Systems | TAI2UTC
 Coordinate Systems | TCB2TDB
 Coordinate Systems | TCG2TT
-Coordinate Systems | TDB2BesselEpoch
-Coordinate Systems | TDB2TCB
-Coordinate Systems | TDB2TT
 Coordinate Systems | TDOAGradient
 Coordinate Systems | TT2GAST
-Coordinate Systems | TT2GMST
 Coordinate Systems | TT2LAST
 Coordinate Systems | TT2LMST
 Coordinate Systems | TT2TAI
-Coordinate Systems | TT2TCG
-Coordinate Systems | TT2TDB
 Coordinate Systems | TT2UTC
 Coordinate Systems | uGradient2D
 Coordinate Systems | uGradient3D
@@ -143,12 +128,9 @@ Dynamic Estimation | calcQMCKalmanGain
 Dynamic Estimation | correctAssocProbApprox
 Dynamic Estimation | cubKalUpdate
 Dynamic Estimation | discCubKalPred
-Dynamic Estimation | discEKFPred
-Dynamic Estimation | discKalPred
 Dynamic Estimation | DiscPriorPModel
 Dynamic Estimation | discQMCKalPred
 Dynamic Estimation | EKalmanBatchSmoother
-Dynamic Estimation | EKFUpdate
 Dynamic Estimation | EnKFDiscPred
 Dynamic Estimation | EnKFUpdate
 Dynamic Estimation | ESRIFDiscPred
@@ -164,7 +146,6 @@ Dynamic Estimation | KalmanBatchSmoother
 Dynamic Estimation | KalmanFIRSmoother
 Dynamic Estimation | KalmanFIRSmootherCoeffs
 Dynamic Estimation | KalmanIntervalSmoother
-Dynamic Estimation | KalmanUpdate
 Dynamic Estimation | linTargetIsUntrackable
 Dynamic Estimation | multipleModelPred
 Dynamic Estimation | multipleModelUpdate
@@ -185,16 +166,11 @@ Dynamic Estimation | sqrtInfoFilterUpdate
 Dynamic Estimation | sqrtKalmanUpdate
 Dynamic Estimation | trackPurityLinApprox
 Dynamic Estimation | twoPointDiffInit
-Dynamic Models | FCoordTurn2D
-Dynamic Models | FGaussMarkov
 Dynamic Models | FPolyKal
 Dynamic Models | QCoordTurn
-Dynamic Models | QGaussMarkov
 Dynamic Models | QPolyKal
 Gravity | altEllipsParam2Flattening
-Gravity | ellipsGravCoeffs
 Gravity | ellipsParam2Grav
-Gravity | getEGMGeoidHeight
 Gravity | getEGMWGS84TCoeffs
 Gravity | getEGMZeta2NCoeffs
 Magnetism | CartCD2ITRS
@@ -209,23 +185,18 @@ Magnetism | spherCD2SpherITRS
 Magnetism | spherITRS2SpherCD
 Magnetism | trace2EarthMagApex
 Mathematical Functions | arbOrder2DSpherSurfCubPoints
-Mathematical Functions | arbOrderGaussCubPoints
 Mathematical Functions | arbOrderSpherCubPoints
 Mathematical Functions | arbOrderSpherSurfCubPoints
 Mathematical Functions | BellNumber
-Mathematical Functions | BetaD
 Mathematical Functions | calcCubPointMoments
 Mathematical Functions | CatalanNumber
-Mathematical Functions | ChiSquareD
 Mathematical Functions | cholSemiDef
 Mathematical Functions | ClenshawCurtisPoints1D
 Mathematical Functions | commutationMatrix
 Mathematical Functions | conformMapQuadPts1D
-Mathematical Functions | Debye
 Mathematical Functions | duplicationMatrix
 Mathematical Functions | eliminationMatrix
 Mathematical Functions | erfI
-Mathematical Functions | ExponentialD
 Mathematical Functions | fallingFactorial
 Mathematical Functions | FejerPoints1D
 Mathematical Functions | fifthOrderCubPoints
@@ -235,23 +206,14 @@ Mathematical Functions | fifthOrderSpherCubPoints
 Mathematical Functions | fifthOrderSpherSurfCubPoints
 Mathematical Functions | firstOrderNDimCubPoints
 Mathematical Functions | firstOrderSpherSurfCubPoints
-Mathematical Functions | fourteenthOrderCubPoints
 Mathematical Functions | fourteenthOrderSpherSurfCubPoints
 Mathematical Functions | fourthOrderSimplexCubPoints
-Mathematical Functions | GammaD
-Mathematical Functions | GaussianD
 Mathematical Functions | GaussianLCDSamples
-Mathematical Functions | GaussianMixtureD
 Mathematical Functions | GenzKeisterPoints
 Mathematical Functions | JacobiEllipticFuncVals
-Mathematical Functions | MarcumQ
 Mathematical Functions | MMOSPAApprox
-Mathematical Functions | NALegendreCosRat
 Mathematical Functions | ninthOrderNDimCubPoints
-Mathematical Functions | normHelmholtz
-Mathematical Functions | nullspace
 Mathematical Functions | perm
-Mathematical Functions | PoissonD
 Mathematical Functions | polygamma
 Mathematical Functions | polyRootsMultiDim
 Mathematical Functions | secondOrderCubPoints
@@ -263,32 +225,18 @@ Mathematical Functions | seventhOrderNDimCubPoints
 Mathematical Functions | seventhOrderSpherCubPoints
 Mathematical Functions | seventhOrderSpherSurfCubPoints
 Mathematical Functions | spherHarmonicEval
-Mathematical Functions | spherSurfPoints2GaussPoints
-Mathematical Functions | StudentTD
 Mathematical Functions | subfactorial
 Mathematical Functions | thirdOrderNDimCubPoints
 Mathematical Functions | thirdOrderSimplexCubPoints
 Mathematical Functions | thirdOrderSpherCubPoints
 Mathematical Functions | thirdOrderSpherSurfCubPoints
-Mathematical Functions | thirdOrderStudentTCubPoints
 Mathematical Functions | totalLeastSquares
 Mathematical Functions | transformCubPoints
 Mathematical Functions | tria
-Mathematical Functions | triangleArea
-Mathematical Functions | UniformD
 Mathematical Functions | vec
-Mathematical Functions | VonMisesD
 Mathematical Functions | WishartD
 Mathematical Functions | wrapRange
 Navigation | directGeodeticProb
-Navigation | directRhumbProblem
-Navigation | directRhumbSpherProblem
-Navigation | greatCircleAzimuth
-Navigation | greatCircleDistance
-Navigation | greatCircleIntersect
-Navigation | indirectGeodeticProb
-Navigation | indirectRhumbProblem
-Navigation | indirectRhumbSpherProblem
 Navigation | rhumbIntersect
 Performance Evaluation | calcMOSPAError
 Performance Evaluation | calcNEES
@@ -301,7 +249,6 @@ Scheduling | scheduleWeightedIntervals
 Static Estimation | computePolyMeasFIM
 Static Estimation | directionOnlyStaticLocEst
 Static Estimation | getAdHocCartCov
-Static Estimation | rangeOnlyStaticLocEstNP
 Static Estimation | rangeRate2StaticPos
 Static Estimation | rangeRateRatio2StaticPos2D
 Static Estimation | RROnlyStaticVelEst

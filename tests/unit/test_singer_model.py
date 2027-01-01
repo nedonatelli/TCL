@@ -138,8 +138,10 @@ class TestSingerSmallBetaAccuracy:
                     v = qc * mp.quad(lambda t, i=i, j=j: phi(t)[i] * phi(t)[j], [0, T])
                     assert float(v) == pytest.approx(Q_ref[i, j], rel=1e-14, abs=0)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("beta", np.logspace(-10, 1, 45))
     def test_relative_accuracy(self, beta):
+        """Reference: mpmath closed forms; inputs: small beta*T where the double-precision formula cancels."""
         tau = 7.0
         T = beta * tau
         Q_ref, col_ref = self._exact(T, tau, 1.3)

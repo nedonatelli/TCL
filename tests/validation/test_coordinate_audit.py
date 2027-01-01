@@ -172,7 +172,9 @@ class TestRotationsVsScipy:
             rec = rotmat2euler(mat, "XYZ")
             np.testing.assert_allclose(euler2rotmat(rec, "XYZ"), mat, atol=1e-6)
 
+    @pytest.mark.independent_oracle
     def test_quat2rotmat_matches_scipy(self):
+        """Reference: scipy.spatial.transform.Rotation; inputs: random rotations, and ZXZ angles near gimbal lock for the Euler test."""
         rng = np.random.default_rng(RNG_SEED)
         for _ in range(50):
             rot = Rotation.random(rng=rng)
@@ -180,7 +182,9 @@ class TestRotationsVsScipy:
                 quat2rotmat(scalar_first(rot)), rot.as_matrix(), atol=1e-14
             )
 
+    @pytest.mark.independent_oracle
     def test_rotmat2quat_matches_scipy(self):
+        """Reference: scipy.spatial.transform.Rotation; inputs: random rotations, and ZXZ angles near gimbal lock for the Euler test."""
         rng = np.random.default_rng(RNG_SEED)
         for _ in range(50):
             rot = Rotation.random(rng=rng)
@@ -282,9 +286,13 @@ class TestRotationsVsScipy:
         # measured 9.6e-16 rad (and relative angle error)
         assert worst < 4e-15
 
+    @pytest.mark.independent_oracle
     def test_rotmat2euler_zxz_near_gimbal_vs_scipy(self):
         """v2.12 thresholded cos(beta), zeroing every beta below 1.4e-3 rad:
-        (0.4, 1.4e-3, -0.3) came back as (0.0999997, 0, 0)."""
+        (0.4, 1.4e-3, -0.3) came back as (0.0999997, 0, 0).
+
+        Reference: scipy.spatial.transform.Rotation; inputs: random rotations, and ZXZ angles near gimbal lock for the Euler test.
+        """
         worst_rec = worst_ang = 0.0
         for b in np.geomspace(1e-12, 1e-2, 120):
             for beta in (b, np.pi - b):

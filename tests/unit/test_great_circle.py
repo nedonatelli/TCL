@@ -74,8 +74,10 @@ PAIRS = [
 
 
 class TestGreatCircleDistance:
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("p1,p2", PAIRS)
     def test_matches_geographiclib(self, p1, p2):
+        """Reference: geographiclib on a sphere; inputs: four intercontinental pairs, one crossing the antimeridian."""
         dist = great_circle_distance(*_rad(p1), *_rad(p2))
 
         assert dist == pytest.approx(_inverse(p1, p2)[0], rel=1e-9, abs=0)
@@ -123,8 +125,10 @@ class TestGreatCircleAzimuth:
 
 
 class TestGreatCircleInverse:
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("p1,p2", PAIRS)
     def test_matches_geographiclib(self, p1, p2):
+        """Reference: geographiclib on a sphere; inputs: four intercontinental pairs, one crossing the antimeridian."""
         result = great_circle_inverse(*_rad(p1), *_rad(p2))
         s12, azi1, azi2 = _inverse(p1, p2)
 
@@ -268,7 +272,9 @@ class TestGreatCircleIntersect:
         assert abs(result.lat2) < 1e-12
         assert _angle_error(result.lon2, np.pi) < 1e-12
 
+    @pytest.mark.independent_oracle
     def test_generic_intersection_lies_on_both_geodesics(self):
+        """Reference: geographiclib on a sphere; inputs: one generic intersection."""
         p1, az1 = (10.0, -20.0), np.radians(60.0)
         p2, az2 = (40.0, 30.0), np.radians(200.0)
 

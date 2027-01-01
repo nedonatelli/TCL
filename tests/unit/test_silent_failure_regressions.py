@@ -20,9 +20,13 @@ from pytcl.navigation.geodesy import inverse_geodetic
 
 
 class TestNearlyAntipodal:
+    @pytest.mark.independent_oracle
     def test_matches_geographiclib(self):
         """Vincenty, used until v2.14, did not converge here and its partial
-        answer was 3.7 km / 22 degrees off."""
+        answer was 3.7 km / 22 degrees off.
+
+        Reference: geographiclib Geodesic.WGS84; inputs: a nearly antipodal pair.
+        """
         geographiclib = pytest.importorskip("geographiclib.geodesic")
         dist, az1, _ = inverse_geodetic(0.0, 0.0, np.radians(0.5), np.radians(179.7))
         ref = geographiclib.Geodesic.WGS84.Inverse(0.0, 0.0, 0.5, 179.7)

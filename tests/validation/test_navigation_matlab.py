@@ -96,10 +96,14 @@ def test_inverse_geodetic(case):
     _angle_close(az2, c["az2"][0])
 
 
+@pytest.mark.independent_oracle
 @pytest.mark.parametrize("case", GEODETIC_MATLAB_FAILS)
 def test_inverse_geodetic_nearly_antipodal_diverges(case):
     """MATLAB stalls on these and returns a distance 2e7 m short; pytcl
-    matches geographiclib (measured within 3.8e-9 m)."""
+    matches geographiclib (measured within 3.8e-9 m).
+
+    Reference: geographiclib Geodesic.WGS84; inputs: nearly antipodal pairs where MATLAB stalls.
+    """
     geographiclib = pytest.importorskip("geographiclib.geodesic")
     c = _load("nav_geodetic.csv")[case]
     lat1, lon1, lat2, lon2 = c["in"]
@@ -112,11 +116,15 @@ def test_inverse_geodetic_nearly_antipodal_diverges(case):
     _angle_close(az2, math.radians(ref["azi2"]), 1e-12)
 
 
+@pytest.mark.independent_oracle
 @pytest.mark.parametrize("case", GEODETIC_PROLATE)
 def test_inverse_geodetic_prolate_diverges(case):
     """MATLAB's nearly antipodal starting estimate, reachable only for
     f < 0, leaves it 1.97e7 m and 5.5e5 m off here; pytcl matches
-    geographiclib."""
+    geographiclib.
+
+    Reference: geographiclib on a prolate ellipsoid; inputs: nearly antipodal pairs.
+    """
     geographiclib = pytest.importorskip("geographiclib.geodesic")
     c = _load("nav_geodetic.csv")[case]
     ref = geographiclib.Geodesic(PROLATE.a, PROLATE.f).Inverse(*np.degrees(c["in"]))
@@ -167,8 +175,12 @@ def test_direct_rhumb_spherical_270_degrees_diverges():
     _angle_close(got.lon, lon0 - dist / (SPHERE_R * math.cos(lat0)))
 
 
+@pytest.mark.independent_oracle
 def test_direct_rhumb_spherical_near_east_west_matches_closed_form():
-    """At rdir6 pytcl is at the exact value; MATLAB is 9.5e-11 rad off."""
+    """At rdir6 pytcl is at the exact value; MATLAB is 9.5e-11 rad off.
+
+    Reference: 40-digit mpmath closed form; inputs: a near east-west spherical leg.
+    """
     mp = pytest.importorskip("mpmath")
     mp.mp.dps = 40
     lat0, lon0, az, dist = _load("nav_rhumb.csv")["rdir6"]["in"]

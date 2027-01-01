@@ -389,9 +389,13 @@ class TestClenshaw:
         N = clenshaw_geoid(0.0, 0.0, C, S, R, GM, gamma, n_max=n_max)
         assert_allclose(N, 0.0, atol=1e-6)
 
+    @pytest.mark.independent_oracle
     def test_geoid_bruns_formula(self):
         """A C20 delta over the reference field follows Bruns' formula at
-        the true geocentric latitude and radius."""
+        the true geocentric latitude and radius.
+
+        Reference: Bruns' formula at the true geocentric latitude and radius; inputs: latitude 30 deg.
+        """
         n_max = 2
         C, S, R, GM = ellips_grav_coeffs(max_order=n_max, is_normalized=True)
         delta = 1.0e-8
@@ -478,9 +482,13 @@ class TestEGMParsing:
 
 
 class TestGeoidHeightEGM:
+    @pytest.mark.independent_oracle
     def test_c20_only_analytic(self):
         """With C20 = C20_ref + delta, N follows Bruns' formula for delta,
-        plus geoid_height's zero-degree term (``_normal_field``)."""
+        plus geoid_height's zero-degree term (``_normal_field``).
+
+        Reference: Bruns' formula; inputs: latitudes 0, 30 and -60 deg.
+        """
         n_max = 4
         C = np.zeros((n_max + 1, n_max + 1))
         S = np.zeros((n_max + 1, n_max + 1))
@@ -516,8 +524,12 @@ class TestGeoidHeightEGM:
             expected = geoid_from_disturbing_potential(T, lat, r, coef.GM)
             assert_allclose(N, expected, rtol=0, atol=1e-6, err_msg=f"lat={lat_deg}")
 
+    @pytest.mark.independent_oracle
     def test_low_degree_egm2008_vs_independent_sum(self):
-        """geoid_height matches an independent fully normalized sum."""
+        """geoid_height matches an independent fully normalized sum.
+
+        Reference: an independent fully normalized sum; nominal inputs only.
+        """
         coef = create_test_coefficients(n_max=6)
         for lat_deg, lon_deg in [(0.0, 0.0), (45.0, 10.0), (-30.0, 120.0)]:
             lat, lon = np.radians(lat_deg), np.radians(lon_deg)

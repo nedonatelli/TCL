@@ -41,15 +41,23 @@ class TestGaussianDistribution:
         g = Gaussian(mean=0, var=1)
         assert g is not None
 
+    @pytest.mark.independent_oracle
     def test_gaussian_pdf(self):
-        """Test Gaussian PDF."""
+        """Test Gaussian PDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         g = Gaussian(mean=0, var=1)
         result = g.pdf(0)
         expected = stats.norm.pdf(0, loc=0, scale=1)
         assert np.isclose(result, expected)
 
+    @pytest.mark.independent_oracle
     def test_gaussian_cdf(self):
-        """Test Gaussian CDF."""
+        """Test Gaussian CDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         g = Gaussian(mean=0, var=1)
         result = g.cdf(0)
         expected = stats.norm.cdf(0, loc=0, scale=1)
@@ -80,15 +88,23 @@ class TestUniformDistribution:
         u = Uniform(low=0, high=1)
         assert u is not None
 
+    @pytest.mark.independent_oracle
     def test_uniform_pdf(self):
-        """Test uniform PDF."""
+        """Test uniform PDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         u = Uniform(low=0, high=1)
         result = u.pdf(0.5)
         expected = stats.uniform.pdf(0.5, loc=0, scale=1)
         assert np.isclose(result, expected)
 
+    @pytest.mark.independent_oracle
     def test_uniform_cdf(self):
-        """Test uniform CDF."""
+        """Test uniform CDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         u = Uniform(low=0, high=1)
         result = u.cdf(0.5)
         expected = stats.uniform.cdf(0.5, loc=0, scale=1)
@@ -115,15 +131,23 @@ class TestExponentialDistribution:
         e = Exponential(rate=1.0)
         assert e is not None
 
+    @pytest.mark.independent_oracle
     def test_exponential_pdf(self):
-        """Test exponential PDF."""
+        """Test exponential PDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         e = Exponential(rate=1.0)
         result = e.pdf(1.0)
         expected = stats.expon.pdf(1.0, scale=1.0)
         assert np.isclose(result, expected)
 
+    @pytest.mark.independent_oracle
     def test_exponential_cdf(self):
-        """Test exponential CDF."""
+        """Test exponential CDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         e = Exponential(rate=1.0)
         result = e.cdf(1.0)
         expected = stats.expon.cdf(1.0, scale=1.0)
@@ -150,15 +174,23 @@ class TestGammaDistribution:
         g = Gamma(shape=2.0, rate=1.0)
         assert g is not None
 
+    @pytest.mark.independent_oracle
     def test_gamma_pdf(self):
-        """Test gamma PDF."""
+        """Test gamma PDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         g = Gamma(shape=2.0, rate=1.0)
         result = g.pdf(1.0)
         expected = stats.gamma.pdf(1.0, a=2.0, scale=1.0)
         assert np.isclose(result, expected)
 
+    @pytest.mark.independent_oracle
     def test_gamma_cdf(self):
-        """Test gamma CDF."""
+        """Test gamma CDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         g = Gamma(shape=2.0, rate=1.0)
         result = g.cdf(1.0)
         expected = stats.gamma.cdf(1.0, a=2.0, scale=1.0)
@@ -184,15 +216,23 @@ class TestChiSquaredDistribution:
         cs = ChiSquared(df=5)
         assert cs is not None
 
+    @pytest.mark.independent_oracle
     def test_chisquared_pdf(self):
-        """Test chi-squared PDF."""
+        """Test chi-squared PDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         cs = ChiSquared(df=5)
         result = cs.pdf(2.0)
         expected = stats.chi2.pdf(2.0, df=5)
         assert np.isclose(result, expected)
 
+    @pytest.mark.independent_oracle
     def test_chisquared_cdf(self):
-        """Test chi-squared CDF."""
+        """Test chi-squared CDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         cs = ChiSquared(df=5)
         result = cs.cdf(2.0)
         expected = stats.chi2.cdf(2.0, df=5)
@@ -218,15 +258,23 @@ class TestStudentTDistribution:
         st = StudentT(df=10)
         assert st is not None
 
+    @pytest.mark.independent_oracle
     def test_studentt_pdf(self):
-        """Test Student's t PDF."""
+        """Test Student's t PDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         st = StudentT(df=10)
         result = st.pdf(1.0)
         expected = stats.t.pdf(1.0, df=10)
         assert np.isclose(result, expected)
 
+    @pytest.mark.independent_oracle
     def test_studentt_cdf(self):
-        """Test Student's t CDF."""
+        """Test Student's t CDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         st = StudentT(df=10)
         result = st.cdf(1.0)
         expected = stats.t.cdf(1.0, df=10)
@@ -254,15 +302,23 @@ class TestBetaDistribution:
         b = Beta(a=2.0, b=5.0)
         assert b is not None
 
+    @pytest.mark.independent_oracle
     def test_beta_pdf(self):
-        """Test beta PDF."""
+        """Test beta PDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         b = Beta(a=2.0, b=5.0)
         result = b.pdf(0.5)
         expected = stats.beta.pdf(0.5, a=2.0, b=5.0)
         assert np.isclose(result, expected)
 
+    @pytest.mark.independent_oracle
     def test_beta_cdf(self):
-        """Test beta CDF."""
+        """Test beta CDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         b = Beta(a=2.0, b=5.0)
         result = b.cdf(0.5)
         expected = stats.beta.cdf(0.5, a=2.0, b=5.0)
@@ -290,15 +346,23 @@ class TestPoissonDistribution:
         p = Poisson(rate=5)
         assert p is not None
 
+    @pytest.mark.independent_oracle
     def test_poisson_pdf(self):
-        """Test Poisson PDF."""
+        """Test Poisson PDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         p = Poisson(rate=5)
         result = p.pdf(3)
         expected = stats.poisson.pmf(3, mu=5)
         assert np.isclose(result, expected)
 
+    @pytest.mark.independent_oracle
     def test_poisson_cdf(self):
-        """Test Poisson CDF."""
+        """Test Poisson CDF.
+
+        Reference: scipy.stats; nominal inputs only.
+        """
         p = Poisson(rate=5)
         result = p.cdf(3)
         expected = stats.poisson.cdf(3, mu=5)

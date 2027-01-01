@@ -59,8 +59,10 @@ class TestSphericalConversions:
         assert np.isclose(r, 1.0)
         assert np.isclose(el, np.pi / 2)  # Polar angle = 90 deg at xy-plane
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("theta", [1.4e-8, 1e-10, 1e-12, 1e-16, 1e-300])
     def test_cart2sphere_standard_polar_angle_relative_accuracy(self, theta):
+        """Reference: 60-digit mpmath atan2; inputs: polar angles from 1.4e-8 down to 1e-300 rad."""
         mpmath = pytest.importorskip("mpmath")
         mpmath.mp.dps = 60
         for z in (1.0, -1.0):

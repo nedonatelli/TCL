@@ -468,11 +468,15 @@ class TestAnomalyConversions:
             assert abs(true_to_mean_anomaly(nu, e) - M) < 1e-9
             assert abs(mean_to_true_anomaly(M, e) - nu) < 1e-10
 
+    @pytest.mark.independent_oracle
     def test_hyperbolic_kepler_vs_mpmath(self):
         """50-digit roots of e sinh(H) - H = M. The v2.12 Newton solver
         overflowed cosh from its +-pi start and raised for |M| above about
         550-900 when e < 1.6 (e = 1.2, M = 1e4; e = 1 + 1e-6, M = 1e5;
-        e = 1 + 1e-9, M = 1e-6)."""
+        e = 1 + 1e-9, M = 1e-6).
+
+        Reference: 50-digit mpmath roots of e sinh(H) - H = M; inputs: large M where the old solver overflowed.
+        """
         mp = pytest.importorskip("mpmath")
         mp.mp.dps = 50
 

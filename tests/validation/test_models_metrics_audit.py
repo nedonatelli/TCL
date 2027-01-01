@@ -211,12 +211,14 @@ class TestStateTransitionVsExpm:
             f_coord_turn_2d(T, 0.0), f_constant_velocity(T, num_dims=2)
         )
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("omega", [1e-9, 1e-12, 5e-11, -5e-11, 1e-300])
     def test_f_coord_turn_2d_small_omega_matches_mpmath(self, omega):
         # The direct quotients sin(wT)/w and (1-cos(wT))/w cancel for small wT
         # ((1-cos)/w is 0 at omega=1e-9, T=3.7, where it is 6.8e-9), and an
         # |omega| cutoff once dropped the O(omega*T) velocity rotation.
         # Measured max relative error against 60-digit mpmath: 1.2e-16.
+        """Reference: 700-digit mpmath closed forms; inputs: omega down to 1e-300."""
         import mpmath as mp
 
         mp.mp.dps = 700  # 1 - cos(w*T) needs 2*log10(1/w) digits at 1e-300
@@ -248,8 +250,10 @@ class TestStateTransitionVsExpm:
         np.testing.assert_allclose(out[1], v * np.cos(omega * T))
         np.testing.assert_allclose(out[3], v * np.sin(omega * T))
 
+    @pytest.mark.independent_oracle
     def test_f_coord_turn_2d_matches_drift_integration(self):
         # Integrating the continuous-time drift must reproduce F @ x0.
+        """Reference: numerical integration of the drift; nominal inputs only."""
         omega, T = 0.3, 1.7
         x0 = np.array([1.0, 40.0, -2.0, 25.0])
         sol = solve_ivp(

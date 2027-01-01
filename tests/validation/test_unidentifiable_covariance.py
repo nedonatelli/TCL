@@ -150,9 +150,11 @@ class TestRangeOnlyCoplanar:
         with pytest.warns(RuntimeWarning, match=_COPLANAR_WARNING):
             range_only_static_loc_est_np(r, tx, rx, 1)
 
+    @pytest.mark.independent_oracle
     def test_sensor_lifted_one_meter_at_ecef_scale_is_accepted(self):
         # Measured error 5.0e-4 m here (2.8e-3 m for the same layout at the
         # origin); the estimator amplifies rounding by the near-coplanarity.
+        """Reference: known synthetic truth from noise-free ranges; inputs: near-coplanar sensors at ECEF scale."""
         r, tx, rx, target = self._ecef_scene(1.0)
         x_est = range_only_static_loc_est_np(r, tx, rx, 1).x_est
         assert np.linalg.norm(x_est - target) < 5e-3

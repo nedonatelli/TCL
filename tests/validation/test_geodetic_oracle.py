@@ -102,17 +102,23 @@ def _max_errors(method, band):
     return lat_err, h_err
 
 
+@pytest.mark.independent_oracle
 @pytest.mark.parametrize("method", ["direct", "fukushima"])
 @pytest.mark.parametrize("band", BANDS)
 def test_matches_the_oracle(method, band):
+    """Reference: 40-digit mpmath Newton solve; inputs: 2000 seeded points per band (surface, LEO, GEO, interior)."""
     lat_err, h_err = _max_errors(method, band)
     assert lat_err <= LAT_TOL[method]
     assert h_err <= H_TOL[method][band]
 
 
+@pytest.mark.independent_oracle
 def test_iterative_is_accurate_deep_inside():
     """v2.12.0: off by up to 6.1 m in this band; its points near the center
-    now go to fukushima (2.0e-8 m worst on 20000 points)."""
+    now go to fukushima (2.0e-8 m worst on 20000 points).
+
+    Reference: 40-digit mpmath Newton solve; inputs: the interior band near the Earth's center.
+    """
     _, h_err = _max_errors("iterative", "interior")
     assert h_err <= 3e-8
 
@@ -153,10 +159,12 @@ def _no_warning(*args, **kwargs):
         return ecef2geodetic(*args, **kwargs)
 
 
+@pytest.mark.independent_oracle
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("scale", [0.99, 0.5, 1e-3])
 @pytest.mark.parametrize("axis", [(1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.6, -0.48, 0.64)])
 def test_rows_inside_the_radius_use_fukushima(method, scale, axis):
+    """Reference: 40-digit mpmath forward residual; inputs: points inside the fukushima hand-off radius."""
     point = scale * R[method] * np.array(axis)
     got = _no_warning(point, method=method)
     assert got == ecef2geodetic(point, method="fukushima")
@@ -269,13 +277,17 @@ def _directions():
     return d / np.linalg.norm(d, axis=1)[:, None]
 
 
+@pytest.mark.independent_oracle
 @pytest.mark.parametrize(
     ("a", "f"), [(WGS84.a, WGS84.f), (WGS84.a, 1 / 50), (SPHERE.a, SPHERE.f)]
 )
 def test_fukushima_forward_residual_from_the_center_out(a, f):
     """Every radius from 1e-300 m to 60 e2 a (1.5 a on a sphere), in 66
     directions: within 2e-8 m (measured over 309 directions: 2.6e-9 m on
-    WGS84, 4.9e-9 m at f = 1/50, 3.6e-9 m on the sphere)."""
+    WGS84, 4.9e-9 m at f = 1/50, 3.6e-9 m on the sphere).
+
+    Reference: 40-digit mpmath forward map; inputs: radii from 1e-300 m to 60 e2 a in 66 directions.
+    """
     e2a = (2 * f - f * f) * a or a / 40
     radii = np.concatenate(
         [np.geomspace(1e-300, 1e-3, 6), np.geomspace(1e-3, 60 * e2a, 14)]
@@ -326,10 +338,14 @@ class TestFukushimaMatlabFixtures:
             np.testing.assert_allclose(h, rows[:, 6], rtol=0, atol=3e-8)
 
 
+@pytest.mark.independent_oracle
 def test_fukushima_settles_inside_the_evolute():
     """This point cycled 4 ulp wide under a 4-ulp stopping rule and ran all
     500 steps on macOS (not on Linux, so CI's coverage never saw it). Its
-    root is the negative-S one, a valid solution inside the evolute."""
+    root is the negative-S one, a valid solution inside the evolute.
+
+    Reference: 40-digit mpmath forward residual; inputs: a point inside the evolute where the iteration cycled.
+    """
     point = np.array([13652.03339893, 0.0, 10580.85886523])
     got = ecef2geodetic(point, method="fukushima")
     assert _residual(point, got) < 1e-8

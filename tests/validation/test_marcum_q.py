@@ -197,6 +197,7 @@ class TestMarcumQ:
         """Q_m(a, 0) = 1 for every a and m."""
         assert marcum_q(a, 0, m=m) == pytest.approx(1.0, rel=1e-14, abs=0)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize(
         ("a", "b", "m"),
         [
@@ -211,11 +212,14 @@ class TestMarcumQ:
         ],
     )
     def test_marcum_q_matches_quadrature_of_the_definition(self, a, b, m):
+        """Reference: quadrature of the Marcum Q definition; inputs: a handful of moderate (a, b, m)."""
         assert marcum_q(a, b, m=m) == pytest.approx(
             float(_mp_marcum_q(a, b, m)), rel=1e-12, abs=0
         )
 
+    @pytest.mark.independent_oracle
     def test_marcum_q_array_matches_quadrature_elementwise(self):
+        """Reference: quadrature of the Marcum Q definition; inputs: array input, elementwise."""
         a = np.array([1.0, 2.0, 3.0])
         b = np.array([2.0, 3.0, 4.0])
         got = marcum_q(a, b)
@@ -237,8 +241,10 @@ class TestMarcumQLargeArguments:
     2.8e-89 at ``(1e8, sqrt(1e16 + 4) + 20, m=2)``.
     """
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("row", _oracle_rows(), ids=_row_id)
     def test_marcum_q_matches_the_oracle(self, row):
+        """Reference: the mpmath oracle table; inputs: large arguments."""
         got = marcum_q(row.a, row.b, row.m)
         want = mpmath_exp_as_float(row.log_q)
         assert got == pytest.approx(want, rel=1e-12, abs=0)
@@ -433,11 +439,13 @@ class TestLogMarcumQ:
             n_max = m + k + 40 * mpmath.sqrt(k + 1) + 100
             return float(log_q), float(-mpmath.log(1 - n_max / x))
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("m", [100_000, 10_000_000])
     @pytest.mark.parametrize("a", [1e-3, 0.5, 10.0])
     def test_huge_b_in_the_series_corner(self, a, m):
         """``b`` from 1e8 to 1e14: terms near ``-b^2/2`` once broke the
         adaptive window tests and reached the ``ConvergenceError`` backstop.
+        Reference: mpmath; inputs: b from 1e8 to 1e14, m up to 1e7.
         """
         checked = 0
         for b in np.logspace(8.0, 14.0, 13):
@@ -562,8 +570,12 @@ class TestMarcumQSeriesBounded:
             tracemalloc.stop()
         assert peak < 16 * 2**20
 
+    @pytest.mark.independent_oracle
     def test_b_much_less_than_a_matches_v2_11_1(self):
-        """On ``b <= a/10`` v2.11.1 was ``ncx2.sf`` and ``log`` of it."""
+        """On ``b <= a/10`` v2.11.1 was ``ncx2.sf`` and ``log`` of it.
+
+        Reference: scipy.stats.ncx2.sf; inputs: b <= a/10.
+        """
         checked = 0
         for m in self._ORDERS:
             for a in self._GRID:
@@ -747,12 +759,14 @@ class TestSeriesCorners:
         with pytest.raises(ConvergenceError, match="bracket overflows"):
             log_marcum_q(1e77, 1e78, 10**78)
 
+    @pytest.mark.independent_oracle
     def test_fixed_grid_with_the_peak_near_zero(self):
         # noise above 1 nat (b^2/2 = 5e15) with k* = 50 inside 12 sigma + 20:
         # the fixed grid runs at unit stride from k = 0. Oracle: with
         # Q(n, x) = pmf(n-1; x) S, 1 <= S <= 1/(1 - n/x), the sum over k of
         # Pois(k; a^2/2) pmf(k; b^2/2) is exp(-(a^2+b^2)/2) I_0(a b), and
         # S - 1 is below 1e-13 for every order that counts.
+        """Reference: 50-digit mpmath log-Bessel form; inputs: a grid with the series peak near zero."""
         a, b = 1e-6, 1e8
         with mpmath.workdps(50):
             A, B = mpmath.mpf(a), mpmath.mpf(b)
@@ -785,15 +799,19 @@ class TestDeepTailBelowProductSwitch:
                 k += 1
                 w = w * lam / k
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("a,b,m", [(2.0, 39.0, 1), (5.0, 41.0, 10), (5.0, 40.0, 1)])
     def test_audit_points(self, a, b, m):
+        """Reference: mpmath; inputs: three deep-tail audit points."""
         ref = self._ref(a, b, m)
         assert float(marcum_q(a, b, m)) == pytest.approx(float(ref), rel=1e-13, abs=0)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("m", [1, 3, 10])
     @pytest.mark.parametrize("a", [0.5, 2.0, 5.0])
     def test_grid(self, a, m):
         # Q from about 1e-4 down to 1e-307; measured worst 6.4e-14.
+        """Reference: mpmath; inputs: deep tails below the product switch, a in {0.5, 2, 5}, m in {1, 3, 10}."""
         bs = np.arange(a + 4.0, a + 46.0, 3.0)
         got = marcum_q(a, bs, m)
         for b, g in zip(bs, got, strict=True):

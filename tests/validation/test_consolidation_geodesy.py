@@ -213,7 +213,9 @@ class TestHaversine:
         with pytest.raises(TypeError):
             great_circle.great_circle_distance(a, 0.0, 0.3, 0.4)
 
+    @pytest.mark.independent_oracle
     def test_great_circle_distance_matches_geographiclib_sphere(self):
+        """Reference: geographiclib on a sphere; inputs: 2000 random pairs plus 500 pairs under 1e-5 rad apart."""
         geographiclib = pytest.importorskip("geographiclib.geodesic")
         sphere = geographiclib.Geodesic(6371000.0, 0)
         lat1, lon1, lat2, lon2 = _pairs(2000, 8)

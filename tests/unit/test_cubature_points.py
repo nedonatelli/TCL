@@ -594,8 +594,10 @@ class TestFourteenthOrder:
         for p in axis_pts:
             assert np.any(np.all(np.isclose(pts, -p, atol=1e-10), axis=1))
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("beta", [1.0, 2.0, -0.5])
     def test_nonzero_beta_exact_through_degree_14(self, beta):
+        """Reference: exact weighted monomial moments (scipy.special gamma); inputs: every monomial through degree 14, nonzero beta."""
         pts, w = fourteenth_order_cubature_points(3, beta=beta)
         assert_allclose(
             w.sum(),
@@ -611,12 +613,14 @@ class TestFourteenthOrder:
                 err_msg=f"monomial {alpha} (beta={beta}) not integrated exactly",
             )
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("beta", [1.0, 2.0, -0.5])
     def test_nonzero_beta_sharpness(self, beta):
         # Mirrors test_sharpness_degree_15_fails's beta=0 mixed-exponent
         # probe: (1, 1, 13) is degree 14, still within bounds, but exposes
         # the rule's true degree-14 limit even under the beta weighting
         # (measured |rule - true| is ~5.3e2/2.3e3/6.3e1 for beta=1/2/-0.5).
+        """Reference: exact weighted monomial moments (scipy.special gamma); inputs: the first degree past the rule's, which it must miss."""
         pts, w = fourteenth_order_cubature_points(3, beta=beta)
         alpha = (1, 1, 13)
         assert (
@@ -650,10 +654,12 @@ class TestSphereSurfaceToGaussPoints:
         assert np.array_equal(pts1, pts2)
         assert np.array_equal(w1, w2)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("n", [2, 3, 4, 5])
     @pytest.mark.parametrize("degree", [3, 5, 7])
     @pytest.mark.parametrize("beta", [1.0, 2.0, -0.5, 3.0])
     def test_nonzero_beta_exact_through_degree(self, n, degree, beta):
+        """Reference: exact weighted monomial moments (scipy.special gamma); inputs: every monomial through the rule's degree, nonzero beta."""
         surf_pts, surf_w = _sphere_surface_points(n, degree)
         pts, w = sphere_surface_to_gauss_points(surf_pts, surf_w, degree, beta=beta)
         # Total weight is E[|x|^beta] under N(0, I), not 1 in general.
@@ -664,8 +670,10 @@ class TestSphereSurfaceToGaussPoints:
         )
         assert_rule_exact_weighted(pts, w, n, degree, beta)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("n,degree,beta", [(2, 3, 1.0), (3, 5, 2.0), (4, 7, -0.5)])
     def test_nonzero_beta_sharpness(self, n, degree, beta):
+        """Reference: exact weighted monomial moments (scipy.special gamma); inputs: the first degree past the rule's, which it must miss."""
         surf_pts, surf_w = _sphere_surface_points(n, degree)
         pts, w = sphere_surface_to_gauss_points(surf_pts, surf_w, degree, beta=beta)
         alpha = (degree + 1,) + (0,) * (n - 1)
@@ -750,10 +758,12 @@ class TestSphericalRadialBetaGeneralization:
         assert np.array_equal(pts1, pts2)
         assert np.array_equal(w1, w2)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("n", [2, 3, 4])
     @pytest.mark.parametrize("degree", [3, 5, 7])
     @pytest.mark.parametrize("beta", [1.0, 2.0, -0.5])
     def test_nonzero_beta_exact_through_degree(self, n, degree, beta):
+        """Reference: exact weighted monomial moments (scipy.special gamma); inputs: every monomial through the rule's degree, nonzero beta."""
         pts, w = spherical_radial_points(n, degree, beta=beta)
         assert_allclose(
             w.sum(),
@@ -762,6 +772,7 @@ class TestSphericalRadialBetaGeneralization:
         )
         assert_rule_exact_weighted(pts, w, n, degree, beta)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("n,degree,beta", [(2, 3, 1.0), (3, 5, 2.0), (4, 7, -0.5)])
     def test_nonzero_beta_sharpness(self, n, degree, beta):
         # TestSphericalRadialBetaGeneralization above only had exactness
@@ -769,6 +780,7 @@ class TestSphericalRadialBetaGeneralization:
         # TestSphereSurfaceToGaussPoints.test_nonzero_beta_sharpness's
         # single-axis degree+1 probe (measured |rule - true| ~2.8/21.6/10.2
         # for these three (n, degree, beta) combinations).
+        """Reference: exact weighted monomial moments (scipy.special gamma); inputs: the first degree past the rule's, which it must miss."""
         pts, w = spherical_radial_points(n, degree, beta=beta)
         alpha = (degree + 1,) + (0,) * (n - 1)
         assert (
@@ -1556,16 +1568,20 @@ class TestStudentT:
         assert_allclose(w.sum(), 1.0, atol=1e-12)
         assert_allclose(w, np.full(2 * n, 1.0 / (2 * n)), atol=1e-12)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("n", [1, 2, 3, 4])
     @pytest.mark.parametrize("dof", [2.5, 6.0, 30.0])
     def test_exact_through_degree_3(self, n, dof):
+        """Reference: exact Student-t moments (scipy.special); inputs: every monomial through degree 3."""
         pts, w = student_t_cubature_points(n, dof)
         assert_rule_exact_student_t(pts, w, n, degree=3, dof=dof)
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("n", [1, 2, 3])
     def test_sharpness_degree_4_fails(self, n):
         # dof=10 keeps the true 4th moment defined (needs dof>4) so the gap
         # is a genuine rule limitation, not a missing oracle value.
+        """Reference: exact Student-t moments (scipy.special); inputs: degree 4, where the rule must miss."""
         dof = 10.0
         pts, w = student_t_cubature_points(n, dof)
         alpha = (4,) + (0,) * (n - 1)
@@ -1573,6 +1589,7 @@ class TestStudentT:
         true_val = student_t_moment(alpha, dof)
         assert abs(rule_val - true_val) > 1e-3
 
+    @pytest.mark.independent_oracle
     def test_sharpness_degree_4_mixed_exponent_fails(self):
         # Beyond the pure (4,0,...) case above: every point has only one
         # nonzero coordinate, so ANY monomial touching >=2 distinct axes
@@ -1580,6 +1597,7 @@ class TestStudentT:
         # true mixed moment is nonzero (see
         # TestHelpers.test_student_t_moment_known_mixed_second_moment) --
         # a stronger, free sharpness check beyond the single-axis probe.
+        """Reference: exact Student-t moments (scipy.special); inputs: mixed degree-4 monomials."""
         dof = 10.0
         pts, w = student_t_cubature_points(3, dof)
         alpha = (2, 2, 0)
@@ -2384,8 +2402,10 @@ class TestSpherSurfPoints2GaussPointsAgainstMatlab:
         pts, w, _, _ = self._run(ref)
         assert max(set_disagreement(pts, w, _xi(ref), _w(ref))) < self.TOL
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("case", _SPHER_SURF_ODD)
     def test_odd_node_count_matlab_weights_are_wrong_and_pytcl_exact(self, case):
+        """Reference: exact total mass; inputs: odd node counts, where MATLAB's weights are wrong."""
         ref = _ref("cubature_spher_surf.csv", case)
         pts, w, order, beta = self._run(ref)
         n = pts.shape[1]
@@ -2482,10 +2502,12 @@ class TestArbOrderGaussCubPointsAgainstMatlab:
         pts, _ = spherical_radial_points(num_dim, 2 * n - 1, beta)
         assert len(pts) != len(_w(ref)) == n**num_dim
 
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("case", _ARB_ORDER_BROKEN)
     def test_algorithm_1_odd_n_matlab_weights_are_wrong_and_pytcl_exact(self, case):
         # Algorithm 1 passes order 2n - 1 to spherSurfPoints2GaussPoints, whose
         # radial rule has n nodes: an odd count puts a node at zero.
+        """Reference: exact total mass; inputs: odd n, where MATLAB's weights are wrong."""
         ref = _ref("cubature_arb_order.csv", case)
         num_dim, n, beta, _ = _arb_order_spec(ref)
         exact_mass = weighted_gaussian_moment((0,) * num_dim, beta)

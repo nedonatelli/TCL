@@ -249,8 +249,10 @@ class TestValidation:
 
 
 class TestLegendreRatios:
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("theta", [0.2, 1.0, 2.5])
     def test_against_scipy(self, theta):
+        """Reference: scipy.special.lpmv; inputs: every order at u in {-0.7, 0.1, 0.95} and theta in {0.2, 1.0, 2.5}."""
         M = 12
         P, dP, d2P = na_legendre_cos_rat(theta, M, 1e-5)
         u = np.sin(theta)
@@ -275,9 +277,13 @@ class TestLegendreRatios:
 
 
 class TestHelmholtz:
+    @pytest.mark.independent_oracle
     @pytest.mark.parametrize("u", [-0.7, 0.1, 0.95])
     def test_relation_to_legendre(self, u):
-        """Pbar_nm(u) = (1 - u^2)^(m/2) Hbar^m_n(u)."""
+        """Pbar_nm(u) = (1 - u^2)^(m/2) Hbar^m_n(u).
+
+        Reference: scipy.special.lpmv; inputs: every order at u in {-0.7, 0.1, 0.95} and theta in {0.2, 1.0, 2.5}.
+        """
         M = 10
         H = norm_helmholtz(u, M)[0]
         m = np.arange(M + 1)
