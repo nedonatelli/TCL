@@ -14,11 +14,11 @@ from scripts.matlab_parity_gaps import (
     NO_INDEPENDENT_REFERENCE,
     ORACLE_INDIRECT_ONLY,
     ORACLE_MARKER,
-    REFERENCE_IMPORTS,
     canonical,
     format_gaps,
     map_rows,
     oracle_gaps,
+    reference_roots,
     tagged_references,
 )
 
@@ -127,16 +127,11 @@ def test_marked_files_import_a_reference():
         rel = str(path.relative_to(TESTS.parent))
         if rel in ORACLE_FILE_EXEMPTIONS:
             continue
-        roots = set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                roots |= {a.name.split(".")[0] for a in node.names}
-            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
-                roots.add(node.module.split(".")[0])
-        if not roots & REFERENCE_IMPORTS:
+        if not reference_roots(tree):
             missing.append(rel)
     assert not missing, (
-        "files with independent_oracle tests that import no reference library; "
+        "files with independent_oracle tests that import (or importorskip) no "
+        "reference library; "
         f"import one or add an ORACLE_FILE_EXEMPTIONS entry with the reason: "
         f"{missing}"
     )

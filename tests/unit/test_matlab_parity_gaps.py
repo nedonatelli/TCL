@@ -1,5 +1,6 @@
 """Tests for scripts/matlab_parity_gaps.py."""
 
+import ast
 import textwrap
 
 import pytest
@@ -240,3 +241,21 @@ def test_independent_write_mode_writes_the_oracle_gap_list(tmp_path):
         mpg.tagged_references(mpg.TESTS, marker="independent_oracle"),
     )
     assert out.read_bytes() == mpg.format_gaps(rows).encode("utf-8")
+
+
+def test_reference_roots_counts_imports_and_importorskip():
+    tree = ast.parse(
+        textwrap.dedent(
+            """
+            import numpy as np
+            import mpmath as mp
+            from scipy.stats import norm
+            import pytest
+            Geodesic = pytest.importorskip("geographiclib.geodesic").Geodesic
+
+            def f():
+                erfa = pytest.importorskip("erfa")
+            """
+        )
+    )
+    assert mpg.reference_roots(tree) == {"mpmath", "scipy", "geographiclib", "erfa"}

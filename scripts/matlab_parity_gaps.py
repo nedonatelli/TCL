@@ -232,6 +232,26 @@ def _file_references(tree: ast.Module, marker: str = MARKER) -> set[str]:
     return refs
 
 
+def reference_roots(tree: ast.Module) -> set[str]:
+    """``REFERENCE_IMPORTS`` modules a test file imports or ``importorskip``s."""
+    roots: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            roots |= {alias.name.split(".")[0] for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            roots.add(node.module.split(".")[0])
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "importorskip"
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[0].value, str)
+        ):
+            roots.add(node.args[0].value.split(".")[0])
+    return roots & REFERENCE_IMPORTS
+
+
 def tagged_references(tests_root: Path, marker: str = MARKER) -> set[str]:
     raw: set[str] = set()
     for path in sorted(tests_root.rglob("*.py")):
