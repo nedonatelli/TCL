@@ -17,13 +17,11 @@ Atmosphere and Refraction | Cart2RuvStdRefracCubature
 Atmosphere and Refraction | dewPointPres4Temp
 Atmosphere and Refraction | dewPointTemp4Pres
 Atmosphere and Refraction | jacchiaAtmosParam
-Atmosphere and Refraction | NRLMSISE00GasTemp
 Atmosphere and Refraction | numberDensH2O2AbsHumid
 Atmosphere and Refraction | reduceStdRefrac2Spher
 Atmosphere and Refraction | relHumid2AbsHumid
 Atmosphere and Refraction | relHumid2SpecHumid
 Atmosphere and Refraction | removeAstroRefrac
-Atmosphere and Refraction | ruv2CartStdRefrac
 Atmosphere and Refraction | ruv2CartStdRefracCubature
 Atmosphere and Refraction | SinclairAtmos
 Atmosphere and Refraction | specHumid2AbsHumid
@@ -66,7 +64,6 @@ Coordinate Systems | GPS2UTC
 Coordinate Systems | HessianChainRule
 Coordinate Systems | HessianOfAffineTransFun
 Coordinate Systems | JulEpoch2JulDate
-Coordinate Systems | monostatRuv2CartTaylor
 Coordinate Systems | NED2ECEF
 Coordinate Systems | normVecJacob
 Coordinate Systems | osculatingSpher4LatLon
@@ -102,7 +99,6 @@ Coordinate Systems | uGradient2D
 Coordinate Systems | uGradient3D
 Coordinate Systems | uHessian2D
 Coordinate Systems | uHessian3D
-Coordinate Systems | uPolar2DCrossGrad
 Coordinate Systems | uPolar2DCrossHessian
 Coordinate Systems | UTC2GPS
 Coordinate Systems | UTC2TAI
@@ -180,40 +176,29 @@ Mathematical Functions | calcCubPointMoments
 Mathematical Functions | CatalanNumber
 Mathematical Functions | ClenshawCurtisPoints1D
 Mathematical Functions | commutationMatrix
-Mathematical Functions | conformMapQuadPts1D
 Mathematical Functions | duplicationMatrix
 Mathematical Functions | eliminationMatrix
 Mathematical Functions | erfI
 Mathematical Functions | FejerPoints1D
 Mathematical Functions | fifthOrderCubPoints
-Mathematical Functions | fifthOrderNDimCubPoints
-Mathematical Functions | fifthOrderSimplexCubPoints
 Mathematical Functions | fifthOrderSpherCubPoints
 Mathematical Functions | fifthOrderSpherSurfCubPoints
-Mathematical Functions | firstOrderNDimCubPoints
 Mathematical Functions | firstOrderSpherSurfCubPoints
 Mathematical Functions | fourteenthOrderSpherSurfCubPoints
-Mathematical Functions | fourthOrderSimplexCubPoints
 Mathematical Functions | GaussianLCDSamples
 Mathematical Functions | GenzKeisterPoints
 Mathematical Functions | JacobiEllipticFuncVals
 Mathematical Functions | MMOSPAApprox
-Mathematical Functions | ninthOrderNDimCubPoints
 Mathematical Functions | perm
 Mathematical Functions | polygamma
 Mathematical Functions | polyRootsMultiDim
 Mathematical Functions | secondOrderCubPoints
-Mathematical Functions | secondOrderNDimCubPoints
-Mathematical Functions | secondOrderSimplexCubPoints
 Mathematical Functions | secondOrderSpherCubPoints
 Mathematical Functions | seventhOrderCubPoints
-Mathematical Functions | seventhOrderNDimCubPoints
 Mathematical Functions | seventhOrderSpherCubPoints
 Mathematical Functions | seventhOrderSpherSurfCubPoints
 Mathematical Functions | spherHarmonicEval
 Mathematical Functions | subfactorial
-Mathematical Functions | thirdOrderNDimCubPoints
-Mathematical Functions | thirdOrderSimplexCubPoints
 Mathematical Functions | thirdOrderSpherCubPoints
 Mathematical Functions | thirdOrderSpherSurfCubPoints
 Mathematical Functions | totalLeastSquares
