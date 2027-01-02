@@ -46,7 +46,12 @@ NO_INDEPENDENT_REFERENCE: dict[str, str] = {}
 
 # MATLAB name -> why the independent_oracle tests that reference it only use
 # it to build inputs, so it stays a gap.
-ORACLE_INDIRECT_ONLY: dict[str, str] = {}
+ORACLE_INDIRECT_ONLY: dict[str, str] = {
+    "multipleModelPred": (
+        "test_imm_missed_detection_propagates_the_model_probabilities calls it "
+        "only to build the predicted state set; the check is on the update"
+    ),
+}
 
 # Top-level modules whose import marks a file as holding a reference.
 REFERENCE_IMPORTS = frozenset(
@@ -61,6 +66,7 @@ REFERENCE_IMPORTS = frozenset(
         "decimal",
         "sympy",
         "iricore",
+        "sgp4",
     }
 )
 

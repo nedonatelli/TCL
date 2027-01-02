@@ -14,6 +14,7 @@ and with equal-dimension models the IMM equals pytcl's IMM primitives
 composed in MATLAB's order.
 """
 
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -281,3 +282,29 @@ class TestValidation:
             "GPB2", xg, Pg, np.zeros(1), None, h, [0.7, 0.3], np.eye(2)
         )
         assert res.mu_post.tolist() == [0.5, 0.5]
+
+
+@pytest.mark.independent_oracle
+def test_imm_missed_detection_propagates_the_model_probabilities():
+    """With no measurement the posterior model probabilities are the Markov
+    prediction Lambda' mu, normalized; MATLAB's IMM branch returns mu (#256).
+
+    Reference: exact rational Markov propagation (fractions); inputs: one
+    missed detection from MU0 with the fixture's Lambda.
+    """
+    qs = [_q4(q) for q in (0.01, 0.1, 1.0)]
+    trans = [_lin_pred(F4, q) for q in qs]
+    x0, P0 = np.array([0, 0, 3, 0.0]), np.diag([1, 1, 0.5, 0.5])
+    xp, Pp = multiple_model_pred(
+        "IMM", np.stack([x0] * 3, axis=1), np.stack([P0] * 3, axis=2), trans
+    )
+    res = multiple_model_update("IMM", xp, Pp, None, R, _lin_update, MU0, LAMBDA)
+
+    lam = [[Fraction(str(v)) for v in row] for row in LAMBDA]
+    mu = [Fraction(str(v)) for v in MU0]
+    c_bar = [sum(lam[i][j] * mu[i] for i in range(3)) for j in range(3)]
+    expected = np.array([float(c / sum(c_bar)) for c in c_bar])
+    # measured 1.8e-16 relative
+    np.testing.assert_allclose(res.mu_post, expected, rtol=1e-15, atol=0)
+    # MATLAB's answer, mu unchanged, is far outside that tolerance
+    assert np.max(np.abs(MU0 - expected)) > 0.01

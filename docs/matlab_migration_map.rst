@@ -12,6 +12,10 @@ pytcl docstring says it ports has a row: ``tests/contract/test_migration_map.py`
 checks both. Tables are grouped by the MATLAB library's top-level directory.
 Signature examples are quoted from the sources of both libraries.
 
+Where a MATLAB function computes a wrong answer, pytcl does not copy it;
+:doc:`matlab_divergences` lists each such defect and the test that holds
+pytcl to an independent reference.
+
 Calling conventions
 -------------------
 

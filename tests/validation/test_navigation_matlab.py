@@ -162,8 +162,12 @@ def test_direct_rhumb_spherical(case):
     _angle_close(got.lon, c["spher"][1], tol)
 
 
+@pytest.mark.independent_oracle
 def test_direct_rhumb_spherical_270_degrees_diverges():
-    """Due west as 270 degrees: MATLAB stays at the start longitude."""
+    """Due west as 270 degrees: MATLAB stays at the start longitude.
+
+    Reference: the closed-form due-west longitude lon0 - d / (r cos lat0); inputs: a 270 deg heading from 60 S over 3,000 km.
+    """
     c = _load("nav_rhumb.csv")["rdir5"]
     lat0, lon0, az, dist = c["in"]
     assert az == pytest.approx(1.5 * math.pi, abs=1e-15)
@@ -248,12 +252,15 @@ def _circle_normal(lat, lon, az):
     return n / np.linalg.norm(n)
 
 
+@pytest.mark.independent_oracle
 def test_great_circle_intersect_opposite_sides_diverges():
     """gcx2: the bearings point to opposite sides of the sensor baseline.
 
     MATLAB's spherical-triangle formula assumes both point to the same side;
     here its point is 0.062 rad off the second great circle. pytcl's point
     lies on both.
+
+    Reference: the two great-circle plane normals built from their definition; inputs: bearings on opposite sides of the sensor baseline.
     """
     c = _load("nav_great_circle.csv")["gcx2"]
     lat1, lon1, az1, lat2, lon2, az2 = c["in"]

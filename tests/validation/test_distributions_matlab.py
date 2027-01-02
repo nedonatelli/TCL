@@ -173,9 +173,13 @@ def test_von_mises_ppf_inverts_cdf():
         np.testing.assert_allclose(d.cdf(x, start_angle=start), q, rtol=0, atol=1e-13)
 
 
+@pytest.mark.independent_oracle
 def test_von_mises_cdf_against_quadrature():
     """pytcl measured at most 1.1e-14 from quadrature; MATLAB's worst point
-    is 1.7e-13, which is why VONMISES_CDF_TOL is looser than REL_TOL."""
+    is 1.7e-13, which is why VONMISES_CDF_TOL is looser than REL_TOL.
+
+    Reference: 40-digit mpmath quadrature of the von Mises density; inputs: the captured MATLAB points.
+    """
     mp = pytest.importorskip("mpmath")
     mp.mp.dps = 40
     c = _uni("vonmises")
@@ -193,10 +197,14 @@ def test_von_mises_cdf_against_quadrature():
     assert matlab_worst > 1e-13
 
 
+@pytest.mark.independent_oracle
 def test_matlab_loses_precision_in_the_tails():
     """MATLAB evaluates 1 - exp(-lambda x), -log(1 - p), (1 + erf(x)) / 2 and
     erfinv(2p - 1) directly; scipy does not cancel. Measured MATLAB error:
-    8.3e-8, 8.3e-8, 0.60, 2.3e-9 and (Student t at -20) 1.7e-13."""
+    8.3e-8, 8.3e-8, 0.60, 2.3e-9 and (Student t at -20) 1.7e-13.
+
+    Reference: 50-digit mpmath CDFs and inverses; inputs: x = 1e-10, p = 1e-10 and a Gaussian point 8.35 sigma into the lower tail.
+    """
     mp = pytest.importorskip("mpmath")
     mp.mp.dps = 50
     cases = []
@@ -304,9 +312,13 @@ def test_falling_factorial():
         assert got == pytest.approx(want, rel=REL_TOL, abs=0)
 
 
+@pytest.mark.independent_oracle
 def test_falling_factorial_noninteger_below_n_diverges():
     """MATLAB clamps gammaln's argument at 0 and returns 0 for (2.5, 5);
-    the product 2.5 * 1.5 * 0.5 * -0.5 * -1.5 is 1.40625."""
+    the product 2.5 * 1.5 * 0.5 * -0.5 * -1.5 is 1.40625.
+
+    Reference: the exact product 2.5 * 1.5 * 0.5 * -0.5 * -1.5; inputs: a non-integer x with x - n + 1 < 0.
+    """
     c = _load("special_functions.csv")["falling"]
     row = [i for i, (x, n) in enumerate(c["xn"]) if (x, n) == (2.5, 5.0)]
     assert len(row) == 1

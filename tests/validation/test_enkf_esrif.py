@@ -10,6 +10,7 @@ from numpy). ESRIF fixtures store QR-sign-invariant quantities: the
 recovered state and the information matrix R.T @ R.
 """
 
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -168,13 +169,19 @@ class TestEnKFConvergesToKalman:
         np.testing.assert_allclose(up.p_update, kf_up.P, atol=0.05)
 
     @pytest.mark.parametrize("filter_type", [0, 2])
+    @pytest.mark.independent_oracle
     def test_large_ensemble_gain_matches_kf(self, filter_type):
         """Both additive-noise types converge to the Kalman gain.
 
         x = (1, 0.5), P = [[2, .3], [.3, 1]], H = [1 0], R = 4: the Kalman
         gain is (1/3, 0.05). MATLAB's type 2 (noise left out of Pzz) gave
         gain 1.0.
+
+        Reference: the closed-form Kalman gain P H' / (H P H' + R) in exact
+        fractions; inputs: a 2-state prior with a scalar measurement, both
+        filter types.
         """
+        exact_gain = [float(Fraction(2) / 6), float(Fraction(3, 10) / 6)]
         x = np.array([1.0, 0.5])
         p = np.array([[2.0, 0.3], [0.3, 1.0]])
         h_mat = np.array([[1.0, 0.0]])
@@ -194,6 +201,7 @@ class TestEnKFConvergesToKalman:
         )
         # Monte-Carlo error at N = 2e5 is a few 1e-3 (observed max 1e-3 on gain,
         # 4.4e-3 on P at this seed).
+        np.testing.assert_allclose(up.gain.ravel(), exact_gain, atol=0.01)
         np.testing.assert_allclose(up.gain, kf.K, atol=0.01)
         np.testing.assert_allclose(up.x_update, kf.x, atol=0.01)
         np.testing.assert_allclose(up.p_update, kf.P, atol=0.02)

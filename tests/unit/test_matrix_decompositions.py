@@ -106,8 +106,10 @@ class TestTria:
             tria(A), np.linalg.cholesky(A @ A.T), rtol=1e-12, atol=1e-13
         )
 
+    @pytest.mark.independent_oracle
     def test_single_column(self):
         # tria.m errors here (diag of its n x 1 factor builds a matrix).
+        """Reference: the closed form S S' = A A' with S = |A| for one column; inputs: a 3 x 1 matrix MATLAB's tria rejects."""
         A = np.array([[-1.0], [2.0], [-3.0]])
         S = tria(A)
         np.testing.assert_allclose(S @ S.T, A @ A.T, atol=1e-14)

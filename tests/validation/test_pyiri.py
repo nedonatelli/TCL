@@ -146,7 +146,9 @@ def _iri2020_ratios():
     return {key: np.array(v) for key, v in ratios.items()}
 
 
+@pytest.mark.independent_oracle
 def test_iri2020_ratios_match_the_docstring_table():
+    """Reference: IRI-2020 (iricore 1.9.0 fixture); inputs: 60 points at latitudes -60 to 60 deg, two months and two solar levels."""
     ratios = _iri2020_ratios()
     documented = {
         "fof2_mhz": ((0.9997, 1.0000, 1.0008), 5e-5),
@@ -160,9 +162,13 @@ def test_iri2020_ratios_match_the_docstring_table():
         assert measured == pytest.approx(table, abs=half_unit), key
 
 
+@pytest.mark.independent_oracle
 def test_fof1_does_not_depend_on_other_requested_points():
     """PyIRI scaled foF1 by the grid's maximum F1 weight: at this point it
-    gives 4.73 MHz alone and 4.41 MHz beside a sunlit neighbor."""
+    gives 4.73 MHz alone and 4.41 MHz beside a sunlit neighbor.
+
+    Reference: invariance: a point's foF1 cannot depend on other requested points; inputs: 55 N alone and beside a sunlit point.
+    """
     alone = pyiri_parameters(
         2020, 6, 15, [16.0], np.radians([55.0]), np.radians([0.0]), 150.0
     )

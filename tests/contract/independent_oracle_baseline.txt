@@ -4,7 +4,6 @@ Assignment Algorithms | assign3D
 Assignment Algorithms | kBest2DAssign
 Astronomical Code | orbEls2State
 Astronomical Code | propagateOrbitKepler
-Astronomical Code | propagateOrbitSGP4
 Astronomical Code | readJPLEphem
 Astronomical Code | state2OrbEls
 Atmosphere and Refraction | absHumid2NumberDensH2O
@@ -18,7 +17,6 @@ Atmosphere and Refraction | Cart2RuvStdRefracCubature
 Atmosphere and Refraction | dewPointPres4Temp
 Atmosphere and Refraction | dewPointTemp4Pres
 Atmosphere and Refraction | jacchiaAtmosParam
-Atmosphere and Refraction | NRLMSISE00Alt4Pres
 Atmosphere and Refraction | NRLMSISE00GasTemp
 Atmosphere and Refraction | numberDensH2O2AbsHumid
 Atmosphere and Refraction | reduceStdRefrac2Spher
@@ -63,7 +61,6 @@ Coordinate Systems | Cart2Ruv
 Coordinate Systems | ECEF2ENU
 Coordinate Systems | ECEF2NED
 Coordinate Systems | ENU2ECEF
-Coordinate Systems | findUTMZone
 Coordinate Systems | getEllipsHarmAxes
 Coordinate Systems | GPS2TAI
 Coordinate Systems | GPS2UTC
@@ -132,7 +129,6 @@ Dynamic Estimation | DiscPriorPModel
 Dynamic Estimation | discQMCKalPred
 Dynamic Estimation | EKalmanBatchSmoother
 Dynamic Estimation | EnKFDiscPred
-Dynamic Estimation | EnKFUpdate
 Dynamic Estimation | ESRIFDiscPred
 Dynamic Estimation | ESRIFUpdate
 Dynamic Estimation | FIMPostNoClutter
@@ -148,7 +144,6 @@ Dynamic Estimation | KalmanFIRSmootherCoeffs
 Dynamic Estimation | KalmanIntervalSmoother
 Dynamic Estimation | linTargetIsUntrackable
 Dynamic Estimation | multipleModelPred
-Dynamic Estimation | multipleModelUpdate
 Dynamic Estimation | PCRLBPredAdd
 Dynamic Estimation | PCRLBUpdateAddNoClutter
 Dynamic Estimation | QMCKalMeasPred
@@ -190,14 +185,12 @@ Mathematical Functions | arbOrderSpherSurfCubPoints
 Mathematical Functions | BellNumber
 Mathematical Functions | calcCubPointMoments
 Mathematical Functions | CatalanNumber
-Mathematical Functions | cholSemiDef
 Mathematical Functions | ClenshawCurtisPoints1D
 Mathematical Functions | commutationMatrix
 Mathematical Functions | conformMapQuadPts1D
 Mathematical Functions | duplicationMatrix
 Mathematical Functions | eliminationMatrix
 Mathematical Functions | erfI
-Mathematical Functions | fallingFactorial
 Mathematical Functions | FejerPoints1D
 Mathematical Functions | fifthOrderCubPoints
 Mathematical Functions | fifthOrderNDimCubPoints
@@ -232,10 +225,8 @@ Mathematical Functions | thirdOrderSpherCubPoints
 Mathematical Functions | thirdOrderSpherSurfCubPoints
 Mathematical Functions | totalLeastSquares
 Mathematical Functions | transformCubPoints
-Mathematical Functions | tria
 Mathematical Functions | vec
 Mathematical Functions | WishartD
-Mathematical Functions | wrapRange
 Navigation | directGeodeticProb
 Navigation | rhumbIntersect
 Performance Evaluation | calcMOSPAError

@@ -341,3 +341,31 @@ def test_gravity_disturbance_uses_geocentric_latitude_at_true_radius(
     assert dist.delta_g_up == pytest.approx(up_expected, rel=1e-6, abs=0)
     assert dist.delta_g_north == pytest.approx(north_expected, rel=1e-6, abs=0)
     assert dist.delta_g_east == pytest.approx(0.0, abs=1e-15)
+
+
+@pytest.mark.independent_oracle
+@pytest.mark.parametrize("lat_deg", [0.0, 30.0, -55.0, 89.0])
+def test_tide_system_offsets_follow_the_permanent_tide_formula(lat_deg):
+    """Mean- and zero-tide heights differ from tide-free ones by NGA's
+    permanent-tide conversion, (1 + k)(9.9 - 29.6 sin^2 lat) cm and
+    k (9.9 - 29.6 sin^2 lat) cm with k = 0.3. MATLAB's mean-tide line has
+    26.9 (#263), up to 3.5 cm off at the poles.
+
+    Reference: NGA's EGM2008 permanent-tide conversion (closed form);
+    inputs: latitudes from the equator to 89 deg, both hemispheres.
+    """
+    lat = np.radians(lat_deg)
+    coef = create_test_coefficients(n_max=10)
+    zeros = (np.zeros_like(coef.C), np.zeros_like(coef.S))
+    free, mean, zero = (
+        geoid_height(lat, 0.3, coefficients=coef, zeta_to_n=zeros, tide_system=t)
+        for t in (0, 1, 2)
+    )
+    s2 = np.sin(lat) ** 2
+    # measured 3.2e-15 m at most (rounding of the differenced heights)
+    tol = 1.5e-14
+    assert mean - free == pytest.approx(1.3 * (9.9 - 29.6 * s2) * 1e-2, rel=0, abs=tol)
+    assert zero - free == pytest.approx(0.3 * (9.9 - 29.6 * s2) * 1e-2, rel=0, abs=tol)
+    matlab_mean = 1.3 * (9.9 - 26.9 * s2) * 1e-2
+    if lat_deg != 0.0:
+        assert abs((mean - free) - matlab_mean) > 1e-3
