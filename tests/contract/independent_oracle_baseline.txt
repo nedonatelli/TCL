@@ -32,7 +32,6 @@ Atmosphere and Refraction | speedOfSoundInAir
 Atmosphere and Refraction | stdRefracBiasApprox
 Clustering and Mixture Reduction | kMeanspp
 Clustering and Mixture Reduction | RunnalsGaussMixRed
-Clustering and Mixture Reduction | WestGaussReduction
 Container Classes | kdTree
 Container Classes | metricTree
 Coordinate Systems | BesselEpoch2TDB
@@ -118,7 +117,6 @@ Dynamic Estimation | batchLSLinMeasLinDyn
 Dynamic Estimation | batchLSNonlinMeasLinDyn
 Dynamic Estimation | batchLSNonlinMeasLinDynLM
 Dynamic Estimation | batchLSNonlinMeasNonlinDyn
-Dynamic Estimation | batchLSNonlinMeasNonlinDynLM
 Dynamic Estimation | BLUEPolarMeasUpdateApprox
 Dynamic Estimation | BLUESpherMeasUpdateApprox
 Dynamic Estimation | calcQMCKalmanGain
@@ -128,7 +126,6 @@ Dynamic Estimation | discCubKalPred
 Dynamic Estimation | DiscPriorPModel
 Dynamic Estimation | discQMCKalPred
 Dynamic Estimation | EKalmanBatchSmoother
-Dynamic Estimation | EnKFDiscPred
 Dynamic Estimation | ESRIFDiscPred
 Dynamic Estimation | ESRIFUpdate
 Dynamic Estimation | FIMPostNoClutter
@@ -144,22 +141,18 @@ Dynamic Estimation | KalmanFIRSmootherCoeffs
 Dynamic Estimation | KalmanIntervalSmoother
 Dynamic Estimation | linTargetIsUntrackable
 Dynamic Estimation | multipleModelPred
-Dynamic Estimation | PCRLBPredAdd
 Dynamic Estimation | PCRLBUpdateAddNoClutter
 Dynamic Estimation | QMCKalMeasPred
 Dynamic Estimation | QMCKalUpdate
 Dynamic Estimation | QMCKalUpdateWithPred
-Dynamic Estimation | RiccatiPostNoClutter
 Dynamic Estimation | RiccatiPredNoClutter
 Dynamic Estimation | sqrtCubKalBatchSmoother
 Dynamic Estimation | sqrtCubKalUpdate
 Dynamic Estimation | sqrtDiscCubKalPred
 Dynamic Estimation | sqrtDiscKalPred
-Dynamic Estimation | sqrtInfoBatchSmoother
 Dynamic Estimation | sqrtInfoFilterDiscPred
 Dynamic Estimation | sqrtInfoFilterUpdate
 Dynamic Estimation | sqrtKalmanUpdate
-Dynamic Estimation | trackPurityLinApprox
 Dynamic Estimation | twoPointDiffInit
 Dynamic Models | FPolyKal
 Dynamic Models | QCoordTurn
@@ -238,7 +231,6 @@ Scheduling | scheduleIntervals
 Scheduling | scheduleMinLatenessDense
 Scheduling | scheduleWeightedIntervals
 Static Estimation | computePolyMeasFIM
-Static Estimation | directionOnlyStaticLocEst
 Static Estimation | getAdHocCartCov
 Static Estimation | rangeRate2StaticPos
 Static Estimation | rangeRateRatio2StaticPos2D

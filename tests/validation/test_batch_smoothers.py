@@ -26,6 +26,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import scipy.linalg
 
 from pytcl.dynamic_estimation import (
     ekalman_batch_smoother,
@@ -569,3 +570,69 @@ class TestOptionalInputForms:
             lambda x: np.array([x[0]]),
         )
         np.testing.assert_allclose(up_d.x, up_e.x, atol=1e-13)
+
+
+def _batch_normal_equations():
+    """Smoothed means and covariances of the module's linear-Gaussian batch,
+    as one whitened least-squares problem over x_0..x_{N-1}."""
+    blocks, rhs = [], []
+
+    def whiten(cov):
+        return np.linalg.inv(np.linalg.cholesky(cov))
+
+    def row(pairs, width):
+        out = np.zeros((width, 2 * N))
+        for k, mat in pairs:
+            out[:, 2 * k : 2 * k + 2] = mat
+        return out
+
+    w_p = whiten(P_INIT)
+    blocks.append(row([(0, w_p)], 2))
+    rhs.append(w_p @ X_INIT)
+    w_q = whiten(Q)
+    for k in range(N - 1):
+        blocks.append(row([(k + 1, w_q), (k, -w_q @ F)], 2))
+        rhs.append(w_q @ U[:, k])
+    w_r = whiten(R)
+    for k in range(N):
+        blocks.append(row([(k, w_r @ H)], 1))
+        rhs.append(w_r @ Z[:, k])
+    a = np.vstack(blocks)
+    x = scipy.linalg.lstsq(a, np.concatenate(rhs))[0].reshape(N, 2).T
+    cov = np.linalg.inv(a.T @ a)
+    return x, [cov[2 * k : 2 * k + 2, 2 * k : 2 * k + 2] for k in range(N)]
+
+
+class TestSqrtInfoSmootherAgainstBatchLeastSquares:
+    @pytest.mark.independent_oracle
+    def test_smoothed_estimates_solve_the_batch_normal_equations(self):
+        """Every smoothed step, controls included, is the batch optimum.
+
+        MATLAB's sqrtInfoBatchSmoother reads its stored prediction factors
+        one index low (its first smoothed step uses never-written zeros)
+        and puts the control input in the wrong column of the smoothing
+        QR.
+
+        Reference: the whitened batch least-squares problem over all states
+        (prior, dynamics with controls, measurements), solved by
+        scipy.linalg.lstsq, with covariance (A' A)^-1; inputs: the module's
+        4-step constant-velocity batch with nonzero controls U.
+        """
+        x_ref, p_ref = _batch_normal_equations()
+        res = sqrt_info_batch_smoother(
+            np.linalg.solve(np.linalg.cholesky(P_INIT), X_INIT),
+            np.linalg.inv(np.linalg.cholesky(P_INIT)),
+            Z,
+            U,
+            H,
+            F,
+            np.array([[0.1]]),
+            np.linalg.cholesky(Q),
+        )
+        # Measured 4.2e-15 on states of size 3 and 2.8e-17 on covariances of
+        # size 0.035; leaving out U moves the states by 0.07.
+        for k in range(N):
+            x_k = np.linalg.solve(res.p_inv_sqrt[:, :, k], res.y_sqrt[:, k])
+            p_k = np.linalg.inv(res.p_inv_sqrt[:, :, k].T @ res.p_inv_sqrt[:, :, k])
+            np.testing.assert_allclose(x_k, x_ref[:, k], rtol=0, atol=2e-14)
+            np.testing.assert_allclose(p_k, p_ref[k], rtol=0, atol=2e-16)

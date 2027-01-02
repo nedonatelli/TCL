@@ -338,3 +338,49 @@ class TestDefaultArgumentPaths:
         np.testing.assert_allclose(
             np.mean(pred.x_ensemble, axis=1), np.mean(x_ens, axis=1), atol=1e-12
         )
+
+
+class TestEnKFPredictAgainstExactMoments:
+    @pytest.mark.independent_oracle
+    def test_predicted_mean_and_covariance_are_the_sample_moments(self):
+        """enkf_predict returns the predicted mean and covariance.
+
+        MATLAB's EnKFDiscPred crashes when asked for them: its multi-output
+        branch calls stateAvgFun, which is not one of its parameters.
+
+        Reference: the sample mean and unbiased sample covariance of
+        F x_k + v_k, in exact fractions; inputs: a 4-sample 2-state ensemble
+        of integers, F = [[1, 1/2], [0, 1]], explicit integer noise samples.
+        """
+        ens = [[1, -2, 3, 0], [2, 1, -1, 4]]
+        noise = [[1, 0, -1, 2], [0, -2, 1, 1]]
+        f_exact = [[Fraction(1), Fraction(1, 2)], [Fraction(0), Fraction(1)]]
+        pred = [
+            [
+                sum(f_exact[i][j] * ens[j][k] for j in range(2)) + noise[i][k]
+                for k in range(4)
+            ]
+            for i in range(2)
+        ]
+        mean = [sum(row) / 4 for row in pred]
+        cov = [
+            [
+                sum((pred[i][k] - mean[i]) * (pred[j][k] - mean[j]) for k in range(4))
+                / 3
+                for j in range(2)
+            ]
+            for i in range(2)
+        ]
+        f_mat = np.array([[1.0, 0.5], [0.0, 1.0]])
+        res = enkf_predict(
+            np.array(ens, dtype=float),
+            lambda x: f_mat @ x,
+            np.eye(2),
+            v_samp=np.array(noise, dtype=float),
+        )
+        # Measured 0 for both; 1e-15 relative leaves room for other BLAS
+        # summation orders.
+        np.testing.assert_allclose(res.x_pred, [float(v) for v in mean], rtol=1e-15)
+        np.testing.assert_allclose(
+            res.p_pred, [[float(v) for v in row] for row in cov], rtol=1e-15
+        )

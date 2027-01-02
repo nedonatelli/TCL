@@ -9,6 +9,7 @@ REFERENCE-class tests, with PROPERTY-class exact-recovery checks (an
 error-free geometry must reproduce the true target) alongside.
 """
 
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -823,3 +824,47 @@ class TestDirectionOnlyStaticLocEst:
             direction_only_static_loc_est(self.u, self.L_RX, 3)
         with pytest.raises(ValueError, match="algorithm"):
             direction_only_static_loc_est(self.u, self.L_RX, 9)
+
+
+class TestKnownRangeTriangulationAgainstExactWeights:
+    @pytest.mark.independent_oracle
+    def test_2d_weighted_known_range_is_the_weighted_mean(self):
+        """Known-range triangulation honors RInv, in 2-D.
+
+        MATLAB's triangulateKnownR overwrites RInv(:,:,i) with eye(3) in its
+        loop: the weights are discarded, and every 2-D call errors. Identity
+        weights would move this estimate 27 m.
+
+        Reference: the weighted mean (sum W_i)^-1 sum W_i (l_i + r_i u_i),
+        W_i = RInv_i / r_i^2, in exact fractions; inputs: three 2-D sensors
+        with rational unit directions that do not meet at one point, and
+        unequal diagonal weights.
+        """
+        l_rx = [(0, 0), (500, 50), (-100, 600)]
+        dirs = [
+            (Fraction(3, 5), Fraction(4, 5)),
+            (Fraction(-5, 13), Fraction(12, 13)),
+            (Fraction(4, 5), Fraction(-3, 5)),
+        ]
+        ranges = [Fraction(500), Fraction(390), Fraction(450)]
+        weights = [(1, 4), (9, 1), (2, 5)]
+        num = [Fraction(0), Fraction(0)]
+        den = [Fraction(0), Fraction(0)]
+        for loc, u_i, r_i, w_i in zip(l_rx, dirs, ranges, weights, strict=True):
+            for d in range(2):
+                num[d] += w_i[d] / r_i**2 * (loc[d] + r_i * u_i[d])
+                den[d] += w_i[d] / r_i**2
+        exact = np.array([float(num[d] / den[d]) for d in range(2)])
+
+        u = np.array([[float(c) for c in u_i] for u_i in dirs]).T
+        r_inv = np.stack([np.diag(np.array(w, dtype=float)) for w in weights], axis=2)
+        r = np.array([float(x) for x in ranges])
+        res = direction_only_static_loc_est(
+            u, np.array(l_rx, dtype=float).T, 2, r=r, r_inv=r_inv
+        )
+        # Measured 3.1e-16 relative.
+        np.testing.assert_allclose(res.t, exact, rtol=2e-15, atol=0)
+        unweighted = direction_only_static_loc_est(
+            u, np.array(l_rx, dtype=float).T, 2, r=r
+        )
+        assert np.max(np.abs(unweighted.t - exact)) > 10.0

@@ -10,6 +10,7 @@ when a CSV is absent unless ``PYTCL_REQUIRE_MATLAB_FIXTURES=1``.
 import os
 from pathlib import Path
 
+import mpmath
 import numpy as np
 import pytest
 
@@ -204,3 +205,78 @@ class TestWestSemantics:
             ValueError, match=r"distance must be 'kl' or 'ise', got 'mahalanobis'"
         ):
             reduce_mixture_west(self._three(), 2, distance="mahalanobis")
+
+
+def _west_ise_reference(weights, means, variances, keep, stale_self_terms):
+    """West's reduction of a 1-D mixture with the full ISE, at 40 digits.
+
+    With ``stale_self_terms`` a merged component keeps its pre-merge ISE
+    self-term, as WestGaussReduction.m does.
+    """
+    with mpmath.workdps(40):
+        w = [mpmath.mpf(x) for x in weights]
+        m = [mpmath.mpf(x) for x in means]
+        v = [mpmath.mpf(x) for x in variances]
+        original_self = [1 / mpmath.sqrt(4 * mpmath.pi * x) for x in v]
+        cost = list(w)
+        live = list(range(len(w)))
+
+        def self_term(i):
+            if stale_self_terms:
+                return original_self[i]
+            return 1 / mpmath.sqrt(4 * mpmath.pi * v[i])
+
+        def ise(i, j):
+            s = v[i] + v[j]
+            cross = mpmath.exp(-((m[i] - m[j]) ** 2) / (2 * s)) / mpmath.sqrt(
+                2 * mpmath.pi * s
+            )
+            return self_term(i) + self_term(j) - 2 * cross
+
+        while len(live) > keep:
+            a = min(live, key=lambda i: cost[i])
+            b = min((j for j in live if j != a), key=lambda j: ise(a, j))
+            total = w[a] + w[b]
+            la, lb = w[a] / total, w[b] / total
+            v[a] = la * v[a] + lb * v[b] + la * lb * (m[a] - m[b]) ** 2
+            m[a] = la * m[a] + lb * m[b]
+            w[a] = total
+            cost[a] = cost[a] + cost[b]
+            live.remove(b)
+        return np.array(sorted((float(w[i]), float(m[i]), float(v[i])) for i in live))
+
+
+class TestWestISEAgainstFullISE:
+    @pytest.mark.independent_oracle
+    def test_merged_component_uses_its_own_ise_self_term(self):
+        """After a merge, the merged component's ISE self-term is refreshed.
+
+        WestGaussReduction.m assigns the refreshed self-term to a local
+        variable, not its cache, so a merged component keeps its pre-merge
+        term; on this mixture that picks a different second merge and moves
+        a weight by 0.11.
+
+        Reference: West's lightest-first reduction with the full ISE
+        J_ii + J_jj - 2 J_ij between Gaussians, at 40 digits in mpmath;
+        inputs: a five-component 1-D mixture reduced to two, where the
+        merged component is a candidate in the second merge.
+        """
+        weights = [0.444, 0.05, 0.379, 0.017, 0.11]
+        means = [-0.01, -1.25, 0.3, -3.22, 0.48]
+        variances = [1.81, 1.01, 0.92, 1.6, 1.97]
+        exact = _west_ise_reference(weights, means, variances, 2, False)
+        comps = [
+            GaussianComponent(w, np.array([mu]), np.array([[var]]))
+            for w, mu, var in zip(weights, means, variances, strict=True)
+        ]
+        res = reduce_mixture_west(comps, 2, distance="ise")
+        got = np.array(
+            sorted(
+                (c.weight, float(c.mean[0]), float(c.covariance[0, 0]))
+                for c in res.components
+            )
+        )
+        # Measured 2.8e-17 absolute on values up to 2.2.
+        np.testing.assert_allclose(got, exact, rtol=1e-15, atol=0)
+        stale = _west_ise_reference(weights, means, variances, 2, True)
+        assert np.max(np.abs(stale - exact)) > 0.1

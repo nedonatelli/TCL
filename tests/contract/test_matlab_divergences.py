@@ -74,8 +74,8 @@ def _marked(node_id):
 
 
 def test_ledger_is_not_empty():
-    """At writing: the 21 differs-from-matlab issues plus #339 yield 29 rows."""
-    assert len(_entries()) >= 22
+    """At writing: 37 rows, from the differs-from-matlab issues and #339."""
+    assert len(_entries()) >= 37
 
 
 def test_every_entry_has_six_cells():
