@@ -52,6 +52,7 @@ extensions = [
     "sphinx.ext.napoleon",
     "sphinx.ext.viewcode",
     "sphinx.ext.intersphinx",
+    "sphinx.ext.extlinks",
     "sphinx.ext.mathjax",
     "nbsphinx",
     "myst_parser",
@@ -193,6 +194,8 @@ autosummary_generate = True
 # the warning-free docs gate (it did, twice, on 2026-09-03). Refresh the
 # snapshots occasionally with:
 #   curl -o docs/_intersphinx/<name>.inv <url>objects.inv
+extlinks = {"issue": ("https://github.com/nedonatelli/TCL/issues/%s", "#%s")}
+
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3", (None, "_intersphinx/python3.inv")),
     "numpy": ("https://numpy.org/doc/stable/", (None, "_intersphinx/numpy.inv")),

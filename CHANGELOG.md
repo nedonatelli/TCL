@@ -9,8 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **The MATLAB divergence ledger.** `docs/matlab_divergences.rst` lists
-  every upstream defect pytcl does not copy: 27 in MATLAB TCL (from the
+- **The MATLAB divergence ledger.** `docs/matlab_divergences.rst` tells
+  users moving from MATLAB where pytcl's numbers differ and why. It lists
+  every upstream defect pytcl does not copy, the pytcl function to call and
+  a link to the issue with the measurements: 27 in MATLAB TCL (from the
   `differs-from-matlab` issues) and 2 in PyIRI, each with what pytcl does
   instead and the test that holds it to a reference independent of MATLAB.
   A contract test fails if a named test is renamed, removed or loses its

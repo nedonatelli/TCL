@@ -19,7 +19,7 @@ ROW = re.compile(r"^   \* - (.+)$")
 CELL = re.compile(r"^     - (.*)$")
 NODE = re.compile(r"``(tests/[\w/]+\.py(?:::\w+)+)``")
 HEADERS = {"MATLAB function", "PyIRI function"}
-ISSUE = re.compile(r"^(#\d+(, #\d+)*|none: .{10,})$")
+ISSUE = re.compile(r"^(:issue:`\d+`(, :issue:`\d+`)*|none: .{10,})$")
 
 
 def _entries():
@@ -99,7 +99,9 @@ def test_every_entry_test_exists_and_is_marked():
 
 def test_every_entry_has_an_issue_or_reason():
     bad = [e[0] for e in _entries() if not ISSUE.match(e[5].strip())]
-    assert not bad, f"entries whose issue cell is not '#N' or 'none: <reason>': {bad}"
+    assert not bad, (
+        f"entries whose issue cell is not ':issue:`N`' or 'none: <reason>': {bad}"
+    )
 
 
 def test_every_entry_names_a_map_row_or_says_unmapped():
