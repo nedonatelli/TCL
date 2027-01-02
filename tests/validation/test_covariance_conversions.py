@@ -20,6 +20,7 @@ correct) and the port's batched path is checked against the stacked
 single calls.
 """
 
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -308,3 +309,45 @@ class TestInputGuards:
         defaulted = monostat_ruv2cart_taylor(Z_RUV_M, R_M, True, None, M_ROT, 1)
         np.testing.assert_allclose(defaulted.z, at_origin.z, atol=1e-12)
         np.testing.assert_allclose(defaulted.R, at_origin.R, atol=1e-12)
+
+
+class TestMonostatTaylorHalvesEveryRange:
+    @pytest.mark.independent_oracle
+    @pytest.mark.parametrize("algorithm", [0, 1, 2, 3])
+    def test_noise_free_batch_is_half_range_times_direction(self, algorithm):
+        """With R = 0 every converted point is (r/2)(u, v, w).
+
+        Given several two-way ranges, MATLAB's monostatRuv2CartTaylor halves
+        only the first (``zMeas(1)=zMeas(1)/2``), so measurements 2..N come
+        out at twice their range.
+
+        Reference: (r/2)(u, v, w) with rational unit directions, in exact
+        fractions; inputs: three two-way measurements, zero covariance,
+        receiver at the origin, every algorithm.
+        """
+        dirs = [
+            (Fraction(2, 7), Fraction(3, 7), Fraction(6, 7)),
+            (Fraction(-3, 7), Fraction(6, 7), Fraction(2, 7)),
+            (Fraction(6, 7), Fraction(-2, 7), Fraction(3, 7)),
+        ]
+        ranges = [Fraction(1400), Fraction(2800), Fraction(700)]
+        exact = np.array(
+            [
+                [float(r / 2 * d[i]) for d, r in zip(dirs, ranges, strict=True)]
+                for i in range(3)
+            ]
+        )
+        z = np.array(
+            [
+                [float(r) for r in ranges],
+                [float(d[0]) for d in dirs],
+                [float(d[1]) for d in dirs],
+            ]
+        )
+        res = monostat_ruv2cart_taylor(
+            z, np.zeros((3, 3)), False, None, None, algorithm
+        )
+        # Measured 2.3e-13 absolute on coordinates up to 1200 (w is formed
+        # from the rounded u and v).
+        np.testing.assert_allclose(res.z, exact, rtol=0, atol=1e-12)
+        np.testing.assert_array_equal(res.R, np.zeros((3, 3, 3)))

@@ -36,6 +36,10 @@ ORACLE_FILE_EXEMPTIONS: dict[str, str] = {
         "UTM band X is the standard's closed-form rule (72 <= lat < 84), and "
         "sea-level pressure is checked against the physical bound on altitude"
     ),
+    "tests/validation/test_nrlmsise00.py": (
+        "the reference is the NRL C reference's published self-test output "
+        "in csrc/nrlmsise00/DOCUMENTATION"
+    ),
     "tests/validation/test_pyiri.py": (
         "the reference is IRI-2020 itself, captured by iricore into "
         "tests/fixtures/iri/, plus a grid-invariance property"

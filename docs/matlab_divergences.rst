@@ -292,6 +292,67 @@ MATLAB TCL
      - West's reduction with the full ISE, 40-digit mpmath
      - ``tests/validation/test_mixture_reduction_matlab.py::TestWestISEAgainstFullISE::test_merged_component_uses_its_own_ise_self_term``
      - :issue:`350`
+   * - ``monostatRuv2CartTaylor``
+     - Given several two-way ranges (``useHalfRange=false``), halves only the
+       first, so measurements 2 to N come out at twice their range.
+     - ``monostat_ruv2cart_taylor`` halves every range.
+     - The noise-free point (r/2)(u, v, w) in exact fractions
+     - ``tests/validation/test_covariance_conversions.py::TestMonostatTaylorHalvesEveryRange::test_noise_free_batch_is_half_range_times_direction``
+     - :issue:`352`
+   * - ``ruv2CartStdRefrac``
+     - A near-vertical measurement aborts the whole measurement loop, so the
+       measurements after it are never converted.
+     - ``ruv2cart_std_refrac`` converts every measurement.
+     - The vertical-path refractive index integral, mpmath quadrature
+     - ``tests/unit/test_atmosphere_exp_refraction.py::TestNearVerticalBatchAgainstQuadrature::test_every_near_vertical_measurement_is_converted``
+     - :issue:`352`
+   * - ``uPolar2DCrossGrad``
+     - Passing the rotation arguments ``MP`` or ``MU`` errors: it calls
+       ``rotMat2D2Angle``, which is defined nowhere in the library.
+     - ``u_polar_2d_cross_grad`` accepts them (the inverse of the library's
+       ``rotMat2D``).
+     - The derivative of the composed rotations, mpmath
+     - ``tests/validation/test_measurement_hessians.py::TestUPolar2DCrossGradRotations::test_rotation_matrices_give_the_composed_derivative``
+     - :issue:`352`
+   * - ``NRLMSISE00GasTemp``
+     - The MEX wrapper hardcodes local solar time 16 and ignores its Ap,
+       F10.7 and F10.7A inputs (it tests ``nlhs`` for them): 1250.5 K where
+       the model gives 1116.4 K at local time 4.
+     - ``nrlmsise00_gas_temp`` honors every input and computes local time
+       from time and longitude.
+     - The NRL C reference's published self-test output
+     - ``tests/validation/test_nrlmsise00.py::TestGasTempAgainstPublishedSelfTest::test_inputs_reach_the_model``
+     - :issue:`352`
+   * - ``conformMapQuadPts1D``
+     - Mapping 3 replaces the weights of the first and last stored nodes,
+       which on a Gauss-Legendre base are an extreme and an interior node:
+       18% off for the integral of exp(x).
+     - ``conform_map_quad_pts_1d`` corrects only the nodes at plus and minus
+       1.
+     - mpmath integrals of analytic functions
+     - ``tests/validation/test_quadrature_1d.py::TestConformMapStripGaussLegendre::test_strip_map_on_gauss_legendre_integrates_analytic_functions``
+     - :issue:`352`
+   * - ``firstOrderNDimCubPoints``
+     - The default algorithm builds n weights for 2^n points, so its points
+       and weights do not fit together (an error).
+     - ``cube_cubature_points(n, 1)`` weights each vertex V / 2^n.
+     - Exact monomial integrals over the cube
+     - ``tests/unit/test_region_cubature.py::TestCubeDegree1::test_algorithm1_exact_through_degree_1``
+     - :issue:`352`
+   * - ``thirdOrderNDimCubPoints``
+     - For odd n, the default algorithm fills its last row one column late,
+       so points and weights do not fit together (an error).
+     - ``cube_cubature_points(n, 3)`` fills the row in place.
+     - Exact monomial integrals over the cube
+     - ``tests/unit/test_region_cubature.py::TestCubeDegree3::test_algorithm0_exact_through_degree_3``
+     - :issue:`352`
+   * - ``thirdOrderSimplexCubPoints``
+     - Algorithm 3 at n = 2: both real roots of its parameter cubic make the
+       weights 0/0, so every weight is NaN.
+     - ``simplex_cubature_points(2, 3, algorithm=3)`` raises.
+     - An exact-fraction proof of the 0/0
+     - ``tests/unit/test_region_cubature.py::TestSimplexDegree3Algorithm3Defect::test_n2_raises_instead_of_returning_nan``
+     - :issue:`352`
 
 PyIRI
 -----

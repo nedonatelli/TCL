@@ -25,6 +25,7 @@ from pytcl.atmosphere.nrlmsise00 import (
     _run,
     nrlmsise00,
     nrlmsise00_alt_for_pressure,
+    nrlmsise00_gas_temp,
     uses_compiled_backend,
 )
 from pytcl.core.exceptions import ConvergenceWarning, PytclWarning
@@ -521,3 +522,32 @@ class TestCompiledEntryPoints:
         )
         assert 15.0 < alt < 45.0
         assert len(d) == 9 and len(t) == 2
+
+
+class TestGasTempAgainstPublishedSelfTest:
+    @pytest.mark.independent_oracle
+    @pytest.mark.parametrize(
+        "kwargs,t_inf,t_alt",
+        [
+            ({"lst": 4.0}, 1116.385, 1112.999),
+            ({"f107": 180.0, "lst": 16.0}, 1306.052, 1293.374),
+        ],
+    )
+    def test_inputs_reach_the_model(self, kwargs, t_inf, t_alt):
+        """nrlmsise00_gas_temp honors local solar time and F10.7.
+
+        MATLAB's NRLMSISE00GasTemp MEX wrapper hardcodes lst = 16 and tests
+        nlhs instead of nrhs, so its Ap/F107/F107A inputs are ignored; with
+        lst forced to 16 the first case gives 1250.54 K.
+
+        Reference: the NRL C reference's published self-test output
+        (csrc/nrlmsise00/DOCUMENTATION, cases 7 and 9); inputs: day 172,
+        29000 s, 400 km, 60 N 70 W, with lst = 4 or F10.7 = 180.
+        """
+        lla = (np.radians(60.0), np.radians(-70.0), 400e3)
+        _, t, _ = nrlmsise00_gas_temp(172, 29000.0, lla, **kwargs)
+        # Measured 3.9e-7 and 3.2e-8 relative: the table prints 7 digits.
+        np.testing.assert_allclose(t, [t_inf, t_alt], rtol=1e-6, atol=0)
+        if "lst" in kwargs and kwargs["lst"] != 16.0:
+            _, t16, _ = nrlmsise00_gas_temp(172, 29000.0, lla, lst=16.0)
+            assert abs(t16[0] - t_inf) > 100.0

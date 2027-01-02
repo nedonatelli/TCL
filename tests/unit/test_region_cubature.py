@@ -15,6 +15,7 @@ exactness class against a vacuous loop.
 import itertools
 import math
 import os
+from fractions import Fraction
 from math import comb, gamma
 from pathlib import Path
 
@@ -200,7 +201,9 @@ class TestCubeDegree1:
         assert_allclose(w.sum(), 2.0**n, atol=1e-12)
 
     @pytest.mark.parametrize("n", [1, 2, 3, 4, 5])
+    @pytest.mark.independent_oracle
     def test_algorithm0_exact_through_degree_1(self, n):
+        """Reference: the exact integral over [-1, 1]^n of every monomial of total degree <= 1; inputs: n in {1, 2, 3, 4, 5}, degree 1, algorithm 0."""
         pts, w = cube_cubature_points(n, 1, algorithm=0)
         assert_region_rule_exact(pts, w, cube_monomial_integral, n, degree=1)
 
@@ -214,7 +217,9 @@ class TestCubeDegree1:
         assert_allclose(w, np.full(2**n, 2.0**n / 2.0**n), atol=1e-12)
 
     @pytest.mark.parametrize("n", [1, 2, 3, 4, 5])
+    @pytest.mark.independent_oracle
     def test_algorithm1_exact_through_degree_1(self, n):
+        """Reference: the exact integral over [-1, 1]^n of every monomial of total degree <= 1; inputs: n in {1, 2, 3, 4, 5}, degree 1, algorithm 1."""
         pts, w = cube_cubature_points(n, 1, algorithm=1)
         assert_region_rule_exact(pts, w, cube_monomial_integral, n, degree=1)
 
@@ -253,7 +258,9 @@ class TestCubeDegree2:
         assert_allclose(w.sum(), 2.0**n, atol=1e-10)
 
     @pytest.mark.parametrize("n", [2, 3, 4, 5, 6])
+    @pytest.mark.independent_oracle
     def test_algorithm0_exact_through_degree_2(self, n):
+        """Reference: the exact integral over [-1, 1]^n of every monomial of total degree <= 2; inputs: n in {2, 3, 4, 5, 6}, degree 2, the default algorithm."""
         pts, w = cube_cubature_points(n, 2)
         assert_region_rule_exact(pts, w, cube_monomial_integral, n, degree=2)
 
@@ -275,7 +282,9 @@ class TestCubeDegree2:
         assert_allclose(w.sum(), 2.0**n, atol=1e-10)
 
     @pytest.mark.parametrize("n", [2, 3, 4, 5, 6])
+    @pytest.mark.independent_oracle
     def test_algorithm1_exact_through_degree_2(self, n):
+        """Reference: the exact integral over [-1, 1]^n of every monomial of total degree <= 2; inputs: n in {2, 3, 4, 5, 6}, degree 2, algorithm 1."""
         pts, w = cube_cubature_points(n, 2, algorithm=1)
         assert_region_rule_exact(pts, w, cube_monomial_integral, n, degree=2)
 
@@ -298,7 +307,9 @@ class TestCubeDegree3:
         assert_allclose(w.sum(), 2.0**n, atol=1e-10)
 
     @pytest.mark.parametrize("n", [2, 3, 4, 5, 6, 7])
+    @pytest.mark.independent_oracle
     def test_algorithm0_exact_through_degree_3(self, n):
+        """Reference: the exact integral over [-1, 1]^n of every monomial of total degree <= 3; inputs: n in {2, 3, 4, 5, 6, 7}, degree 3, the default algorithm."""
         # n = 3, 5, 7 (odd) exercise the corrected odd-dimension row --
         # see module docstring defect 2.
         pts, w = cube_cubature_points(n, 3)
@@ -313,16 +324,20 @@ class TestCubeDegree3:
     @pytest.mark.parametrize(
         "algorithm,expected_points", [(1, "2n+1"), (2, "2^n"), (3, "2^n+1")]
     )
+    @pytest.mark.independent_oracle
     def test_general_n_algorithms_exact_through_degree_3(
         self, algorithm, expected_points
     ):
+        """Reference: the exact integral over [-1, 1]^n of every monomial of total degree <= 3; inputs: n in {2, 3, 4, 5}, degree 3, algorithms 1, 2, 3."""
         for n in (2, 3, 4, 5):
             pts, w = cube_cubature_points(n, 3, algorithm=algorithm)
             assert_allclose(w.sum(), 2.0**n, atol=1e-9)
             assert_region_rule_exact(pts, w, cube_monomial_integral, n, degree=3)
 
     @pytest.mark.parametrize("n", [2, 3, 4])
+    @pytest.mark.independent_oracle
     def test_algorithm4_tensor_grid_exact_through_degree_3(self, n):
+        """Reference: the exact integral over [-1, 1]^n of every monomial of total degree <= 3; inputs: n in {2, 3, 4}, degree 3, algorithm 4."""
         pts, w = cube_cubature_points(n, 3, algorithm=4)
         assert pts.shape == (3**n, n)
         assert_allclose(w.sum(), 2.0**n, atol=1e-10)
@@ -371,7 +386,9 @@ class TestCubeDegree5:
         assert_allclose(w.sum(), 2.0**n, atol=1e-9)
 
     @pytest.mark.parametrize("n", [2, 3, 4, 5, 6])
+    @pytest.mark.independent_oracle
     def test_algorithm0_exact_through_degree_5(self, n):
+        """Reference: the exact integral over [-1, 1]^n of every monomial of total degree <= 5; inputs: n in {2, 3, 4, 5, 6}, degree 5, the default algorithm."""
         pts, w = cube_cubature_points(n, 5)
         assert_region_rule_exact(pts, w, cube_monomial_integral, n, degree=5)
 
@@ -382,7 +399,9 @@ class TestCubeDegree5:
         assert abs(rule_moment(pts, w, alpha) - cube_monomial_integral(alpha)) > 1e-6
 
     @pytest.mark.parametrize("algorithm", [1, 2, 3, 4, 5, 7])
+    @pytest.mark.independent_oracle
     def test_remaining_algorithms_exact_through_degree_5(self, algorithm):
+        """Reference: the exact integral over [-1, 1]^n of every monomial of total degree <= 5; inputs: n in {2, 3, 4}, degree 5, algorithms 1, 2, 3, 4, 5, 7."""
         for n in (2, 3, 4):
             pts, w = cube_cubature_points(n, 5, algorithm=algorithm)
             assert_allclose(w.sum(), 2.0**n, atol=1e-8)
@@ -390,7 +409,9 @@ class TestCubeDegree5:
                 pts, w, cube_monomial_integral, n, degree=5, atol=1e-8
             )
 
+    @pytest.mark.independent_oracle
     def test_algorithm6_exact_through_degree_5(self):
+        """Reference: the exact integral over [-1, 1]^n of every monomial of total degree <= 5; inputs: n in {3, 4, 5}, degree 5, algorithm 6."""
         # Cn 5-8 requires n >= 3 (see module docstring); n=2 is a domain
         # violation, not an exactness case, so it is excluded from the
         # sweep above and tested separately here.
@@ -470,7 +491,9 @@ class TestCubeDegree7:
         assert pts.shape == (12, 2)
         assert_allclose(w.sum(), 4.0, atol=1e-9)
 
+    @pytest.mark.independent_oracle
     def test_algorithm0_n2_exact_through_degree_7(self):
+        """Reference: the exact integral over [-1, 1]^n of every monomial of total degree <= 7; inputs: n = 2, degree 7, the default algorithm."""
         pts, w = cube_cubature_points(2, 7)
         assert_region_rule_exact(pts, w, cube_monomial_integral, 2, degree=7)
 
@@ -490,7 +513,9 @@ class TestCubeDegree7:
         assert pts.shape == (34, 3)
         assert_allclose(w.sum(), 8.0, atol=1e-8)
 
+    @pytest.mark.independent_oracle
     def test_algorithm5_n3_exact_through_degree_7(self):
+        """Reference: the exact integral over [-1, 1]^n of every monomial of total degree <= 7; inputs: n = 3, degree 7, algorithm 5."""
         pts, w = cube_cubature_points(3, 7, algorithm=5)
         assert_region_rule_exact(pts, w, cube_monomial_integral, 3, degree=7, atol=1e-8)
 
@@ -530,7 +555,9 @@ class TestCubeDegree9:
         assert_allclose(w.sum(), 2.0**n, atol=1e-6)
 
     @pytest.mark.parametrize("n", [4, 5])
+    @pytest.mark.independent_oracle
     def test_exact_through_degree_9(self, n):
+        """Reference: the exact integral over [-1, 1]^n of every monomial of total degree <= 9; inputs: n in {4, 5}, degree 9, the default algorithm."""
         pts, w = cube_cubature_points(n, 9)
         assert_region_rule_exact(pts, w, cube_monomial_integral, n, degree=9, atol=1e-6)
 
@@ -546,7 +573,9 @@ class TestCubeDegree9:
         assert_allclose(w.sum(), 2.0**n, atol=1e-6)
 
     @pytest.mark.parametrize("n", [4, 5, 6])
+    @pytest.mark.independent_oracle
     def test_algorithm1_exact_through_degree_9(self, n):
+        """Reference: the exact integral over [-1, 1]^n of every monomial of total degree <= 9; inputs: n in {4, 5, 6}, degree 9, algorithm 1."""
         # Algorithm 1 ("variant 2" per MATLAB's own comment) is a
         # genuinely different rule from algorithm 0, not a relabeling --
         # see module docstring -- and must independently satisfy the
@@ -640,7 +669,9 @@ class TestSimplexDegree2:
         assert_allclose(w.sum(), 1.0 / math.factorial(n), atol=1e-12)
 
     @pytest.mark.parametrize("n", [2, 3, 4, 5, 6])
+    @pytest.mark.independent_oracle
     def test_exact_through_degree_2(self, n):
+        """Reference: the Dirichlet integral over the unit simplex of every monomial of total degree <= 2; inputs: n in {2, 3, 4, 5, 6}, degree 2, the default algorithm."""
         pts, w = simplex_cubature_points(n, 2)
         assert_region_rule_exact(pts, w, simplex_monomial_integral, n, degree=2)
 
@@ -682,7 +713,9 @@ class TestSimplexDegree3:
         assert_allclose(w.sum(), 1.0 / math.factorial(n), atol=1e-10)
 
     @pytest.mark.parametrize("n", [2, 3, 4, 5, 6, 7])
+    @pytest.mark.independent_oracle
     def test_algorithm0_exact_through_degree_3(self, n):
+        """Reference: the Dirichlet integral over the unit simplex of every monomial of total degree <= 3; inputs: n in {2, 3, 4, 5, 6, 7}, degree 3, the default algorithm."""
         pts, w = simplex_cubature_points(n, 3)
         assert_region_rule_exact(pts, w, simplex_monomial_integral, n, degree=3)
 
@@ -713,9 +746,11 @@ class TestSimplexDegree3:
             (7, lambda n: (n + 1) * (n + 2) * (n + 3) // 6),
         ],
     )
+    @pytest.mark.independent_oracle
     def test_unrestricted_algorithms_exact_through_degree_3(
         self, algorithm, expected_points
     ):
+        """Reference: the Dirichlet integral over the unit simplex of every monomial of total degree <= 3; inputs: n in {2, 3, 4, 5, 6}, degree 3, algorithms 1, 2, 6, 7."""
         for n in (2, 3, 4, 5, 6):
             pts, w = simplex_cubature_points(n, 3, algorithm=algorithm)
             assert pts.shape == (expected_points(n), n)
@@ -729,7 +764,9 @@ class TestSimplexDegree3:
             (5, lambda n: (n**3 + 5 * n + 12) // 6),
         ],
     )
+    @pytest.mark.independent_oracle
     def test_n_ge_3_algorithms_exact_through_degree_3(self, algorithm, expected_points):
+        """Reference: the Dirichlet integral over the unit simplex of every monomial of total degree <= 3; inputs: n in {3, 4, 5, 6}, degree 3, algorithms 4, 5."""
         for n in (3, 4, 5, 6):
             pts, w = simplex_cubature_points(n, 3, algorithm=algorithm)
             assert pts.shape == (expected_points(n), n)
@@ -743,9 +780,11 @@ class TestSimplexDegree3:
             (9, lambda n: (n**3 + 2 * n + 3) // 3),
         ],
     )
+    @pytest.mark.independent_oracle
     def test_n_ge_3_n_ne_5_algorithms_exact_through_degree_3(
         self, algorithm, expected_points
     ):
+        """Reference: the Dirichlet integral over the unit simplex of every monomial of total degree <= 3; inputs: n in {3, 4, 6, 7}, degree 3, algorithms 8, 9."""
         for n in (3, 4, 6, 7):
             pts, w = simplex_cubature_points(n, 3, algorithm=algorithm)
             assert pts.shape == (expected_points(n), n)
@@ -817,7 +856,9 @@ class TestSimplexDegree3Algorithm3Defect:
     double-root tie-break at every n this port supports (3<=n<7)."""
 
     @pytest.mark.parametrize("n", [3, 4, 5, 6])
+    @pytest.mark.independent_oracle
     def test_exact_through_degree_3(self, n):
+        """Reference: the Dirichlet integral over the unit simplex of every monomial of total degree <= 3; inputs: n in {3, 4, 5, 6}, degree 3, algorithm 3."""
         pts, w = simplex_cubature_points(n, 3, algorithm=3)
         assert pts.shape == ((n + 1) * (n + 2) // 2, n)
         assert_allclose(w.sum(), 1.0 / math.factorial(n), atol=1e-9)
@@ -825,11 +866,29 @@ class TestSimplexDegree3Algorithm3Defect:
             pts, w, simplex_monomial_integral, n, degree=3, atol=1e-8
         )
 
+    @pytest.mark.independent_oracle
     def test_n2_raises_instead_of_returning_nan(self):
-        # The confirmed 0/0 defect: MATLAB's own domain guard (numDim<7)
-        # does not exclude n=2, but running it there would poison every
-        # weight with NaN (0.0/0.0 in IEEE 754). The port hardens the
-        # guard rather than propagate NaN.
+        """At n = 2 both real roots make the weight formula 0/0.
+
+        MATLAB's domain guard (numDim < 7) admits n = 2, where every weight
+        it returns is NaN; the port raises.
+
+        Reference: the parameter cubic
+        2(n-2)(n+1)(n+3) r^3 - (5n^2+5n-18) r^2 + 4n r - 1 and the weight's
+        numerator n - 2 and denominator 1 - 2n r^2 - 2(1 - n r)^2, in exact
+        fractions; inputs: n = 2, r = 1/6 and 1/2.
+        """
+        n = 2
+        for r in (Fraction(1, 6), Fraction(1, 2)):
+            cubic = (
+                2 * (n - 2) * (n + 1) * (n + 3) * r**3
+                - (5 * n**2 + 5 * n - 18) * r**2
+                + 4 * n * r
+                - 1
+            )
+            assert cubic == 0
+            assert n - 2 == 0
+            assert 1 - 2 * n * r**2 - 2 * (1 - n * r) ** 2 == 0
         with pytest.raises(ValueError, match="3 <= n < 7"):
             simplex_cubature_points(2, 3, algorithm=3)
 
@@ -858,7 +917,9 @@ class TestSimplexDegree4:
         assert_allclose(w.sum(), 1.0 / math.factorial(4), atol=1e-9)
 
     @pytest.mark.parametrize("n", [3, 4, 5, 6, 7])
+    @pytest.mark.independent_oracle
     def test_exact_through_degree_4(self, n):
+        """Reference: the Dirichlet integral over the unit simplex of every monomial of total degree <= 4; inputs: n in {3, 4, 5, 6, 7}, degree 4, the default algorithm."""
         pts, w = simplex_cubature_points(n, 4)
         assert_region_rule_exact(pts, w, simplex_monomial_integral, n, degree=4)
 
@@ -899,7 +960,9 @@ class TestSimplexDegree5:
         assert_allclose(w.sum(), 1.0 / math.factorial(n), atol=1e-8)
 
     @pytest.mark.parametrize("n", [4, 5, 6, 7])
+    @pytest.mark.independent_oracle
     def test_algorithm0_exact_through_degree_5(self, n):
+        """Reference: the Dirichlet integral over the unit simplex of every monomial of total degree <= 5; inputs: n in {4, 5, 6, 7}, degree 5, algorithm 0."""
         pts, w = simplex_cubature_points(n, 5, algorithm=0)
         assert_region_rule_exact(
             pts, w, simplex_monomial_integral, n, degree=5, atol=1e-8
@@ -920,7 +983,9 @@ class TestSimplexDegree5:
         ):
             simplex_cubature_points(3, 5, algorithm=0)
 
+    @pytest.mark.independent_oracle
     def test_algorithm1_n2_exact_through_degree_5(self):
+        """Reference: the Dirichlet integral over the unit simplex of every monomial of total degree <= 5; inputs: n = 2, degree 5, algorithm 1."""
         pts, w = simplex_cubature_points(2, 5, algorithm=1)
         assert pts.shape == (7, 2)
         assert_allclose(w.sum(), 0.5, atol=1e-10)
@@ -932,7 +997,9 @@ class TestSimplexDegree5:
         ):
             simplex_cubature_points(3, 5, algorithm=1)
 
+    @pytest.mark.independent_oracle
     def test_algorithm2_n3_exact_through_degree_5(self):
+        """Reference: the Dirichlet integral over the unit simplex of every monomial of total degree <= 5; inputs: n = 3, degree 5, algorithm 2."""
         pts, w = simplex_cubature_points(3, 5, algorithm=2)
         assert pts.shape == (15, 3)
         assert_allclose(w.sum(), 1.0 / 6.0, atol=1e-10)

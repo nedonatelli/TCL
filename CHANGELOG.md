@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The MATLAB divergence ledger.** `docs/matlab_divergences.rst` tells
   users moving from MATLAB where pytcl's numbers differ and why. It lists
   every upstream defect pytcl does not copy, the pytcl function to call and
-  a link to the issue with the measurements: 35 in MATLAB TCL (from the
+  a link to the issue with the measurements: 43 in MATLAB TCL (from the
   `differs-from-matlab` issues) and 2 in PyIRI, each with what pytcl does
   instead and the test that holds it to a reference independent of MATLAB.
   A contract test fails if a named test is renamed, removed or loses its
@@ -27,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `EnKFDiscPred`, `batchLSNonlinMeasNonlinDynLM`, `sqrtInfoBatchSmoother`,
   `directionOnlyStaticLocEst` algorithm 2, `WestGaussReduction`) joined the
   ledger, each with a new exact or high-precision check.
+  Eight more (#352: `monostatRuv2CartTaylor`, `ruv2CartStdRefrac`,
+  `uPolar2DCrossGrad`, `NRLMSISE00GasTemp`, `conformMapQuadPts1D`,
+  `firstOrderNDimCubPoints`, `thirdOrderNDimCubPoints`,
+  `thirdOrderSimplexCubPoints`) followed; the closed-form monomial
+  exactness tests for `cube_cubature_points` and `simplex_cubature_points`
+  are now marked at every degree.
 - **A gate for MATLAB-only checks.** A test that compares pytcl against
   captured MATLAB output passes just as well when MATLAB is wrong, so a
   second marker, `@pytest.mark.independent_oracle`, tags tests that check

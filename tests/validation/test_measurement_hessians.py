@@ -16,6 +16,7 @@ square maps).
 import csv
 from pathlib import Path
 
+import mpmath
 import numpy as np
 import pytest
 from scipy.linalg import expm
@@ -353,3 +354,47 @@ class TestAgainstNumericalDifferentiation:
         ):
             with pytest.raises(ValueError, match=r"Invalid system type specified\."):
                 fn()
+
+
+class TestUPolar2DCrossGradRotations:
+    @pytest.mark.independent_oracle
+    def test_rotation_matrices_give_the_composed_derivative(self):
+        """Rotation arguments work and give the derivative of u.
+
+        MATLAB's uPolar2DCrossGrad calls rotMat2D2Angle, which is defined
+        nowhere in the library, so passing MP or MU errors.
+
+        Reference: d/daz of MU MP' (cos az, sin az), the rotations composed
+        as matrices (no angle extracted), by mpmath.diff at 30 digits;
+        inputs: MP = rotMat2D(0.7), MU = rotMat2D(-0.4), three azimuths,
+        system type 0 with both rows.
+        """
+
+        def rot(theta):
+            return np.array(
+                [[np.cos(theta), -np.sin(theta)], [np.sin(theta), np.cos(theta)]]
+            )
+
+        mp_mat, mu_mat = rot(0.7), rot(-0.4)
+        az = np.array([0.3, 1.9, -2.5])
+        got = u_polar_2d_cross_grad(az, 0, mp_mat, mu_mat, True)
+        with mpmath.workdps(30):
+            a = mpmath.matrix(mu_mat.tolist()) * mpmath.matrix(mp_mat.tolist()).T
+            exact = np.array(
+                [
+                    [
+                        float(
+                            mpmath.diff(
+                                lambda t, row=row: (
+                                    a * mpmath.matrix([mpmath.cos(t), mpmath.sin(t)])
+                                )[row],
+                                mpmath.mpf(float(x)),
+                            )
+                        )
+                        for x in az
+                    ]
+                    for row in range(2)
+                ]
+            )
+        # Measured 1.1e-16 absolute.
+        np.testing.assert_allclose(got, exact, rtol=0, atol=5e-16)

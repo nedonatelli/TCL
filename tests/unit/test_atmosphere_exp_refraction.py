@@ -9,6 +9,7 @@ The receiver/transmitter geometry mirrors that script: an observer at
 
 from pathlib import Path
 
+import mpmath
 import numpy as np
 import pytest
 
@@ -365,3 +366,42 @@ class TestCubatureNonDefaultArguments:
         )
         np.testing.assert_allclose(explicit.mean, default.mean, rtol=1e-12)
         np.testing.assert_allclose(explicit.covariance, default.covariance, rtol=1e-10)
+
+
+class TestNearVerticalBatchAgainstQuadrature:
+    @pytest.mark.independent_oracle
+    def test_every_near_vertical_measurement_is_converted(self):
+        """A batch of near-vertical measurements is converted in full.
+
+        MATLAB's ruv2CartStdRefrac aborts its whole measurement loop in the
+        near-vertical branch, so measurements after the first such one are
+        never converted.
+
+        Reference: the target radius y solving integral_{y0}^{y} n(s) ds = r,
+        n(s) = 1 + Ns 1e-6 exp(-ce (s - R_E)), by mpmath quadrature and
+        findroot at 30 digits; inputs: two vertical monostatic measurements
+        (one-way 40 and 20 km) from 100 m above an explicit sphere,
+        Ns = 313, ce = 1.439e-4.
+        """
+        r_e, ns, ce = 6378137.0, 313.0, 0.1439e-3
+        z_rx = np.array([r_e + 100.0, 0.0, 0.0])
+        ranges = [40000.0, 20000.0]
+        z = np.array([ranges, [1.0, 1.0], [0.0, 0.0]])
+        got = ruv2cart_std_refrac(z, True, z_rx, z_rx, None, ns, ce, r_e)
+        with mpmath.workdps(30):
+            y0 = mpmath.mpf(r_e) + 100
+
+            def index(s):
+                return 1 + mpmath.mpf(ns) * mpmath.mpf("1e-6") * mpmath.exp(
+                    -mpmath.mpf(ce) * (s - r_e)
+                )
+
+            for k, r in enumerate(ranges):
+                y = mpmath.findroot(
+                    lambda y, r=r: mpmath.quad(index, [y0, y]) - r, y0 + r
+                )
+                # Measured 6.8e-3 and 2.6e-2 m: the bounded scalar search's
+                # relative stopping tolerance, about 1.5e-8 times the
+                # 6.4e6 m radius.
+                assert abs(got[0, k] - float(y)) < 0.1
+                np.testing.assert_array_equal(got[1:, k], [0.0, 0.0])

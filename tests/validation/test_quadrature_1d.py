@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 from typing import ClassVar
 
+import mpmath
 import numpy as np
 import pytest
 
@@ -141,3 +142,32 @@ class TestQuadratureProperties:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class TestConformMapStripGaussLegendre:
+    @pytest.mark.matlab_validated
+    @pytest.mark.independent_oracle
+    def test_strip_map_on_gauss_legendre_integrates_analytic_functions(self):
+        """Mapping 3 on a Gauss-Legendre base keeps every weight correct.
+
+        MATLAB's conformMapQuadPts1D applies the endpoint substitution to
+        whatever sits first and last in its point array, which on its
+        Gauss-Legendre storage order corrupts one extreme and one interior
+        weight: its captured rule is 18% off for exp(x).
+
+        Reference: the integrals of exp(x) and 1/(1 + x^2) over [-1, 1] by
+        mpmath quadrature; inputs: 20 points, mapping 3, point type 0,
+        default rho, and MATLAB's captured rule for comparison.
+        """
+        xi, w = conform_map_quad_pts_1d(20, 3, 0, None)
+        xi_m, w_m = _load("quad1d_conform_m3_p0_def.csv")
+        cases = [
+            (np.exp, mpmath.exp, 5e-6),
+            (lambda x: 1 / (1 + x**2), lambda x: 1 / (1 + x**2), 1.5e-6),
+        ]
+        for f, f_mp, tol in cases:
+            exact = float(mpmath.quad(f_mp, [-1, 1]))
+            # Measured 1.7e-6 and 3.9e-7 relative: the 20-point rule's
+            # truncation error.
+            assert abs(np.sum(w * f(xi)) / exact - 1) < tol
+            assert abs(np.sum(w_m * f(xi_m)) / exact - 1) > 0.1
