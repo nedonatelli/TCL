@@ -136,7 +136,7 @@ def test_marker_is_not_module_level():
 def test_marked_files_import_a_reference():
     missing = []
     for path, tree in _files_with_marker():
-        rel = str(path.relative_to(TESTS.parent))
+        rel = path.relative_to(TESTS.parent).as_posix()
         if rel in ORACLE_FILE_EXEMPTIONS:
             continue
         if not reference_roots(tree):
