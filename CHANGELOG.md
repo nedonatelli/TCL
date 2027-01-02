@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **The MATLAB divergence ledger.** `docs/matlab_divergences.rst` lists
+- **The MATLAB divergence ledger.** `tests/contract/matlab_divergences.rst`, an
+  internal file outside the published docs, lists
   every upstream defect pytcl does not copy: 27 in MATLAB TCL (from the
   `differs-from-matlab` issues) and 2 in PyIRI, each with what pytcl does
   instead and the test that holds it to a reference independent of MATLAB.

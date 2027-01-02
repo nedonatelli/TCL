@@ -3,7 +3,7 @@ MATLAB Divergences
 
 pytcl ports the MATLAB Tracker Component Library and treats its source as
 the specification, with one exception: where MATLAB computes a wrong answer,
-pytcl computes the right one. This page lists every such upstream defect
+pytcl computes the right one. This ledger lists every such upstream defect
 found so far, what pytcl does instead, and the test that holds pytcl to a
 reference independent of MATLAB. A comparison against MATLAB output alone
 would pass a copied defect, so each test here checks a closed form, an
@@ -14,7 +14,8 @@ records the measurement. ``tests/contract/test_matlab_divergences.py``
 checks that every test named here exists and carries the
 ``independent_oracle`` mark. The MATLAB source is matlab-tcl at ``a9acd8f``.
 
-See :doc:`matlab_migration_map` for the function mapping.
+The function mapping is ``docs/matlab_migration_map.rst``. This file is
+internal: it is not part of the published docs.
 
 MATLAB TCL
 ----------

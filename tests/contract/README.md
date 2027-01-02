@@ -24,7 +24,7 @@ alongside the code actually work.
   test or class rather than per module, and name its reference and inputs in a
   `Reference: ...; inputs: ...` docstring line
 - `test_matlab_divergences.py` checks that every test
-  `docs/matlab_divergences.rst` names exists and is marked
+  `matlab_divergences.rst` (the internal ledger) names exists and is marked
   `independent_oracle`, and that each entry names a migration-map row (or
   says `(unmapped)`) and an issue
 

@@ -1,4 +1,4 @@
-"""Gate: every ledger entry in docs/matlab_divergences.rst is pinned by a test.
+"""Gate: every ledger entry in matlab_divergences.rst is pinned by a test.
 
 The ledger lists the upstream defects pytcl does not copy. Each entry names a
 test that checks pytcl's value against a reference independent of MATLAB; if
@@ -13,7 +13,7 @@ from pathlib import Path
 from scripts.matlab_parity_gaps import ORACLE_MARKER, _body_marked, _is_marker, map_rows
 
 ROOT = Path(__file__).resolve().parents[2]
-LEDGER = ROOT / "docs" / "matlab_divergences.rst"
+LEDGER = Path(__file__).with_name("matlab_divergences.rst")
 
 ROW = re.compile(r"^   \* - (.+)$")
 CELL = re.compile(r"^     - (.*)$")
