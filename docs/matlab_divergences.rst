@@ -229,6 +229,69 @@ MATLAB TCL
      - The sgp4 package (Vallado's code)
      - ``tests/validation/test_sgp4_matlab.py::test_drag_diverges_and_pytcl_matches_reference_sgp4``
      - :issue:`331`
+   * - ``PCRLBPredAdd``
+     - Tests ``nargin<8`` in a seven-argument function, so cubature points
+       you pass are always discarded for its default rule (41% off on the
+       test case).
+     - ``pcrlb_pred_add`` uses the points you pass.
+     - Tichavsky's PCRLB recursion in exact fractions
+     - ``tests/validation/test_performance_prediction.py::TestAgainstIndependentReferences::test_pcrlb_pred_add_uses_the_given_cubature_point``
+     - :issue:`350`
+   * - ``trackPurityLinApprox``
+     - Its initial update ``PInvInit+H'*R\H`` parses as ``(H'*R)\H``: a
+       dimension error whenever the measurement and state dimensions differ.
+     - ``track_purity_lin_approx`` forms ``H' R^-1 H``, as its own loop does.
+     - The covariance-form Kalman filter (no clutter) in exact fractions
+     - ``tests/validation/test_performance_prediction.py::TestAgainstIndependentReferences::test_track_purity_without_clutter_is_the_kalman_filter``
+     - :issue:`350`
+   * - ``RiccatiPostNoClutter``
+     - Errors when called with exactly six arguments: it tests ``AbsTol``
+       before ``AbsTol`` exists.
+     - ``riccati_post_no_clutter`` takes ``rel_tol`` and ``abs_tol`` by
+       keyword.
+     - The posterior modified Riccati fixed point, 40-digit mpmath
+     - ``tests/validation/test_performance_prediction.py::TestAgainstIndependentReferences::test_riccati_post_with_a_relative_tolerance_is_the_fixed_point``
+     - :issue:`350`
+   * - ``EnKFDiscPred``
+     - Asking for the predicted mean and covariance crashes: that branch
+       calls ``stateAvgFun``, which is not one of its parameters.
+     - ``enkf_predict`` returns the ensemble mean and covariance.
+     - Exact sample moments
+     - ``tests/validation/test_enkf_esrif.py::TestEnKFPredictAgainstExactMoments::test_predicted_mean_and_covariance_are_the_sample_moments``
+     - :issue:`350`
+   * - ``batchLSNonlinMeasNonlinDynLM``
+     - The covariance inverts the stacked Cholesky factors of R instead of R,
+       so it is wrong whenever R is not the identity and disagrees with its
+       Gauss-Newton sibling.
+     - ``batch_ls_nonlin_meas_nonlin_dyn_lm`` uses R inverse.
+     - The closed-form inverse information in exact fractions
+     - ``tests/validation/test_batch_ls.py::TestLMCovarianceAgainstClosedForm::test_nonlin_dyn_lm_covariance_is_the_inverse_information``
+     - :issue:`350`
+   * - ``sqrtInfoBatchSmoother``
+     - The backward pass reads its stored prediction factors one index low
+       (the first smoothed step uses never-written zeros), and control inputs
+       go in the wrong column of the smoothing QR.
+     - ``sqrt_info_batch_smoother`` returns the batch optimum, controls
+       included.
+     - Whitened batch least squares (scipy ``lstsq``)
+     - ``tests/validation/test_batch_smoothers.py::TestSqrtInfoSmootherAgainstBatchLeastSquares::test_smoothed_estimates_solve_the_batch_normal_equations``
+     - :issue:`350`
+   * - ``directionOnlyStaticLocEst``
+     - Algorithm 2 (``triangulateKnownR``) overwrites ``RInv`` with
+       ``eye(3)``: your weights are discarded in 3-D (27 m on the test case),
+       and every 2-D call errors.
+     - ``direction_only_static_loc_est`` honors ``r_inv`` in 2-D and 3-D.
+     - The exact weighted mean of the range points
+     - ``tests/validation/test_static_localization.py::TestKnownRangeTriangulationAgainstExactWeights::test_2d_weighted_known_range_is_the_weighted_mean``
+     - :issue:`350`
+   * - ``WestGaussReduction``
+     - With the ISE distance, a merged component keeps its pre-merge
+       self-term (the refreshed value goes to a local, not the cache), which
+       can change later merges (a weight off by 0.11 on the test mixture).
+     - ``reduce_mixture_west`` refreshes it.
+     - West's reduction with the full ISE, 40-digit mpmath
+     - ``tests/validation/test_mixture_reduction_matlab.py::TestWestISEAgainstFullISE::test_merged_component_uses_its_own_ise_self_term``
+     - :issue:`350`
 
 PyIRI
 -----

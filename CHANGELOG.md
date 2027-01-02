@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The MATLAB divergence ledger.** `docs/matlab_divergences.rst` tells
   users moving from MATLAB where pytcl's numbers differ and why. It lists
   every upstream defect pytcl does not copy, the pytcl function to call and
-  a link to the issue with the measurements: 27 in MATLAB TCL (from the
+  a link to the issue with the measurements: 35 in MATLAB TCL (from the
   `differs-from-matlab` issues) and 2 in PyIRI, each with what pytcl does
   instead and the test that holds it to a reference independent of MATLAB.
   A contract test fails if a named test is renamed, removed or loses its
@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   conversion (checked against NGA's permanent-tide formula). The EnKF
   type-2 and `cholSemiDef` checks now assert the closed-form gain and a
   negative eigenvalue instead of leaning on pytcl's own filter.
+  Eight estimation defects fixed earlier and documented only in docstrings
+  (#350: `PCRLBPredAdd`, `trackPurityLinApprox`, `RiccatiPostNoClutter`,
+  `EnKFDiscPred`, `batchLSNonlinMeasNonlinDynLM`, `sqrtInfoBatchSmoother`,
+  `directionOnlyStaticLocEst` algorithm 2, `WestGaussReduction`) joined the
+  ledger, each with a new exact or high-precision check.
 - **A gate for MATLAB-only checks.** A test that compares pytcl against
   captured MATLAB output passes just as well when MATLAB is wrong, so a
   second marker, `@pytest.mark.independent_oracle`, tags tests that check

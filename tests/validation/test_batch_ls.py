@@ -8,6 +8,7 @@ variants replace LSEstLMarquardt with SciPy's LM, so their optima are
 compared at optimizer tolerance.
 """
 
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -251,3 +252,42 @@ class TestArgumentEdgePaths:
         )
         assert warm.success
         np.testing.assert_allclose(warm.x_batch, cold.x_batch, atol=1e-6)
+
+
+class TestLMCovarianceAgainstClosedForm:
+    @pytest.mark.independent_oracle
+    def test_nonlin_dyn_lm_covariance_is_the_inverse_information(self):
+        """The LM covariance uses R inverse.
+
+        MATLAB's batchLSNonlinMeasNonlinDynLM inverts the stacked Cholesky
+        factors of R instead of R, disagreeing with its own Gauss-Newton
+        sibling whenever R is not the identity.
+
+        Reference: (sum_k a_k' R^-1 a_k)^-1 with a_k = (1, k), in exact
+        fractions; inputs: h_k(x) = first row of F^k x for four steps of a
+        constant-velocity model, R = 4.
+        """
+        info = [[Fraction(0)] * 2 for _ in range(2)]
+        for k in range(4):
+            a = (Fraction(1), Fraction(k))
+            for i in range(2):
+                for j in range(2):
+                    info[i][j] += a[i] * a[j] / 4
+        det = info[0][0] * info[1][1] - info[0][1] * info[1][0]
+        exact = np.array(
+            [
+                [float(info[1][1] / det), float(-info[0][1] / det)],
+                [float(-info[1][0] / det), float(info[0][0] / det)],
+            ]
+        )
+        f_mat = np.array([[1.0, 1.0], [0.0, 1.0]])
+        hs = [
+            lambda x, k=k: (np.linalg.matrix_power(f_mat, k) @ x)[:1] for k in range(4)
+        ]
+        hjs = [lambda x, k=k: np.linalg.matrix_power(f_mat, k)[:1] for k in range(4)]
+        z = np.array([[2.1, 2.4, 3.1, 3.4]])
+        res = batch_ls_nonlin_meas_nonlin_dyn_lm(
+            np.array([1.5, 0.2]), z, hs, np.array([[4.0]]), 0, hjs
+        )
+        # Measured 6.3e-16 relative.
+        np.testing.assert_allclose(res.P, exact, rtol=3e-15, atol=0)

@@ -21,8 +21,10 @@ Two ports deliberately diverge from upstream:
   fixtures use the default fifth-order points both sides agree on.
 """
 
+from fractions import Fraction
 from pathlib import Path
 
+import mpmath
 import numpy as np
 import pytest
 
@@ -321,3 +323,136 @@ class TestEdgeAndGuardPaths:
         from pytcl.dynamic_estimation.performance_prediction import _rcond
 
         assert _rcond(np.zeros((2, 2))) == 0.0
+
+
+def _mat(a, b):
+    return [
+        [sum(a[i][k] * b[k][j] for k in range(len(b))) for j in range(len(b[0]))]
+        for i in range(len(a))
+    ]
+
+
+def _t(a):
+    return [list(row) for row in zip(*a, strict=True)]
+
+
+def _plus(a, b, sign=1):
+    return [[a[i][j] + sign * b[i][j] for j in range(len(a[0]))] for i in range(len(a))]
+
+
+def _inv2(a):
+    det = a[0][0] * a[1][1] - a[0][1] * a[1][0]
+    return [[a[1][1] / det, -a[0][1] / det], [-a[1][0] / det, a[0][0] / det]]
+
+
+def _to_array(a):
+    return np.array([[float(v) for v in row] for row in a])
+
+
+F2_EXACT = [[Fraction(1), Fraction(1)], [Fraction(0), Fraction(1)]]
+Q2_EXACT = [[Fraction(1, 50), Fraction(1, 100)], [Fraction(1, 100), Fraction(3, 100)]]
+
+
+class TestAgainstIndependentReferences:
+    @pytest.mark.independent_oracle
+    def test_pcrlb_pred_add_uses_the_given_cubature_point(self):
+        """One user-supplied point, off the mean, sets the expectation.
+
+        MATLAB's PCRLBPredAdd tests nargin<8 in a seven-argument function,
+        so it always discards the points and uses its default fifth-order
+        rule; that rule's answer is 41% from this one.
+
+        Reference: Tichavsky's PCRLB recursion J = D22 - D21 (J + D11)^-1 D12
+        in exact fractions, with D11 = F' Q^-1 F and D12 = -F' Q^-1 at the
+        single point; inputs: x = (1, 0.5), P = diag(1/4, 1/9), the point
+        xi = (1, 0) mapped to (3/2, 1/2), J0 = I/2.
+        """
+        q_inv = _inv2(Q2_EXACT)
+        f_pt = [[Fraction(1), Fraction(1)], [-Fraction(3, 2) / 10, Fraction(1)]]
+        d11 = _mat(_mat(_t(f_pt), q_inv), f_pt)
+        d12 = [[-v for v in row] for row in _mat(_t(f_pt), q_inv)]
+        j0 = [[Fraction(1, 2), Fraction(0)], [Fraction(0), Fraction(1, 2)]]
+        exact = _to_array(
+            _plus(q_inv, _mat(_mat(_t(d12), _inv2(_plus(j0, d11))), d12), -1)
+        )
+
+        def fj(x):
+            return np.array([[1.0, 1.0], [-0.1 * x[0], 1.0]])
+
+        args = (0.5 * np.eye(2), np.array([1.0, 0.5]), np.diag([0.25, 1 / 9]), Q2, fj)
+        got = pcrlb_pred_add(*args, np.array([[1.0, 0.0]]), np.array([1.0]))
+        # Measured 4.2e-14 relative (the pinv of Q and of J + D11).
+        np.testing.assert_allclose(got, exact, rtol=2e-13, atol=0)
+        default = pcrlb_pred_add(*args)
+        assert np.max(np.abs(default - exact) / np.abs(exact)) > 0.1
+
+    @pytest.mark.independent_oracle
+    def test_track_purity_without_clutter_is_the_kalman_filter(self):
+        """With beta = 0 the purity is 1 and p_inv is the Kalman information.
+
+        A rectangular H is the case MATLAB's initial update, parsed as
+        (H'*R)\\H, cannot run.
+
+        Reference: the covariance-form Kalman filter in exact fractions;
+        inputs: beta = 0, H = [1 0], R = 4, the 2-state F2/Q2 model, ten
+        steps from P = I.
+        """
+        h = [[Fraction(1), Fraction(0)]]
+        r = Fraction(4)
+
+        def update(p):
+            s = _mat(_mat(h, p), _t(h))[0][0] + r
+            k = _mat(p, _t(h))
+            return _plus(
+                p, [[k[i][0] * k[j][0] / s for j in range(2)] for i in range(2)], -1
+            )
+
+        p = update([[Fraction(1), Fraction(0)], [Fraction(0), Fraction(1)]])
+        for _ in range(10):
+            p = update(_plus(_mat(_mat(F2_EXACT, p), _t(F2_EXACT)), Q2_EXACT))
+        res = track_purity_lin_approx(0.0, H2, F2, R2, Q2, 10, np.eye(2))
+        assert res.pc == 1.0
+        # Measured 6.0e-16 relative.
+        np.testing.assert_allclose(
+            np.linalg.inv(res.p_inv), _to_array(p), rtol=3e-15, atol=0
+        )
+
+    @pytest.mark.independent_oracle
+    def test_riccati_post_with_a_relative_tolerance_is_the_fixed_point(self):
+        """Passing rel_tol, MATLAB's six-argument call, returns the fixed point.
+
+        MATLAB's RiccatiPostNoClutter errors when called with exactly six
+        arguments: it tests AbsTol before AbsTol exists.
+
+        Reference: the posterior modified Riccati recursion
+        P = P- - PD P- H' (H P- H' + R)^-1 H P-, P- = F P F' + Q, iterated
+        3000 times at 40 digits in mpmath; inputs: PD = 0.5, the 2-state
+        F2/Q2/H2/R2 model, rel_tol = 1e-14.
+        """
+        with mpmath.workdps(40):
+            f = mpmath.matrix(F2.tolist())
+            q = mpmath.matrix(
+                [
+                    [mpmath.mpf(1) / 50, mpmath.mpf(1) / 100],
+                    [mpmath.mpf(1) / 100, mpmath.mpf(3) / 100],
+                ]
+            )
+            h = mpmath.matrix(H2.tolist())
+            r = mpmath.matrix(R2.tolist())
+            pd = mpmath.mpf(1) / 2
+            p = mpmath.eye(2)
+            for _ in range(3000):
+                p_pred = f * p * f.T + q
+                p = (
+                    p_pred
+                    - pd
+                    * p_pred
+                    * h.T
+                    * mpmath.inverse(h * p_pred * h.T + r)
+                    * h
+                    * p_pred
+                )
+            exact = np.array(p.tolist(), dtype=float)
+        res = riccati_post_no_clutter(H2, F2, R2, Q2, 0.5, rel_tol=1e-14)
+        # Measured 1.0e-13 relative: the iteration stops at abs_tol 1e-13.
+        np.testing.assert_allclose(res.P, exact, rtol=5e-13, atol=0)
